@@ -30,6 +30,13 @@ class PromotionItemOutcome(StrEnum):
     """This chapter could not be promoted"""
 
 
+class NerSyncStatus(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
 class SepPriority(IntEnum):
     HIGH = 1
     MED = 2

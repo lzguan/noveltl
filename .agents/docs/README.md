@@ -23,6 +23,7 @@ they describe changes.
 | Plan eval framework work or the translation calibration loop | [Evaluation plans](evaluation-plans.md) |
 | Review early memory-agent design decisions and evaluations | [Memory-agent design history](memory-agent-design-history.md) |
 | Plan the reader app or translation publishing | [Reader plans](reader-plans.md) |
+| Build or integrate with the standalone NER microservice | [NER microservice](ner.md) |
 | Pick up the current short-term work list (async backend, promotion jobs, permissions, feedback) | [Short-term plan](short-term-plan.md) |
 
 The root [AGENTS.md](../../AGENTS.md) contains project instructions. This folder

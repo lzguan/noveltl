@@ -18,9 +18,9 @@ RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv 
 COPY --chown=${UNAME}:${GNAME} . .
 RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv sync --locked --no-default-groups
 
-EXPOSE 8002
+EXPOSE 8000
 
-CMD ["uv", "run", "--no-sync", "uvicorn", "ner.main:app", "--host", "0.0.0.0", "--port", "8002"]
+CMD ["uv", "run", "--no-sync", "uvicorn", "ner.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 FROM base AS ner-worker
 RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv sync --locked --no-default-groups --group ml --no-install-project

@@ -299,4 +299,4 @@ app = create_app()
 def run() -> None:
     import uvicorn
 
-    uvicorn.run("ner.main:app", host="0.0.0.0", port=8002)
+    uvicorn.run("ner.main:app", host="0.0.0.0", port=8000)

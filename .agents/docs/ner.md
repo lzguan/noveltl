@@ -1,6 +1,6 @@
 # NER Microservice Architecture & Intended Usage
 
-Current status (2026-11-29): Approved architecture; `ner/` implementation is in progress on `feature/ner-api`. Studio backend/frontend integration is a separate follow-up after `ner/` lands.
+Current status (2026-11-29): Standalone `ner/` microservice implemented on `feature/ner-api` (`ner-api`, `ner-worker`, Alembic migration, tests, Compose, CI, and GHCR publish targets). Studio backend/frontend integration is a separate follow-up PR.
 
 ## Service split and topology
 

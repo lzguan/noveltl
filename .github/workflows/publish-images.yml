@@ -55,6 +55,14 @@ jobs:
             context: ./reader-api
             file: ./reader-api/Dockerfile
             target: reader-api
+          - image: noveltl-ner-api
+            context: ./ner
+            file: ./ner/Dockerfile
+            target: ner-api
+          - image: noveltl-ner-worker
+            context: ./ner
+            file: ./ner/Dockerfile
+            target: ner-worker
           - image: noveltl-translations-worker
             context: ./backend
             file: ./backend/Dockerfile

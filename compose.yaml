@@ -50,6 +50,7 @@ services:
     environment:
       <<: [*db-env, *test-db-env, *reader-db-env, *reader-test-db-env, *ner-db-env, *ner-test-db-env, *redis-env, *test-redis-env, *file-store-env, *duckdb-env]
       SECRET_KEY: ${SECRET_KEY}
+      HF_TOKEN: ${HF_TOKEN:-}
     command: sleep infinity
 
   db:
@@ -355,7 +356,52 @@ services:
       - /home/newuser/reader/node_modules
     ports:
       - "${READER_PORT:-5174}:5173"
-  
+
+  ner-api:
+    image: ghcr.io/${GHCR_OWNER:-lzguan}/noveltl-ner-api:${IMAGE_TAG:-latest}
+    pull_policy: always
+    depends_on:
+      - ner_db
+    environment:
+      <<: [*ner-db-env]
+      PYTHONDONTWRITEBYTECODE: "1"
+      NER_API_KEY: ${NER_API_KEY:-}
+    command:
+      - uv
+      - run
+      - --no-sync
+      - uvicorn
+      - ner.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - src
+    volumes:
+      - ./ner:/home/newuser/ner
+      - /home/newuser/ner/.venv
+    ports:
+      - "${NER_API_PORT:-8002}:8000"
+    profiles:
+      - manual
+
+  ner-worker:
+    image: ghcr.io/${GHCR_OWNER:-lzguan}/noveltl-ner-worker:${IMAGE_TAG:-latest}
+    pull_policy: always
+    depends_on:
+      - ner_db
+    environment:
+      <<: [*ner-db-env]
+      UV_COMPILE_BYTECODE: "0"
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - ./ner:/home/newuser/ner
+      - /home/newuser/ner/.venv
+    profiles:
+      - manual
+
   garage:
     image: dxflrs/garage:v2.4.1
     restart: unless-stopped

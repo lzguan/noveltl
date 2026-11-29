@@ -1,0 +1,72 @@
+name: NER checks and tests
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
+        with:
+          version-file: ner/pyproject.toml
+      - run: uv --directory ner sync --locked --no-default-groups --group dev
+      - run: uv --directory ner run --no-sync ruff check
+      - run: uv --directory ner run --no-sync ruff format --check
+
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
+        with:
+          version-file: ner/pyproject.toml
+      - run: uv --directory ner sync --locked
+      - run: uv --directory ner run --no-sync pyrefly check
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: ner_test
+          POSTGRES_PASSWORD: ner_test
+          POSTGRES_USER: ner_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ner_test -d ner_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NER_DB_URL: postgresql+psycopg://ner_test:ner_test@localhost:5432/ner_test
+      NER_TEST_DB_URL: postgresql+psycopg://ner_test:ner_test@localhost:5432/ner_test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
+        with:
+          version-file: ner/pyproject.toml
+      - name: Install dependencies
+        run: uv --directory ner sync --locked --no-default-groups --group dev
+      - name: Validate migrations
+        run: uv --directory ner run --no-sync alembic upgrade head
+      - name: Run tests
+        run: uv --directory ner run --no-sync pytest

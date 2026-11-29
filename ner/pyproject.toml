@@ -1,0 +1,87 @@
+[project]
+name = "ner"
+version = "0.1.0"
+description = "Standalone NER inference microservice for NovelTL"
+readme = "README.md"
+authors = [
+    { name = "yellowjuice", email = "leo.ziqi@gmail.com" },
+]
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.165.0",
+    "psycopg[binary]>=3.2.0",
+    "pydantic>=2.14.0",
+    "pydantic-settings>=2.16.0",
+    "sqlalchemy[asyncio]>=2.1.6",
+    "uvicorn>=0.54.0",
+]
+
+[project.scripts]
+ner-api = "ner.main:run"
+ner-worker = "ner.worker:run"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+ml = [
+    "hf>=2.4.0",
+    "torch>=2.15.0",
+    "transformers>=5.22.1",
+]
+dev = [
+    "httpx2>=2.16.0",
+    "pyrefly>=1.5.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.0",
+    "pyyaml>=6.0.3",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20260518",
+]
+
+[tool.uv]
+default-groups = ["dev", "ml"]
+required-version = ">=0.13.6"
+
+[[tool.uv.index]]
+name = "torch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "torch-cpu" }
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra -q"
+
+[tool.ruff]
+target-version = "py315"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.pyrefly]
+project-includes = ["src", "tests", "scripts", "alembic"]
+project-excludes = [
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.*",
+    "**/.venv/**",
+    "**/.git/**",
+]
+infer-with-first-use = false
+search-path = ["src"]

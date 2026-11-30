@@ -56,6 +56,7 @@ import type {
   MemoryJobSummaryList,
   MemoryJobSummarySnapshot,
   ModifyChapterContentResponse,
+  NerCatalogAvailability,
   Novel,
   NovelAndUsers,
   NovelTermSearch,
@@ -121,6 +122,41 @@ import type {
 } from '../../models';
 
 import { customFetch } from '../../custom-fetch';
+
+export type readAutolabelModelsAutoLabelModelsGetResponse200 = {
+  data: NerCatalogAvailability
+  status: 200
+}
+
+export type readAutolabelModelsAutoLabelModelsGetResponseSuccess = (readAutolabelModelsAutoLabelModelsGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type readAutolabelModelsAutoLabelModelsGetResponse = (readAutolabelModelsAutoLabelModelsGetResponseSuccess)
+
+export const getReadAutolabelModelsAutoLabelModelsGetUrl = () => {
+
+
+
+
+  return `/api/auto-label-models`
+}
+
+/**
+ * @summary Read Autolabel Models
+ */
+export const readAutolabelModelsAutoLabelModelsGet = async ( options?: Parameters<typeof customFetch>[1]): Promise<readAutolabelModelsAutoLabelModelsGetResponse> => {
+
+  return customFetch<readAutolabelModelsAutoLabelModelsGetResponse>(getReadAutolabelModelsAutoLabelModelsGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
 
 export type readAutoLabelRunsAutoLabelRunsGetResponse200 = {
   data: AutoLabelRun[]
@@ -233,6 +269,172 @@ export const readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet = async (runId: 
 );}
 
 
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse200 = {
+  data: AutoLabelRun
+  status: 200
+}
+
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse404 = {
+  data: DetailHTTPErrorResponse
+  status: 404
+}
+
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse409 = {
+  data: DetailHTTPErrorResponse
+  status: 409
+}
+
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponseSuccess = (cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse200) & {
+  headers: Headers;
+};
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponseError = (cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse404 | cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse409 | cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse422) & {
+  headers: Headers;
+};
+
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse = (cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponseSuccess | cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponseError)
+
+export const getCancelAutolabelRunAutoLabelRunsRunIdCancelPostUrl = (runId: string,) => {
+
+
+
+
+  return `/api/auto-label-runs/${runId}/cancel`
+}
+
+/**
+ * @summary Cancel Autolabel Run
+ */
+export const cancelAutolabelRunAutoLabelRunsRunIdCancelPost = async (runId: string, options?: Parameters<typeof customFetch>[1]): Promise<cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse> => {
+
+  return customFetch<cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse>(getCancelAutolabelRunAutoLabelRunsRunIdCancelPostUrl(runId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse200 = {
+  data: AutoLabelRun
+  status: 200
+}
+
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse404 = {
+  data: DetailHTTPErrorResponse
+  status: 404
+}
+
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse409 = {
+  data: DetailHTTPErrorResponse
+  status: 409
+}
+
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse503 = {
+  data: DetailHTTPErrorResponse
+  status: 503
+}
+
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponseSuccess = (pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse200) & {
+  headers: Headers;
+};
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponseError = (pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse404 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse409 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse422 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse503) & {
+  headers: Headers;
+};
+
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse = (pauseAutolabelRunAutoLabelRunsRunIdPausePostResponseSuccess | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponseError)
+
+export const getPauseAutolabelRunAutoLabelRunsRunIdPausePostUrl = (runId: string,) => {
+
+
+
+
+  return `/api/auto-label-runs/${runId}/pause`
+}
+
+/**
+ * @summary Pause Autolabel Run
+ */
+export const pauseAutolabelRunAutoLabelRunsRunIdPausePost = async (runId: string, options?: Parameters<typeof customFetch>[1]): Promise<pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse> => {
+
+  return customFetch<pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse>(getPauseAutolabelRunAutoLabelRunsRunIdPausePostUrl(runId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse200 = {
+  data: AutoLabelRun
+  status: 200
+}
+
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse404 = {
+  data: DetailHTTPErrorResponse
+  status: 404
+}
+
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse409 = {
+  data: DetailHTTPErrorResponse
+  status: 409
+}
+
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse503 = {
+  data: DetailHTTPErrorResponse
+  status: 503
+}
+
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponseSuccess = (resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse200) & {
+  headers: Headers;
+};
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponseError = (resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse404 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse409 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse422 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse503) & {
+  headers: Headers;
+};
+
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse = (resumeAutolabelRunAutoLabelRunsRunIdResumePostResponseSuccess | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponseError)
+
+export const getResumeAutolabelRunAutoLabelRunsRunIdResumePostUrl = (runId: string,) => {
+
+
+
+
+  return `/api/auto-label-runs/${runId}/resume`
+}
+
+/**
+ * @summary Resume Autolabel Run
+ */
+export const resumeAutolabelRunAutoLabelRunsRunIdResumePost = async (runId: string, options?: Parameters<typeof customFetch>[1]): Promise<resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse> => {
+
+  return customFetch<resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse>(getResumeAutolabelRunAutoLabelRunsRunIdResumePostUrl(runId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
 export type createAutolabelsAutoLabelsPostResponse200 = {
   data: CreateAutoLabelsResponse
   status: 200
@@ -258,10 +460,15 @@ export type createAutolabelsAutoLabelsPostResponse422 = {
   status: 422
 }
 
+export type createAutolabelsAutoLabelsPostResponse503 = {
+  data: DetailHTTPErrorResponse
+  status: 503
+}
+
 export type createAutolabelsAutoLabelsPostResponseSuccess = (createAutolabelsAutoLabelsPostResponse200) & {
   headers: Headers;
 };
-export type createAutolabelsAutoLabelsPostResponseError = (createAutolabelsAutoLabelsPostResponse400 | createAutolabelsAutoLabelsPostResponse404 | createAutolabelsAutoLabelsPostResponse409 | createAutolabelsAutoLabelsPostResponse422) & {
+export type createAutolabelsAutoLabelsPostResponseError = (createAutolabelsAutoLabelsPostResponse400 | createAutolabelsAutoLabelsPostResponse404 | createAutolabelsAutoLabelsPostResponse409 | createAutolabelsAutoLabelsPostResponse422 | createAutolabelsAutoLabelsPostResponse503) & {
   headers: Headers;
 };
 
@@ -286,7 +493,7 @@ export const getCreateAutolabelsAutoLabelsPostUrl = (params?: CreateAutolabelsAu
  * Create a new autolabel run and autolabels for matching chapters.
  *
  * The run is created first, then autolabel entries are inserted for each
- * matching chapter. Worker tasks are dispatched for each autolabel.
+ * matching chapter. One background job submits the run to NER.
  * @summary Create Autolabels
  */
 export const createAutolabelsAutoLabelsPost = async (createAutoLabels: CreateAutoLabels,

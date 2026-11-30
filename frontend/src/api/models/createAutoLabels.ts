@@ -4,15 +4,15 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
-import type { CluenerParams } from './cluenerParams';
-import type { DoNothingParams } from './doNothingParams';
+import type { CreateAutoLabelsParams } from './createAutoLabelsParams';
 
 /**
  * Pydantic schema for creating a new autolabel run.
  *
  * Attributes:
  *     novel_id: UUID of novel to create auto labels for.
- *     params: Parameters for the NER model. Discriminated by model_name attribute.
+ *     model_name: Model identifier from the NER catalog.
+ *     params: Parameters validated against the selected model schema.
  *     chapter_ids: Optional. Restrict to specific chapter UUIDs.
  *     start: Optional. Restrict to chapters with number >= start.
  *     end: Optional. Restrict to chapters with number < end.
@@ -22,7 +22,12 @@ export interface CreateAutoLabels {
   chapterIds?: string[] | null;
   end?: number | null;
   isPublic?: boolean | null;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  modelName: string;
   novelId: string;
-  params: CluenerParams | DoNothingParams;
+  params: CreateAutoLabelsParams;
   start?: number | null;
 }

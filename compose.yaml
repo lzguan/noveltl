@@ -142,23 +142,6 @@ services:
   test_redis:
     image: redis
 
-  autolabels-worker:
-    image: ghcr.io/${GHCR_OWNER:-lzguan}/noveltl-autolabels-worker:${IMAGE_TAG:-latest}
-    pull_policy: always
-    depends_on:
-      - db
-      - redis
-    environment:
-      <<: [*db-env, *redis-env]
-      UV_COMPILE_BYTECODE: false
-      SECRET_KEY: ${SECRET_KEY} # purely to not crash on startup
-    volumes:
-      - ./backend:/home/newuser/backend
-      - /home/newuser/backend/.venv
-      - ./logs:/home/newuser/backend/logs
-    profiles:
-      - manual
-
   filters-worker:
     image: ghcr.io/${GHCR_OWNER:-lzguan}/noveltl-filters-worker:${IMAGE_TAG:-latest}
     pull_policy: always
@@ -199,7 +182,7 @@ services:
   jobs-scheduler:
     image: ghcr.io/${GHCR_OWNER:-lzguan}/noveltl-jobs-worker:${IMAGE_TAG:-latest}
     pull_policy: always
-    command: ["uv", "run", "--no-sync", "taskiq", "scheduler", "src.jobs.broker:scheduler", "src.autolabels.promotions.tasks", "src.autolabels.ner.tasks"]
+    command: ["uv", "run", "--no-sync", "taskiq", "scheduler", "src.jobs.broker:scheduler", "src.autolabels.promotions.tasks", "src.autolabels.ner.tasks", "--update-interval", "5"]
     depends_on:
       - redis
     environment:
@@ -283,6 +266,8 @@ services:
       BACKEND_LOG_DIR: ${BACKEND_LOG_DIR:-logs}
       ALLOW_PRIVATE_PUBLISH_TARGETS: ${ALLOW_PRIVATE_PUBLISH_TARGETS:-true}
       PUBLISH_KEY_ENCRYPTION_SECRET: ${PUBLISH_KEY_ENCRYPTION_SECRET:-}
+      NER_API_URL: ${NER_API_URL:-http://ner-api:8000}
+      NER_API_KEY: ${NER_API_KEY:-}
     # Reload against the bind-mounted source. The image CMD has no --reload,
     # since the same Dockerfile target builds the production image. Watching
     # only src keeps the reloader off the .venv volume; without watchfiles in

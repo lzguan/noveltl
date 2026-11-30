@@ -27,10 +27,6 @@ jobs:
             context: ./backend
             file: ./backend/Dockerfile
             target: backend
-          - image: noveltl-autolabels-worker
-            context: ./backend
-            file: ./backend/Dockerfile
-            target: autolabels-worker
           - image: noveltl-filters-worker
             context: ./backend
             file: ./backend/Dockerfile

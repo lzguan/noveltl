@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
-from src.datasets import Catalog, NovelDataset, load_catalog, load_config, load_novel
-from test_support.autolabels import RecordingDispatcher, RecordingPromotionDispatcher
+from src.datasets import Catalog, NovelDataset, load_catalog, load_novel
+from test_support.autolabels import RecordingPromotionDispatcher
 from test_support.filters import RecordingRunnerDispatcher
 from test_support.memory import RecordingMemoryAgentDispatcher
 from test_support.publishing import RecordingPublishDispatcher
@@ -164,11 +164,6 @@ async def async_test_db(
 
 
 @pytest.fixture
-def recording_dispatcher() -> RecordingDispatcher:
-    return RecordingDispatcher()
-
-
-@pytest.fixture
 def recording_promotion_dispatcher() -> RecordingPromotionDispatcher:
     return RecordingPromotionDispatcher()
 
@@ -193,13 +188,12 @@ def client(
     test_db: Session,
     testing_async_session_local: async_sessionmaker[AsyncSession],
     fake_ttl_cache_redis: dict[str, Any],
-    recording_dispatcher: RecordingDispatcher,
     recording_promotion_dispatcher: RecordingPromotionDispatcher,
     recording_runner_dispatcher: RecordingRunnerDispatcher,
     recording_memory_agent_dispatcher: RecordingMemoryAgentDispatcher,
     recording_publish_dispatcher: RecordingPublishDispatcher,
 ) -> Generator[TestClient]:
-    from src.autolabels.dependencies import get_dispatcher, get_promotion_dispatcher
+    from src.autolabels.router import get_promotion_dispatcher
     from src.database import get_async_db, get_db
     from src.filters.dependencies import get_dispatcher as get_filter_dispatcher
     from src.main import app
@@ -215,7 +209,6 @@ def client(
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_async_db] = override_get_async_db
-    app.dependency_overrides[get_dispatcher] = lambda: recording_dispatcher
     app.dependency_overrides[get_promotion_dispatcher] = lambda: recording_promotion_dispatcher
     app.dependency_overrides[get_filter_dispatcher] = lambda: recording_runner_dispatcher
     app.dependency_overrides[get_memory_agent_dispatcher] = lambda: recording_memory_agent_dispatcher
@@ -263,26 +256,3 @@ def starfall_test_dataset(legacy_test_catalog: Catalog) -> NovelDataset:
 @pytest.fixture(scope="session")
 def silverleaf_test_dataset(legacy_test_catalog: Catalog) -> NovelDataset:
     return load_novel(legacy_test_catalog, "silverleaf")
-
-
-@pytest.fixture(scope="session")
-def cluener_testconfig_params(synthetic_test_catalog: Catalog):
-    """
-    Load CLUENER parameters from the committed synthetic dataset.
-
-    Returns a ``CluenerParams`` instance, suitable for passing directly to
-    model prediction or serialising in ``CreateLabelDataByAutoLabel``.
-
-    Dataset consistency is verified through ``catalog.lock.json``.
-    """
-    from src.autolabels.constants import SepPriority
-    from src.autolabels.params import CluenerParams
-
-    config = load_config(synthetic_test_catalog, "cluener-default")
-    sep_map = {"high": SepPriority.HIGH, "med": SepPriority.MED, "low": SepPriority.LOW}
-    return CluenerParams(
-        model_name=config.model_name,
-        chunk_size=config.parameters.chunk_size,
-        separators={key: sep_map[value] for key, value in config.parameters.separators.items()},
-        force_chunk=config.parameters.force_chunk,
-    )

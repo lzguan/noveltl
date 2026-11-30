@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from src.autolabels.constants import MAX_POLLED_PROMOTIONS
-from src.autolabels.dependencies import get_promotion_dispatcher
 from src.autolabels.exceptions import (
     AutoLabelDuplicateException,
     AutoLabelNotFoundException,
@@ -20,6 +19,7 @@ from src.autolabels.ner.dispatch import AutoLabelRunDispatcher, TaskiqAutoLabelR
 from src.autolabels.ner.exceptions import NerRequestError, NerUnavailableError, NerValidationError
 from src.autolabels.ner.schemas import NerCatalogAvailability
 from src.autolabels.promotions.dispatch.dispatcher import PromotionDispatcher
+from src.autolabels.promotions.dispatch.taskiq_dispatcher import TaskiqPromotionDispatcher
 from src.autolabels.schemas import (
     AutoLabel,
     AutoLabelMetaWithCid,
@@ -65,6 +65,10 @@ def get_ner_catalog() -> NerModelCatalogCache:
 
 def get_run_dispatcher() -> AutoLabelRunDispatcher:
     return TaskiqAutoLabelRunDispatcher()
+
+
+def get_promotion_dispatcher() -> PromotionDispatcher:
+    return TaskiqPromotionDispatcher()
 
 
 @router.get("/auto-label-models", response_model=NerCatalogAvailability)

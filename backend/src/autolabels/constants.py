@@ -1,4 +1,4 @@
-from enum import IntEnum, StrEnum
+from enum import StrEnum
 
 MAX_MODEL_NAME_LEN = 128
 MAX_POLLED_PROMOTIONS = 10
@@ -43,9 +43,3 @@ class NerSyncStatus(StrEnum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
-
-
-class SepPriority(IntEnum):
-    HIGH = 1
-    MED = 2
-    LOW = 3

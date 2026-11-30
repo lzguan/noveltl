@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus, SepPriority
+from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus
 from src.autolabels.models import AutoLabel, AutoLabelRun
 from src.novels.constants import NovelType, Visibility
 from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
@@ -84,7 +84,7 @@ def materialize_latest_autolabels(
     config: ModelConfigDocument,
     user: User,
 ) -> list[AutoLabel]:
-    sep_map = {"high": SepPriority.HIGH, "med": SepPriority.MED, "low": SepPriority.LOW}
+    sep_map = {"high": 1, "med": 2, "low": 3}
     separators = {k: sep_map[v] for k, v in config.parameters.separators.items()}
     run = AutoLabelRun(
         novel_id=materialized.novel.novel_id,

@@ -39,7 +39,6 @@ class RedisSettings(BaseConfig):
     REDIS_PORT: int = Field(default=6379, gt=0)
 
     FILTERS_DATABASE: int = Field(default=0, ge=0)
-    AUTOLABELS_DATABASE: int = Field(default=1, ge=0)
     REQUESTS_DATABASE: int = Field(default=2, ge=0)
     AGENT_DATABASE: int = Field(default=3, ge=0)
     TRANSLATIONS_DATABASE: int = Field(default=4, ge=0)

@@ -23,21 +23,6 @@ COPY --chown=${UNAME}:${GNAME} . .
 
 CMD ["uv", "run", "--no-sync", "uvicorn", "src.main:app", "--host", "0.0.0.0"]
 
-FROM base AS autolabels-worker
-RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv sync --locked --no-default-groups --group worker --group celery --no-install-project
-COPY --chown=${UNAME}:${GNAME} . .
-
-ARG CLUENER_REVISION=cddd8fc233e373855a8c0a7f4b7eb83acb686a2b
-RUN uv run --no-sync hf download \
-      uer/roberta-base-finetuned-cluener2020-chinese \
-      config.json \
-      pytorch_model.bin \
-      special_tokens_map.json \
-      tokenizer_config.json \
-      vocab.txt \
-      --revision ${CLUENER_REVISION}
-CMD ["uv", "run", "--no-sync", "celery", "-A", "src.autolabels.inference.celery_app", "worker", "--loglevel=info"]
-
 FROM base AS filters-worker
 # Nothing reachable from src.filters.celery_app imports FastAPI or torch, so only Celery is added.
 RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv sync --locked --no-default-groups --group celery --no-install-project

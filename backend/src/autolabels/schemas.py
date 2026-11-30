@@ -4,11 +4,11 @@ Pydantic schemas for autolabels.
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pydantic import ConfigDict, Field
 
 from src.autolabels.constants import AutoLabelProgress
-from src.autolabels.params import NERParams
 from src.labels.schemas import LabelBase
 from src.schemas import Model
 
@@ -32,7 +32,7 @@ class AutoLabelRun(Model):
     novel_id: uuid.UUID
     triggered_by: uuid.UUID
     model_name: str
-    model_params: NERParams
+    model_params: dict[str, Any]
     created_at: datetime
 
 
@@ -93,7 +93,8 @@ class CreateAutoLabels(Model):
 
     Attributes:
         novel_id: UUID of novel to create auto labels for.
-        params: Parameters for the NER model. Discriminated by model_name attribute.
+        model_name: Model identifier from the NER catalog.
+        params: Parameters validated against the selected model schema.
         chapter_ids: Optional. Restrict to specific chapter UUIDs.
         start: Optional. Restrict to chapters with number >= start.
         end: Optional. Restrict to chapters with number < end.
@@ -101,7 +102,8 @@ class CreateAutoLabels(Model):
     """
 
     novel_id: uuid.UUID
-    params: NERParams = Field(discriminator="model_name")
+    model_name: str = Field(min_length=1, max_length=128)
+    params: dict[str, Any]
     chapter_ids: list[uuid.UUID] | None = None
     start: int | None = None
     end: int | None = None

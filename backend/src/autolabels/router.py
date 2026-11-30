@@ -7,13 +7,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from src.autolabels.constants import MAX_POLLED_PROMOTIONS
-from src.autolabels.dependencies import get_dispatcher, get_promotion_dispatcher
+from src.autolabels.dependencies import get_promotion_dispatcher
 from src.autolabels.exceptions import (
     AutoLabelDuplicateException,
     AutoLabelNotFoundException,
     PromotionAlreadyActiveException,
 )
-from src.autolabels.inference.dispatch.dispatcher import AutoLabelDispatcher
+from src.autolabels.ner.catalog import NerModelCatalogCache, get_catalog_availability
+from src.autolabels.ner.client import NerClient
+from src.autolabels.ner.dispatch import AutoLabelRunDispatcher, TaskiqAutoLabelRunDispatcher
+from src.autolabels.ner.exceptions import NerUnavailableError, NerValidationError
+from src.autolabels.ner.schemas import NerCatalogAvailability
 from src.autolabels.promotions.dispatch.dispatcher import PromotionDispatcher
 from src.autolabels.schemas import (
     AutoLabel,
@@ -43,6 +47,23 @@ from src.requests.decorators import attl_cache, serialize_response_model
 from src.schemas import DetailHTTPErrorResponse, RequestConflictErrorResponse
 
 router = APIRouter()
+_ner_catalog = NerModelCatalogCache(NerClient())
+
+
+def get_ner_catalog() -> NerModelCatalogCache:
+    return _ner_catalog
+
+
+def get_run_dispatcher() -> AutoLabelRunDispatcher:
+    return TaskiqAutoLabelRunDispatcher()
+
+
+@router.get("/auto-label-models", response_model=NerCatalogAvailability)
+async def read_autolabel_models(
+    catalog: Annotated[NerModelCatalogCache, Depends(get_ner_catalog)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> NerCatalogAvailability:
+    return await get_catalog_availability(catalog)
 
 
 @router.get("/auto-label-runs", response_model=list[AutoLabelRun])
@@ -113,13 +134,15 @@ async def read_autolabel_by_id(
         400: {"model": DetailHTTPErrorResponse, "description": "Invalid request data."},
         404: {"model": DetailHTTPErrorResponse, "description": "Novel not found or inaccessible."},
         409: {"model": RequestConflictErrorResponse, "description": "Request key conflict."},
+        503: {"model": DetailHTTPErrorResponse, "description": "NER catalog unavailable."},
     },
 )
 @attl_cache(cache=redis_cache, ttl=60, serialize_ret=serialize_response_model(CreateAutoLabelsResponse))
 async def create_autolabels(
     request: CreateAutoLabels,
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    dispatcher: Annotated[AutoLabelDispatcher, Depends(get_dispatcher)],
+    dispatcher: Annotated[AutoLabelRunDispatcher, Depends(get_run_dispatcher)],
+    catalog: Annotated[NerModelCatalogCache, Depends(get_ner_catalog)],
     current_user: Annotated[User, Depends(get_current_user)],
     request_key: Annotated[uuid.UUID | None, Query(alias="requestKey")] = None,
 ):
@@ -127,10 +150,14 @@ async def create_autolabels(
     Create a new autolabel run and autolabels for matching chapters.
 
     The run is created first, then autolabel entries are inserted for each
-    matching chapter. Worker tasks are dispatched for each autolabel.
+    matching chapter. One background job submits the run to NER.
     """
     try:
-        return await insert_auto_labels(db, current_user, dispatcher, request)
+        return await insert_auto_labels(db, current_user, dispatcher, catalog, request)
+    except NerValidationError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    except NerUnavailableError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="NER catalog unavailable.") from e
     except AutoLabelDuplicateException as e:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,

@@ -1,11 +1,13 @@
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from typing import Literal
 
 import httpx2
 from pydantic import ValidationError
 
 from src.autolabels.ner.exceptions import (
+    NerBatchConflictError,
     NerBatchNotFoundError,
     NerRequestError,
     NerUnavailableError,
@@ -168,6 +170,38 @@ class NerClient:
             return NerBatchStatusResponse.model_validate_json(response.content)
         except ValidationError as exc:
             raise NerRequestError("NER service returned an invalid batch status response.") from exc
+
+    async def _post_batch_action(
+        self,
+        batch_id: uuid.UUID,
+        action: Literal["pause", "resume", "cancel"],
+    ) -> NerBatchStatusResponse:
+        try:
+            async with self._client() as client:
+                response = await client.post(f"batches/{batch_id}/{action}")
+        except httpx2.HTTPError as exc:
+            raise NerRequestError(f"Failed to {action} NER batch: {exc}") from exc
+
+        if response.status_code == 404:
+            raise NerBatchNotFoundError(f"NER batch {batch_id} was not found.")
+        if response.status_code == 409:
+            raise NerBatchConflictError(_format_http_error(response))
+        if response.status_code >= 300:
+            raise NerRequestError(_format_http_error(response), status_code=response.status_code)
+
+        try:
+            return NerBatchStatusResponse.model_validate_json(response.content)
+        except ValidationError as exc:
+            raise NerRequestError(f"NER service returned an invalid {action} response.") from exc
+
+    async def pause_batch(self, batch_id: uuid.UUID) -> NerBatchStatusResponse:
+        return await self._post_batch_action(batch_id, "pause")
+
+    async def resume_batch(self, batch_id: uuid.UUID) -> NerBatchStatusResponse:
+        return await self._post_batch_action(batch_id, "resume")
+
+    async def cancel_batch(self, batch_id: uuid.UUID) -> NerBatchStatusResponse:
+        return await self._post_batch_action(batch_id, "cancel")
 
     async def iter_batch_results(
         self,

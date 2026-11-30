@@ -25,6 +25,10 @@ class AutoLabelNotFoundException(NotFoundException):
     pass
 
 
+class AutoLabelRunConflictException(Exception):
+    pass
+
+
 class PromotionAlreadyActiveException(DuplicateException):
     pass
 

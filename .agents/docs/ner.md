@@ -70,6 +70,13 @@ When `NER_API_KEY` is non-empty, all routes except `GET /health` require `Author
 - **Dynamic models & validation:** Cache `GET /models` lazily in memory with a TTL (e.g. 5m) and `ETag` revalidation (no cron or startup coupling). Render UI forms dynamically from `paramsSchema` (e.g. `@rjsf/shadcn`), and validate user params locally against Draft 2020-12 `paramsSchema` (refreshing cache once on miss or `ner-api` parse error).
 - **Streaming submit & incremental ingest:** Pass consumer DB primary keys (e.g. `auto_label_id`) as `item.id` with a deterministic `Idempotency-Key`. Persist `batch_id` + `last_seq` cursor in the consumer DB, stream finished JSONL lines via `/results?afterSeq=last_seq` committing in small batches (short ~10s fast-poll for small runs + periodic sweeper backstop for long runs), mark unfinished rows failed on `404` (TTL expiry), and call best-effort `DELETE /batches/{batchId}` once fully persisted.
 
+## Studio run lifecycle
+
+`AutoLabelRun.status` (`active | paused | cancelled | complete | failed`) is tracked separately from `ner_sync_status` (`pending | running | done | failed`):
+- **Pause (`active → paused`):** If `ner_batch_id` exists, calls `POST /batches/{id}/pause` directly (`503` if unreachable); otherwise skips upload when `submit` sees `paused` (or pauses immediately after upload if paused mid-flight). Poller and sweeper do not poll paused runs.
+- **Resume (`paused → active`):** If `ner_batch_id` exists, calls `POST /batches/{id}/resume` and enqueues `sync`; if still `pending`, enqueues `submit`.
+- **Cancel (`active | paused → cancelled`):** Calls best-effort `POST /batches/{id}/cancel` when a batch exists, marks unfinished Studio items `failed`, and sets `ner_sync_status = done` immediately so polling stops (if `submit` is actively mid-upload, `submit` observes `cancelled` on release and cancels the new batch).
+
 ## Deferred extensions (non-goals for v1)
 
 - Multi-worker claim leases (`claim_token` + expiration sweeper) for horizontal worker pools.

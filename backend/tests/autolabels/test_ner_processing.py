@@ -5,10 +5,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx2
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.autolabels.constants import AutoLabelProgress, NerSyncStatus
+from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus, NerSyncStatus
 from src.autolabels.models import AutoLabel, AutoLabelRun
 from src.autolabels.ner.client import NerClient
 from src.autolabels.ner.dispatch import _submit_autolabel_run, _sync_autolabel_run
@@ -187,6 +187,7 @@ async def test_submit_and_scheduled_sync_completes_run_and_deletes_batch(
     assert stored.ner_batch_id == batch_id
     assert stored.ner_last_seq == len(submitted_items)
     assert stored.ner_sync_status == NerSyncStatus.DONE
+    assert stored.status == AutoLabelRunStatus.COMPLETE
     assert stored.claim_token is None and stored.claim_expires_at is None
 
     first_al = (
@@ -285,6 +286,7 @@ async def test_transient_outage_releases_claim_and_404_marks_failed(
     async_test_db.expire_all()
     stored = (await async_test_db.execute(select(AutoLabelRun).where(AutoLabelRun.run_id == run_id))).scalar_one()
     assert stored.ner_sync_status == NerSyncStatus.FAILED
+    assert stored.status == AutoLabelRunStatus.FAILED
     assert stored.claim_token is None
     rows = (await async_test_db.execute(select(AutoLabel).where(AutoLabel.run_id == run_id))).scalars().all()
     assert all(row.auto_label_status == AutoLabelProgress.FAILED for row in rows)
@@ -386,3 +388,131 @@ async def test_sweep_autolabel_runs_dispatches_stale_and_expired_only(
     assert dispatcher.submitted == [stale_pending.run_id]
     assert {run_id for run_id, delay in dispatcher.synced} == {stale_running.run_id, expired_claimed_running.run_id}
     assert all(delay is None for _, delay in dispatcher.synced)
+
+
+async def test_pause_and_cancel_skip_upload_reconcile_mid_upload_and_stop_polling(
+    async_test_db: AsyncSession,
+    xianxia_scenario: DatabaseScenario,
+) -> None:
+    # 1. Paused before submit -> skips upload completely.
+    paused_run, _ = await _seed_pending_run(async_test_db, xianxia_scenario, chapter_count=1, model_name="do_nothing")
+    paused_run_id = paused_run.run_id
+    paused_run.status = AutoLabelRunStatus.PAUSED
+    await async_test_db.commit()
+
+    mid_pause_run, _ = await _seed_pending_run(
+        async_test_db, xianxia_scenario, chapter_count=1, model_name="do_nothing"
+    )
+    mid_pause_run_id = mid_pause_run.run_id
+
+    mid_cancel_run, _ = await _seed_pending_run(
+        async_test_db, xianxia_scenario, chapter_count=1, model_name="do_nothing"
+    )
+    mid_cancel_run_id = mid_cancel_run.run_id
+
+    calls: list[tuple[str, str]] = []
+    pause_batch_id = uuid.uuid4()
+    cancel_batch_id = uuid.uuid4()
+    active_mid_upload: dict[str, tuple[uuid.UUID, AutoLabelRunStatus, uuid.UUID]] = {
+        "current": (mid_pause_run_id, AutoLabelRunStatus.PAUSED, pause_batch_id)
+    }
+
+    def _status_body(target_batch_id: uuid.UUID, state: str) -> dict[str, object]:
+        now_iso = datetime.now(UTC).isoformat()
+        return {
+            "batchId": str(target_batch_id),
+            "status": state,
+            "pending": 1,
+            "running": 0,
+            "done": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "total": 1,
+            "createdAt": now_iso,
+            "updatedAt": now_iso,
+        }
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        calls.append((request.method, request.url.path))
+        if request.method == "POST" and request.url.path == "/batches":
+            await request.aread()
+            target_run_id, next_status, target_batch_id = active_mid_upload["current"]
+            run_values: dict[str, object] = {"status": next_status}
+            if next_status == AutoLabelRunStatus.CANCELLED:
+                run_values["ner_sync_status"] = NerSyncStatus.DONE
+            await async_test_db.execute(
+                update(AutoLabelRun)
+                .where(AutoLabelRun.run_id == target_run_id, AutoLabelRun.claim_token.is_not(None))
+                .values(**run_values)
+            )
+            if next_status == AutoLabelRunStatus.CANCELLED:
+                await async_test_db.execute(
+                    update(AutoLabel)
+                    .where(
+                        AutoLabel.run_id == target_run_id,
+                        AutoLabel.auto_label_status.in_((AutoLabelProgress.PENDING, AutoLabelProgress.PROCESSING)),
+                    )
+                    .values(
+                        auto_label_status=AutoLabelProgress.FAILED, auto_label_message="Autolabel run was cancelled."
+                    )
+                )
+            await async_test_db.commit()
+            return httpx2.Response(202, json={"batchId": str(target_batch_id), "status": "queued", "total": 1})
+        if request.method == "POST" and request.url.path == f"/batches/{pause_batch_id}/pause":
+            return httpx2.Response(200, json=_status_body(pause_batch_id, "paused"))
+        if request.method == "POST" and request.url.path == f"/batches/{cancel_batch_id}/cancel":
+            return httpx2.Response(200, json=_status_body(cancel_batch_id, "cancelled"))
+        if request.method == "GET" and request.url.path == f"/batches/{pause_batch_id}/results":
+            return httpx2.Response(200, content=b"", headers={"Content-Type": "application/x-ndjson"})
+        return httpx2.Response(500)
+
+    ner_client = NerClient(base_url="http://ner-api.test", transport=httpx2.MockTransport(handler))
+    dispatcher = _RecordingRunDispatcher()
+
+    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, paused_run_id) == NerSyncStatus.PENDING
+    assert calls == []
+    assert dispatcher.synced == []
+
+    # 2. Paused mid-upload -> finishes creating batch, calls POST /pause, does not schedule sync.
+    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, mid_pause_run_id) == NerSyncStatus.RUNNING
+    assert calls == [("POST", "/batches"), ("POST", f"/batches/{pause_batch_id}/pause")]
+    assert dispatcher.synced == []
+
+    # 3. Cancelled mid-upload -> finishes creating batch, calls POST /cancel, marks items failed, stops polling.
+    calls.clear()
+    active_mid_upload["current"] = (mid_cancel_run_id, AutoLabelRunStatus.CANCELLED, cancel_batch_id)
+    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, mid_cancel_run_id) == NerSyncStatus.DONE
+    assert calls == [("POST", "/batches"), ("POST", f"/batches/{cancel_batch_id}/cancel")]
+    assert dispatcher.synced == []
+
+    async_test_db.expire_all()
+    cancelled_run = (
+        await async_test_db.execute(select(AutoLabelRun).where(AutoLabelRun.run_id == mid_cancel_run_id))
+    ).scalar_one()
+    cancelled_items = (
+        (await async_test_db.execute(select(AutoLabel).where(AutoLabel.run_id == mid_cancel_run_id))).scalars().all()
+    )
+    assert cancelled_run.status == AutoLabelRunStatus.CANCELLED
+    assert cancelled_run.ner_batch_id == cancel_batch_id
+    assert cancelled_run.ner_sync_status == NerSyncStatus.DONE
+    assert [item.auto_label_status for item in cancelled_items] == [AutoLabelProgress.FAILED]
+
+    # 4. Sync while paused does not reschedule another poll, and sweeper ignores paused runs.
+    assert await sync_autolabel_run(async_test_db, ner_client, dispatcher, mid_pause_run_id) == NerSyncStatus.RUNNING
+    assert dispatcher.synced == []
+
+    await async_test_db.execute(
+        update(AutoLabelRun)
+        .where(AutoLabelRun.run_id.in_([paused_run_id, mid_pause_run_id]))
+        .values(updated_at=datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=5))
+    )
+    await async_test_db.commit()
+
+    sweep = await sweep_autolabel_runs(
+        async_test_db,
+        dispatcher,
+        pending_grace=timedelta(seconds=30),
+        running_grace=timedelta(seconds=60),
+    )
+    assert sweep.submitted == ()
+    assert sweep.synced == ()

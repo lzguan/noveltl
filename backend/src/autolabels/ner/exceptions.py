@@ -17,6 +17,10 @@ class NerBatchNotFoundError(Exception):
     pass
 
 
+class NerBatchConflictError(Exception):
+    pass
+
+
 class NerRequestError(Exception):
     def __init__(self, message: str, *, status_code: int | None = None) -> None:
         super().__init__(message)

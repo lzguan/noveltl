@@ -6,7 +6,7 @@ from datetime import timedelta
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.autolabels.constants import NerSyncStatus
+from src.autolabels.constants import AutoLabelRunStatus, NerSyncStatus
 from src.autolabels.models import AutoLabelRun
 from src.autolabels.ner.dispatch import AutoLabelRunDispatcher
 
@@ -35,6 +35,7 @@ async def find_runs_to_sweep(
         select(AutoLabelRun.run_id)
         .where(
             AutoLabelRun.ner_sync_status == NerSyncStatus.PENDING,
+            AutoLabelRun.status == AutoLabelRunStatus.ACTIVE,
             or_(
                 and_(AutoLabelRun.claim_token.is_(None), AutoLabelRun.updated_at <= now - pending_grace),
                 AutoLabelRun.claim_expires_at <= now,
@@ -46,6 +47,7 @@ async def find_runs_to_sweep(
         select(AutoLabelRun.run_id)
         .where(
             AutoLabelRun.ner_sync_status == NerSyncStatus.RUNNING,
+            AutoLabelRun.status == AutoLabelRunStatus.ACTIVE,
             or_(
                 and_(AutoLabelRun.claim_token.is_(None), AutoLabelRun.updated_at <= now - running_grace),
                 AutoLabelRun.claim_expires_at <= now,

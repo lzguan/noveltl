@@ -7,15 +7,16 @@ from datetime import timedelta
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import case, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.autolabels.constants import AutoLabelProgress, NerSyncStatus
+from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus, NerSyncStatus
 from src.autolabels.exceptions import EnqueueFailedException
 from src.autolabels.models import AutoLabel, AutoLabelRun
 from src.autolabels.ner.client import NerClient
 from src.autolabels.ner.dispatch import AutoLabelRunDispatcher
 from src.autolabels.ner.exceptions import (
+    NerBatchConflictError,
     NerBatchNotFoundError,
     NerRequestError,
     NerUnavailableError,
@@ -45,6 +46,7 @@ class AutoLabelRunClaimLostError(Exception):
 class _ClaimedRun:
     run_id: uuid.UUID
     claim_token: uuid.UUID
+    status: AutoLabelRunStatus
     model_name: str
     model_params: dict[str, Any]
     ner_batch_id: uuid.UUID | None
@@ -84,6 +86,7 @@ async def claim_autolabel_run(
             )
             .returning(
                 AutoLabelRun.run_id,
+                AutoLabelRun.status,
                 AutoLabelRun.model_name,
                 AutoLabelRun.model_params,
                 AutoLabelRun.ner_batch_id,
@@ -98,11 +101,12 @@ async def claim_autolabel_run(
     return _ClaimedRun(
         run_id=row[0],
         claim_token=token,
-        model_name=row[1],
-        model_params=dict(row[2]),
-        ner_batch_id=row[3],
-        ner_last_seq=row[4],
-        ner_attempt=row[5],
+        status=row[1],
+        model_name=row[2],
+        model_params=dict(row[3]),
+        ner_batch_id=row[4],
+        ner_last_seq=row[5],
+        ner_attempt=row[6],
     )
 
 
@@ -112,8 +116,9 @@ async def _release_claim(
     claim_token: uuid.UUID,
     *,
     new_status: NerSyncStatus | None = None,
+    run_status: AutoLabelRunStatus | None = None,
     ner_batch_id: uuid.UUID | None = None,
-) -> bool:
+) -> AutoLabelRunStatus | None:
     now = func.clock_timestamp()
     values: dict[str, Any] = {
         "claim_token": None,
@@ -121,24 +126,32 @@ async def _release_claim(
         "updated_at": now,
     }
     if new_status is not None:
-        values["ner_sync_status"] = new_status
+        values["ner_sync_status"] = case(
+            (AutoLabelRun.status == AutoLabelRunStatus.CANCELLED, NerSyncStatus.DONE.value),
+            else_=new_status.value,
+        )
+    if run_status is not None:
+        values["status"] = case(
+            (AutoLabelRun.status == AutoLabelRunStatus.CANCELLED, AutoLabelRun.status),
+            else_=run_status.value,
+        )
     if ner_batch_id is not None:
         values["ner_batch_id"] = ner_batch_id
 
-    released = (
+    current_status = (
         await db.execute(
             update(AutoLabelRun)
             .where(AutoLabelRun.run_id == run_id, AutoLabelRun.claim_token == claim_token)
             .values(**values)
-            .returning(AutoLabelRun.run_id)
+            .returning(AutoLabelRun.status)
         )
     ).scalar_one_or_none()
-    if released is None:
+    if current_status is None:
         await db.rollback()
-        return False
+        return None
 
     await db.commit()
-    return True
+    return current_status
 
 
 def _convert_result_item(item: NerItemResult) -> _SyncedItemUpdate | None:
@@ -338,6 +351,13 @@ async def submit_autolabel_run(
     if claimed is None:
         return None
 
+    if claimed.status == AutoLabelRunStatus.PAUSED:
+        await _release_claim(db, run_id, claimed.claim_token)
+        return NerSyncStatus.PENDING
+    if claimed.status != AutoLabelRunStatus.ACTIVE:
+        await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE)
+        return NerSyncStatus.DONE
+
     pending_count, processing_count = (
         await db.execute(
             select(
@@ -350,9 +370,17 @@ async def submit_autolabel_run(
     ).one()
     await db.commit()
     if pending_count == 0:
-        target_status = NerSyncStatus.DONE if processing_count == 0 else NerSyncStatus.PENDING
-        await _release_claim(db, run_id, claimed.claim_token, new_status=target_status)
-        return target_status
+        if processing_count == 0:
+            await _release_claim(
+                db,
+                run_id,
+                claimed.claim_token,
+                new_status=NerSyncStatus.DONE,
+                run_status=AutoLabelRunStatus.COMPLETE,
+            )
+            return NerSyncStatus.DONE
+        await _release_claim(db, run_id, claimed.claim_token)
+        return NerSyncStatus.PENDING
 
     payloads = (
         NerBatchItemPayload(
@@ -383,7 +411,13 @@ async def submit_autolabel_run(
                 updated_at=func.now(),
             )
         )
-        await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.FAILED)
+        await _release_claim(
+            db,
+            run_id,
+            claimed.claim_token,
+            new_status=NerSyncStatus.FAILED,
+            run_status=AutoLabelRunStatus.FAILED,
+        )
         return NerSyncStatus.FAILED
     except (NerUnavailableError, NerRequestError) as exc:
         logger.warning("Transient NER error submitting run_id=%s: %s", run_id, exc)
@@ -413,15 +447,33 @@ async def submit_autolabel_run(
             updated_at=func.now(),
         )
     )
-    released = await _release_claim(
+    current_status = await _release_claim(
         db,
         run_id,
         claimed.claim_token,
         new_status=NerSyncStatus.RUNNING,
         ner_batch_id=created.batch_id,
     )
-    if not released:
+    if current_status is None:
         raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
+
+    if current_status == AutoLabelRunStatus.PAUSED:
+        try:
+            await ner_client.pause_batch(created.batch_id)
+        except (NerBatchConflictError, NerBatchNotFoundError, NerUnavailableError, NerRequestError) as exc:
+            logger.warning(
+                "Failed to pause newly uploaded NER batch run_id=%s batch_id=%s: %s", run_id, created.batch_id, exc
+            )
+        return NerSyncStatus.RUNNING
+
+    if current_status == AutoLabelRunStatus.CANCELLED:
+        try:
+            await ner_client.cancel_batch(created.batch_id)
+        except (NerBatchConflictError, NerBatchNotFoundError, NerUnavailableError, NerRequestError) as exc:
+            logger.warning(
+                "Failed to cancel newly uploaded NER batch run_id=%s batch_id=%s: %s", run_id, created.batch_id, exc
+            )
+        return NerSyncStatus.DONE
 
     try:
         await dispatcher.aenqueue_sync(run_id, delay=initial_sync_delay)
@@ -453,6 +505,22 @@ async def sync_autolabel_run(
         await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.PENDING)
         return NerSyncStatus.PENDING
 
+    if claimed.status == AutoLabelRunStatus.CANCELLED:
+        await db.execute(
+            update(AutoLabel)
+            .where(
+                AutoLabel.run_id == run_id,
+                AutoLabel.auto_label_status.in_(_IN_PROGRESS_ITEM_STATUSES),
+            )
+            .values(
+                auto_label_status=AutoLabelProgress.FAILED,
+                auto_label_message="Autolabel run was cancelled.",
+                updated_at=func.now(),
+            )
+        )
+        await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE)
+        return NerSyncStatus.DONE
+
     try:
         await _commit_synced_results(
             db,
@@ -476,12 +544,18 @@ async def sync_autolabel_run(
                 updated_at=func.now(),
             )
         )
-        await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.FAILED)
+        await _release_claim(
+            db,
+            run_id,
+            claimed.claim_token,
+            new_status=NerSyncStatus.FAILED,
+            run_status=AutoLabelRunStatus.FAILED,
+        )
         return NerSyncStatus.FAILED
     except (NerUnavailableError, NerRequestError) as exc:
         logger.warning("Transient NER error syncing run_id=%s batch_id=%s: %s", run_id, batch_id, exc)
-        released = await _release_claim(db, run_id, claimed.claim_token)
-        if released:
+        current_status = await _release_claim(db, run_id, claimed.claim_token)
+        if current_status == AutoLabelRunStatus.ACTIVE:
             try:
                 await dispatcher.aenqueue_sync(run_id, delay=error_retry_delay)
             except EnqueueFailedException:
@@ -500,17 +574,24 @@ async def sync_autolabel_run(
     ).scalar_one()
 
     if remaining > 0:
-        released = await _release_claim(db, run_id, claimed.claim_token)
-        if not released:
+        current_status = await _release_claim(db, run_id, claimed.claim_token)
+        if current_status is None:
             raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
-        try:
-            await dispatcher.aenqueue_sync(run_id, delay=poll_delay)
-        except EnqueueFailedException:
-            logger.warning("Failed to schedule next NER sync; sweeper will recover run_id=%s", run_id)
+        if current_status == AutoLabelRunStatus.ACTIVE:
+            try:
+                await dispatcher.aenqueue_sync(run_id, delay=poll_delay)
+            except EnqueueFailedException:
+                logger.warning("Failed to schedule next NER sync; sweeper will recover run_id=%s", run_id)
         return NerSyncStatus.RUNNING
 
-    released = await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE)
-    if not released:
+    current_status = await _release_claim(
+        db,
+        run_id,
+        claimed.claim_token,
+        new_status=NerSyncStatus.DONE,
+        run_status=AutoLabelRunStatus.COMPLETE,
+    )
+    if current_status is None:
         raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
 
     try:

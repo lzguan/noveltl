@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.autolabels.constants import AutoLabelProgress, SepPriority
+from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus, SepPriority
 from src.autolabels.models import AutoLabel, AutoLabelRun
 from src.novels.constants import NovelType, Visibility
 from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
@@ -96,6 +96,7 @@ def materialize_latest_autolabels(
             "separators": separators,
             "force_chunk": config.parameters.force_chunk,
         },
+        status=AutoLabelRunStatus.COMPLETE,
     )
     db.add(run)
     db.flush()

@@ -30,6 +30,14 @@ class PromotionItemOutcome(StrEnum):
     """This chapter could not be promoted"""
 
 
+class AutoLabelRunStatus(StrEnum):
+    ACTIVE = "active"
+    PAUSED = "paused"
+    CANCELLED = "cancelled"
+    COMPLETE = "complete"
+    FAILED = "failed"
+
+
 class NerSyncStatus(StrEnum):
     PENDING = "pending"
     RUNNING = "running"

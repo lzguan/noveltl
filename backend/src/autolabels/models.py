@@ -69,11 +69,19 @@ class AutoLabelRun(Base):
         default=NerSyncStatus.DONE,
         server_default=NerSyncStatus.DONE.value,
     )
+    claim_token: Mapped[uuid.UUID | None] = mapped_column(UUID, nullable=True)
+    claim_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     triggered_by_user: Mapped[User] = relationship(back_populates="autolabel_runs")
     autolabels_with_run: Mapped[list[AutoLabel]] = relationship(back_populates="run_of_autolabel")
 
     __table_args__ = (
+        UniqueConstraint("claim_token", name="uq_auto_label_runs_claim_token"),
+        CheckConstraint(
+            "(claim_token IS NULL AND claim_expires_at IS NULL) OR "
+            "(claim_token IS NOT NULL AND claim_expires_at IS NOT NULL)",
+            name="ck_auto_label_runs_claim_token_expiration",
+        ),
         Index(
             "ix_auto_label_runs_active_ner_sync",
             "updated_at",

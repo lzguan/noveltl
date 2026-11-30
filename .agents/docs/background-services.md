@@ -11,6 +11,7 @@ debugging; the request-result cache is a different subsystem.
 | Filter runners | Celery [filters](../../backend/src/filters/celery_app.py) | `FILTERS_DATABASE` (0) | [dispatch/celery.py](../../backend/src/filters/dispatch/celery.py) |
 | Memory recording/naming | taskiq [memory-agent broker](../../backend/src/memory/agent/broker.py) | `AGENT_DATABASE` (3) | [dispatch/taskiq_worker.py](../../backend/src/memory/agent/dispatch/taskiq_worker.py) |
 | Label promotion | taskiq [jobs broker](../../backend/src/jobs/broker.py) | `JOBS_DATABASE` (5) | [promotions/tasks.py](../../backend/src/autolabels/promotions/tasks.py) |
+| NER batch submission and result sync | taskiq [jobs broker](../../backend/src/jobs/broker.py) | `JOBS_DATABASE` (5) | [ner/tasks.py](../../backend/src/autolabels/ner/tasks.py) |
 | Chapter translation | Celery [translations](../../backend/src/translations/celery_app.py) | `TRANSLATIONS_DATABASE` (4) | [actions package](../../backend/src/translations/actions/__init__.py) |
 
 Both taskiq brokers come from `make_jobs_broker` (Redis streams, consumer group

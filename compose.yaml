@@ -188,6 +188,8 @@ services:
       SECRET_KEY: ${SECRET_KEY} # purely to not crash on startup
       ALLOW_PRIVATE_PUBLISH_TARGETS: ${ALLOW_PRIVATE_PUBLISH_TARGETS:-true}
       PUBLISH_KEY_ENCRYPTION_SECRET: ${PUBLISH_KEY_ENCRYPTION_SECRET:-}
+      NER_API_URL: ${NER_API_URL:-http://ner-api:8000}
+      NER_API_KEY: ${NER_API_KEY:-}
     volumes:
       - ./backend:/home/newuser/backend
       - /home/newuser/backend/.venv
@@ -197,7 +199,7 @@ services:
   jobs-scheduler:
     image: ghcr.io/${GHCR_OWNER:-lzguan}/noveltl-jobs-worker:${IMAGE_TAG:-latest}
     pull_policy: always
-    command: ["uv", "run", "--no-sync", "taskiq", "scheduler", "src.jobs.broker:scheduler", "src.autolabels.promotions.tasks"]
+    command: ["uv", "run", "--no-sync", "taskiq", "scheduler", "src.jobs.broker:scheduler", "src.autolabels.promotions.tasks", "src.autolabels.ner.tasks"]
     depends_on:
       - redis
     environment:

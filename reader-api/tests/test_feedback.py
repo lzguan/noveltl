@@ -6,9 +6,8 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from src.admin.auth import hash_admin_password
 from src.config import reader_settings
-from src.models import ReaderPartner, ReaderPartnerKey
+from src.models import ReaderAdmin, ReaderPartner, ReaderPartnerKey
 
 ADMIN_USERNAME = "feedback-admin"
 ADMIN_PASSWORD = "feedback-secret-password"
@@ -16,10 +15,11 @@ ADMIN_SECRET = "feedback-admin-hmac-secret-1234567890"
 
 
 @pytest.fixture
-def configured_admin(monkeypatch: pytest.MonkeyPatch) -> None:
-    password_hash = hash_admin_password(ADMIN_PASSWORD)
-    monkeypatch.setattr(reader_settings, "READER_ADMIN_USERNAME", ADMIN_USERNAME)
-    monkeypatch.setattr(reader_settings, "READER_ADMIN_PASSWORD_HASH", password_hash)
+def configured_admin(
+    monkeypatch: pytest.MonkeyPatch,
+    create_admin: Callable[[str, str], ReaderAdmin],
+) -> None:
+    create_admin(ADMIN_USERNAME, ADMIN_PASSWORD)
     monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", ADMIN_SECRET)
     monkeypatch.setattr(reader_settings, "READER_ADMIN_TOKEN_TTL_SECONDS", 3600)
     monkeypatch.setattr(reader_settings, "READER_FEEDBACK_HASH_SALT", "test-feedback-salt")

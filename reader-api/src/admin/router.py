@@ -11,11 +11,11 @@ from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.admin.auth import create_admin_token, require_admin, verify_admin_credentials
+from src.admin.auth import authenticate_admin, create_admin_token, require_admin
 from src.auth import generate_api_key
 from src.config import novel_public_url, reader_settings
 from src.database import get_async_db
-from src.models import ReaderChapter, ReaderFeedback, ReaderNovel, ReaderPartner, ReaderPartnerKey
+from src.models import ReaderAdmin, ReaderChapter, ReaderFeedback, ReaderNovel, ReaderPartner, ReaderPartnerKey
 from src.schemas import (
     AdminFeedbackItem,
     AdminFeedbackListResponse,
@@ -39,24 +39,28 @@ ChapterNumPath = Annotated[int, Path(alias="chapterNum", ge=0)]
 
 
 @router.post("/login", response_model=AdminLoginResponse, operation_id="admin_login")
-async def admin_login(payload: AdminLoginRequest) -> AdminLoginResponse:
+async def admin_login(
+    payload: AdminLoginRequest,
+    db: Annotated[AsyncSession, Depends(get_async_db)],
+) -> AdminLoginResponse:
     if not reader_settings.is_admin_configured:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Reader admin is not configured",
         )
-    if not verify_admin_credentials(payload.username, payload.password):
+    admin = await authenticate_admin(db, payload.username, payload.password)
+    if admin is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid admin credentials",
         )
-    access_token, expires_at = create_admin_token(reader_settings.READER_ADMIN_USERNAME)
+    access_token, expires_at = create_admin_token(admin)
     return AdminLoginResponse(access_token=access_token, expires_at=expires_at)
 
 
 @router.get("/partners", response_model=list[AdminPartnerSummary], operation_id="admin_list_partners")
 async def admin_list_partners(
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> list[AdminPartnerSummary]:
     partners_stmt = (
@@ -108,7 +112,7 @@ async def admin_list_partners(
 )
 async def admin_create_partner(
     payload: AdminPartnerCreateRequest,
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> AdminPartnerCreateResponse:
     name = payload.name.strip()
@@ -136,7 +140,7 @@ async def admin_create_partner(
 )
 async def admin_mint_partner_key(
     partner_id: PartnerIdPath,
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> AdminMintKeyResponse:
     partner = (
@@ -169,7 +173,7 @@ async def admin_mint_partner_key(
 )
 async def admin_revoke_key(
     key_id: KeyIdPath,
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> Response:
     key = (
@@ -190,7 +194,7 @@ async def admin_revoke_key(
 
 @router.get("/novels", response_model=list[AdminNovelSummary], operation_id="admin_list_novels")
 async def admin_list_novels(
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> list[AdminNovelSummary]:
     chapter_counts_subq = (
@@ -240,7 +244,7 @@ async def admin_list_novels(
 )
 async def admin_delete_novel(
     novel_id: NovelIdPath,
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> Response:
     deleted_id = (
@@ -264,7 +268,7 @@ async def admin_delete_novel(
 async def admin_delete_chapter(
     novel_id: NovelIdPath,
     chapter_num: ChapterNumPath,
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> Response:
     deleted_id = (
@@ -325,7 +329,7 @@ def _normalize_utc(value: datetime) -> datetime:
     operation_id="admin_list_feedback",
 )
 async def admin_list_feedback(
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
     novel_id: Annotated[uuid.UUID | None, Query(alias="novelId")] = None,
     kind: Annotated[FeedbackKind | None, Query()] = None,
@@ -395,7 +399,7 @@ async def admin_list_feedback(
     },
 )
 async def admin_export_feedback(
-    _admin: Annotated[str, Depends(require_admin)],
+    _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
     since: Annotated[datetime | None, Query()] = None,
     until: Annotated[datetime | None, Query()] = None,

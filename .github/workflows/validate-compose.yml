@@ -1,0 +1,34 @@
+name: Validate Compose files
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      GARAGE_RPC_SECRET: "0000000000000000000000000000000000000000000000000000000000000000"
+      AWS_ACCESS_KEY_ID: "GK000000000000000000000000"
+      AWS_SECRET_ACCESS_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare example env files
+        run: |
+          cp .env.example .env
+          cp .env.studio.example .env.studio
+          cp .env.reader.example .env.reader
+          cp .env.ner.example .env.ner
+      - name: Validate Compose configurations
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.studio.yaml --env-file .env.studio config --quiet
+          docker compose -f compose.reader.yaml --env-file .env.reader config --quiet
+          docker compose -f compose.ner.yaml --env-file .env.ner config --quiet
+          docker compose -f compose.yaml -f .devcontainer/docker-compose.yml config --quiet

@@ -2,8 +2,11 @@ name: Run frontend tests
 
 on:
   pull_request:
-      branches: 
+    branches:
       - master
+
+permissions:
+  contents: read
 
 jobs:
   test:

@@ -1,8 +1,12 @@
 name: Type check and lint backend
+
 on:
   pull_request:
-    branches: 
+    branches:
       - master
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -14,8 +18,8 @@ jobs:
       - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
         with:
           version-file: backend/pyproject.toml
-      - run: uv --directory backend sync
-      - run: uv --directory backend run ruff check
+      - run: uv --directory backend sync --locked --no-default-groups --group dev
+      - run: uv --directory backend run --no-sync ruff check
   check:
     runs-on: ubuntu-latest
     steps:
@@ -25,5 +29,5 @@ jobs:
       - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
         with:
           version-file: backend/pyproject.toml
-      - run: uv --directory backend sync
-      - run: uv --directory backend run pyrefly check
+      - run: uv --directory backend sync --locked
+      - run: uv --directory backend run --no-sync pyrefly check

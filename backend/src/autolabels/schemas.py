@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import ConfigDict, Field
 
-from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus, NerSyncStatus
+from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus
 from src.labels.schemas import LabelBase
 from src.schemas import Model
 
@@ -34,7 +34,6 @@ class AutoLabelRun(Model):
     model_name: str
     model_params: dict[str, Any]
     status: AutoLabelRunStatus
-    ner_sync_status: NerSyncStatus
     created_at: datetime
 
 

@@ -9982,9 +9982,6 @@
           "status": {
             "$ref": "#/components/schemas/AutoLabelRunStatus"
           },
-          "nerSyncStatus": {
-            "$ref": "#/components/schemas/NerSyncStatus"
-          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -9999,7 +9996,6 @@
           "modelName",
           "modelParams",
           "status",
-          "nerSyncStatus",
           "createdAt"
         ],
         "title": "AutoLabelRun",
@@ -13066,16 +13062,6 @@
           "paramsSchema"
         ],
         "title": "NerModelCatalogEntry"
-      },
-      "NerSyncStatus": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "running",
-          "done",
-          "failed"
-        ],
-        "title": "NerSyncStatus"
       },
       "NewBoolFieldRequest": {
         "properties": {

@@ -151,7 +151,6 @@ export * from './nerCatalogAvailability';
 export * from './nerCatalogAvailabilityReason';
 export * from './nerModelCatalogEntry';
 export * from './nerModelCatalogEntryParamsSchema';
-export * from './nerSyncStatus';
 export * from './newBoolFieldRequest';
 export * from './newBoolFieldRequestType';
 export * from './newFieldRequest';

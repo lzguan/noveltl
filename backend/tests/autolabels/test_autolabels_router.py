@@ -127,7 +127,7 @@ def test_read_autolabel_runs_and_items(
     assert len(runs_payload) >= 1
     assert runs_payload[0]["modelName"] == "cluener"
     assert runs_payload[0]["status"] == "complete"
-    assert runs_payload[0]["nerSyncStatus"] == "done"
+    assert "nerSyncStatus" not in runs_payload[0]
     assert "runId" in runs_payload[0] and "novelId" in runs_payload[0]
 
     mine_resp = client.get(f"/auto-label-runs?novelId={novel.novel_id}&mine=true", headers=headers)
@@ -187,7 +187,6 @@ def test_create_autolabels_and_request_cache(
     run = payload["run"]
     assert run["modelName"] == "cluener"
     assert run["status"] == "active"
-    assert run["nerSyncStatus"] == "pending"
     assert run["novelId"] == str(novel.novel_id)
     assert run["triggeredBy"] == str(user.user_id)
     assert len(payload["autolabels"]) == len(chapter_ids)
@@ -284,9 +283,10 @@ def test_pause_resume_and_cancel_autolabel_run_endpoints(
     cancelled = client.post(f"/auto-label-runs/{run_id}/cancel", headers=headers)
     assert cancelled.status_code == status.HTTP_200_OK
     assert cancelled.json()["status"] == "cancelled"
-    assert cancelled.json()["nerSyncStatus"] == "done"
     assert dispatcher.submitted == []
     test_db.expire_all()
+    cancelled_row = test_db.get(AutoLabelRun, run_id)
+    assert cancelled_row is not None and cancelled_row.ner_sync_status == NerSyncStatus.DONE
     items = test_db.query(AutoLabel).filter(AutoLabel.run_id == run_id).all()
     assert all(item.auto_label_status == AutoLabelProgress.FAILED for item in items)
 
@@ -332,5 +332,7 @@ def test_pause_resume_and_cancel_autolabel_run_endpoints(
     ok_cancel = client.post(f"/auto-label-runs/{run2_id}/cancel", headers=headers)
     assert ok_cancel.status_code == status.HTTP_200_OK
     assert ok_cancel.json()["status"] == "cancelled"
-    assert ok_cancel.json()["nerSyncStatus"] == "done"
+    test_db.expire_all()
+    cancelled_row2 = test_db.get(AutoLabelRun, run2_id)
+    assert cancelled_row2 is not None and cancelled_row2.ner_sync_status == NerSyncStatus.DONE
     assert client.post(f"/auto-label-runs/{run2_id}/resume", headers=headers).status_code == status.HTTP_409_CONFLICT

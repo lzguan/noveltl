@@ -6,7 +6,6 @@
  */
 import type { AutoLabelRunModelParams } from './autoLabelRunModelParams';
 import type { AutoLabelRunStatus } from './autoLabelRunStatus';
-import type { NerSyncStatus } from './nerSyncStatus';
 
 /**
  * Pydantic schema for an autolabel run (batch).
@@ -24,7 +23,6 @@ export interface AutoLabelRun {
   createdAt: string;
   modelName: string;
   modelParams: AutoLabelRunModelParams;
-  nerSyncStatus: NerSyncStatus;
   novelId: string;
   runId: string;
   status: AutoLabelRunStatus;

@@ -173,8 +173,6 @@ components:
           additionalProperties: true
           title: Modelparams
           type: object
-        nerSyncStatus:
-          $ref: '#/components/schemas/NerSyncStatus'
         novelId:
           format: uuid
           title: Novelid
@@ -196,7 +194,6 @@ components:
       - modelName
       - modelParams
       - status
-      - nerSyncStatus
       - createdAt
       title: AutoLabelRun
       type: object
@@ -2467,14 +2464,6 @@ components:
       - paramsSchema
       title: NerModelCatalogEntry
       type: object
-    NerSyncStatus:
-      enum:
-      - pending
-      - running
-      - done
-      - failed
-      title: NerSyncStatus
-      type: string
     NewBoolFieldRequest:
       properties:
         defaultValue:

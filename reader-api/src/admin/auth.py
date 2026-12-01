@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -18,6 +19,10 @@ SCRYPT_P = 1
 SCRYPT_DKLEN = 32
 SCRYPT_MAXMEM = 64 * 1024 * 1024
 SALT_BYTES = 16
+DUMMY_PASSWORD_HASH = (
+    f"scrypt${base64.b64encode(b'\x00' * SALT_BYTES).decode('ascii')}"
+    f"${base64.b64encode(b'\x00' * SCRYPT_DKLEN).decode('ascii')}"
+)
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -66,6 +71,14 @@ def verify_admin_password(password: str, stored_hash: str) -> bool:
         dklen=len(expected),
     )
     return hmac.compare_digest(derived, expected)
+
+
+async def hash_admin_password_async(password: str) -> str:
+    return await asyncio.to_thread(hash_admin_password, password)
+
+
+async def verify_admin_password_async(password: str, stored_hash: str) -> bool:
+    return await asyncio.to_thread(verify_admin_password, password, stored_hash)
 
 
 def verify_admin_credentials(username: str, password: str) -> bool:

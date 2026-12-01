@@ -5,9 +5,12 @@ from fastapi.testclient import TestClient
 
 from scripts.manage_partners import main as manage_partners_main
 from src.admin.auth import (
+    DUMMY_PASSWORD_HASH,
     create_admin_token,
     hash_admin_password,
+    hash_admin_password_async,
     verify_admin_password,
+    verify_admin_password_async,
     verify_admin_token,
 )
 from src.config import reader_settings
@@ -52,6 +55,15 @@ def test_password_hashing_and_cli_subcommand(capsys: pytest.CaptureFixture[str])
     assert exit_code == 0
     captured = capsys.readouterr().out.strip()
     assert verify_admin_password("cli-secret", captured) is True
+
+
+@pytest.mark.asyncio
+async def test_async_password_hashing_and_dummy_hash() -> None:
+    stored = await hash_admin_password_async("async-secret-pw")
+    assert stored.startswith("scrypt$")
+    assert await verify_admin_password_async("async-secret-pw", stored) is True
+    assert await verify_admin_password_async("wrong-pw", stored) is False
+    assert await verify_admin_password_async("any-pw", DUMMY_PASSWORD_HASH) is False
 
 
 def test_admin_token_verification_and_expiry(

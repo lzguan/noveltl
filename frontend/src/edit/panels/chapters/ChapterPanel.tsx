@@ -166,7 +166,7 @@ export function ChapterPanel({
 				return (
 					<div
 						key={c.chapterId}
-						className={`flex items-center gap-1 px-1.5 py-1 rounded text-xs ${
+						className={`flex items-center gap-1 px-1.5 py-1 rounded text-xs [content-visibility:auto] [contain-intrinsic-size:auto_28px] ${
 							c.chapterId === currentChapterId
 								? "bg-accent font-medium"
 								: "hover:bg-accent/50 text-muted-foreground"

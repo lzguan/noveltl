@@ -1,7 +1,7 @@
 # Analytics store
 
 Standalone project in [analytics/](../../analytics/) with no NovelTL imports:
-a DuckDB file served by the compose `duckdb` service, filled from export files
+a local DuckDB file (`analytics/.data/store.duckdb`, overridable via `ANALYTICS_DB_PATH`), filled from export files
 that producers write to the Garage bucket `analytics`. Plain SQL, no ORM.
 Evaluation directions are in [evaluation plans](evaluation-plans.md).
 
@@ -10,7 +10,7 @@ Evaluation directions are in [evaluation plans](evaluation-plans.md).
 | Concern | Code |
 | --- | --- |
 | Producer: finished translation jobs to JSONL | [export_db.py](../../backend/scripts/export_db.py) |
-| Connection (attaches the server as `remote`) | [connection.py](../../analytics/src/connection.py) |
+| Connection (local `store.duckdb`) | [connection.py](../../analytics/src/connection.py) |
 | Store DDL | [create_tables.sql](../../analytics/src/sql/create_tables.sql), applied by [create_schema.py](../../analytics/src/create_schema.py) |
 | Loader runner | [ingest.py](../../analytics/src/ingest.py) |
 | Per-kind record-to-table SQL | [sql/kinds/](../../analytics/src/sql/kinds/) |
@@ -34,25 +34,19 @@ Evaluation directions are in [evaluation plans](evaluation-plans.md).
    another key. `ingest_id` is uuid5 of kind and file hash.
 3. A local in-memory DuckDB loads the file as `records` (`read_ndjson_objects`,
    column `j`) and runs each `<order>_<table>.sql` SELECT in the kind folder,
-   writing Parquet to `analytics/.data/staging/<ingest_id>/`, which the server
-   sees as `/data/staging/`. `$name` parameters are bound locally.
-4. On the server, one transaction runs `INSERT INTO <table> BY NAME SELECT *
-   FROM read_parquet(...) ON CONFLICT DO NOTHING` per table in file order
+   writing Parquet to `analytics/.data/staging/<ingest_id>/`. `$name` parameters are bound locally.
+4. One transaction against local `store.duckdb` runs `INSERT INTO <table> BY NAME SELECT *
+   FROM read_parquet(?) ON CONFLICT DO NOTHING` per table in file order
    (foreign keys first), then staging is deleted.
 
 A new source is a kind folder plus DDL, as long as it is JSONL. The store is
 meant to be rebuildable from the bucket rather than migrated.
 
-## Quack pitfalls (DuckDB 2.0)
+## Local DuckDB notes
 
-- Bound parameters fail on the remote, both after `CONNECT` and through the
-  attached name. `chapters.py` inlines values after parsing them as UUIDs, ints,
-  or hex.
-- `ON CONFLICT` through the attached name and statements that read and write
-  the remote together fail; hence the staged-Parquet load.
 - Python needs `pytz` to fetch `TIMESTAMPTZ` values.
-- The server process is the single writer; run one loader at a time (two
-  loaders would share a staging folder).
+- DuckDB files allow a single writer process at a time; run one loader at a time
+  (and pass `read_only=True` to `connect()` if reading concurrently).
 
 ## Known limits
 

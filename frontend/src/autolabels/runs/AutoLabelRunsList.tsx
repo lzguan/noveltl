@@ -95,7 +95,7 @@ function AutoLabelRunCard({
 				{entry.run.status === "active" && (
 					<LoaderCircle
 						aria-label="Running"
-						className="size-3.5 shrink-0 animate-spin text-muted-foreground"
+						className="size-3.5 shrink-0 animate-spin will-change-transform text-muted-foreground"
 					/>
 				)}
 				<Button

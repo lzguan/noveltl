@@ -59,7 +59,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 	const canGoNext = currentChapterNum !== null && hasNextChapter;
 
 	return (
-		<header className="grid h-11 min-w-0 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background/95 px-3 backdrop-blur">
+		<header className="grid h-11 min-w-0 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background px-3">
 			<div className="flex min-w-0 items-center gap-2">
 				{brand && (
 					<>

@@ -41,11 +41,7 @@ implementation and API-side dispatch must not, so the API does not pull in
 inference/runner/agent SDKs. Chapter translation instead registers action callbacks;
 its [wrapper contract](chapter-translation.md) owns lifecycle transitions.
 
-Worker services are behind the `manual` profile in [compose.yaml](../../compose.yaml).
-Use [compose.local.yaml](../../compose.local.yaml) when choosing local build
-targets instead of published images. The memory result sink is configured by
-`MEMORY_AGENT_LOG_DIR` and `MEMORY_AGENT_LOG_FILENAME`; successful/skipped result
-JSONL entries alone cannot explain every failed task.
+Worker services live in [compose.studio.yaml](../../compose.studio.yaml) (included by [compose.yaml](../../compose.yaml) with `.env.studio`; test DB/Redis services stay under the `test` profile). All app services use `pull_policy: missing` with `build:` targets so local `docker compose build` works alongside GHCR pulls. The memory result sink is configured in [memory/agent/settings.py](../../backend/src/memory/agent/settings.py) via `MEMORY_AGENT_LOG_DIR` and `MEMORY_AGENT_LOG_FILENAME`; successful/skipped result JSONL entries alone cannot explain every failed task.
 
 The older worker inventory in `docs/project-structure.md` describes autolabels
 and filters only. It is not an exhaustive current worker map. It was left

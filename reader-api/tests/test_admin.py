@@ -74,7 +74,7 @@ async def test_manage_admins_lifecycle_and_errors(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with async_session_factory() as db:
-        alice = await manage_admins.create_admin(db, "  alice  ", "initial-pw")
+        alice = await manage_admins.create_admin(db, "alice", "initial-pw")
         assert alice.username == "alice"
         assert alice.token_version == 1
         assert alice.disabled_at is None
@@ -83,16 +83,30 @@ async def test_manage_admins_lifecycle_and_errors(
         with pytest.raises(ValueError, match="Admin already exists: alice"):
             await manage_admins.create_admin(db, "alice", "other-pw")
 
-        with pytest.raises(ValueError, match="Username must not be empty"):
-            await manage_admins.create_admin(db, "   ", "pw")
+        for invalid_username in (
+            "",
+            "   ",
+            "ab",
+            "a" * 65,
+            "  alice  ",
+            "alice ",
+            "alice bob",
+            "alice\n",
+            "alice\x00",
+            "alice!",
+        ):
+            with pytest.raises(ValueError, match="Invalid username"):
+                await manage_admins.create_admin(db, invalid_username, "pw")
 
         with pytest.raises(ValueError, match="Password must not be empty"):
-            await manage_admins.create_admin(db, "bob", "")
+            await manage_admins.create_admin(db, "admin_1", "")
 
-        bob = await manage_admins.create_admin(db, "bob", "bob-pw")
+        admin_1 = await manage_admins.create_admin(db, "admin_1", "admin1-pw")
+        ops_bot = await manage_admins.create_admin(db, "ops-bot@example.com", "ops-pw")
         listed = await manage_admins.list_admins(db)
-        assert [admin.username for admin in listed] == ["alice", "bob"]
-        assert bob.token_version == 1
+        assert [admin.username for admin in listed] == ["alice", "admin_1", "ops-bot@example.com"]
+        assert admin_1.token_version == 1
+        assert ops_bot.token_version == 1
 
         rotated = await manage_admins.set_admin_password(db, "alice", "rotated-pw")
         assert rotated.token_version == 2
@@ -247,6 +261,9 @@ def test_admin_auth_rejects_bad_credentials_and_tokens(
 
     bad_user = client.post("/admin/login", json={"username": "other", "password": ADMIN_PASSWORD})
     assert bad_user.status_code == 401
+
+    padded_user = client.post("/admin/login", json={"username": f" {ADMIN_USERNAME} ", "password": ADMIN_PASSWORD})
+    assert padded_user.status_code == 401
 
     no_auth = client.get("/admin/partners")
     assert no_auth.status_code == 401

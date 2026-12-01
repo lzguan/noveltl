@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import getpass
+import re
 import sys
 
 from sqlalchemy import func, select, update
@@ -11,14 +12,16 @@ from src.admin.auth import hash_admin_password_async
 from src.database import AsyncSessionLocal, async_engine
 from src.models import ReaderAdmin
 
+USERNAME_PATTERN = re.compile(r"[A-Za-z0-9._@-]{3,64}")
 
-def _normalize_username(username: str) -> str:
-    normalized = username.strip()
-    if not normalized:
-        raise ValueError("Username must not be empty.")
-    if len(normalized) > 255:
-        raise ValueError("Username must be at most 255 characters.")
-    return normalized
+
+def _validate_username(username: str) -> str:
+    if not USERNAME_PATTERN.fullmatch(username):
+        raise ValueError(
+            "Invalid username: must be 3-64 characters using only letters, digits, '.', '_', '@', or '-' "
+            "(no whitespace or control characters)."
+        )
+    return username
 
 
 def _validate_password(password: str) -> str:
@@ -38,28 +41,28 @@ def _resolve_password(password_arg: str | None) -> str:
 
 
 async def create_admin(db: AsyncSession, username: str, password: str) -> ReaderAdmin:
-    normalized_username = _normalize_username(username)
+    validated_username = _validate_username(username)
     validated_password = _validate_password(password)
     password_hash = await hash_admin_password_async(validated_password)
-    admin = ReaderAdmin(username=normalized_username, password_hash=password_hash)
+    admin = ReaderAdmin(username=validated_username, password_hash=password_hash)
     db.add(admin)
     try:
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
-        raise ValueError(f"Admin already exists: {normalized_username}") from exc
+        raise ValueError(f"Admin already exists: {validated_username}") from exc
     await db.refresh(admin)
     return admin
 
 
 async def set_admin_password(db: AsyncSession, username: str, password: str) -> ReaderAdmin:
-    normalized_username = _normalize_username(username)
+    validated_username = _validate_username(username)
     validated_password = _validate_password(password)
     admin = (
-        await db.execute(select(ReaderAdmin).where(ReaderAdmin.username == normalized_username))
+        await db.execute(select(ReaderAdmin).where(ReaderAdmin.username == validated_username))
     ).scalar_one_or_none()
     if admin is None:
-        raise ValueError(f"Admin not found: {normalized_username}")
+        raise ValueError(f"Admin not found: {validated_username}")
 
     password_hash = await hash_admin_password_async(validated_password)
     await db.execute(
@@ -82,12 +85,12 @@ async def list_admins(db: AsyncSession) -> list[ReaderAdmin]:
 
 
 async def disable_admin(db: AsyncSession, username: str) -> ReaderAdmin:
-    normalized_username = _normalize_username(username)
+    validated_username = _validate_username(username)
     admin = (
-        await db.execute(select(ReaderAdmin).where(ReaderAdmin.username == normalized_username))
+        await db.execute(select(ReaderAdmin).where(ReaderAdmin.username == validated_username))
     ).scalar_one_or_none()
     if admin is None:
-        raise ValueError(f"Admin not found: {normalized_username}")
+        raise ValueError(f"Admin not found: {validated_username}")
 
     if admin.disabled_at is None:
         await db.execute(
@@ -105,12 +108,12 @@ async def disable_admin(db: AsyncSession, username: str) -> ReaderAdmin:
 
 
 async def enable_admin(db: AsyncSession, username: str) -> ReaderAdmin:
-    normalized_username = _normalize_username(username)
+    validated_username = _validate_username(username)
     admin = (
-        await db.execute(select(ReaderAdmin).where(ReaderAdmin.username == normalized_username))
+        await db.execute(select(ReaderAdmin).where(ReaderAdmin.username == validated_username))
     ).scalar_one_or_none()
     if admin is None:
-        raise ValueError(f"Admin not found: {normalized_username}")
+        raise ValueError(f"Admin not found: {validated_username}")
 
     if admin.disabled_at is not None:
         await db.execute(

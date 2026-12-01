@@ -96,9 +96,8 @@ async def verify_admin_password_async(password: str, stored_hash: str) -> bool:
 
 
 async def authenticate_admin(db: AsyncSession, username: str, password: str) -> ReaderAdmin | None:
-    normalized_username = username.strip()
     admin = (
-        await db.execute(select(ReaderAdmin).where(ReaderAdmin.username == normalized_username))
+        await db.execute(select(ReaderAdmin).where(ReaderAdmin.username == username))
     ).scalar_one_or_none()
     if admin is None or admin.disabled_at is not None:
         await verify_admin_password_async(password, DUMMY_PASSWORD_HASH)

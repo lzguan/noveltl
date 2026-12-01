@@ -56,7 +56,7 @@ def chapter_data(
     Fetch every stream of the matching (job, chapter) pairs, ordered by job then chapter number.
 
     Args:
-        con: Connection from `connection.connect()` (the store attached as `remote`, not CONNECTed).
+        con: Connection from `connection.connect()`.
         job_ids: Only these jobs.
         novel_id: Only jobs on this novel.
         condition_hashes: Only jobs with these condition hashes (hex prefixes are fine).
@@ -83,10 +83,10 @@ def chapter_data(
         SELECT j.job_id, j.condition_hash, CAST(j.condition AS VARCHAR), j.novel_id,
                ch.chapter_id, ch.chapter_num, ch.chapter_title,
                s.stage, s.data_name, b.kind, b.content
-        FROM remote.jobs j
-        JOIN remote.chapters ch ON ch.job_id = j.job_id
-        JOIN remote.streams s ON s.job_id = ch.job_id AND s.chapter_id = ch.chapter_id
-        JOIN remote.blobs b ON b.sha256 = s.blob
+        FROM jobs j
+        JOIN chapters ch ON ch.job_id = j.job_id
+        JOIN streams s ON s.job_id = ch.job_id AND s.chapter_id = ch.chapter_id
+        JOIN blobs b ON b.sha256 = s.blob
         WHERE {" AND ".join(filters)}
         ORDER BY j.job_id, ch.chapter_num, s.stage, s.data_name
     """).fetchall()

@@ -5,7 +5,7 @@ from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.profiles.openai import OpenAIJsonSchemaTransformer, OpenAIModelProfile
 from pydantic_ai.providers.openai import OpenAIProvider
 
-from src.config import inception_settings
+from src.memory.agent.settings import inception_settings
 from src.memory.agent.types import ModelName
 
 MERCURY_PROFILE = OpenAIModelProfile(

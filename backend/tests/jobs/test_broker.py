@@ -10,9 +10,9 @@ from src.jobs.broker import make_jobs_broker
 
 @pytest.fixture
 def test_redis_url() -> str:
-    host, port = os.getenv("TEST_REDIS_HOST"), os.getenv("TEST_REDIS_PORT")
+    host, port = os.getenv("STUDIO_TEST_REDIS_HOST"), os.getenv("STUDIO_TEST_REDIS_PORT")
     if not host or not port:
-        pytest.skip("TEST_REDIS_HOST and TEST_REDIS_PORT are not set")
+        pytest.skip("STUDIO_TEST_REDIS_HOST and STUDIO_TEST_REDIS_PORT are not set")
     return f"redis://{host}:{port}/0"
 
 

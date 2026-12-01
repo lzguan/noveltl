@@ -56,9 +56,9 @@ pytest_plugins = [
 
 @pytest.fixture(scope="session")
 def test_url() -> str:
-    ret = os.getenv("TEST_URL")
+    ret = os.getenv("STUDIO_TEST_DB_URL")
     if ret is None:
-        raise OSError("TEST_URL environment variable not set for tests.")
+        raise OSError("STUDIO_TEST_DB_URL environment variable not set for tests.")
     return ret
 
 

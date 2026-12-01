@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from src.auth.models import User
 from src.auth.utils import create_access_token
-from src.config import publishing_settings
 from src.main import app
 from src.publishing.client import ReaderClient
+from src.publishing.config import publishing_settings
 from src.publishing.dependencies import get_reader_client
 from test_support.publishing import FakeReaderServer
 from test_support.test_data.scenarios import DatabaseScenario, PasswordHash, ScenarioBuilder

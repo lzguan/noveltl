@@ -36,15 +36,10 @@ jobs:
           --health-retries 5
 
     env:
-      E2E_DB_HOST: localhost
-      E2E_DB_NAME: noveltl_e2e
-      E2E_DB_PASSWORD: postgres
       E2E_DB_URL: postgresql+psycopg://postgres:postgres@localhost:5432/noveltl_e2e
-      E2E_DB_USER: postgres
       E2E_REDIS_HOST: localhost
       E2E_REDIS_PORT: 6379
-      LOG_OUTPUT: STREAM
-      SECRET_KEY: e2e-ci-secret-key
+      STUDIO_SECRET_KEY: e2e-ci-secret-key
 
     steps:
       - name: Checkout repository

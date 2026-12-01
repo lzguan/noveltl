@@ -3,7 +3,7 @@ from urllib.parse import quote
 import httpx2
 from pydantic import ValidationError
 
-from src.config import publishing_settings
+from src.publishing.config import publishing_settings
 from src.publishing.constants import READER_PROTOCOL_VERSION
 from src.publishing.exceptions import TargetConnectionException
 from src.publishing.reader_schemas import (

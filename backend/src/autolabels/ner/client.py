@@ -6,6 +6,7 @@ from typing import Literal
 import httpx2
 from pydantic import ValidationError
 
+from src.autolabels.ner.config import ner_settings
 from src.autolabels.ner.exceptions import (
     NerBatchConflictError,
     NerBatchNotFoundError,
@@ -21,7 +22,6 @@ from src.autolabels.ner.schemas import (
     NerModelCatalogEntry,
     NerModelsResponse,
 )
-from src.config import ner_settings
 
 
 @dataclass(frozen=True)

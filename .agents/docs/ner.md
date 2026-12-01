@@ -4,12 +4,12 @@ Current status (2026-11-29): Standalone `ner/` microservice implemented on `feat
 
 ## Service split and topology
 
-`ner/` is an independently deployable NER inference microservice backed by its own PostgreSQL 18 database (`ner_db`, plus tmpfs `ner_test_db` under the `test` profile). It builds two targets from one `ner/Dockerfile` sharing the `ner` Python package:
+`ner/` is an independently deployable NER inference microservice backed by its own PostgreSQL 18 database (`ner-db`, plus tmpfs `ner-test-db` under the `test` profile in [compose.ner.yaml](../../compose.ner.yaml)). It builds two targets from one `ner/Dockerfile` sharing the `ner` Python package:
 
 - **`ner-api` (HTTP target):** FastAPI + SQLAlchemy + psycopg + Alembic; does **not** install the `ml` dependency group (`torch`/`transformers`/`hf`).
 - **`ner-worker` (ML target):** Installs the `ml` dependency group and bakes pinned HuggingFace model weights (`uer/roberta-base-finetuned-cluener2020-chinese`). Runs a standalone batch-agnostic consumer loop.
 
-The two processes communicate exclusively through `ner_db` (no Redis or internal HTTP write API).
+The two processes communicate exclusively through `ner-db` (no Redis or internal HTTP write API).
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
     subgraph NER["NER Stack"]
         NAPI["ner-api (FastAPI HTTP, no torch)"]
         NWRK["ner-worker (ML consumer + baked weights)"]
-        NDB[("ner_db (PostgreSQL 18, JSONB)")]
+        NDB[("ner-db (PostgreSQL 18, JSONB)")]
         NAPI -->|"COPY FROM STDIN & keyset reads"| NDB
         NWRK -->|"claim items, commit results & TTL sweep"| NDB
     end
@@ -47,7 +47,7 @@ Managed with Alembic (`alembic revision --autogenerate` + `alembic check` in tes
 
 When `NER_API_KEY` is non-empty, all routes except `GET /health` require `Authorization: Bearer <NER_API_KEY>`. Batch routes return `Cache-Control: no-store`.
 
-- **`GET /health`** (unauthenticated): runs `SELECT 1` on `ner_db`; returns `200 {"ok": true}` or `503`.
+- **`GET /health`** (unauthenticated): runs `SELECT 1` on `ner-db`; returns `200 {"ok": true}` or `503`.
 - **`GET /models`**: pure in-memory catalog returning `{ "models": [{ "name", "label", "description", "paramsSchema" }] }` with `ETag` / `If-None-Match` (`304`). `paramsSchema` is Pydantic's `model_json_schema(by_alias=True)` (Draft 2020-12); express field constraints in Pydantic types (e.g. `Annotated[str, Field(min_length=1, max_length=1)]` for separator keys) so JSON Schema captures them directly.
 - **`POST /batches`** (`application/x-ndjson`, optional `Idempotency-Key`): each JSONL line is `{"id", "modelName", "params"?, "text"}` (`params` validated against `MODEL_SPECS_BY_NAME[modelName]`); returns `202 {"batchId", "status", "total"}`.
 - **`GET /batches/{batchId}`**: derives `pending`, `running`, `done`, `failed`, `cancelled`, `total`, and `status` (`queued | running | paused | cancelled | completed`) from `ner_batches.state` + `ner_items`.

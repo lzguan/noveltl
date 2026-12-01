@@ -1,0 +1,65 @@
+services:
+  reader-db:
+    image: postgres:18
+    restart: always
+    environment:
+      POSTGRES_USER: "${READER_DB_USER:-reader}"
+      POSTGRES_PASSWORD: "${READER_DB_PASSWORD:-reader}"
+      POSTGRES_DB: "${READER_DB_NAME:-reader}"
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - reader_db_data:/var/lib/postgresql
+
+  reader-test-db:
+    image: postgres:18
+    restart: always
+    tmpfs:
+      - /var/lib/postgresql:size=1g
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    environment:
+      POSTGRES_USER: "${READER_TEST_DB_USER:-reader_test}"
+      POSTGRES_PASSWORD: "${READER_TEST_DB_PASSWORD:-reader_test}"
+      POSTGRES_DB: "${READER_TEST_DB_NAME:-reader_test}"
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    profiles:
+      - test
+
+  reader-api:
+    image: ghcr.io/lzguan/noveltl-reader-api-dev:latest
+    pull_policy: missing
+    build:
+      context: ./reader-api
+      target: reader-api
+    depends_on:
+      - reader-db
+    env_file:
+      - .env.reader
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    command: uv run --no-sync uvicorn src.main:app --host 0.0.0.0 --port 8001 --reload --reload-dir src
+    volumes:
+      - ./reader-api:/home/newuser/reader-api
+      - /home/newuser/reader-api/.venv
+    ports:
+      - "${READER_API_PORT:-8001}:8001"
+
+  reader:
+    image: ghcr.io/lzguan/noveltl-reader-dev:latest
+    pull_policy: missing
+    build:
+      context: ./reader
+      target: base
+    depends_on:
+      - reader-api
+    environment:
+      READER_BACKEND_URL: http://reader-api:8001
+    volumes:
+      - ./reader:/home/newuser/reader
+      - /home/newuser/reader/node_modules
+    ports:
+      - "${READER_PORT:-5174}:5173"
+
+volumes:
+  reader_db_data:

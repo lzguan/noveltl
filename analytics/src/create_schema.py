@@ -7,11 +7,10 @@ from .connection import connect
 sql_file_path = Path(__file__).parent / "sql" / "create_tables.sql"
 
 
-def create_schema(connect: duckdb.DuckDBPyConnection):
-    connect.execute("CONNECT remote")
+def create_schema(con: duckdb.DuckDBPyConnection):
     with open(sql_file_path, "r") as f:
         sql_script = f.read()
-    connect.execute(sql_script)
+    con.execute(sql_script)
 
 
 if __name__ == "__main__":

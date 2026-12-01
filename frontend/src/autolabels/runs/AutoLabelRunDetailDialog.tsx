@@ -61,13 +61,11 @@ export function MatchDot({ status }: { status: ChapterMatchStatus | undefined })
 export function AutoLabelRunProgress({ entry }: { entry: AutoLabelRunEntry }) {
 	if (entry.status !== "ready" || entry.autolabels.length === 0) return null;
 	const total = entry.autolabels.length;
-	const done = entry.autolabels.filter(
-		(al) => al.autoLabelMeta.autoLabelStatus === "done",
-	).length;
-	const failed = entry.autolabels.filter(
-		(al) => al.autoLabelMeta.autoLabelStatus === "failed",
-	).length;
-	const finished = done + failed;
+	let finished = 0;
+	for (const al of entry.autolabels) {
+		const status = al.autoLabelMeta.autoLabelStatus;
+		if (status === "done" || status === "failed") finished += 1;
+	}
 	const percent = Math.round((finished / total) * 100);
 	return (
 		<div className="flex items-center gap-2">
@@ -228,7 +226,7 @@ export function AutoLabelRunDetailDialog({
 						{entry.run.status === "active" && (
 							<LoaderCircle
 								aria-label="Running"
-								className="size-3.5 animate-spin text-muted-foreground"
+								className="size-3.5 animate-spin will-change-transform text-muted-foreground"
 							/>
 						)}
 					</div>
@@ -287,7 +285,7 @@ export function AutoLabelRunDetailDialog({
 					</div>
 				)}
 
-				<div className="min-h-0 flex-1 overflow-y-auto rounded-md border bg-muted/20">
+				<div className="min-h-0 flex-1 overflow-y-auto rounded-md border bg-background">
 					{entry.status === "loading" ? (
 						<div className="px-3 py-4 text-xs text-muted-foreground">
 							Loading chapter statuses...

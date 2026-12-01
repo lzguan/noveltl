@@ -1,13 +1,13 @@
 # Reader architecture and publishing plans
 
 Current status as of 2026-11-27:
-- **Implemented (`master`):** Translation output staging, right-panel review, and DB-side accept ([outputs.py](../../backend/src/translations/outputs.py), [TranslationReviewPanel.tsx](../../frontend/src/edit/panels/translations/TranslationReviewPanel.tsx)); standalone [reader-api](../../reader-api/src/main.py) FastAPI service backed by `reader_db`, plus [reader](../../reader/app/lib/api.server.ts) SSR app.
+- **Implemented (`master`):** Translation output staging, right-panel review, and DB-side accept ([outputs.py](../../backend/src/translations/outputs.py), [TranslationReviewPanel.tsx](../../frontend/src/edit/panels/translations/TranslationReviewPanel.tsx)); standalone [reader-api](../../reader-api/src/main.py) FastAPI service backed by `reader-db`, plus [reader](../../reader/app/lib/api.server.ts) SSR app.
 - **Implemented (`feature/reader-admin-and-sync`):** Unified additive/update-only `POST /ingest/novels/{externalId}/sync`, env-configured Reader Admin (`/admin/*` in [admin/router.py](../../reader-api/src/admin/router.py), `/admin/dashboard` & `/admin/login` SSR routes in [admin.dashboard.tsx](../../reader/app/routes/admin.dashboard.tsx)), and [reader-api.yml](../../.github/workflows/reader-api.yml) CI workflow.
 - **Planned (Slices 3–5):** Studio publishing backend + Settings/Publish UI (`backend/src/publishing/`, `frontend/`) and mobile-first mascot Reader Feedback (`reader-api/`, `reader/`, `analytics/`).
 
 ## Service split and boundaries
 
-Studio stays private (local / Tailscale / home hardware for CPU-heavy workers and editing). The public Reader platform (`reader` + `reader-api` + `reader_db`, no Redis required) is an independent deployment with no network dependency back to Studio. Studio visibility (`novel_visibility` / `chapter_is_public`) is Studio-internal only; external publishing is an explicit range-based sync.
+Studio stays private (local / Tailscale / home hardware for CPU-heavy workers and editing). The public Reader platform (`reader` + `reader-api` + `reader-db`, no Redis required) is an independent deployment with no network dependency back to Studio. Studio visibility (`novel_visibility` / `chapter_is_public`) is Studio-internal only; external publishing is an explicit range-based sync.
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
 
     subgraph Public["Public Reader Platform"]
         RAPI["reader-api (FastAPI)"]
-        RDB[("reader_db (Reader Postgres)")]
+        RDB[("reader-db (Reader Postgres)")]
         RSSR["reader (React Router SSR)"]
         RAPI --> RDB
         RSSR -->|"HTTP + JSON (ETag / Cache-Control)"| RAPI
@@ -42,7 +42,7 @@ Ingest endpoints live in [ingest/router.py](../../reader-api/src/ingest/router.p
 sequenceDiagram
     participant Studio as Studio backend / jobs-worker (planned)
     participant RAPI as reader-api
-    participant RDB as reader_db
+    participant RDB as reader-db
     participant SSR as reader SSR
 
     Note over Studio,RAPI: Auth: Authorization Bearer partner-key (Cache-Control: no-store)
@@ -67,7 +67,7 @@ Key contract details:
 - Partner ingest is strictly **additive/update-only** (no partner delete endpoints); only Reader Admin deletes novels or chapters (`DELETE /admin/novels/{novelId}`, `DELETE /admin/novels/{novelId}/chapters/{chapterNum}`).
 - `content_hash` (SHA-256 of `body`) is computed by `reader-api` for ETags and analytics; `external_version` stores Studio's `chapter_content_id` for live diffing without mirroring published state in Studio's DB.
 - Postgres `func.now()` is the single source of truth for timestamps in `reader-api`.
-- Reader Admin auth ([admin/auth.py](../../reader-api/src/admin/auth.py)) currently uses env vars as a stopgap (`READER_ADMIN_USERNAME`, `READER_ADMIN_PASSWORD_HASH` via stdlib `scrypt`, `READER_ADMIN_SECRET` HMAC-SHA256 tokens) and `HttpOnly; SameSite=Lax` cookies in [admin.server.ts](../../reader/app/lib/admin.server.ts) — zero new DB tables and zero auth cookies on public reader routes. Follow-up if distributing `reader-api`: move admin users into a persistent `reader_admins` table in `reader_db`.
+- Reader Admin auth ([admin/auth.py](../../reader-api/src/admin/auth.py)) currently uses env vars as a stopgap (`READER_ADMIN_USERNAME`, `READER_ADMIN_PASSWORD_HASH` via stdlib `scrypt`, `READER_ADMIN_SECRET` HMAC-SHA256 tokens) and `HttpOnly; SameSite=Lax` cookies in [admin.server.ts](../../reader/app/lib/admin.server.ts) — zero new DB tables and zero auth cookies on public reader routes. Follow-up if distributing `reader-api`: move admin users into a persistent `reader_admins` table in `reader-db`.
 
 ## Schema and migrations
 
@@ -87,3 +87,8 @@ Models live in [reader-api/src/models.py](../../reader-api/src/models.py) with A
   - Append-only `reader_feedback` table with typed envelope (`feedback_id`, `novel_id`, `chapter_id`, `chapter_num`, `content_hash`, `external_version`, `kind`, `client_hash`, `created_at`) + Pydantic-validated JSONB `payload` (`reaction`, `issue` with optional word/paragraph `anchor`, `comment`); keep v1 lightweight without heavy rate-limit infra until traffic warrants it.
   - Mobile-first UX in `reader/`: unobtrusive mascot below chapter text (above bottom `ChapterNav`) expanding inline (`<details>`) to quick emoji reactions + detailed feedback form, plus an opt-in top-bar "Feedback Mode" toggle where tapping a word pops up the mascot with pre-filled paragraph/character offsets (bottom sheet on mobile).
   - Pull-based analytics export: `GET /admin/feedback/export` NDJSON stream pulled by a private script into Garage S3 `exports/reader_feedback.v1/<until>.jsonl.gz` for [analytics](analytics.md).
+
+## Exploratory future ideas (uncommitted)
+
+- **Decentralized / federated Reader recommendations:** Exploring P2P-style recommender schemes (starting reference: Mekouar, Iraqi, & Boutaba, *"A Recommender Scheme for Peer-to-Peer Systems"*, SAINT 2008 — `https://rboutaba.cs.uwaterloo.ca/Papers/Conferences/2008/Loubna08.pdf`, asymmetric peer similarity + item popularity from implicit signals) as a potential way for independent self-hosted Reader instances to surface cross-site novel discovery without a central directory/aggregator.
+  - Unsettled questions if revisited later: public readers have no cross-instance accounts, so implicit signals would need a different unit (e.g., instance-to-instance catalog/tag/co-click exchange, partner referral graphs, or browser-local reading history), alongside spam/trust resistance between untrusted instances.

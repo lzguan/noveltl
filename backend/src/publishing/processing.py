@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.config import publishing_settings
 from src.novels.models import Chapter, ChapterContent, Novel
 from src.publishing.client import ReaderClient
+from src.publishing.config import publishing_settings
 from src.publishing.models import PublishingTarget, PublishJob
 from src.publishing.reader_schemas import IngestChapterUpsertItem, IngestNovelUpsertRequest
 from src.publishing.security import decrypt_api_key, validate_target_url

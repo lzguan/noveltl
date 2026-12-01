@@ -35,18 +35,10 @@ elif log_settings.LOG_LEVEL == "ERROR":
 
 formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
-if log_settings.LOG_OUTPUT in ["FILE", "BOTH"]:
-    log_settings.BACKEND_LOG_DIR.mkdir(parents=True, exist_ok=True)
-    fh = logging.FileHandler(log_settings.BACKEND_LOG_DIR / "backend.log")
-    fh.setLevel(logging.DEBUG)
-    fh.setFormatter(formatter)
-    logger.addHandler(fh)
-
-if log_settings.LOG_OUTPUT in ["STREAM", "BOTH"]:
-    ch = logging.StreamHandler()
-    ch.setLevel(logging.DEBUG)
-    ch.setFormatter(formatter)
-    logger.addHandler(ch)
+ch = logging.StreamHandler()
+ch.setLevel(logging.DEBUG)
+ch.setFormatter(formatter)
+logger.addHandler(ch)
 
 
 app = FastAPI()

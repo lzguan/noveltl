@@ -55,3 +55,4 @@ jobs:
           cache-dependency-path: ./frontend/pnpm-lock.yaml
       - run: pnpm --dir frontend ci
       - run: pnpm --dir frontend run check
+      - run: pnpm --dir frontend run build

@@ -3,10 +3,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class ReaderSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(".env", ".env.reader"), extra="ignore")
 
     READER_DB_URL: str = Field(
-        default="postgresql+psycopg://reader:reader@reader_db:5432/reader",
+        default="postgresql+psycopg://reader:reader@reader-db:5432/reader",
         min_length=1,
     )
     READER_TEST_DB_URL: str = Field(default="")

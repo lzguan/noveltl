@@ -18,7 +18,7 @@ The session-scoped `database_schema` fixture in
 instead of rebuilding. Tests that need their own DDL (migration tests, shadow
 schema) create and drop an isolated schema rather than touching `public`. A new
 test that alters `public` tables must restore them or use the same pattern. The
-`test_db` Compose service keeps its data on tmpfs with `fsync`,
+`studio-test-db` Compose service keeps its data on tmpfs with `fsync`,
 `synchronous_commit`, and `full_page_writes` off, so it is lost on restart.
 
 Backend changes should run relevant tests and lint/type checks. Pure file moves
@@ -76,10 +76,10 @@ rerun. The app is unchanged; only the test was hardened.
   Neither has been reproduced; the next CI failure's message and trace should
   say which stage drops it.
 - CI runs e2e against its own Postgres service (`.github/workflows/test-e2e.yml`),
-  not the Compose `test_db`. The config keeps traces for failed and retried
+  not the Compose `studio-test-db`. The config keeps traces for failed and retried
   attempts (`retain-on-failure-and-retries`), and the workflow uploads
   `playwright-report/` and `test-results/` only when the job fails, so a flake
   that passes on retry leaves no artifact.
-- Local runs: the spec runs against Compose `test_db`/`test_redis` once the
+- Local runs: the spec runs against Compose `studio-test-db`/`studio-test-redis` once the
   worktree has `backend/.venv` and `frontend/node_modules`; the seed drops all
   tables, so do not overlap it with backend pytest.

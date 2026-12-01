@@ -123,7 +123,10 @@ export function AutoLabelPanel({
 
 	const inspectRun = (runId: string) => {
 		setDetailRunId(runId);
-		runs.reloadRun(runId);
+		const entry = runs.runs.find((candidate) => candidate.run.runId === runId);
+		if (entry && (entry.status === "idle" || entry.status === "error")) {
+			runs.reloadRun(runId);
+		}
 	};
 
 	const controlRun = (runId: string, action: AutoLabelRunControl) => {

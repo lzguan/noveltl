@@ -2,9 +2,9 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from src.config import publishing_settings
 from src.novels.constants import Role, Visibility
 from src.publishing.client import ReaderClient
+from src.publishing.config import publishing_settings
 from src.publishing.models import PublishingTarget, PublishJob, UserPublishingTarget
 from src.publishing.processing import process_publish_job
 from src.publishing.security import encrypt_api_key, extract_key_prefix

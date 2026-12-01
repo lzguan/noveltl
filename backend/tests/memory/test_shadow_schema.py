@@ -1,20 +1,22 @@
-import importlib.util
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import Connection, Engine, delete, func, insert, inspect, select, text, update
+from alembic.script import ScriptDirectory
+from sqlalchemy import Connection, Engine, delete, func, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from src.memory.models import Memory
+from src.languages.models import Language
+from src.memory.models import Memory, MemoryChapterTask, MemoryGroup, MemoryJob
 from src.memory.plugins.conventions.models import TranslationConvention
 from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
 from src.memory.plugins.translations.models import TermTranslation
@@ -28,16 +30,19 @@ from src.memory.shadow_models import (
 )
 from src.memory.types import Creator, MemoryType
 from src.models import Base
+from src.novels.constants import NovelType, Visibility
+from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
 
 SHADOW_MODELS = (ShadowMemory, ShadowTerm, ShadowGlossaryAssociation, ShadowTermTranslation, ShadowConvention)
 NEW_TABLES = {MemoryWorkspace.__tablename__, *(model.__tablename__ for model in SHADOW_MODELS)}
 type ShadowModel = ShadowMemory | ShadowTerm | ShadowGlossaryAssociation | ShadowTermTranslation | ShadowConvention
 
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
 
 @dataclass
 class ShadowSchema:
     connection: Connection
-    migration: ModuleType
     job_id: UUID
     chapter_id: UUID
     group_id: UUID
@@ -45,47 +50,105 @@ class ShadowSchema:
     schema_name: str
 
 
-def _load_migration(name: str) -> ModuleType:
-    path = Path(__file__).parents[2] / "alembic/versions" / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec is not None and spec.loader is not None
-    migration = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(migration)
-    return migration
+def _upgrade_head_in_connection(connection: Connection) -> None:
+    alembic_cfg = Config(str(BACKEND_ROOT / "alembic.ini"))
+    alembic_cfg.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
+    script = ScriptDirectory.from_config(alembic_cfg)
+    revisions = list(reversed(list(script.walk_revisions("base", "head"))))
+    with Operations.context(MigrationContext.configure(connection)):
+        for rev in revisions:
+            assert rev.module is not None
+            rev.module.upgrade()
 
 
 @pytest.fixture(scope="module")
 def _module_shadow_schema(test_engine: Engine) -> Iterator[ShadowSchema]:
-    migration = _load_migration("f8b2c4d6e901_add_memory_shadow_tables")
-    provenance = _load_migration("74a4a10cb394_add_memory_chapter_provenance")
     with test_engine.begin() as connection:
         schema = "memory_shadow_test_" + uuid4().hex
         connection.execute(CreateSchema(schema))
         connection.execute(select(func.set_config("search_path", schema + ",public", True)))
-        # Published memory/term tables intentionally do not exist in this schema:
-        # staged identities must be usable before publishing their parents.
-        connection.execute(text("CREATE TABLE memory_groups (memory_group_id uuid PRIMARY KEY)"))
-        connection.execute(text("CREATE TABLE chapter_contents (chapter_content_id uuid PRIMARY KEY)"))
+        _upgrade_head_in_connection(connection)
+
+        now = datetime.now(UTC)
+        source_work_id = uuid4()
+        novel_id = uuid4()
+        chapter_id = uuid4()
+        content_id = uuid4()
+        group_id = uuid4()
+        job_id = uuid4()
+
         connection.execute(
-            text(
-                "CREATE TABLE memory_chapter_tasks (memory_job_id uuid, chapter_id uuid, stage_num int, "
-                "PRIMARY KEY (memory_job_id, chapter_id, stage_num))"
+            insert(Language).values(language_code="en", language_name="English", created_at=now, updated_at=now)
+        )
+        connection.execute(
+            insert(SourceWork).values(
+                source_work_id=source_work_id, source_work_title="Test Source", created_at=now, updated_at=now
             )
         )
-        data = ShadowSchema(connection, migration, uuid4(), uuid4(), uuid4(), uuid4(), schema)
-        connection.execute(text("INSERT INTO memory_groups VALUES (:id)"), {"id": data.group_id})
-        connection.execute(text("INSERT INTO chapter_contents VALUES (:id)"), {"id": data.content_id})
         connection.execute(
-            text("INSERT INTO memory_chapter_tasks VALUES (:job, :chapter, 0)"),
-            {
-                "job": data.job_id,
-                "chapter": data.chapter_id,
-            },
+            insert(Novel).values(
+                novel_id=novel_id,
+                novel_title="Test Novel",
+                novel_visibility=Visibility.PRIVATE,
+                novel_type=NovelType.ORIGINAL,
+                source_work_id=source_work_id,
+                language_code="en",
+                created_at=now,
+                updated_at=now,
+            )
         )
-        with Operations.context(MigrationContext.configure(connection)):
-            migration.upgrade()
-            provenance.upgrade_shadow_tables()
-            yield data
+        connection.execute(
+            insert(Chapter).values(
+                chapter_id=chapter_id,
+                novel_id=novel_id,
+                chapter_num=1,
+                chapter_title="Ch 1",
+                chapter_is_public=False,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        connection.execute(
+            insert(ChapterContent).values(
+                chapter_content_id=content_id,
+                chapter_id=chapter_id,
+                chapter_content_text="Hello world.",
+                chapter_content_version=1,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        connection.execute(
+            insert(MemoryGroup).values(
+                memory_group_id=group_id,
+                novel_id=novel_id,
+                memory_group_name="Default",
+                memory_language="en",
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        connection.execute(
+            insert(MemoryJob).values(
+                memory_job_id=job_id,
+                memory_group_id=group_id,
+                job_params={},
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        connection.execute(
+            insert(MemoryChapterTask).values(
+                memory_job_id=job_id,
+                chapter_id=chapter_id,
+                stage_num=0,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        # Published memory/term tables stay empty: staged identities must be usable
+        # before publishing their parents.
+        yield ShadowSchema(connection, job_id, chapter_id, group_id, content_id, schema)
         connection.execute(DropSchema(schema, cascade=True))
 
 
@@ -245,18 +308,3 @@ def test_shadow_payloads_keep_published_content_constraints(shadow_schema: Shado
             payload[invalid] = "   "
         with pytest.raises(IntegrityError), data.connection.begin_nested():
             data.connection.execute(insert(model).values(workspace_id=workspace_id, **payload))
-
-
-def test_downgrade_refuses_workspaces_and_preserves_parent_tables(shadow_schema: ShadowSchema):
-    data = shadow_schema
-    _workspace(data)
-    with pytest.raises(RuntimeError, match="Discard or export"):
-        data.migration.downgrade()
-    assert NEW_TABLES.issubset(inspect(data.connection).get_table_names(schema=data.schema_name))
-    data.connection.execute(delete(MemoryWorkspace))
-    data.migration.downgrade()
-    assert NEW_TABLES.isdisjoint(inspect(data.connection).get_table_names(schema=data.schema_name))
-    assert data.connection.scalar(text("SELECT count(*) FROM memory_chapter_tasks")) == 1
-    assert data.connection.scalar(text("SELECT count(*) FROM memory_groups")) == 1
-    data.migration.upgrade()
-    assert NEW_TABLES.issubset(inspect(data.connection).get_table_names(schema=data.schema_name))

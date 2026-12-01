@@ -36,22 +36,13 @@ jobs:
           --health-retries 5
 
     env:
-      DB_HOST: localhost
-      DB_NAME: noveltl_test
-      DB_PASSWORD: postgres
-      DB_URL: postgresql+psycopg://postgres:postgres@localhost:5432/noveltl_test
-      DB_USER: postgres
-      LOG_OUTPUT: STREAM
-      REDIS_HOST: localhost
-      REDIS_PORT: 6379
-      SECRET_KEY: backend-ci-secret-key
-      TEST_HOST: localhost
-      TEST_NAME: noveltl_test
-      TEST_PASSWORD: postgres
-      TEST_REDIS_HOST: localhost
-      TEST_REDIS_PORT: 6379
-      TEST_URL: postgresql+psycopg://postgres:postgres@localhost:5432/noveltl_test
-      TEST_USER: postgres
+      STUDIO_DB_URL: postgresql+psycopg://postgres:postgres@localhost:5432/noveltl_test
+      STUDIO_REDIS_HOST: localhost
+      STUDIO_REDIS_PORT: 6379
+      STUDIO_SECRET_KEY: backend-ci-secret-key
+      STUDIO_TEST_DB_URL: postgresql+psycopg://postgres:postgres@localhost:5432/noveltl_test
+      STUDIO_TEST_REDIS_HOST: localhost
+      STUDIO_TEST_REDIS_PORT: 6379
 
     steps:
       - name: Checkout repository

@@ -2,7 +2,8 @@ import socket
 
 import pytest
 
-from src.config import auth_settings, publishing_settings
+from src.auth.config import auth_settings
+from src.publishing.config import publishing_settings
 from src.publishing.exceptions import (
     InvalidTargetUrlException,
     KeyDecryptionException,

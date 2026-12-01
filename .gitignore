@@ -31,3 +31,4 @@ docs/memory/agent-evals/logs/*.jsonl
 /.worktrees/
 .data
 agent-evals/
+opencode.json

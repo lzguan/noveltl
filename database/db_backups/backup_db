@@ -10,8 +10,7 @@ ALEMBIC_REV=$(cd "$BACKEND_DIR" && alembic current 2>/dev/null | awk '{print $1}
 DATE=$(date +%Y-%m-%d_%H%M%S)
 FILENAME="backup_${DATE}_${ALEMBIC_REV}.sql"
 
-if ! PGPASSWORD="$DB_PASSWORD" \
-  pg_dump -h "$DB_HOST" -p "${DB_INTERNAL_PORT:-5432}" -U "$DB_USER" "$DB_NAME" > "$SCRIPT_DIR/$FILENAME"; then
+if ! pg_dump "${STUDIO_DB_URL/postgresql+psycopg:/postgresql:}" > "$SCRIPT_DIR/$FILENAME"; then
   rm -f "$SCRIPT_DIR/$FILENAME"
   echo "Backup failed, cleaned up partial file"
   exit 1

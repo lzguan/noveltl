@@ -7,7 +7,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from src.config import publishing_settings
+from src.publishing.config import publishing_settings
 from src.publishing.exceptions import (
     InvalidTargetUrlException,
     KeyDecryptionException,
@@ -20,7 +20,7 @@ type IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 def _get_fernet() -> Fernet:
     secret = publishing_settings.PUBLISH_KEY_ENCRYPTION_SECRET.strip()
     if not secret:
-        raise PublishingNotConfiguredException("PUBLISH_KEY_ENCRYPTION_SECRET is not configured.")
+        raise PublishingNotConfiguredException("STUDIO_PUBLISH_KEY_ENCRYPTION_SECRET is not configured.")
     key = base64.urlsafe_b64encode(hashlib.sha256(secret.encode("utf-8")).digest())
     return Fernet(key)
 

@@ -1,0 +1,67 @@
+services:
+  ner-db:
+    image: postgres:18
+    restart: always
+    environment:
+      POSTGRES_USER: "${NER_DB_USER:-ner}"
+      POSTGRES_PASSWORD: "${NER_DB_PASSWORD:-ner}"
+      POSTGRES_DB: "${NER_DB_NAME:-ner}"
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - ner_db_data:/var/lib/postgresql
+
+  ner-test-db:
+    image: postgres:18
+    restart: always
+    tmpfs:
+      - /var/lib/postgresql:size=1g
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    environment:
+      POSTGRES_USER: "${NER_TEST_DB_USER:-ner_test}"
+      POSTGRES_PASSWORD: "${NER_TEST_DB_PASSWORD:-ner_test}"
+      POSTGRES_DB: "${NER_TEST_DB_NAME:-ner_test}"
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    profiles:
+      - test
+
+  ner-api:
+    image: ghcr.io/lzguan/noveltl-ner-api:latest
+    pull_policy: missing
+    build:
+      context: ./ner
+      target: ner-api
+    depends_on:
+      - ner-db
+    env_file:
+      - .env.ner
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    command: uv run --no-sync uvicorn ner.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir src
+    volumes:
+      - ./ner:/home/newuser/ner
+      - /home/newuser/ner/.venv
+    ports:
+      - "${NER_API_PORT:-8002}:8000"
+
+  ner-worker:
+    image: ghcr.io/lzguan/noveltl-ner-worker:latest
+    pull_policy: missing
+    build:
+      context: ./ner
+      target: ner-worker
+    depends_on:
+      - ner-db
+    env_file:
+      - .env.ner
+    environment:
+      UV_COMPILE_BYTECODE: "0"
+      OMP_NUM_THREADS: ${NER_TORCH_NUM_THREADS:-4}
+      MKL_NUM_THREADS: ${NER_TORCH_NUM_THREADS:-4}
+    volumes:
+      - ./ner:/home/newuser/ner
+      - /home/newuser/ner/.venv
+
+volumes:
+  ner_db_data:

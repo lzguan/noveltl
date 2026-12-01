@@ -9,8 +9,8 @@ from src.translations.types import ModelName
 def _qwen_client_factory() -> BatchJobClient:
     # API processes import the registry to dispatch tasks, but only workers
     # resolving a client need the provider SDK and credentials.
-    from src.config import qwen_settings
     from src.translations.clients.qwen_client import QwenClient
+    from src.translations.config import qwen_settings
 
     return QwenClient(api_key=qwen_settings.QWEN_API_KEY, base_url=qwen_settings.QWEN_API_URL)
 
@@ -19,9 +19,9 @@ def _qwen_client_factory() -> BatchJobClient:
 def _qwen_sync_client_factory() -> BatchJobClient:
     from openai import AsyncOpenAI
 
-    from src.config import qwen_settings
     from src.files.dependencies import get_async_object_store
     from src.translations.clients.sync_client import SyncChatClient
+    from src.translations.config import qwen_settings
 
     return SyncChatClient(
         lambda: AsyncOpenAI(api_key=qwen_settings.QWEN_API_KEY, base_url=qwen_settings.QWEN_API_URL),
@@ -32,8 +32,8 @@ def _qwen_sync_client_factory() -> BatchJobClient:
 
 @lru_cache
 def _openrouter_client_factory() -> BatchJobClient:
-    from src.config import openrouter_settings
     from src.translations.clients.openrouter_client import OpenRouterClient
+    from src.translations.config import openrouter_settings
 
     return OpenRouterClient(
         api_key=openrouter_settings.OPENROUTER_API_KEY, base_url=openrouter_settings.OPENROUTER_API_URL

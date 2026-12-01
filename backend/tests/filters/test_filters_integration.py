@@ -94,8 +94,8 @@ def celery_worker(
 ) -> Generator[None]:
     import src.filters.worker.tasks as worker_tasks
 
-    redis_host = os.getenv("TEST_REDIS_HOST", "test_redis")
-    redis_port = int(os.getenv("TEST_REDIS_PORT", "6379"))
+    redis_host = os.getenv("STUDIO_TEST_REDIS_HOST", "studio-test-redis")
+    redis_port = int(os.getenv("STUDIO_TEST_REDIS_PORT", "6379"))
     broker_url = f"redis://{redis_host}:{redis_port}/14"
     queue_name = f"filter-tests-{uuid.uuid4().hex}"
     redis_client = redis.Redis(host=redis_host, port=redis_port, db=14)

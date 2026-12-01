@@ -10,10 +10,10 @@ from sqlalchemy.orm import Session
 from src.auth.constants import UserType
 from src.auth.models import User
 from src.auth.utils import create_access_token
-from src.config import publishing_settings
 from src.main import app
 from src.novels.constants import Role, Visibility
 from src.publishing.client import ReaderClient
+from src.publishing.config import publishing_settings
 from src.publishing.dependencies import get_reader_client
 from src.publishing.exceptions import PublishEnqueueFailedException
 from src.publishing.models import PublishJob

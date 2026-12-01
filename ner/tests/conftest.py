@@ -23,9 +23,9 @@ def _resolve_ner_test_url() -> str:
     if explicit:
         return explicit
 
-    studio_test_url = os.getenv("TEST_URL", "").strip()
+    studio_test_url = os.getenv("STUDIO_TEST_DB_URL", "").strip()
     if not studio_test_url:
-        raise OSError("Neither NER_TEST_DB_URL nor TEST_URL is set for ner tests.")
+        raise OSError("Neither NER_TEST_DB_URL nor STUDIO_TEST_DB_URL is set for ner tests.")
 
     parsed = make_url(studio_test_url)
     admin_engine = create_engine(studio_test_url, isolation_level="AUTOCOMMIT")

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { readAutolabelByIdAutoLabelsAutoLabelIdGet } from "@/api/endpoints/default/default";
 import type { LabelBase } from "@/api/models";
 import type { SelectedAutoLabelRun } from "@/autolabels/runs/autoLabelRunsState";
@@ -16,23 +16,17 @@ export function useAutoLabelPreview(
 	selectedRun: SelectedAutoLabelRun,
 	target: AutoLabelPreviewTarget | null,
 ) {
-	const [enabled, setEnabledState] = useState(false);
-	const [attempt, setAttempt] = useState(0);
 	const [cache, setCache] = useState<ReadonlyMap<string, readonly LabelBase[]>>(() => new Map());
-	const [failedKey, setFailedKey] = useState<string | null>(null);
+	const [failedId, setFailedId] = useState<string | null>(null);
+	const [prevRunId, setPrevRunId] = useState<string | null>(selectedRun.runId);
 
-	const setEnabled = useCallback((next: boolean) => {
-		setEnabledState(next);
-		if (next) setAttempt((count) => count + 1);
-	}, []);
+	if (prevRunId !== selectedRun.runId) {
+		setPrevRunId(selectedRun.runId);
+		if (failedId !== null) setFailedId(null);
+	}
 
 	const matchingAutoLabelId = useMemo(() => {
-		if (
-			!enabled ||
-			target === null ||
-			selectedRun.runId === null ||
-			selectedRun.status !== "ready"
-		) {
+		if (target === null || selectedRun.runId === null || selectedRun.status !== "ready") {
 			return null;
 		}
 		const matching = selectedRun.autolabels.find(
@@ -42,23 +36,24 @@ export function useAutoLabelPreview(
 				al.autoLabelMeta.autoLabelStatus === "done",
 		);
 		return matching?.autoLabelMeta.autoLabelId ?? null;
-	}, [enabled, target, selectedRun]);
+	}, [target, selectedRun]);
 
 	const cachedLabels = matchingAutoLabelId !== null ? cache.get(matchingAutoLabelId) : undefined;
-	const fetchKey = matchingAutoLabelId !== null ? `${matchingAutoLabelId}:${attempt}` : null;
-	const needsFetch = fetchKey !== null && cachedLabels === undefined && failedKey !== fetchKey;
+	const needsFetch =
+		matchingAutoLabelId !== null &&
+		cachedLabels === undefined &&
+		failedId !== matchingAutoLabelId;
 
 	useEffect(() => {
-		if (!needsFetch || matchingAutoLabelId === null || fetchKey === null) return;
+		if (!needsFetch || matchingAutoLabelId === null) return;
 		const abort = new AbortController();
 		const autoLabelId = matchingAutoLabelId;
-		const key = fetchKey;
 
 		void readAutolabelByIdAutoLabelsAutoLabelIdGet(autoLabelId, { signal: abort.signal })
 			.then((resp) => {
 				if (abort.signal.aborted) return;
 				if (resp.status !== 200) {
-					setFailedKey(key);
+					setFailedId(autoLabelId);
 					return;
 				}
 				const labels = resp.data.autoLabelData ? [...resp.data.autoLabelData] : [];
@@ -70,14 +65,14 @@ export function useAutoLabelPreview(
 			})
 			.catch((err: unknown) => {
 				if (abort.signal.aborted) return;
-				setFailedKey(key);
+				setFailedId(autoLabelId);
 				console.error("Failed to load autolabel preview data:", err);
 			});
 
 		return () => {
 			abort.abort();
 		};
-	}, [needsFetch, matchingAutoLabelId, fetchKey]);
+	}, [needsFetch, matchingAutoLabelId]);
 
 	const preview = useMemo<AutoLabelPreview | null>(() => {
 		if (target === null || cachedLabels === undefined) return null;
@@ -85,16 +80,11 @@ export function useAutoLabelPreview(
 	}, [target, cachedLabels]);
 
 	const loading =
-		(enabled &&
-			target !== null &&
-			selectedRun.runId !== null &&
-			selectedRun.status === "loading") ||
+		(target !== null && selectedRun.runId !== null && selectedRun.status === "loading") ||
 		needsFetch;
 
 	return {
-		enabled,
 		loading,
 		preview,
-		setEnabled,
 	};
 }

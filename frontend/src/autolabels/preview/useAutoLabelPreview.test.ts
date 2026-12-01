@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { readAutolabelByIdAutoLabelsAutoLabelIdGet } from "@/api/endpoints/default/default";
 import type { AutoLabelMetaWithCid, LabelBase } from "@/api/models";
 import type { SelectedAutoLabelRun } from "@/autolabels/runs/autoLabelRunsState";
@@ -66,10 +66,9 @@ describe("useAutoLabelPreview", () => {
 		mockedReadAutolabel.mockReset();
 	});
 
-	it("does not fetch when preview is disabled", () => {
-		const { result } = renderHook(() => useAutoLabelPreview(makeReadyRun(), makeTarget()));
+	it("does not fetch when no run is selected", () => {
+		const { result } = renderHook(() => useAutoLabelPreview({ runId: null }, makeTarget()));
 
-		expect(result.current.enabled).toBe(false);
 		expect(result.current.loading).toBe(false);
 		expect(result.current.preview).toBeNull();
 		expect(mockedReadAutolabel).not.toHaveBeenCalled();
@@ -98,10 +97,6 @@ describe("useAutoLabelPreview", () => {
 			({ selectedRun, target }: HookProps) => useAutoLabelPreview(selectedRun, target),
 			{ initialProps },
 		);
-
-		act(() => {
-			result.current.setEnabled(true);
-		});
 
 		await waitFor(() => {
 			expect(result.current.loading).toBe(false);
@@ -134,16 +129,12 @@ describe("useAutoLabelPreview", () => {
 			useAutoLabelPreview({ runId: "run-1", status: "loading" }, makeTarget()),
 		);
 
-		act(() => {
-			result.current.setEnabled(true);
-		});
-
 		expect(result.current.loading).toBe(true);
 		expect(result.current.preview).toBeNull();
 		expect(mockedReadAutolabel).not.toHaveBeenCalled();
 	});
 
-	it("aborts in-flight preview fetches when target clears or preview is disabled", () => {
+	it("aborts in-flight preview fetches when target clears or run is deselected", () => {
 		let capturedSignal: AbortSignal | undefined;
 		mockedReadAutolabel.mockImplementation(
 			(_id, options) =>
@@ -159,9 +150,6 @@ describe("useAutoLabelPreview", () => {
 			{ initialProps },
 		);
 
-		act(() => {
-			result.current.setEnabled(true);
-		});
 		expect(result.current.loading).toBe(true);
 		expect(capturedSignal?.aborted).toBe(false);
 
@@ -171,15 +159,15 @@ describe("useAutoLabelPreview", () => {
 		expect(result.current.preview).toBeNull();
 	});
 
-	it("clears loading on failed fetch and retries when preview is re-enabled", async () => {
+	it("clears loading on failed fetch and retries when the run is re-selected", async () => {
 		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 		mockedReadAutolabel.mockRejectedValueOnce(new Error("network down"));
 
-		const { result } = renderHook(() => useAutoLabelPreview(makeReadyRun(), makeTarget()));
-
-		act(() => {
-			result.current.setEnabled(true);
-		});
+		type HookProps = { selectedRun: SelectedAutoLabelRun };
+		const { result, rerender } = renderHook(
+			({ selectedRun }: HookProps) => useAutoLabelPreview(selectedRun, makeTarget()),
+			{ initialProps: { selectedRun: makeReadyRun() } },
+		);
 
 		await waitFor(() => {
 			expect(result.current.loading).toBe(false);
@@ -200,12 +188,8 @@ describe("useAutoLabelPreview", () => {
 			]),
 		);
 
-		act(() => {
-			result.current.setEnabled(false);
-		});
-		act(() => {
-			result.current.setEnabled(true);
-		});
+		rerender({ selectedRun: { runId: null } });
+		rerender({ selectedRun: makeReadyRun() });
 
 		await waitFor(() => {
 			expect(result.current.preview).toHaveLength(1);

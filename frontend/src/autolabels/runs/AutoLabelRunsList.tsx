@@ -1,244 +1,139 @@
-import { ChevronRight, EllipsisIcon, RefreshCw } from "lucide-react";
-import { useState } from "react";
-import type { AutoLabelProgress, AutoLabelRun } from "@/api/models";
+import { Info, LoaderCircle, RefreshCw } from "lucide-react";
+import type { AutoLabelRun } from "@/api/models";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import {
+	AutoLabelRunControls,
+	AutoLabelRunProgress,
+	formatRunCreatedAt,
+	MatchDot,
+	runStatusVariant,
+} from "./AutoLabelRunDetailDialog";
 import {
 	formatRunLabel,
 	getChapterMatchStatus,
 	type AutoLabelRunEntry,
 	type ChapterMatchStatus,
 } from "./autoLabelRunsState";
+import type { AutoLabelRunControl, PendingRunAction } from "./useAutoLabelRuns";
 
-function statusVariant(status: AutoLabelProgress) {
-	if (status === "failed") return "destructive";
-	if (status === "done") return "secondary";
-	return "outline";
-}
-
-function countDone(entry: AutoLabelRunEntry): string {
-	if (entry.status !== "ready") return "-";
+function countDone(entry: AutoLabelRunEntry): string | null {
+	if (entry.status !== "ready") return null;
 	const done = entry.autolabels.filter(
 		(al) => al.autoLabelMeta.autoLabelStatus === "done",
 	).length;
-	return `${done}/${entry.autolabels.length}`;
+	return `${done}/${entry.autolabels.length} done`;
 }
 
-function formatCreatedAt(value: string): string {
-	const date = new Date(value);
-	if (Number.isNaN(date.getTime())) return value;
-	return date.toLocaleString(undefined, {
-		month: "short",
-		day: "numeric",
-		hour: "numeric",
-		minute: "2-digit",
-	});
-}
-
-function MatchDot({ status }: { status: ChapterMatchStatus | undefined }) {
-	if (!status) return <span className="size-2 shrink-0" aria-hidden="true" />;
-	return (
-		<span
-			className={cn(
-				"size-2 shrink-0 rounded-full",
-				status === "match" ? "bg-primary" : "border border-muted-foreground",
-			)}
-			title={status === "match" ? "Current chapter matches" : "Current chapter is outdated"}
-		/>
-	);
-}
-
-function RunRows({
-	entry,
-	openChapterContentIds,
-	chapterNumById,
-}: {
-	entry: AutoLabelRunEntry;
-	openChapterContentIds: ReadonlyMap<string, string | null>;
-	chapterNumById: ReadonlyMap<string, number>;
-}) {
-	if (entry.status === "loading") {
-		return (
-			<div className="border-t bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-				Loading chapter statuses...
-			</div>
-		);
-	}
-	if (entry.status === "error") {
-		return (
-			<div className="border-t bg-muted/20 px-3 py-2 text-xs text-destructive">
-				Failed to load chapter statuses. Reload to retry.
-			</div>
-		);
-	}
-	if (entry.status !== "ready") {
-		return (
-			<div className="border-t bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-				Reload this run to load chapter statuses.
-			</div>
-		);
-	}
-
-	const rows = [...entry.autolabels].sort((a, b) => {
-		const aNum = chapterNumById.get(a.chapterId) ?? Number.MAX_SAFE_INTEGER;
-		const bNum = chapterNumById.get(b.chapterId) ?? Number.MAX_SAFE_INTEGER;
-		return aNum - bNum;
-	});
-
-	return (
-		<div className="flex flex-col gap-1.5 border-t bg-muted/20 px-3 py-2">
-			{rows.map((al) => (
-				<div
-					key={al.autoLabelMeta.autoLabelId}
-					className="flex items-center gap-1.5 text-xs"
-				>
-					<MatchDot
-						status={getChapterMatchStatus(
-							al.chapterId,
-							al.autoLabelMeta.chapterContentId,
-							openChapterContentIds,
-						)}
-					/>
-					<span className="min-w-11 text-muted-foreground">
-						Ch. {chapterNumById.get(al.chapterId) ?? "?"}
-					</span>
-					<Badge variant={statusVariant(al.autoLabelMeta.autoLabelStatus)}>
-						{al.autoLabelMeta.autoLabelStatus}
-					</Badge>
-					{al.autoLabelMeta.autoLabelMessage && (
-						<span className="min-w-0 flex-1 truncate text-muted-foreground">
-							{al.autoLabelMeta.autoLabelMessage}
-						</span>
-					)}
-				</div>
-			))}
-		</div>
-	);
-}
-
-function AutoLabelRunItem({
+function AutoLabelRunCard({
 	entry,
 	selected,
 	currentStatus,
-	openChapterContentIds,
-	chapterNumById,
+	pendingAction,
+	canPromote,
 	onSelectRun,
 	onDeselectRun,
 	onReloadRun,
-	promoteDisabled,
+	onInspectRun,
+	onControlRun,
 	onPromote,
 }: {
 	entry: AutoLabelRunEntry;
 	selected: boolean;
 	currentStatus: ChapterMatchStatus | undefined;
-	openChapterContentIds: ReadonlyMap<string, string | null>;
-	chapterNumById: ReadonlyMap<string, number>;
+	pendingAction: PendingRunAction | null;
+	canPromote: boolean;
 	onSelectRun: (runId: string) => void;
 	onDeselectRun: () => void;
 	onReloadRun: (runId: string) => void;
-	promoteDisabled: boolean;
+	onInspectRun: (runId: string) => void;
+	onControlRun: (runId: string, action: AutoLabelRunControl) => void;
 	onPromote: () => void;
 }) {
-	const [expanded, setExpanded] = useState(false);
 	const runLabel = formatRunLabel(entry.run);
+	const doneSummary = countDone(entry);
 
 	return (
-		<Collapsible open={expanded} onOpenChange={setExpanded}>
-			<div
-				className={cn(
-					"overflow-hidden rounded-lg border bg-card",
-					selected
-						? "border-primary/60 bg-accent/40 ring-1 ring-primary/20"
-						: "border-border",
-				)}
-			>
-				<div className="flex items-center gap-1 px-1.5 pt-1.5">
-					<CollapsibleTrigger asChild>
-						<Button
-							type="button"
-							size="icon-xs"
-							variant="ghost"
-							aria-label={`${expanded ? "Collapse" : "Expand"} ${runLabel}`}
-						>
-							<ChevronRight
-								className={cn("transition-transform", expanded && "rotate-90")}
-							/>
-						</Button>
-					</CollapsibleTrigger>
-					<button
-						type="button"
-						aria-pressed={selected}
-						className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs hover:bg-muted/60"
-						onClick={() => {
-							if (selected) {
-								onDeselectRun();
-							} else {
-								onSelectRun(entry.run.runId);
-							}
-						}}
-					>
-						<MatchDot status={currentStatus} />
-						<span className="min-w-0 flex-1 truncate font-medium text-foreground">
-							{runLabel}
-						</span>
-						<Badge
-							variant={
-								entry.status === "ready"
-									? statusVariant(entry.overallStatus)
-									: "outline"
-							}
-						>
-							{entry.status === "ready" ? entry.overallStatus : entry.status}
-						</Badge>
-					</button>
-					<Button
-						type="button"
-						size="icon-xs"
-						variant="ghost"
-						onClick={() => onReloadRun(entry.run.runId)}
-						aria-label={`Reload ${runLabel}`}
-					>
-						<RefreshCw />
-					</Button>
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<Button
-								type="button"
-								size="icon-xs"
-								variant="ghost"
-								aria-label={`More actions for ${runLabel}`}
-							>
-								<EllipsisIcon />
-							</Button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="end">
-							<DropdownMenuItem disabled={promoteDisabled} onSelect={onPromote}>
-								Promote…
-							</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
-				</div>
-				<div className="px-8 pb-2 text-xs text-muted-foreground">
-					{entry.run.modelName} · {countDone(entry)} done ·{" "}
-					{formatCreatedAt(entry.run.createdAt)}
-				</div>
-				<CollapsibleContent>
-					<RunRows
-						entry={entry}
-						openChapterContentIds={openChapterContentIds}
-						chapterNumById={chapterNumById}
+		<article
+			className={cn(
+				"rounded-lg border bg-card p-3 space-y-2.5",
+				selected
+					? "border-primary/60 bg-accent/30 ring-1 ring-primary/20"
+					: "border-border",
+			)}
+		>
+			<div className="flex items-center gap-1.5">
+				<button
+					type="button"
+					role="radio"
+					aria-checked={selected}
+					aria-label={`Select ${runLabel} for preview`}
+					title={selected ? "Click to deselect preview" : "Select run for preview"}
+					className={cn(
+						"flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors",
+						selected
+							? "border-primary"
+							: "border-muted-foreground/60 hover:border-foreground",
+					)}
+					onClick={() => {
+						if (selected) {
+							onDeselectRun();
+						} else {
+							onSelectRun(entry.run.runId);
+						}
+					}}
+				>
+					{selected && <span className="size-2 rounded-full bg-primary" />}
+				</button>
+				<MatchDot status={currentStatus} />
+				<h3 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+					{runLabel}
+				</h3>
+				<Badge variant={runStatusVariant(entry.run.status)}>{entry.run.status}</Badge>
+				{entry.run.status === "active" && (
+					<LoaderCircle
+						aria-label="Running"
+						className="size-3.5 shrink-0 animate-spin text-muted-foreground"
 					/>
-				</CollapsibleContent>
+				)}
+				<Button
+					type="button"
+					size="icon-xs"
+					variant="ghost"
+					onClick={() => onReloadRun(entry.run.runId)}
+					aria-label={`Reload ${runLabel}`}
+				>
+					<RefreshCw />
+				</Button>
+				<Button
+					type="button"
+					size="icon-xs"
+					variant="ghost"
+					onClick={() => onInspectRun(entry.run.runId)}
+					aria-label={`Show details for ${runLabel}`}
+				>
+					<Info />
+				</Button>
 			</div>
-		</Collapsible>
+
+			<p className="text-xs text-muted-foreground">
+				{entry.run.modelName}
+				{doneSummary !== null && ` · ${doneSummary}`} ·{" "}
+				{formatRunCreatedAt(entry.run.createdAt)}
+			</p>
+
+			<AutoLabelRunProgress entry={entry} />
+
+			<AutoLabelRunControls
+				run={entry.run}
+				pendingAction={pendingAction}
+				canPromote={canPromote}
+				onControl={onControlRun}
+				onPromote={onPromote}
+			/>
+		</article>
 	);
 }
 
@@ -246,33 +141,48 @@ export function AutoLabelRunsList({
 	runs,
 	selectedRunId,
 	refreshing,
-	chapterNumById,
+	previewLoading = false,
+	pendingAction,
+	actionError,
 	openChapterContentIds,
 	currentChapterId,
 	onSelectRun,
 	onDeselectRun,
 	onRefreshAllRuns,
 	onReloadRun,
+	onInspectRun,
+	onControlRun,
 	canPromote,
 	onPromoteRun,
 }: {
 	runs: readonly AutoLabelRunEntry[];
 	selectedRunId: string | null;
 	refreshing: boolean;
-	chapterNumById: ReadonlyMap<string, number>;
+	previewLoading?: boolean;
+	pendingAction: PendingRunAction | null;
+	actionError: string | null;
 	openChapterContentIds: ReadonlyMap<string, string | null>;
 	currentChapterId: string | null;
 	onSelectRun: (runId: string) => void;
 	onDeselectRun: () => void;
 	onRefreshAllRuns: () => void;
 	onReloadRun: (runId: string) => void;
+	onInspectRun: (runId: string) => void;
+	onControlRun: (runId: string, action: AutoLabelRunControl) => void;
 	canPromote: boolean;
 	onPromoteRun: (run: AutoLabelRun) => void;
 }) {
 	return (
 		<section className="flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2">
-				<span className="text-xs font-medium text-muted-foreground">Runs</span>
+				<div className="flex items-center gap-2">
+					<span className="text-xs font-medium text-muted-foreground">Runs</span>
+					{previewLoading && (
+						<span role="status" className="text-xs text-muted-foreground">
+							Loading preview...
+						</span>
+					)}
+				</div>
 				<Button
 					type="button"
 					size="xs"
@@ -284,13 +194,24 @@ export function AutoLabelRunsList({
 					{refreshing ? "Reloading" : "Reload All"}
 				</Button>
 			</div>
-			<div className="flex flex-col gap-2">
-				{runs.length === 0 ? (
-					<div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
-						No autolabel runs yet.
-					</div>
-				) : (
-					runs.map((entry) => {
+
+			{actionError !== null && (
+				<Alert variant="destructive">
+					<AlertDescription>{actionError}</AlertDescription>
+				</Alert>
+			)}
+
+			{runs.length === 0 ? (
+				<div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+					No autolabel runs yet.
+				</div>
+			) : (
+				<div
+					role="radiogroup"
+					aria-label="Selected autolabel run"
+					className="flex flex-col gap-2"
+				>
+					{runs.map((entry) => {
 						const selected = selectedRunId === entry.run.runId;
 						const currentAutoLabel =
 							currentChapterId !== null && entry.status === "ready"
@@ -304,23 +225,24 @@ export function AutoLabelRunsList({
 								)
 							: undefined;
 						return (
-							<AutoLabelRunItem
+							<AutoLabelRunCard
 								key={entry.run.runId}
 								entry={entry}
 								selected={selected}
 								currentStatus={currentStatus}
-								openChapterContentIds={openChapterContentIds}
-								chapterNumById={chapterNumById}
+								pendingAction={pendingAction}
+								canPromote={canPromote}
 								onSelectRun={onSelectRun}
 								onDeselectRun={onDeselectRun}
 								onReloadRun={onReloadRun}
-								promoteDisabled={!canPromote}
+								onInspectRun={onInspectRun}
+								onControlRun={onControlRun}
 								onPromote={() => onPromoteRun(entry.run)}
 							/>
 						);
-					})
-				)}
-			</div>
+					})}
+				</div>
+			)}
 		</section>
 	);
 }

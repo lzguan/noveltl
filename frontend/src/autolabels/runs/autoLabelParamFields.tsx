@@ -1,6 +1,5 @@
 import { useState, type ComponentType } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import type { SepPriority } from "@/api/models";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -13,6 +12,8 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 
+type SeparatorPriority = 1 | 2 | 3;
+
 export interface AutoLabelCustomParamFieldProps {
 	value: unknown;
 	disabled?: boolean;
@@ -23,7 +24,7 @@ export interface AutoLabelCustomParamFieldProps {
 interface SeparatorRow {
 	id: number;
 	key: string;
-	priority: SepPriority;
+	priority: SeparatorPriority;
 }
 
 function separatorLength(value: string) {
@@ -38,7 +39,7 @@ function readSeparator(value: string) {
 	return value === "\\n" ? "\n" : value;
 }
 
-function readPriority(value: string): SepPriority {
+function readPriority(value: string): SeparatorPriority {
 	if (value === "1") return 1;
 	if (value === "2") return 2;
 	return 3;
@@ -90,8 +91,12 @@ function SeparatorRecordField({
 		const valid = validateRows(nextRows).every((error) => error === null);
 		onValidityChange(valid);
 		if (!valid) return;
+		if (nextRows.length === 0) {
+			onChange(undefined);
+			return;
+		}
 
-		const separators: Record<string, SepPriority> = {};
+		const separators: Record<string, SeparatorPriority> = {};
 		for (const row of nextRows) {
 			separators[row.key] = row.priority;
 		}
@@ -102,6 +107,11 @@ function SeparatorRecordField({
 		<FieldSet>
 			<FieldLabel>Separators</FieldLabel>
 			<FieldGroup className="gap-2">
+				{rows.length === 0 && (
+					<p className="text-xs text-muted-foreground">
+						Using model default separators. Add entries to override.
+					</p>
+				)}
 				{rows.map((row, index) => (
 					<Field key={row.id} data-invalid={errors[index] !== null}>
 						<div className="flex items-center gap-1">

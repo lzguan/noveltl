@@ -61,10 +61,7 @@ export function deriveOverallStatus(
 }
 
 export function isRunActive(entry: AutoLabelRunEntry): boolean {
-	return (
-		entry.status === "ready" &&
-		(entry.overallStatus === "pending" || entry.overallStatus === "processing")
-	);
+	return entry.run.status === "active";
 }
 
 export function getChapterMatchStatus(
@@ -145,6 +142,27 @@ export function applyRunCreated(
 	};
 }
 
+export function applyRunUpdated(
+	previous: AutoLabelRunsState,
+	run: AutoLabelRun,
+): AutoLabelRunsState {
+	const idx = previous.runs.findIndex((entry) => entry.run.runId === run.runId);
+	if (idx === -1) return previous;
+	const current = previous.runs[idx];
+	const nextRuns = [...previous.runs];
+	if (current.status === "ready") {
+		nextRuns[idx] = {
+			run,
+			status: "ready",
+			overallStatus: current.overallStatus,
+			autolabels: current.autolabels,
+		};
+	} else {
+		nextRuns[idx] = { run, status: current.status };
+	}
+	return { ...previous, runs: nextRuns };
+}
+
 export function applyRunLoading(previous: AutoLabelRunsState, runId: string): AutoLabelRunsState {
 	const idx = previous.runs.findIndex((entry) => entry.run.runId === runId);
 	if (idx === -1) return previous;
@@ -216,7 +234,13 @@ function sameAutoLabels(
 }
 
 function sameRunEntry(a: AutoLabelRunEntry, b: AutoLabelRunEntry): boolean {
-	if (a.run.runId !== b.run.runId || a.run.createdAt !== b.run.createdAt) return false;
+	if (
+		a.run.runId !== b.run.runId ||
+		a.run.createdAt !== b.run.createdAt ||
+		a.run.status !== b.run.status
+	) {
+		return false;
+	}
 	if (a.status !== b.status) return false;
 	if (a.status !== "ready" || b.status !== "ready") return true;
 	return a.overallStatus === b.overallStatus && sameAutoLabels(a.autolabels, b.autolabels);

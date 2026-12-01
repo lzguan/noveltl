@@ -6,6 +6,7 @@ import {
 	type QueuePromotionResult,
 	usePromotionJobs,
 } from "@/autolabels/promotions/usePromotionJobs";
+import { AutoLabelRunDetailDialog } from "@/autolabels/runs/AutoLabelRunDetailDialog";
 import { AutoLabelRunsList } from "@/autolabels/runs/AutoLabelRunsList";
 import {
 	formatRunLabel,
@@ -13,12 +14,12 @@ import {
 	type SelectedAutoLabelRun,
 } from "@/autolabels/runs/autoLabelRunsState";
 import { CreateAutoLabelPanel } from "@/autolabels/runs/CreateAutoLabelPanel";
+import { useAutoLabelModels } from "@/autolabels/runs/useAutoLabelModels";
 import {
+	type AutoLabelRunControl,
 	type CreateAutoLabelRunResult,
 	useAutoLabelRuns,
 } from "@/autolabels/runs/useAutoLabelRuns";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { LGProvId } from "../../controller/types/idTypes";
 import type { LabelGroupView } from "../../hooks/useTrackedLabelGroups";
@@ -34,6 +35,7 @@ const QUEUE_ERRORS: Record<Exclude<QueuePromotionResult, { ok: true }>["reason"]
 const CREATE_ERRORS: Record<Exclude<CreateAutoLabelRunResult, { ok: true }>["reason"], string> = {
 	badRequest: "Invalid autolabel parameters or chapter range.",
 	notFound: "This novel was not found, or you cannot run autolabels on it.",
+	unavailable: "The NER service is currently unavailable.",
 	failed: "Could not start the autolabel run.",
 };
 
@@ -53,9 +55,7 @@ export function AutoLabelPanel({
 	labelGroups,
 	activeId,
 	setActive,
-	previewEnabled,
 	previewLoading,
-	onSetPreviewEnabled,
 	onSelectedRunChange,
 }: {
 	novelId: string;
@@ -67,13 +67,14 @@ export function AutoLabelPanel({
 	labelGroups: [LGProvId, LabelGroupView][];
 	activeId: LGProvId | null;
 	setActive: (id: LGProvId | null) => void;
-	previewEnabled: boolean;
 	previewLoading: boolean;
-	onSetPreviewEnabled: (enabled: boolean) => void;
 	onSelectedRunChange: (selection: SelectedAutoLabelRun) => void;
 }) {
 	const [view, setView] = useState<AutoLabelView>("runs");
 	const [promotingRun, setPromotingRun] = useState<AutoLabelRun | null>(null);
+	const [detailRunId, setDetailRunId] = useState<string | null>(null);
+	const [runActionError, setRunActionError] = useState<string | null>(null);
+	const models = useAutoLabelModels();
 	const runs = useAutoLabelRuns({
 		novelId,
 		onSelectedRunChange,
@@ -89,6 +90,10 @@ export function AutoLabelPanel({
 			),
 		[runs.runs],
 	);
+	const detailEntry =
+		detailRunId === null
+			? null
+			: (runs.runs.find((entry) => entry.run.runId === detailRunId) ?? null);
 	// Not memoized: a group's server ID can appear after it syncs without labelGroups changing.
 	const labelGroupNames = new Map(
 		labelGroups.flatMap(([id, group]) => {
@@ -116,11 +121,29 @@ export function AutoLabelPanel({
 		return result.ok ? null : QUEUE_ERRORS[result.reason];
 	};
 
+	const inspectRun = (runId: string) => {
+		setDetailRunId(runId);
+		runs.reloadRun(runId);
+	};
+
+	const controlRun = (runId: string, action: AutoLabelRunControl) => {
+		setRunActionError(null);
+		void runs.controlRun(runId, action).then((result) => {
+			if (!result.ok) {
+				setRunActionError(result.message);
+			}
+		});
+	};
+
 	return (
 		<Tabs
 			value={view}
 			onValueChange={(value) => {
-				if (isAutoLabelView(value)) setView(value);
+				if (!isAutoLabelView(value)) return;
+				setView(value);
+				if (value === "create" && models.state.status === "idle") {
+					void models.load();
+				}
 			}}
 			className="h-full min-h-0 gap-0"
 		>
@@ -141,35 +164,21 @@ export function AutoLabelPanel({
 				hidden={view !== "runs"}
 				className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
 			>
-				<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
-					<Label className="text-xs font-medium" htmlFor="autolabel-preview-enabled">
-						Show selected run preview
-					</Label>
-					<div className="flex items-center gap-2">
-						{previewLoading && (
-							<span role="status" className="text-xs text-muted-foreground">
-								Loading preview...
-							</span>
-						)}
-						<Switch
-							id="autolabel-preview-enabled"
-							size="sm"
-							checked={previewEnabled}
-							onCheckedChange={onSetPreviewEnabled}
-						/>
-					</div>
-				</div>
 				<AutoLabelRunsList
 					runs={runs.runs}
 					selectedRunId={runs.selectedRunId}
 					refreshing={runs.refreshing}
-					chapterNumById={chapterNumByServerId}
+					previewLoading={previewLoading}
+					pendingAction={runs.pendingAction}
+					actionError={runActionError}
 					openChapterContentIds={openChapterContentIds}
 					currentChapterId={currentChapterId}
 					onSelectRun={runs.selectRun}
 					onDeselectRun={runs.deselectRun}
 					onRefreshAllRuns={runs.refreshAll}
 					onReloadRun={runs.reloadRun}
+					onInspectRun={inspectRun}
+					onControlRun={controlRun}
 					canPromote={labelGroups.length > 0}
 					onPromoteRun={setPromotingRun}
 				/>
@@ -178,6 +187,24 @@ export function AutoLabelPanel({
 					runNames={runNames}
 					labelGroupNames={labelGroupNames}
 				/>
+				{detailEntry !== null && (
+					<AutoLabelRunDetailDialog
+						key={detailEntry.run.runId}
+						entry={detailEntry}
+						openChapterContentIds={openChapterContentIds}
+						chapterNumById={chapterNumByServerId}
+						pendingAction={runs.pendingAction}
+						actionError={runActionError}
+						canPromote={labelGroups.length > 0}
+						onReloadRun={runs.reloadRun}
+						onControlRun={controlRun}
+						onPromote={() => {
+							setDetailRunId(null);
+							setPromotingRun(detailEntry.run);
+						}}
+						onClose={() => setDetailRunId(null)}
+					/>
+				)}
 				{promotingRun !== null && (
 					<PromoteAutoLabelDialog
 						run={promotingRun}
@@ -209,9 +236,11 @@ export function AutoLabelPanel({
 				className="min-h-0 flex-1 overflow-y-auto p-3"
 			>
 				<CreateAutoLabelPanel
+					modelsState={models.state}
+					onReloadModels={() => void models.load()}
 					submitting={runs.creating}
-					onCreateRun={async (params, filter) => {
-						const result = await runs.createRun(params, filter);
+					onCreateRun={async (modelName, params, filter) => {
+						const result = await runs.createRun(modelName, params, filter);
 						if (!result.ok) return CREATE_ERRORS[result.reason];
 						setView("runs");
 						return null;

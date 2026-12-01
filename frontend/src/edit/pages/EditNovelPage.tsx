@@ -354,9 +354,7 @@ export function EditNovelPage() {
 						openChapterContentIds={openChapterContents.openChapterContentIds}
 						labelGroups={trackedLabelGroups.labelGroups}
 						setActive={managers.labelGroupMgr.setActive}
-						previewEnabled={autoLabelPreview.enabled}
 						previewLoading={autoLabelPreview.loading}
-						onSetPreviewEnabled={autoLabelPreview.setEnabled}
 						onSelectedRunChange={setSelectedAutoLabelRun}
 						activeId={trackedLabelGroups.activeLabelGroupId}
 					/>
@@ -420,9 +418,7 @@ export function EditNovelPage() {
 		openChapterContents.openChapterContentIds,
 		trackedLabelGroups.labelGroups,
 		trackedLabelGroups.activeLabelGroupId,
-		autoLabelPreview.enabled,
 		autoLabelPreview.loading,
-		autoLabelPreview.setEnabled,
 		gotoText,
 		chapterNumbers,
 	]);

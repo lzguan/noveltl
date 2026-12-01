@@ -8,8 +8,9 @@ and their boundary with the editor controller.
 | Responsibility | Source |
 | --- | --- |
 | Run state, pure reducers, match status | [autoLabelRunsState.ts](../../frontend/src/autolabels/runs/autoLabelRunsState.ts) |
-| Run list loading, polling, creation | [useAutoLabelRuns.ts](../../frontend/src/autolabels/runs/useAutoLabelRuns.ts) |
-| Prop-only runs list and creation form | [AutoLabelRunsList.tsx](../../frontend/src/autolabels/runs/AutoLabelRunsList.tsx), [CreateAutoLabelPanel.tsx](../../frontend/src/autolabels/runs/CreateAutoLabelPanel.tsx) |
+| Run list loading, polling, creation, lifecycle controls | [useAutoLabelRuns.ts](../../frontend/src/autolabels/runs/useAutoLabelRuns.ts) |
+| Dynamic NER model catalog fetch | [useAutoLabelModels.ts](../../frontend/src/autolabels/runs/useAutoLabelModels.ts) |
+| Prop-only runs cards, detail dialog, and creation form | [AutoLabelRunsList.tsx](../../frontend/src/autolabels/runs/AutoLabelRunsList.tsx), [AutoLabelRunDetailDialog.tsx](../../frontend/src/autolabels/runs/AutoLabelRunDetailDialog.tsx), [CreateAutoLabelPanel.tsx](../../frontend/src/autolabels/runs/CreateAutoLabelPanel.tsx) |
 | Promotion job polling and UI | [usePromotionJobs.ts](../../frontend/src/autolabels/promotions/usePromotionJobs.ts), [PromotionJobsList.tsx](../../frontend/src/autolabels/promotions/PromotionJobsList.tsx) |
 | Panel wiring and promotion dialog | [AutoLabelPanel.tsx](../../frontend/src/edit/panels/autoLabels/AutoLabelPanel.tsx), [PromoteAutoLabelDialog.tsx](../../frontend/src/edit/panels/autoLabels/PromoteAutoLabelDialog.tsx) |
 | Synced open-chapter content tracker | [useOpenChapterContents.ts](../../frontend/src/edit/hooks/useOpenChapterContents.ts) |
@@ -64,8 +65,13 @@ stateDiagram-v2
 - `applyRunLoading` and `applyRunError` are intentional no-ops when an entry is already
   `ready`, so background reloads and transient poll failures do not wipe loaded chapter
   statuses or stop backoff retries.
-- A `ready` entry is considered active (`isRunActive`) when its derived `overallStatus` is
-  `pending` or `processing`.
+- An entry is considered active (`isRunActive`) when `entry.run.status === "active"`.
+  Paused, cancelled, complete, and failed runs stop polling. Timer polls refresh both the
+  runs list (to pick up `status` transitions) and active run items.
+- Runs are displayed as cards with a toggleable radio button for preview selection,
+  Pause/Resume/Cancel/Promote buttons, and an Info button that opens
+  [AutoLabelRunDetailDialog.tsx](../../frontend/src/autolabels/runs/AutoLabelRunDetailDialog.tsx)
+  (which refreshes chapter statuses via `reloadRun`).
 
 ## Read loop in `useAutoLabelRuns`
 
@@ -99,11 +105,13 @@ flowchart TD
 
 [useAutoLabelPreview.ts](../../frontend/src/autolabels/preview/useAutoLabelPreview.ts) derives
 `matchingAutoLabelId`, `needsFetch`, `loading`, and `preview` during render from
-`(enabled, selectedRun, target, cache, failedKey)`:
+`(selectedRun, target, cache, failedId)`:
 
+- Selecting a run via its card radio enables preview; deselecting clears it (no separate
+  preview toggle).
 - The `useEffect` only runs `GET /auto-labels/{autoLabelId}` when `needsFetch` is true and
   aborts via `AbortController` on cleanup.
 - Results are cached in state by `autoLabelId` and converted to UTF-16 spans via
   `labelsToUtf16(target.text, cachedLabels)`.
-- Re-enabling preview increments `attempt`, allowing retry after a failed fetch without
-  refetching cached entries.
+- Deselecting and re-selecting a run clears `failedId`, allowing retry after a failed fetch
+  without refetching cached entries.

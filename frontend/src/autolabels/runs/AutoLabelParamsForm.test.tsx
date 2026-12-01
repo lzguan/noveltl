@@ -1,11 +1,50 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
+import type { NerModelCatalogEntry } from "@/api/models";
 import {
 	AutoLabelParamsForm,
 	type AutoLabelParams,
-	autoLabelParamModels,
-	createAutoLabelParams,
+	createDefaultAutoLabelParams,
 } from "./AutoLabelParamsForm";
+
+const CLUENER_MODEL: NerModelCatalogEntry = {
+	name: "cluener",
+	label: "CLUENER (Chinese RoBERTa)",
+	description: "Chinese NER model",
+	paramsSchema: {
+		$defs: {
+			SepPriority: {
+				enum: [1, 2, 3],
+				title: "SepPriority",
+				type: "integer",
+			},
+		},
+		additionalProperties: false,
+		properties: {
+			chunkSize: {
+				default: 500,
+				exclusiveMinimum: 0,
+				maximum: 512,
+				title: "Chunksize",
+				type: "integer",
+			},
+			separators: {
+				additionalProperties: { $ref: "#/$defs/SepPriority" },
+				default: { "\n": 1, "!": 2, ",": 3 },
+				propertyNames: { maxLength: 1, minLength: 1 },
+				title: "Separators",
+				type: "object",
+			},
+			forceChunk: {
+				default: false,
+				title: "Forcechunk",
+				type: "boolean",
+			},
+		},
+		title: "CluenerParams",
+		type: "object",
+	},
+};
 
 beforeAll(() => {
 	Object.defineProperties(HTMLElement.prototype, {
@@ -17,16 +56,15 @@ beforeAll(() => {
 });
 
 function Harness({
+	model = CLUENER_MODEL,
 	onChange = vi.fn(),
 	onValidityChange = vi.fn(),
 }: {
+	model?: NerModelCatalogEntry;
 	onChange?: (value: AutoLabelParams) => void;
 	onValidityChange?: (valid: boolean) => void;
 }) {
-	const model = autoLabelParamModels.find((candidate) => candidate.name === "cluener");
-	if (!model) throw new Error("Expected the generated params schema to include cluener");
-
-	const [value, setValue] = useState(() => createAutoLabelParams(model.name));
+	const [value, setValue] = useState(() => createDefaultAutoLabelParams(model));
 
 	return (
 		<AutoLabelParamsForm
@@ -42,17 +80,16 @@ function Harness({
 }
 
 describe("AutoLabelParamsForm", () => {
-	it("renders generated defaults with the backend priority semantics", () => {
+	it("renders schema defaults with custom separator priority rows", () => {
 		render(<Harness />);
 
 		expect(screen.getByRole("spinbutton", { name: "Chunk Size" })).toHaveValue(500);
 		expect(screen.getByRole("checkbox", { name: "Force Chunk" })).not.toBeChecked();
-		expect(screen.getAllByLabelText(/^Separator \d+$/)).toHaveLength(13);
+		expect(screen.getAllByLabelText(/^Separator \d+$/)).toHaveLength(3);
 		expect(screen.getByLabelText("Separator 1")).toHaveValue("\\n");
 		expect(
 			screen.getByRole("combobox", { name: "Priority for separator \\n" }),
 		).toHaveTextContent("HIGH");
-		expect(screen.queryByText(/Pydantic schema for a Cluener model/i)).not.toBeInTheDocument();
 	});
 
 	it("reports schema constraint failures", async () => {
@@ -76,7 +113,7 @@ describe("AutoLabelParamsForm", () => {
 		expect(screen.getByText("Enter exactly one character.")).toBeVisible();
 		expect(onValidityChange).toHaveBeenLastCalledWith(false);
 
-		fireEvent.change(screen.getByLabelText("Separator 14"), {
+		fireEvent.change(screen.getByLabelText("Separator 4"), {
 			target: { value: "|" },
 		});
 		await waitFor(() => expect(onValidityChange).toHaveBeenLastCalledWith(true));
@@ -87,7 +124,7 @@ describe("AutoLabelParamsForm", () => {
 		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Remove separator |" }));
-		expect(screen.queryByLabelText("Separator 14")).not.toBeInTheDocument();
+		expect(screen.queryByLabelText("Separator 4")).not.toBeInTheDocument();
 	});
 
 	it("rejects duplicate separator characters without overwriting the stored map", () => {

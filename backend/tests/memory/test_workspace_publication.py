@@ -400,7 +400,8 @@ async def test_lost_claim_cannot_publish_committed_drafts(
     await async_test_db.commit()
     await async_test_db.rollback()
     with pytest.raises(MemoryJobClaimLostException):
-        await tasks._complete_workspace_task(async_test_db, task, result, token, testing_async_session_local)
+        await tasks._complete_workspace_task(testing_async_session_local, task, result, token)
+    async_test_db.expire_all()
     assert await async_test_db.get(Memory, memory_id) is None and await async_test_db.get(GlossaryTerm, term_id) is None
     assert (
         await _row(async_test_db, MemoryChapterTask, (task.memory_job_id, task.chapter_id, task.stage_num))
@@ -421,7 +422,8 @@ async def test_cleanup_failure_leaves_completed_publication_and_safe_leftovers(
         raise RuntimeError("cleanup unavailable")
 
     monkeypatch.setattr(tasks, "discard_workspace", fail_cleanup)
-    await tasks._complete_workspace_task(async_test_db, task, result, token, testing_async_session_local)
+    await tasks._complete_workspace_task(testing_async_session_local, task, result, token)
+    async_test_db.expire_all()
     assert (
         await async_test_db.get(Memory, memory_id) is not None
         and await async_test_db.get(GlossaryTerm, term_id) is not None
@@ -432,7 +434,8 @@ async def test_cleanup_failure_leaves_completed_publication_and_safe_leftovers(
     assert await async_test_db.get(MemoryWorkspace, reads.workspace_id) is not None
     await async_test_db.rollback()
     with pytest.raises(MemoryJobClaimLostException):
-        await tasks._complete_workspace_task(async_test_db, task, result, token, testing_async_session_local)
+        await tasks._complete_workspace_task(testing_async_session_local, task, result, token)
+    async_test_db.expire_all()
     assert await async_test_db.scalar(select(func.count()).select_from(Memory)) == 1
 
 
@@ -456,10 +459,11 @@ async def test_lost_commit_acknowledgement_uses_persisted_task_state(
 
     event.listen(engine, "after_cursor_execute", lose_ack)
     try:
-        await tasks._complete_workspace_task(async_test_db, task, result, token, testing_async_session_local)
+        await tasks._complete_workspace_task(testing_async_session_local, task, result, token)
     finally:
         event.remove(engine, "after_cursor_execute", lose_ack)
     assert lost
+    async_test_db.expire_all()
     assert (
         await async_test_db.get(Memory, memory_id) is not None
         and await async_test_db.get(GlossaryTerm, term_id) is not None

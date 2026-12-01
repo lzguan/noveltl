@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, insert, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from src.autolabels.constants import AutoLabelProgress, PromotionItemOutcome
@@ -102,12 +102,14 @@ def _label_data_count(db: Session, label_group_id: uuid.UUID, chapter_content_id
 
 
 async def test_processes_every_item_and_finishes_the_job(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     promotion_id, autolabels = _create_job(test_db, xianxia_autolabels_scenario)
     label_group_id = xianxia_autolabels_scenario.label_groups["labels"].label_group_id
 
-    assert await process_promotion_job(async_test_db, promotion_id, batch_size=2)
+    assert await process_promotion_job(testing_async_session_local, promotion_id, batch_size=2)
 
     assert set(_outcomes(test_db, promotion_id).values()) == {(PromotionItemOutcome.DONE, None)}
     job = test_db.get_one(LabelPromotionJob, promotion_id)
@@ -124,7 +126,9 @@ async def test_processes_every_item_and_finishes_the_job(
 
 
 async def test_items_that_cannot_be_promoted_fail_without_stopping_the_rest(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     promotion_id, autolabels = _create_job(test_db, xianxia_autolabels_scenario)
     label_group_id = xianxia_autolabels_scenario.label_groups["labels"].label_group_id
@@ -161,7 +165,7 @@ async def test_items_that_cannot_be_promoted_fail_without_stopping_the_rest(
     )
     test_db.commit()
 
-    assert await process_promotion_job(async_test_db, promotion_id)
+    assert await process_promotion_job(testing_async_session_local, promotion_id)
 
     outcomes = _outcomes(test_db, promotion_id)
     assert outcomes.pop(changed.auto_label_id) == (
@@ -183,7 +187,9 @@ async def test_items_that_cannot_be_promoted_fail_without_stopping_the_rest(
 
 
 async def test_reuses_existing_empty_label_data_even_when_skip_existing_labels_is_true(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     promotion_id, autolabels = _create_job(test_db, xianxia_autolabels_scenario, skip_existing_labels=True)
     label_group_id = xianxia_autolabels_scenario.label_groups["labels"].label_group_id
@@ -193,7 +199,7 @@ async def test_reuses_existing_empty_label_data_even_when_skip_existing_labels_i
     test_db.commit()
     test_db.refresh(existing_data)
 
-    assert await process_promotion_job(async_test_db, promotion_id)
+    assert await process_promotion_job(testing_async_session_local, promotion_id)
 
     assert set(_outcomes(test_db, promotion_id).values()) == {(PromotionItemOutcome.DONE, None)}
     labels = test_db.scalars(select(Label).where(Label.label_data_id == existing_data.label_data_id)).all()
@@ -201,7 +207,9 @@ async def test_reuses_existing_empty_label_data_even_when_skip_existing_labels_i
 
 
 async def test_merges_non_overlapping_labels_into_existing_label_data_when_skip_existing_labels_is_false(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     promotion_id, autolabels = _create_job(test_db, xianxia_autolabels_scenario, skip_existing_labels=False)
     label_group_id = xianxia_autolabels_scenario.label_groups["labels"].label_group_id
@@ -225,7 +233,7 @@ async def test_merges_non_overlapping_labels_into_existing_label_data_when_skip_
     test_db.add(manual_label)
     test_db.commit()
 
-    assert await process_promotion_job(async_test_db, promotion_id)
+    assert await process_promotion_job(testing_async_session_local, promotion_id)
 
     assert set(_outcomes(test_db, promotion_id).values()) == {(PromotionItemOutcome.DONE, None)}
     db_labels = test_db.scalars(
@@ -237,7 +245,9 @@ async def test_merges_non_overlapping_labels_into_existing_label_data_when_skip_
 
 
 async def test_resumes_from_unprocessed_items(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     promotion_id, autolabels = _create_job(test_db, xianxia_autolabels_scenario)
     label_group_id = xianxia_autolabels_scenario.label_groups["labels"].label_group_id
@@ -251,14 +261,16 @@ async def test_resumes_from_unprocessed_items(
     )
     test_db.commit()
 
-    assert await process_promotion_job(async_test_db, promotion_id)
+    assert await process_promotion_job(testing_async_session_local, promotion_id)
 
     assert _label_data_count(test_db, label_group_id, autolabels[0].chapter_content_id) == 0
     assert _label_data_count(test_db, label_group_id) == len(autolabels) - 1
 
 
 async def test_live_claims_block_and_expired_claims_are_reclaimed(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     now = datetime.now(UTC).replace(tzinfo=None)
     live, _ = _create_job(
@@ -268,7 +280,7 @@ async def test_live_claims_block_and_expired_claims_are_reclaimed(
         claim_expires_at=now + timedelta(hours=1),
     )
 
-    assert not await process_promotion_job(async_test_db, live)
+    assert not await process_promotion_job(testing_async_session_local, live)
     assert set(_outcomes(test_db, live).values()) == {(None, None)}
 
     test_db.execute(
@@ -278,13 +290,13 @@ async def test_live_claims_block_and_expired_claims_are_reclaimed(
     )
     test_db.commit()
 
-    assert await process_promotion_job(async_test_db, live)
+    assert await process_promotion_job(testing_async_session_local, live)
     assert test_db.get_one(LabelPromotionJob, live).status == AutoLabelProgress.DONE
 
 
 async def test_a_lost_claim_stops_the_worker_and_keeps_committed_batches(
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_autolabels_scenario: DatabaseScenario,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -308,7 +320,7 @@ async def test_a_lost_claim_stops_the_worker_and_keeps_committed_batches(
     monkeypatch.setattr(processing, "_check_items", take_over_after_first_batch)
 
     with pytest.raises(PromotionClaimLostError):
-        await process_promotion_job(async_test_db, promotion_id, batch_size=1)
+        await process_promotion_job(testing_async_session_local, promotion_id, batch_size=1)
 
     outcomes = _outcomes(test_db, promotion_id)
     assert sum(outcome == PromotionItemOutcome.DONE for outcome, _ in outcomes.values()) == 1

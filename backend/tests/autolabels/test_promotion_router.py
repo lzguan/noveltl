@@ -4,7 +4,7 @@ from datetime import timedelta
 from fastapi import status
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from src.auth.constants import UserType
@@ -64,7 +64,7 @@ def test_creating_a_promotion_selects_items_and_enqueues_it(
 async def test_skip_existing_labels_skips_labelled_chapters_but_promotes_empty_label_datas(
     client: TestClient,
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_autolabels_scenario: DatabaseScenario,
     recording_promotion_dispatcher: RecordingPromotionDispatcher,
 ) -> None:
@@ -103,7 +103,7 @@ async def test_skip_existing_labels_skips_labelled_chapters_but_promotes_empty_l
     assert response.json()["itemCount"] == 1
     promotion_id = uuid.UUID(response.json()["promotionId"])
     assert recording_promotion_dispatcher.promotions == [promotion_id]
-    assert await process_promotion_job(async_test_db, promotion_id)
+    assert await process_promotion_job(testing_async_session_local, promotion_id)
     listed = _list(client, scenario, scenario.users["owner"]).json()[0]
     assert listed["status"] == "done"
     assert listed["skipExistingLabels"] is True
@@ -112,14 +112,14 @@ async def test_skip_existing_labels_skips_labelled_chapters_but_promotes_empty_l
     empty_job = _promote(client, scenario, scenario.users["owner"])
     assert empty_job.status_code == status.HTTP_202_ACCEPTED
     assert empty_job.json()["itemCount"] == 0
-    assert await process_promotion_job(async_test_db, uuid.UUID(empty_job.json()["promotionId"]))
+    assert await process_promotion_job(testing_async_session_local, uuid.UUID(empty_job.json()["promotionId"]))
 
     # With skipExistingLabels=False: chapters with existing labels are selected too.
     eager_job = _promote(client, scenario, scenario.users["owner"], skipExistingLabels=False)
     assert eager_job.status_code == status.HTTP_202_ACCEPTED
     assert eager_job.json()["itemCount"] == len(content_ids)
     eager_promotion_id = uuid.UUID(eager_job.json()["promotionId"])
-    assert await process_promotion_job(async_test_db, eager_promotion_id)
+    assert await process_promotion_job(testing_async_session_local, eager_promotion_id)
     eager_listed = next(
         job
         for job in _list(client, scenario, scenario.users["owner"]).json()
@@ -163,7 +163,7 @@ def test_missing_groups_and_runs_are_not_found(
 async def test_listing_reports_progress_counts_and_failures(
     client: TestClient,
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     scenario = xianxia_autolabels_scenario
@@ -194,7 +194,7 @@ async def test_listing_reports_progress_counts_and_failures(
         update(AutoLabel).where(AutoLabel.auto_label_id == first_item.auto_label_id).values(auto_label_data=broken)
     )
     test_db.commit()
-    assert await process_promotion_job(async_test_db, promotion_id)
+    assert await process_promotion_job(testing_async_session_local, promotion_id)
 
     finished = _list(client, scenario, owner).json()[0]
     assert finished["status"] == "done"

@@ -2,8 +2,9 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from scripts.manage_partners import main as manage_partners_main
+from scripts import manage_admins
 from src.admin.auth import (
     DUMMY_PASSWORD_HASH,
     create_admin_token,
@@ -43,18 +44,13 @@ def _login_headers(client: TestClient) -> dict[str, str]:
     return {"Authorization": f"Bearer {body['accessToken']}"}
 
 
-def test_password_hashing_and_cli_subcommand(capsys: pytest.CaptureFixture[str]) -> None:
+def test_password_hashing() -> None:
     stored = hash_admin_password("secret-pw")
     assert stored.startswith("scrypt$")
     assert verify_admin_password("secret-pw", stored) is True
     assert verify_admin_password("wrong-pw", stored) is False
     assert verify_admin_password("secret-pw", "invalid-format") is False
     assert verify_admin_password("secret-pw", "scrypt$not-base64!$also-bad!") is False
-
-    exit_code = manage_partners_main(["hash-admin-password", "--password", "cli-secret"])
-    assert exit_code == 0
-    captured = capsys.readouterr().out.strip()
-    assert verify_admin_password("cli-secret", captured) is True
 
 
 @pytest.mark.asyncio
@@ -64,6 +60,99 @@ async def test_async_password_hashing_and_dummy_hash() -> None:
     assert await verify_admin_password_async("async-secret-pw", stored) is True
     assert await verify_admin_password_async("wrong-pw", stored) is False
     assert await verify_admin_password_async("any-pw", DUMMY_PASSWORD_HASH) is False
+
+
+@pytest.mark.asyncio
+async def test_manage_admins_lifecycle_and_errors(
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with async_session_factory() as db:
+        alice = await manage_admins.create_admin(db, "  alice  ", "initial-pw")
+        assert alice.username == "alice"
+        assert alice.token_version == 1
+        assert alice.disabled_at is None
+        assert verify_admin_password("initial-pw", alice.password_hash) is True
+
+        with pytest.raises(ValueError, match="Admin already exists: alice"):
+            await manage_admins.create_admin(db, "alice", "other-pw")
+
+        with pytest.raises(ValueError, match="Username must not be empty"):
+            await manage_admins.create_admin(db, "   ", "pw")
+
+        with pytest.raises(ValueError, match="Password must not be empty"):
+            await manage_admins.create_admin(db, "bob", "")
+
+        bob = await manage_admins.create_admin(db, "bob", "bob-pw")
+        listed = await manage_admins.list_admins(db)
+        assert [admin.username for admin in listed] == ["alice", "bob"]
+        assert bob.token_version == 1
+
+        rotated = await manage_admins.set_admin_password(db, "alice", "rotated-pw")
+        assert rotated.token_version == 2
+        assert verify_admin_password("rotated-pw", rotated.password_hash) is True
+        assert verify_admin_password("initial-pw", rotated.password_hash) is False
+
+        disabled = await manage_admins.disable_admin(db, "alice")
+        assert disabled.disabled_at is not None
+        assert disabled.token_version == 3
+
+        # Disabling an already-disabled admin is idempotent
+        disabled_again = await manage_admins.disable_admin(db, "alice")
+        assert disabled_again.disabled_at == disabled.disabled_at
+        assert disabled_again.token_version == 3
+
+        enabled = await manage_admins.enable_admin(db, "alice")
+        assert enabled.disabled_at is None
+        assert enabled.token_version == 3
+
+        with pytest.raises(ValueError, match="Admin not found: ghost"):
+            await manage_admins.set_admin_password(db, "ghost", "new-pw")
+        with pytest.raises(ValueError, match="Admin not found: ghost"):
+            await manage_admins.disable_admin(db, "ghost")
+        with pytest.raises(ValueError, match="Admin not found: ghost"):
+            await manage_admins.enable_admin(db, "ghost")
+
+
+def test_manage_admins_cli_entrypoint(
+    async_session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(manage_admins, "AsyncSessionLocal", async_session_factory)
+
+    assert manage_admins.main(["create-admin", "--username", "cli-admin", "--password", "pw1"]) == 0
+    out = capsys.readouterr().out
+    assert "username=cli-admin" in out
+    assert "token_version=1" in out
+    assert "pw1" not in out
+
+    # Duplicate fails with exit code 1
+    assert manage_admins.main(["create-admin", "--username", "cli-admin", "--password", "pw2"]) == 1
+    assert "Admin already exists" in capsys.readouterr().err
+
+    # Interactive prompt mismatch fails before modifying DB
+    prompts = iter(["new-pw", "different-pw"])
+    monkeypatch.setattr(manage_admins.getpass, "getpass", lambda _prompt: next(prompts))
+    assert manage_admins.main(["set-password", "--username", "cli-admin"]) == 1
+    assert "Passwords do not match" in capsys.readouterr().err
+
+    # Interactive prompt match rotates password and bumps token_version
+    prompts = iter(["new-pw", "new-pw"])
+    monkeypatch.setattr(manage_admins.getpass, "getpass", lambda _prompt: next(prompts))
+    assert manage_admins.main(["set-password", "--username", "cli-admin"]) == 0
+    assert "token_version=2" in capsys.readouterr().out
+
+    assert manage_admins.main(["disable-admin", "--username", "cli-admin"]) == 0
+    assert "token_version=3" in capsys.readouterr().out
+
+    assert manage_admins.main(["list-admins"]) == 0
+    listed_out = capsys.readouterr().out
+    assert "username=cli-admin" in listed_out
+    assert "status=disabled" in listed_out
+    assert "scrypt$" not in listed_out
+
+    assert manage_admins.main(["enable-admin", "--username", "cli-admin"]) == 0
+    assert "enabled" in capsys.readouterr().out
 
 
 def test_admin_token_verification_and_expiry(

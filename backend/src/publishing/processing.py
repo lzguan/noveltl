@@ -3,7 +3,7 @@ import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import and_, func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.novels.models import Chapter, ChapterContent, Novel
 from src.publishing.client import ReaderClient
@@ -79,58 +79,68 @@ async def _load_studio_chapters(
 
 
 async def process_publish_job(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     job_id: uuid.UUID,
     *,
     reader_client: ReaderClient | None = None,
     chunk_size: int | None = None,
 ) -> PublishJob | None:
-    claim_stmt = (
-        update(PublishJob)
-        .where(PublishJob.job_id == job_id, PublishJob.status == "pending")
-        .values(status="processing", updated_at=func.now())
-        .returning(PublishJob)
-    )
-    job = (await db.execute(claim_stmt)).scalar_one_or_none()
-    await db.commit()
-    if job is None:
-        return None
+    async with session_factory.begin() as db:
+        claim_stmt = (
+            update(PublishJob)
+            .where(PublishJob.job_id == job_id, PublishJob.status == "pending")
+            .values(status="processing", updated_at=func.now())
+            .returning(PublishJob)
+        )
+        job = (await db.execute(claim_stmt)).scalar_one_or_none()
+        if job is None:
+            return None
+        novel_id = job.novel_id
+        target_id = job.target_id
+        mode = job.mode
+        start_chapter = job.start_chapter
+        end_chapter = job.end_chapter
+        include_novel_metadata = job.include_novel_metadata
+        cursor_chapter_num = job.cursor_chapter_num
+        synced_chapters = job.synced_chapters
+        reader_novel_id = job.reader_novel_id
+        public_url = job.public_url
 
     client = reader_client or ReaderClient()
     effective_chunk_size = chunk_size if chunk_size is not None else publishing_settings.PUBLISH_CHUNK_SIZE
-    novel_id = job.novel_id
-    target_id = job.target_id
-    mode = job.mode
-    start_chapter = job.start_chapter
-    end_chapter = job.end_chapter
-    include_novel_metadata = job.include_novel_metadata
-    cursor_chapter_num = job.cursor_chapter_num
-    synced_chapters = job.synced_chapters
-    reader_novel_id = job.reader_novel_id
-    public_url = job.public_url
 
     try:
-        novel = (await db.execute(select(Novel).where(Novel.novel_id == novel_id))).scalar_one_or_none()
-        if novel is None:
-            raise ValueError(f"Novel {novel_id} not found.")
+        async with session_factory() as db:
+            novel = (await db.execute(select(Novel).where(Novel.novel_id == novel_id))).scalar_one_or_none()
+            if novel is None:
+                raise ValueError(f"Novel {novel_id} not found.")
 
-        target = (
-            await db.execute(select(PublishingTarget).where(PublishingTarget.target_id == target_id))
-        ).scalar_one_or_none()
-        if target is None:
-            raise ValueError(f"Publishing target {target_id} not found.")
+            target = (
+                await db.execute(select(PublishingTarget).where(PublishingTarget.target_id == target_id))
+            ).scalar_one_or_none()
+            if target is None:
+                raise ValueError(f"Publishing target {target_id} not found.")
 
-        api_base_url = await validate_target_url(target.api_base_url)
-        api_key = decrypt_api_key(target.encrypted_api_key)
-        external_id = str(novel.novel_id)
+            target_api_base_url = target.api_base_url
+            target_encrypted_api_key = target.encrypted_api_key
+            external_id = str(novel.novel_id)
+            novel_payload = IngestNovelUpsertRequest(
+                title=novel.novel_title,
+                description=novel.novel_description,
+                author=novel.novel_author,
+                language_code=novel.language_code,
+            )
 
-        chapters = await _load_studio_chapters(
-            db,
-            novel_id,
-            after_chapter_num=cursor_chapter_num,
-            start_chapter=start_chapter if mode == "range" else None,
-            end_chapter=end_chapter if mode == "range" else None,
-        )
+            chapters = await _load_studio_chapters(
+                db,
+                novel_id,
+                after_chapter_num=cursor_chapter_num,
+                start_chapter=start_chapter if mode == "range" else None,
+                end_chapter=end_chapter if mode == "range" else None,
+            )
+
+        api_base_url = await validate_target_url(target_api_base_url)
+        api_key = decrypt_api_key(target_encrypted_api_key)
 
         if mode == "outdated":
             reader_status = await client.get_novel_status(api_base_url, api_key, external_id)
@@ -146,24 +156,17 @@ async def process_publish_job(
             ]
 
         total_chapters = synced_chapters + len(chapters)
-        await db.execute(
-            update(PublishJob)
-            .where(PublishJob.job_id == job_id)
-            .values(
-                total_chapters=total_chapters,
-                reader_novel_id=reader_novel_id,
-                public_url=public_url,
-                updated_at=func.now(),
+        async with session_factory.begin() as db:
+            await db.execute(
+                update(PublishJob)
+                .where(PublishJob.job_id == job_id)
+                .values(
+                    total_chapters=total_chapters,
+                    reader_novel_id=reader_novel_id,
+                    public_url=public_url,
+                    updated_at=func.now(),
+                )
             )
-        )
-        await db.commit()
-
-        novel_payload = IngestNovelUpsertRequest(
-            title=novel.novel_title,
-            description=novel.novel_description,
-            author=novel.novel_author,
-            language_code=novel.language_code,
-        )
 
         if not chapters:
             if include_novel_metadata:
@@ -201,53 +204,50 @@ async def process_publish_job(
                 reader_novel_id = sync_result.novel_id
                 public_url = sync_result.public_url
 
+                async with session_factory.begin() as db:
+                    await db.execute(
+                        update(PublishJob)
+                        .where(PublishJob.job_id == job_id)
+                        .values(
+                            cursor_chapter_num=cursor_chapter_num,
+                            synced_chapters=synced_chapters,
+                            reader_novel_id=reader_novel_id,
+                            public_url=public_url,
+                            updated_at=func.now(),
+                        )
+                    )
+
+        async with session_factory.begin() as db:
+            completed_job = (
                 await db.execute(
                     update(PublishJob)
                     .where(PublishJob.job_id == job_id)
                     .values(
-                        cursor_chapter_num=cursor_chapter_num,
-                        synced_chapters=synced_chapters,
+                        status="completed",
                         reader_novel_id=reader_novel_id,
                         public_url=public_url,
+                        error_message=None,
+                        completed_at=func.now(),
                         updated_at=func.now(),
                     )
+                    .returning(PublishJob)
                 )
-                await db.commit()
-
-        completed_job = (
-            await db.execute(
-                update(PublishJob)
-                .where(PublishJob.job_id == job_id)
-                .values(
-                    status="completed",
-                    reader_novel_id=reader_novel_id,
-                    public_url=public_url,
-                    error_message=None,
-                    completed_at=func.now(),
-                    updated_at=func.now(),
-                )
-                .returning(PublishJob)
-                .execution_options(populate_existing=True)
-            )
-        ).scalar_one()
-        await db.commit()
+            ).scalar_one()
         return completed_job
     except Exception as error:
         logger.exception("Publish job failed job_id=%s", job_id)
-        await db.rollback()
-        failed_job = (
-            await db.execute(
-                update(PublishJob)
-                .where(PublishJob.job_id == job_id)
-                .values(
-                    status="failed",
-                    error_message=str(error)[:2000],
-                    completed_at=func.now(),
-                    updated_at=func.now(),
+        async with session_factory.begin() as db:
+            failed_job = (
+                await db.execute(
+                    update(PublishJob)
+                    .where(PublishJob.job_id == job_id)
+                    .values(
+                        status="failed",
+                        error_message=str(error)[:2000],
+                        completed_at=func.now(),
+                        updated_at=func.now(),
+                    )
+                    .returning(PublishJob)
                 )
-                .returning(PublishJob)
-                .execution_options(populate_existing=True)
-            )
-        ).scalar_one_or_none()
-        await db.commit()
+            ).scalar_one_or_none()
         return failed_job

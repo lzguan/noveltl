@@ -5,7 +5,7 @@ import logging
 
 from pydantic import BaseModel
 
-from src.config import log_settings
+from src.memory.agent.settings import memory_agent_log_settings
 from src.memory.agent.tasks.tasks import CompletedMemoryTask
 
 logger = logging.getLogger(__name__)
@@ -13,7 +13,9 @@ AGENT_RESULT_LOG_MARKER = "MEMORY_AGENT_RESULT "
 # Append-only JSONL sink capturing each completed task's full LLM output
 # (messages) alongside its job id, usage, and identifiers. One JSON object per
 # line; both the directory and filename are configurable.
-AGENT_RESULT_JSONL_PATH = log_settings.MEMORY_AGENT_LOG_DIR / log_settings.MEMORY_AGENT_LOG_FILENAME
+AGENT_RESULT_JSONL_PATH = (
+    memory_agent_log_settings.MEMORY_AGENT_LOG_DIR / memory_agent_log_settings.MEMORY_AGENT_LOG_FILENAME
+)
 
 
 def _build_agent_result_payload(completed_task: CompletedMemoryTask) -> dict:

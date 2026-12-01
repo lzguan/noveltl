@@ -1,6 +1,6 @@
 import pytest
 
-from src.config import publishing_settings
+from src.publishing.config import publishing_settings
 
 
 @pytest.fixture(autouse=True)

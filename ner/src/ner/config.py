@@ -1,12 +1,12 @@
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class NerApiSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(".env", ".env.ner"), extra="ignore")
 
     NER_DB_URL: str = Field(
-        default="postgresql+psycopg://ner:ner@ner_db:5432/ner",
+        default="postgresql+psycopg://ner:ner@ner-db:5432/ner",
         min_length=1,
     )
     NER_TEST_DB_URL: str = Field(default="")
@@ -18,6 +18,13 @@ class NerApiSettings(BaseSettings):
     NER_TORCH_NUM_THREADS: int | None = Field(default=None, ge=1)
     NER_JOB_TTL_SECONDS: int = Field(default=86400, ge=60)
     NER_CLEANUP_INTERVAL_SECONDS: float = Field(default=300.0, gt=0)
+
+    @field_validator("NER_TORCH_NUM_THREADS", mode="before")
+    @classmethod
+    def empty_str_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 ner_settings = NerApiSettings()

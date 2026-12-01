@@ -7,9 +7,9 @@ from typing import Any
 from jsonschema import Draft202012Validator, ValidationError
 
 from src.autolabels.ner.client import ModelsFetched, NerClient
+from src.autolabels.ner.config import ner_settings
 from src.autolabels.ner.exceptions import NerUnavailableError, NerValidationError
 from src.autolabels.ner.schemas import NerCatalogAvailability, NerModelCatalogEntry
-from src.config import ner_settings
 
 
 def _format_schema_error(error: ValidationError) -> str:

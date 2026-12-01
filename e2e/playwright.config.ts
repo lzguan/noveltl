@@ -3,10 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 const frontendUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const backendUrl = process.env.E2E_API_URL ?? "http://127.0.0.1:8001";
 const frontendBackendUrl = process.env.VITE_BACKEND_URL ?? backendUrl;
-const dbUrl = process.env.E2E_DB_URL ?? process.env.TEST_URL ?? "";
-const redisHost = process.env.E2E_REDIS_HOST ?? "test_redis";
-const redisPort = process.env.E2E_REDIS_PORT ?? "6379";
-const secretKey = process.env.SECRET_KEY ?? "e2e-secret";
+const dbUrl = process.env.E2E_DB_URL ?? process.env.STUDIO_TEST_DB_URL ?? "";
+const redisHost =
+	process.env.E2E_REDIS_HOST ?? process.env.STUDIO_TEST_REDIS_HOST ?? "studio-test-redis";
+const redisPort = process.env.E2E_REDIS_PORT ?? process.env.STUDIO_TEST_REDIS_PORT ?? "6379";
+const secretKey = process.env.STUDIO_SECRET_KEY ?? "e2e-secret";
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -69,14 +70,10 @@ export default defineConfig({
 				"uv --directory ../backend run --no-sync uvicorn src.main:app --host 0.0.0.0 --port 8001",
 			env: {
 				...process.env,
-				DB_URL: dbUrl,
-				DB_HOST: process.env.E2E_DB_HOST ?? process.env.TEST_HOST ?? "test_db",
-				DB_USER: process.env.E2E_DB_USER ?? process.env.TEST_USER ?? "",
-				DB_PASSWORD: process.env.E2E_DB_PASSWORD ?? process.env.TEST_PASSWORD ?? "",
-				DB_NAME: process.env.E2E_DB_NAME ?? process.env.TEST_NAME ?? "",
-				REDIS_HOST: redisHost,
-				REDIS_PORT: redisPort,
-				SECRET_KEY: secretKey,
+				STUDIO_DB_URL: dbUrl,
+				STUDIO_REDIS_HOST: redisHost,
+				STUDIO_REDIS_PORT: redisPort,
+				STUDIO_SECRET_KEY: secretKey,
 			},
 			url: new URL("/openapi.json", backendUrl).toString(),
 			reuseExistingServer: !process.env.CI,

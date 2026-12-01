@@ -10,13 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.exceptions import UserNotFoundException
 from src.auth.models import User
-from src.config import publishing_settings
 from src.exceptions import InsufficientPermissionsException
 from src.novels.exceptions import NovelNotFoundException
 from src.novels.models import Chapter, ChapterContent, Novel
 from src.novels.permissions import novel_mod_access_select
 from src.publishing import models, schemas
 from src.publishing.client import ReaderClient
+from src.publishing.config import publishing_settings
 from src.publishing.constants import ACTIVE_PUBLISH_JOB_STATUSES, TargetRole
 from src.publishing.dispatch import PublishDispatcher
 from src.publishing.exceptions import (

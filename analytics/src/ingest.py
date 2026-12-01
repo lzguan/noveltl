@@ -16,8 +16,7 @@ from .connection import connect
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS_DIR = Path(__file__).parent / "sql" / "kinds"
-STAGING = ROOT / ".data" / "staging"  # mounted into the DuckDB server at /data/staging
-SERVER_STAGING = "/data/staging"
+STAGING = ROOT / ".data" / "staging"
 NAMESPACE = uuid.UUID("6f1c2a52-6a0e-4b8e-9f7e-3d3b6a0c5e11")
 SQL_NAME = re.compile(r"^\d+_(?P<table>[a-z_][a-z0-9_]*)\.sql$")
 PARAM = re.compile(r"\$([a-z_][a-z0-9_]*)")
@@ -87,26 +86,25 @@ def stage_file(kind: Kind, path: Path, out_dir: Path, params: dict[str, str]) ->
         local.close()
 
 
-def load_staged(remote: duckdb.DuckDBPyConnection, kind: Kind, server_dir: str) -> None:
-    remote.execute("BEGIN")
+def load_staged(con: duckdb.DuckDBPyConnection, kind: Kind, out_dir: Path) -> None:
+    con.execute("BEGIN")
     try:
         for table, _ in kind.tables:
-            remote.execute(
-                f"INSERT INTO {table} BY NAME SELECT * FROM read_parquet('{server_dir}/{table}.parquet') "
-                "ON CONFLICT DO NOTHING"
+            con.execute(
+                f"INSERT INTO {table} BY NAME SELECT * FROM read_parquet(?) ON CONFLICT DO NOTHING",
+                [str(out_dir / f"{table}.parquet")],
             )
-        remote.execute("COMMIT")
+        con.execute("COMMIT")
     except Exception:
-        remote.execute("ROLLBACK")
+        con.execute("ROLLBACK")
         raise
 
 
 def ingest(kinds: list[Kind], bucket: str) -> None:
     s3 = _s3()
-    remote = connect()
-    remote.execute("CONNECT remote")
+    con = connect()
     loader_version = _git_version()
-    loaded = remote.execute("SELECT kind, file_sha256, source_path FROM ingests").fetchall()
+    loaded = con.execute("SELECT kind, file_sha256, source_path FROM ingests").fetchall()
     loaded_paths = {path for _, _, path in loaded}
     loaded_hashes = {(kind, sha): path for kind, sha, path in loaded}
 
@@ -143,7 +141,7 @@ def ingest(kinds: list[Kind], bucket: str) -> None:
                         "loader_version": loader_version,
                     }
                     counts = stage_file(kind, download, out_dir, params)
-                    load_staged(remote, kind, f"{SERVER_STAGING}/{ingest_id}")
+                    load_staged(con, kind, out_dir)
                 finally:
                     shutil.rmtree(out_dir, ignore_errors=True)
             finally:

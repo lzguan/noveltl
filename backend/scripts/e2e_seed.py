@@ -33,14 +33,14 @@ def env(name: str, default: str | None = None) -> str:
 
 
 def reset_redis() -> None:
-    host = env("REDIS_HOST", "test_redis")
-    port = int(env("REDIS_PORT", "6379"))
+    host = env("STUDIO_REDIS_HOST", "studio-test-redis")
+    port = int(env("STUDIO_REDIS_PORT", "6379"))
     with redis.Redis(host=host, port=port) as client:
         client.flushall()
 
 
 def main() -> None:
-    db_url = env("DB_URL", os.getenv("TEST_URL"))
+    db_url = env("STUDIO_DB_URL", os.getenv("STUDIO_TEST_DB_URL"))
     seed_file = Path(os.getenv("E2E_SEED_FILE", str(DEFAULT_SEED_FILE)))
     seed_file.parent.mkdir(parents=True, exist_ok=True)
 

@@ -1,17 +1,12 @@
 import os
+from pathlib import Path
 
 import duckdb
 
-_token = os.environ.get("DUCKDB_QUACK_TOKEN", "noveltl-dev-token")
+DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / ".data" / "store.duckdb"
 
 
-def connect() -> duckdb.DuckDBPyConnection:
-    con = duckdb.connect()
-
-    con.execute(f"""
-        ATTACH 'quack:duckdb' AS remote (
-            TOKEN '{_token}',
-            DISABLE_SSL true
-        );
-    """)
-    return con
+def connect(path: Path | str | None = None, *, read_only: bool = False) -> duckdb.DuckDBPyConnection:
+    db_path = Path(path or os.environ.get("ANALYTICS_DB_PATH") or DEFAULT_DB_PATH)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    return duckdb.connect(str(db_path), read_only=read_only)

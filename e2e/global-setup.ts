@@ -19,9 +19,9 @@ export default function globalSetup() {
 		return;
 	}
 
-	const dbUrl = process.env.E2E_DB_URL ?? process.env.TEST_URL;
+	const dbUrl = process.env.E2E_DB_URL ?? process.env.STUDIO_TEST_DB_URL;
 	if (!dbUrl) {
-		requiredEnv("TEST_URL");
+		requiredEnv("STUDIO_TEST_DB_URL");
 	}
 
 	execFileSync(
@@ -31,17 +31,14 @@ export default function globalSetup() {
 			cwd: repoRoot,
 			env: {
 				...process.env,
-				DB_HOST: process.env.E2E_DB_HOST ?? process.env.TEST_HOST ?? process.env.DB_HOST,
-				DB_USER: process.env.E2E_DB_USER ?? process.env.TEST_USER ?? process.env.DB_USER,
-				DB_PASSWORD:
-					process.env.E2E_DB_PASSWORD ??
-					process.env.TEST_PASSWORD ??
-					process.env.DB_PASSWORD,
-				DB_NAME: process.env.E2E_DB_NAME ?? process.env.TEST_NAME ?? process.env.DB_NAME,
-				DB_URL: dbUrl,
-				REDIS_HOST: process.env.E2E_REDIS_HOST ?? "test_redis",
-				REDIS_PORT: process.env.E2E_REDIS_PORT ?? process.env.REDIS_PORT ?? "6379",
-				SECRET_KEY: process.env.SECRET_KEY ?? "e2e-secret",
+				STUDIO_DB_URL: dbUrl,
+				STUDIO_REDIS_HOST:
+					process.env.E2E_REDIS_HOST ??
+					process.env.STUDIO_TEST_REDIS_HOST ??
+					"studio-test-redis",
+				STUDIO_REDIS_PORT:
+					process.env.E2E_REDIS_PORT ?? process.env.STUDIO_TEST_REDIS_PORT ?? "6379",
+				STUDIO_SECRET_KEY: process.env.STUDIO_SECRET_KEY ?? "e2e-secret",
 				E2E_SEED_FILE: seedFile,
 			},
 			stdio: "inherit",

@@ -16,8 +16,8 @@ REDIS_TEST_DATABASE = 13
 
 @pytest.mark.asyncio
 async def test_redis_cache_preserves_entries_conflicts_and_expiration(monkeypatch: pytest.MonkeyPatch) -> None:
-    host = os.getenv("TEST_REDIS_HOST", "test_redis")
-    port = int(os.getenv("TEST_REDIS_PORT", "6379"))
+    host = os.getenv("STUDIO_TEST_REDIS_HOST", "studio-test-redis")
+    port = int(os.getenv("STUDIO_TEST_REDIS_PORT", "6379"))
     sync_client = redis.Redis(host=host, port=port, db=REDIS_TEST_DATABASE, decode_responses=True)
     async_client = redis.asyncio.Redis(host=host, port=port, db=REDIS_TEST_DATABASE, decode_responses=True)
     sync_client.flushdb()

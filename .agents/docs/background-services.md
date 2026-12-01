@@ -7,10 +7,10 @@ debugging; the request-result cache is a different subsystem.
 
 | Work | Queue | Broker database setting (default) | Registration |
 | --- | --- | --- | --- |
-| Autolabel inference | Celery [autolabels](../../backend/src/autolabels/inference/celery_app.py) | `AUTOLABELS_DATABASE` (1) | [dispatch/celery.py](../../backend/src/autolabels/inference/dispatch/celery.py) |
 | Filter runners | Celery [filters](../../backend/src/filters/celery_app.py) | `FILTERS_DATABASE` (0) | [dispatch/celery.py](../../backend/src/filters/dispatch/celery.py) |
 | Memory recording/naming | taskiq [memory-agent broker](../../backend/src/memory/agent/broker.py) | `AGENT_DATABASE` (3) | [dispatch/taskiq_worker.py](../../backend/src/memory/agent/dispatch/taskiq_worker.py) |
 | Label promotion | taskiq [jobs broker](../../backend/src/jobs/broker.py) | `JOBS_DATABASE` (5) | [promotions/tasks.py](../../backend/src/autolabels/promotions/tasks.py) |
+| NER batch submission and result sync | taskiq [jobs broker](../../backend/src/jobs/broker.py) | `JOBS_DATABASE` (5) | [ner/tasks.py](../../backend/src/autolabels/ner/tasks.py) |
 | Chapter translation | Celery [translations](../../backend/src/translations/celery_app.py) | `TRANSLATIONS_DATABASE` (4) | [actions package](../../backend/src/translations/actions/__init__.py) |
 
 Both taskiq brokers come from `make_jobs_broker` (Redis streams, consumer group
@@ -28,8 +28,8 @@ These apps do not configure a Celery result backend. Do not assume a
 `celery-task-meta-*` key exists or use queue delivery as evidence of completion.
 Use service persistence and worker logs for progress and failure analysis.
 
-Autolabels, filters, and translations currently configure Celery prefork workers
-with concurrency 2, each in its own `celeryconfig.py`. The memory agent runs one
+Filters currently configures a Celery prefork worker
+with concurrency 2 in its `celeryconfig.py`. The memory agent runs one
 taskiq process with `--max-async-tasks 64` on a single event loop; this relies on
 the memory module being fully async (no sync database calls on the loop; see
 [memory-jobs.md](memory-jobs.md)). Worker concurrency is not concurrency inside a

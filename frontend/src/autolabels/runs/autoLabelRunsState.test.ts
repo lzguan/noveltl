@@ -1,8 +1,8 @@
-import {
-	DoNothingParamsValue,
-	type AutoLabelMetaWithCid,
-	type AutoLabelProgress,
-	type AutoLabelRun,
+import type {
+	AutoLabelMetaWithCid,
+	AutoLabelProgress,
+	AutoLabelRun,
+	AutoLabelRunStatus,
 } from "@/api/models";
 import {
 	applyRunAutoLabels,
@@ -10,6 +10,7 @@ import {
 	applyRunError,
 	applyRunLoading,
 	applyRunsList,
+	applyRunUpdated,
 	applySelectRun,
 	deriveOverallStatus,
 	EMPTY_RUNS_STATE,
@@ -18,13 +19,18 @@ import {
 	sameRunsState,
 } from "./autoLabelRunsState";
 
-function makeRun(runId: string, createdAt: string): AutoLabelRun {
+function makeRun(
+	runId: string,
+	createdAt: string,
+	status: AutoLabelRunStatus = "active",
+): AutoLabelRun {
 	return {
 		runId,
 		novelId: "novel-1",
 		triggeredBy: "user-1",
 		modelName: "do_nothing",
-		modelParams: DoNothingParamsValue,
+		modelParams: {},
+		status,
 		createdAt,
 	};
 }
@@ -72,8 +78,8 @@ test("applyRunsList sorts newest first, preserves loaded runs, and clears vanish
 });
 
 test("applyRunCreated inserts and selects a ready run with derived status", () => {
-	const runOld = makeRun("run-old", "2026-11-22T10:00:00Z");
-	const runNew = makeRun("run-new", "2026-11-22T11:00:00Z");
+	const runOld = makeRun("run-old", "2026-11-22T10:00:00Z", "complete");
+	const runNew = makeRun("run-new", "2026-11-22T11:00:00Z", "active");
 	const initial = applyRunsList(EMPTY_RUNS_STATE, [runOld]);
 
 	const next = applyRunCreated(initial, runNew, [
@@ -85,9 +91,22 @@ test("applyRunCreated inserts and selects a ready run with derived status", () =
 	expect(next.runs.map((entry) => entry.run.runId)).toEqual(["run-new", "run-old"]);
 	expect(next.runs[0].status).toBe("ready");
 	expect(isRunActive(next.runs[0])).toBe(true);
+	expect(isRunActive(next.runs[1])).toBe(false);
 	if (next.runs[0].status === "ready") {
 		expect(next.runs[0].overallStatus).toBe("processing");
 	}
+});
+
+test("applyRunUpdated updates run status while keeping loaded items intact", () => {
+	const runA = makeRun("run-a", "2026-11-22T10:00:00Z", "active");
+	const alA = makeAutoLabel("al-1", "run-a", "ch-1", "cc-1", "processing");
+	const loaded = applyRunAutoLabels(applyRunsList(EMPTY_RUNS_STATE, [runA]), "run-a", [alA]);
+
+	const paused = applyRunUpdated(loaded, { ...runA, status: "paused" });
+	expect(sameRunsState(loaded, paused)).toBe(false);
+	expect(paused.runs[0].run.status).toBe("paused");
+	expect(isRunActive(paused.runs[0])).toBe(false);
+	expect(paused.runs[0].status).toBe("ready");
 });
 
 test("applyRunLoading and applyRunError keep existing ready data intact", () => {

@@ -11,6 +11,20 @@ import {
 
 
 /**
+ * @summary Read Autolabel Models
+ */
+export const ReadAutolabelModelsAutoLabelModelsGet200Response = S.Struct({
+  "available": S.Boolean,
+  "models": S.optional(S.Array(S.Struct({
+  "description": S.String,
+  "label": S.String,
+  "name": S.String,
+  "paramsSchema": S.Record(S.String, S.Unknown)
+}))),
+  "reason": S.optional(S.Union([S.Literals(['not_configured', 'unreachable']), S.Null]))
+})
+
+/**
  * List autolabel runs for a novel.
  *
  * Args:
@@ -25,28 +39,13 @@ export const ReadAutoLabelRunsAutoLabelRunsGetQueryParams = S.Struct({
   "mine": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readAutoLabelRunsAutoLabelRunsGetQueryMineDefault)))
 })
 
-export const readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneChunkSizeDefault = 500;
-export const readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneChunkSizeExclusiveMin = 0;
-export const readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneChunkSizeMax = 512;
-
-export const readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneForceChunkDefault = false;
-export const readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneModelNameDefault = 'cluener';
-export const readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneSeparatorsDefault = { "\n": 1, "!": 2, ",": 3, ".": 2, ":": 3, ";": 3, "?": 2, "。": 2, "！": 2, "，": 3, "：": 3, "；": 3, "？": 2 } as const;
-export const readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsTwoModelNameDefault = 'do_nothing';
-
 export const ReadAutoLabelRunsAutoLabelRunsGet200ResponseItem = S.Struct({
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "modelName": S.String,
-  "modelParams": S.Union([S.Struct({
-  "chunkSize": S.Number.check(S.isGreaterThan(readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneChunkSizeExclusiveMin), S.isLessThanOrEqualTo(readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneChunkSizeMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneChunkSizeDefault))),
-  "forceChunk": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneForceChunkDefault))),
-  "modelName": S.Literal("cluener").pipe(S.withDecodingDefaultType(Effect.succeed(readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneModelNameDefault))),
-  "separators": S.Record(S.String, S.Union([S.Literal(1), S.Literal(2), S.Literal(3)])).pipe(S.withDecodingDefaultType(Effect.succeed(readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsOneSeparatorsDefault)))
-}).annotate({ description: 'Pydantic schema for a Cluener model.\n\nAttributes:\n    chunk_size: Integer between 1 and 512. Determines max size of chunks passed to NER model. Has default value 500.\n    separators: Dictionary of the form `char : SepPriority`. The predict algorithm will prioritize chunks ending in higher priority separators. Has default value (read the code to see what it is.)\n    force_chunk: If no separators found in some interval, force the chunker to chunk mid-sentence. Has default value False.\n\nNotes:\n    To validate this model without injecting default values, call `CluenerModelParams.model_validate(..., context={\'skip_default_values\' : True})`.' }), S.Struct({
-  "modelName": S.Literal("do_nothing").pipe(S.withDecodingDefaultType(Effect.succeed(readAutoLabelRunsAutoLabelRunsGet200ResponseModelParamsTwoModelNameDefault)))
-}).annotate({ description: 'Pydantic schema for a DoNothing model.\n\nAttributes:\n    model_name: Literal \"do_nothing\".' })]),
+  "modelParams": S.Record(S.String, S.Unknown),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
   "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
 export const ReadAutoLabelRunsAutoLabelRunsGet200Response = S.Array(ReadAutoLabelRunsAutoLabelRunsGet200ResponseItem)
@@ -107,49 +106,148 @@ export const ReadAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet422Response = S.S
 })
 
 /**
+ * @summary Cancel Autolabel Run
+ */
+export const CancelAutolabelRunAutoLabelRunsRunIdCancelPostParams = S.Struct({
+  "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})
+
+export const CancelAutolabelRunAutoLabelRunsRunIdCancelPost200Response = S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "modelName": S.String,
+  "modelParams": S.Record(S.String, S.Unknown),
+  "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
+  "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+}).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
+
+export const CancelAutolabelRunAutoLabelRunsRunIdCancelPost404Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const CancelAutolabelRunAutoLabelRunsRunIdCancelPost409Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const CancelAutolabelRunAutoLabelRunsRunIdCancelPost422Response = S.Struct({
+  "detail": S.optional(S.Array(S.Struct({
+  "ctx": S.optional(S.StructWithRest(S.Struct({
+
+}), [S.Record(S.String, S.Unknown)])),
+  "input": S.optional(S.Unknown),
+  "loc": S.Array(S.Union([S.String, S.Number])),
+  "msg": S.String,
+  "type": S.String
+})))
+})
+
+/**
+ * @summary Pause Autolabel Run
+ */
+export const PauseAutolabelRunAutoLabelRunsRunIdPausePostParams = S.Struct({
+  "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})
+
+export const PauseAutolabelRunAutoLabelRunsRunIdPausePost200Response = S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "modelName": S.String,
+  "modelParams": S.Record(S.String, S.Unknown),
+  "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
+  "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+}).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
+
+export const PauseAutolabelRunAutoLabelRunsRunIdPausePost404Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const PauseAutolabelRunAutoLabelRunsRunIdPausePost409Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const PauseAutolabelRunAutoLabelRunsRunIdPausePost422Response = S.Struct({
+  "detail": S.optional(S.Array(S.Struct({
+  "ctx": S.optional(S.StructWithRest(S.Struct({
+
+}), [S.Record(S.String, S.Unknown)])),
+  "input": S.optional(S.Unknown),
+  "loc": S.Array(S.Union([S.String, S.Number])),
+  "msg": S.String,
+  "type": S.String
+})))
+})
+
+export const PauseAutolabelRunAutoLabelRunsRunIdPausePost503Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+/**
+ * @summary Resume Autolabel Run
+ */
+export const ResumeAutolabelRunAutoLabelRunsRunIdResumePostParams = S.Struct({
+  "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})
+
+export const ResumeAutolabelRunAutoLabelRunsRunIdResumePost200Response = S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "modelName": S.String,
+  "modelParams": S.Record(S.String, S.Unknown),
+  "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
+  "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+}).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
+
+export const ResumeAutolabelRunAutoLabelRunsRunIdResumePost404Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const ResumeAutolabelRunAutoLabelRunsRunIdResumePost409Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const ResumeAutolabelRunAutoLabelRunsRunIdResumePost422Response = S.Struct({
+  "detail": S.optional(S.Array(S.Struct({
+  "ctx": S.optional(S.StructWithRest(S.Struct({
+
+}), [S.Record(S.String, S.Unknown)])),
+  "input": S.optional(S.Unknown),
+  "loc": S.Array(S.Union([S.String, S.Number])),
+  "msg": S.String,
+  "type": S.String
+})))
+})
+
+export const ResumeAutolabelRunAutoLabelRunsRunIdResumePost503Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+/**
  * Create a new autolabel run and autolabels for matching chapters.
  *
  * The run is created first, then autolabel entries are inserted for each
- * matching chapter. Worker tasks are dispatched for each autolabel.
+ * matching chapter. One background job submits the run to NER.
  * @summary Create Autolabels
  */
 export const CreateAutolabelsAutoLabelsPostQueryParams = S.Struct({
   "requestKey": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
-export const createAutolabelsAutoLabelsPostBodyParamsOneChunkSizeDefault = 500;
-export const createAutolabelsAutoLabelsPostBodyParamsOneChunkSizeExclusiveMin = 0;
-export const createAutolabelsAutoLabelsPostBodyParamsOneChunkSizeMax = 512;
+export const createAutolabelsAutoLabelsPostBodyModelNameMax = 128;
 
-export const createAutolabelsAutoLabelsPostBodyParamsOneForceChunkDefault = false;
-export const createAutolabelsAutoLabelsPostBodyParamsOneModelNameDefault = 'cluener';
-export const createAutolabelsAutoLabelsPostBodyParamsOneSeparatorsDefault = { "\n": 1, "!": 2, ",": 3, ".": 2, ":": 3, ";": 3, "?": 2, "。": 2, "！": 2, "，": 3, "：": 3, "；": 3, "？": 2 } as const;
-export const createAutolabelsAutoLabelsPostBodyParamsTwoModelNameDefault = 'do_nothing';
+
 
 export const CreateAutolabelsAutoLabelsPostBody = S.Struct({
   "chapterIds": S.optional(S.Union([S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))), S.Null])),
   "end": S.optional(S.Union([S.Number, S.Null])),
   "isPublic": S.optional(S.Union([S.Boolean, S.Null])),
+  "modelName": S.String.check(S.isMinLength(1), S.isMaxLength(createAutolabelsAutoLabelsPostBodyModelNameMax)),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "params": S.Union([S.Struct({
-  "chunkSize": S.Number.check(S.isGreaterThan(createAutolabelsAutoLabelsPostBodyParamsOneChunkSizeExclusiveMin), S.isLessThanOrEqualTo(createAutolabelsAutoLabelsPostBodyParamsOneChunkSizeMax)).pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPostBodyParamsOneChunkSizeDefault))),
-  "forceChunk": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPostBodyParamsOneForceChunkDefault))),
-  "modelName": S.Literal("cluener").pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPostBodyParamsOneModelNameDefault))),
-  "separators": S.Record(S.String, S.Union([S.Literal(1), S.Literal(2), S.Literal(3)])).pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPostBodyParamsOneSeparatorsDefault)))
-}).annotate({ description: 'Pydantic schema for a Cluener model.\n\nAttributes:\n    chunk_size: Integer between 1 and 512. Determines max size of chunks passed to NER model. Has default value 500.\n    separators: Dictionary of the form `char : SepPriority`. The predict algorithm will prioritize chunks ending in higher priority separators. Has default value (read the code to see what it is.)\n    force_chunk: If no separators found in some interval, force the chunker to chunk mid-sentence. Has default value False.\n\nNotes:\n    To validate this model without injecting default values, call `CluenerModelParams.model_validate(..., context={\'skip_default_values\' : True})`.' }), S.Struct({
-  "modelName": S.Literal("do_nothing").pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPostBodyParamsTwoModelNameDefault)))
-}).annotate({ description: 'Pydantic schema for a DoNothing model.\n\nAttributes:\n    model_name: Literal \"do_nothing\".' })]),
+  "params": S.Record(S.String, S.Unknown),
   "start": S.optional(S.Union([S.Number, S.Null]))
-}).annotate({ description: 'Pydantic schema for creating a new autolabel run.\n\nAttributes:\n    novel_id: UUID of novel to create auto labels for.\n    params: Parameters for the NER model. Discriminated by model_name attribute.\n    chapter_ids: Optional. Restrict to specific chapter UUIDs.\n    start: Optional. Restrict to chapters with number >= start.\n    end: Optional. Restrict to chapters with number < end.\n    is_public: Optional. Restrict to chapters with this specific public flag.' })
-
-export const createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneChunkSizeDefault = 500;
-export const createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneChunkSizeExclusiveMin = 0;
-export const createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneChunkSizeMax = 512;
-
-export const createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneForceChunkDefault = false;
-export const createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneModelNameDefault = 'cluener';
-export const createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneSeparatorsDefault = { "\n": 1, "!": 2, ",": 3, ".": 2, ":": 3, ";": 3, "?": 2, "。": 2, "！": 2, "，": 3, "：": 3, "；": 3, "？": 2 } as const;
-export const createAutolabelsAutoLabelsPost200ResponseRunModelParamsTwoModelNameDefault = 'do_nothing';
+}).annotate({ description: 'Pydantic schema for creating a new autolabel run.\n\nAttributes:\n    novel_id: UUID of novel to create auto labels for.\n    model_name: Model identifier from the NER catalog.\n    params: Parameters validated against the selected model schema.\n    chapter_ids: Optional. Restrict to specific chapter UUIDs.\n    start: Optional. Restrict to chapters with number >= start.\n    end: Optional. Restrict to chapters with number < end.\n    is_public: Optional. Restrict to chapters with this specific public flag.' })
 
 export const CreateAutolabelsAutoLabelsPost200Response = S.Struct({
   "autolabels": S.Array(S.Struct({
@@ -166,16 +264,10 @@ export const CreateAutolabelsAutoLabelsPost200Response = S.Struct({
   "run": S.Struct({
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "modelName": S.String,
-  "modelParams": S.Union([S.Struct({
-  "chunkSize": S.Number.check(S.isGreaterThan(createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneChunkSizeExclusiveMin), S.isLessThanOrEqualTo(createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneChunkSizeMax)).pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneChunkSizeDefault))),
-  "forceChunk": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneForceChunkDefault))),
-  "modelName": S.Literal("cluener").pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneModelNameDefault))),
-  "separators": S.Record(S.String, S.Union([S.Literal(1), S.Literal(2), S.Literal(3)])).pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPost200ResponseRunModelParamsOneSeparatorsDefault)))
-}).annotate({ description: 'Pydantic schema for a Cluener model.\n\nAttributes:\n    chunk_size: Integer between 1 and 512. Determines max size of chunks passed to NER model. Has default value 500.\n    separators: Dictionary of the form `char : SepPriority`. The predict algorithm will prioritize chunks ending in higher priority separators. Has default value (read the code to see what it is.)\n    force_chunk: If no separators found in some interval, force the chunker to chunk mid-sentence. Has default value False.\n\nNotes:\n    To validate this model without injecting default values, call `CluenerModelParams.model_validate(..., context={\'skip_default_values\' : True})`.' }), S.Struct({
-  "modelName": S.Literal("do_nothing").pipe(S.withDecodingDefaultType(Effect.succeed(createAutolabelsAutoLabelsPost200ResponseRunModelParamsTwoModelNameDefault)))
-}).annotate({ description: 'Pydantic schema for a DoNothing model.\n\nAttributes:\n    model_name: Literal \"do_nothing\".' })]),
+  "modelParams": S.Record(S.String, S.Unknown),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
   "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
 }).annotate({ description: 'Pydantic schema for the response after creating autolabels.\n\nAttributes:\n    run: The autolabel run that was created.\n    autolabels: The list of autolabel entries created in this run.' })
@@ -206,6 +298,10 @@ export const CreateAutolabelsAutoLabelsPost422Response = S.Struct({
   "type": S.String
 })))
 })
+
+export const CreateAutolabelsAutoLabelsPost503Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 /**
  * Retrieve a single autolabel with its label data.

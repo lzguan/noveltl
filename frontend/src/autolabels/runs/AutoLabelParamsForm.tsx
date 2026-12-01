@@ -3,80 +3,13 @@ import type { IChangeEvent } from "@rjsf/core";
 import type { RJSFSchema, UiSchema } from "@rjsf/utils";
 import { Form } from "@rjsf/shadcn";
 import validator from "@rjsf/validator-ajv8";
-import { JsonSchema, Result, Schema, SchemaAST, SchemaRepresentation } from "effect";
-import { CreateAutolabelsAutoLabelsPostBody } from "@/api/endpoints/default/default.effect";
-import type { CreateAutoLabels } from "@/api/models";
+import type { CreateAutoLabelsParams, NerModelCatalogEntry } from "@/api/models";
 import { autoLabelCustomParamFields } from "./autoLabelParamFields";
 
-export type AutoLabelParams = CreateAutoLabels["params"];
-export type AutoLabelParamsValue = AutoLabelParams | null;
+export type AutoLabelParams = CreateAutoLabelsParams;
 
-export interface AutoLabelParamModel {
-	name: string;
-	schema: RJSFSchema;
-}
-
-const paramsEffectSchema = CreateAutolabelsAutoLabelsPostBody.fields.params;
-const paramsJsonSchema: RJSFSchema = JsonSchema.toDocumentDraft07(
-	SchemaRepresentation.toJsonSchemaDocument(
-		Schema.toRepresentation(Schema.toType(paramsEffectSchema)),
-		{ onExcessProperty: "error" },
-	),
-).schema;
-
-function readModelName(schema: unknown): string | null {
-	if (
-		typeof schema !== "object" ||
-		schema === null ||
-		!("type" in schema) ||
-		schema.type !== "object" ||
-		!("properties" in schema) ||
-		typeof schema.properties !== "object" ||
-		schema.properties === null ||
-		!("modelName" in schema.properties)
-	) {
-		return null;
-	}
-
-	const modelName = schema.properties.modelName;
-	if (
-		typeof modelName !== "object" ||
-		modelName === null ||
-		!("enum" in modelName) ||
-		!Array.isArray(modelName.enum) ||
-		modelName.enum.length !== 1 ||
-		typeof modelName.enum[0] !== "string"
-	) {
-		return null;
-	}
-	return modelName.enum[0];
-}
-
-function extractParamModels(): AutoLabelParamModel[] {
-	if (!paramsJsonSchema.anyOf) {
-		throw new Error("The generated autolabel params schema must be a union");
-	}
-
-	return paramsJsonSchema.anyOf.map((schema, index) => {
-		if (typeof schema === "boolean") {
-			throw new Error("Every autolabel params branch must be an object schema");
-		}
-		const name = readModelName(schema);
-		if (!name) {
-			throw new Error("Every autolabel params branch must have one modelName literal");
-		}
-		// Render decoded values while retaining the input's optional/defaulted keys.
-		const required = Object.entries(paramsEffectSchema.members[index].fields)
-			.filter(([, field]) => !SchemaAST.isOptional(Schema.toEncoded(field).ast))
-			.map(([name]) => name);
-		return { name, schema: { ...schema, required } };
-	});
-}
-
-export const autoLabelParamModels = extractParamModels();
-
-export function createAutoLabelParams(modelName: string): AutoLabelParams {
-	return Schema.decodeUnknownSync(paramsEffectSchema)({ modelName });
+function readModelSchema(model: NerModelCatalogEntry): RJSFSchema {
+	return model.paramsSchema;
 }
 
 function titleFromPropertyName(name: string) {
@@ -84,43 +17,15 @@ function titleFromPropertyName(name: string) {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function objectEntries(value: object) {
-	return Object.entries(value);
-}
-
-function propertyValue(value: object, name: string): unknown {
-	return objectEntries(value).find(([property]) => property === name)?.[1];
-}
-
-function makeStandardProperty(schema: RJSFSchema | boolean): RJSFSchema | boolean {
-	if (typeof schema === "boolean" || schema.anyOf?.length !== 2) return schema;
-	const [number, nonFinite] = schema.anyOf;
-	if (
-		typeof number === "boolean" ||
-		number.type !== "number" ||
-		typeof nonFinite === "boolean" ||
-		nonFinite.type !== "string" ||
-		nonFinite.enum?.length !== 3 ||
-		!nonFinite.enum.every(
-			(value) => value === "NaN" || value === "Infinity" || value === "-Infinity",
-		)
-	)
-		return schema;
-	// Effect models non-finite JS numbers as strings; JSON API form inputs stay numeric.
-	const { anyOf: _anyOf, ...constraints } = schema;
-	return { ...constraints, ...number };
-}
-
 function makeStandardSchema(schema: RJSFSchema): RJSFSchema {
-	const schemaWithoutModelDescription = { ...schema };
-	delete schemaWithoutModelDescription.description;
+	const { description: _description, ...rest } = schema;
 	const properties = Object.fromEntries(
-		Object.entries(schema.properties ?? {})
-			.filter(([name]) => name !== "modelName" && !autoLabelCustomParamFields[name])
-			.map(([name, property]) => [name, makeStandardProperty(property)]),
+		Object.entries(schema.properties ?? {}).filter(
+			([name]) => !autoLabelCustomParamFields[name],
+		),
 	);
 	return {
-		...schemaWithoutModelDescription,
+		...rest,
 		properties,
 		required: schema.required?.filter((name) => name in properties),
 	};
@@ -141,21 +46,32 @@ function makeUiSchema(schema: RJSFSchema): UiSchema {
 	};
 }
 
-function makeStandardFormData(value: AutoLabelParams) {
+function makeStandardFormData(value: AutoLabelParams): Record<string, unknown> {
 	return Object.fromEntries(
-		objectEntries(value).filter(
-			([name]) => name !== "modelName" && !autoLabelCustomParamFields[name],
-		),
+		Object.entries(value).filter(([name]) => !autoLabelCustomParamFields[name]),
 	);
 }
 
-function decodeParams(value: unknown): AutoLabelParams | null {
-	const decoded = Schema.decodeUnknownResult(paramsEffectSchema)(value);
-	return Result.isSuccess(decoded) ? decoded.success : null;
+export function createDefaultAutoLabelParams(model: NerModelCatalogEntry): AutoLabelParams {
+	const schema = readModelSchema(model);
+	const defaults: AutoLabelParams = {};
+	for (const [name, property] of Object.entries(schema.properties ?? {})) {
+		if (typeof property === "object" && property !== null && "default" in property) {
+			const defaultValue = property.default;
+			if (defaultValue !== undefined) {
+				defaults[name] =
+					typeof defaultValue === "object" && defaultValue !== null
+						? structuredClone(defaultValue)
+						: defaultValue;
+			}
+		}
+	}
+	return defaults;
 }
 
-export function modelHasAdvancedSettings(model: AutoLabelParamModel) {
-	return Object.keys(model.schema.properties ?? {}).some((name) => name !== "modelName");
+export function modelHasAdvancedSettings(model: NerModelCatalogEntry): boolean {
+	const schema = readModelSchema(model);
+	return Object.keys(schema.properties ?? {}).length > 0;
 }
 
 export function AutoLabelParamsForm({
@@ -165,17 +81,18 @@ export function AutoLabelParamsForm({
 	onValidityChange,
 	disabled,
 }: {
-	model: AutoLabelParamModel;
+	model: NerModelCatalogEntry;
 	value: AutoLabelParams;
 	onChange: (value: AutoLabelParams) => void;
 	onValidityChange: (valid: boolean) => void;
 	disabled?: boolean;
 }) {
-	const standardSchema = useMemo(() => makeStandardSchema(model.schema), [model.schema]);
+	const schema = readModelSchema(model);
+	const standardSchema = useMemo(() => makeStandardSchema(schema), [schema]);
 	const uiSchema = useMemo(() => makeUiSchema(standardSchema), [standardSchema]);
 	const [schemaValid, setSchemaValid] = useState(true);
 	const [customValidity, setCustomValidity] = useState<Record<string, boolean>>({});
-	const customFields = Object.keys(model.schema.properties ?? {}).flatMap((name) => {
+	const customFields = Object.keys(schema.properties ?? {}).flatMap((name) => {
 		const FieldComponent = autoLabelCustomParamFields[name];
 		return FieldComponent ? [{ name, FieldComponent }] : [];
 	});
@@ -185,12 +102,16 @@ export function AutoLabelParamsForm({
 		onValidityChange(paramsValid);
 	}, [onValidityChange, paramsValid]);
 
-	const updateParams = (updates: object) => {
-		const decoded = decodeParams({
-			...Object.fromEntries(objectEntries(value)),
-			...Object.fromEntries(objectEntries(updates)),
-		});
-		if (decoded) onChange(decoded);
+	const updateParams = (updates: Record<string, unknown>) => {
+		const next: AutoLabelParams = { ...value };
+		for (const [key, nextValue] of Object.entries(updates)) {
+			if (nextValue === undefined) {
+				delete next[key];
+			} else {
+				next[key] = nextValue;
+			}
+		}
+		onChange(next);
 	};
 
 	return (
@@ -206,7 +127,7 @@ export function AutoLabelParamsForm({
 					noHtml5Validate
 					showErrorList={false}
 					tagName="div"
-					onChange={({ formData, errors }: IChangeEvent<object>) => {
+					onChange={({ formData, errors }: IChangeEvent<Record<string, unknown>>) => {
 						setSchemaValid(errors.length === 0);
 						if (formData) updateParams(formData);
 					}}
@@ -215,7 +136,7 @@ export function AutoLabelParamsForm({
 			{customFields.map(({ name, FieldComponent }) => (
 				<FieldComponent
 					key={name}
-					value={propertyValue(value, name)}
+					value={value[name]}
 					disabled={disabled}
 					onValidityChange={(valid) =>
 						setCustomValidity((current) => ({ ...current, [name]: valid }))

@@ -2,27 +2,34 @@
 Service functions for auto labeling.
 """
 
-import asyncio
 import logging
 import uuid
-from uuid import uuid4
 
 from psycopg.errors import UniqueViolation
-from sqlalchemy import and_, exists, func, insert, literal, select
+from sqlalchemy import and_, exists, func, insert, literal, select, update
 from sqlalchemy.exc import IntegrityError, NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
 from src.auth.models import User
 from src.autolabels import models, schemas
-from src.autolabels.constants import AutoLabelProgress, PromotionItemOutcome
+from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus, NerSyncStatus, PromotionItemOutcome
 from src.autolabels.exceptions import (
     AutoLabelDuplicateException,
     AutoLabelNotFoundException,
+    AutoLabelRunConflictException,
     EnqueueFailedException,
     PromotionAlreadyActiveException,
 )
-from src.autolabels.inference.dispatch.dispatcher import AutoLabelDispatcher
+from src.autolabels.ner.catalog import NerModelCatalogCache, validate_ner_params
+from src.autolabels.ner.client import NerClient
+from src.autolabels.ner.dispatch import AutoLabelRunDispatcher
+from src.autolabels.ner.exceptions import (
+    NerBatchConflictError,
+    NerBatchNotFoundError,
+    NerRequestError,
+    NerUnavailableError,
+)
 from src.autolabels.permissions import auto_label_mod_access_insert, auto_label_mod_access_select
 from src.autolabels.promotions.dispatch.dispatcher import PromotionDispatcher
 from src.autolabels.schemas import CreateLabelDataByAutoLabel
@@ -61,6 +68,188 @@ async def query_auto_label_runs(
     result = await db.execute(q)
     rows = result.scalars().all()
     return [schemas.AutoLabelRun.model_validate(row) for row in rows]
+
+
+def _can_manage_run_clause(current_user: User):
+    run = models.AutoLabelRun
+    novel = select(1).select_from(nm.Novel).where(nm.Novel.novel_id == run.novel_id).correlate(run)
+    can_edit = exists(novel_mod_access_select(novel, current_user, edit_only=True))
+    return can_edit | (
+        (run.triggered_by == current_user.user_id) & exists(novel_mod_access_select(novel, current_user))
+    )
+
+
+async def _load_manageable_run(
+    db: AsyncSession,
+    current_user: User,
+    run_id: uuid.UUID,
+) -> models.AutoLabelRun:
+    run = (
+        await db.execute(
+            select(models.AutoLabelRun).where(
+                models.AutoLabelRun.run_id == run_id,
+                _can_manage_run_clause(current_user),
+            )
+        )
+    ).scalar_one_or_none()
+    if run is None:
+        raise AutoLabelNotFoundException(f"No manageable autolabel run with id {run_id} found.")
+    return run
+
+
+async def pause_auto_label_run(
+    db: AsyncSession,
+    current_user: User,
+    ner_client: NerClient,
+    run_id: uuid.UUID,
+) -> schemas.AutoLabelRun:
+    run = await _load_manageable_run(db, current_user, run_id)
+    if run.status != AutoLabelRunStatus.ACTIVE or run.ner_sync_status not in (
+        NerSyncStatus.PENDING,
+        NerSyncStatus.RUNNING,
+    ):
+        raise AutoLabelRunConflictException("Only active in-progress autolabel runs can be paused.")
+
+    batch_id = run.ner_batch_id
+    await db.commit()
+
+    if batch_id is not None:
+        try:
+            await ner_client.pause_batch(batch_id)
+        except (NerBatchConflictError, NerBatchNotFoundError) as exc:
+            raise AutoLabelRunConflictException(str(exc)) from exc
+
+    updated = (
+        await db.execute(
+            update(models.AutoLabelRun)
+            .where(
+                models.AutoLabelRun.run_id == run_id,
+                models.AutoLabelRun.status == AutoLabelRunStatus.ACTIVE,
+                models.AutoLabelRun.ner_sync_status.in_((NerSyncStatus.PENDING, NerSyncStatus.RUNNING)),
+            )
+            .values(status=AutoLabelRunStatus.PAUSED, updated_at=func.clock_timestamp())
+            .returning(models.AutoLabelRun)
+        )
+    ).scalar_one_or_none()
+    if updated is None:
+        await db.rollback()
+        raise AutoLabelRunConflictException("Autolabel run is no longer active.")
+
+    response = schemas.AutoLabelRun.model_validate(updated)
+    await db.commit()
+    return response
+
+
+async def resume_auto_label_run(
+    db: AsyncSession,
+    current_user: User,
+    dispatcher: AutoLabelRunDispatcher,
+    ner_client: NerClient,
+    run_id: uuid.UUID,
+) -> schemas.AutoLabelRun:
+    run = await _load_manageable_run(db, current_user, run_id)
+    if run.status != AutoLabelRunStatus.PAUSED or run.ner_sync_status not in (
+        NerSyncStatus.PENDING,
+        NerSyncStatus.RUNNING,
+    ):
+        raise AutoLabelRunConflictException("Only paused in-progress autolabel runs can be resumed.")
+
+    batch_id = run.ner_batch_id
+    await db.commit()
+
+    if batch_id is not None:
+        try:
+            await ner_client.resume_batch(batch_id)
+        except (NerBatchConflictError, NerBatchNotFoundError) as exc:
+            raise AutoLabelRunConflictException(str(exc)) from exc
+
+    updated = (
+        await db.execute(
+            update(models.AutoLabelRun)
+            .where(
+                models.AutoLabelRun.run_id == run_id,
+                models.AutoLabelRun.status == AutoLabelRunStatus.PAUSED,
+                models.AutoLabelRun.ner_sync_status.in_((NerSyncStatus.PENDING, NerSyncStatus.RUNNING)),
+            )
+            .values(status=AutoLabelRunStatus.ACTIVE, updated_at=func.clock_timestamp())
+            .returning(models.AutoLabelRun)
+        )
+    ).scalar_one_or_none()
+    if updated is None:
+        await db.rollback()
+        raise AutoLabelRunConflictException("Autolabel run is no longer paused.")
+
+    updated_batch_id = updated.ner_batch_id
+    response = schemas.AutoLabelRun.model_validate(updated)
+    await db.commit()
+
+    try:
+        if updated_batch_id is None:
+            await dispatcher.aenqueue_submit(run_id)
+        else:
+            await dispatcher.aenqueue_sync(run_id)
+    except EnqueueFailedException:
+        logger.warning("Failed to dispatch resumed NER run; sweeper will recover run_id=%s", run_id)
+
+    return response
+
+
+async def cancel_auto_label_run(
+    db: AsyncSession,
+    current_user: User,
+    ner_client: NerClient,
+    run_id: uuid.UUID,
+) -> schemas.AutoLabelRun:
+    run = await _load_manageable_run(db, current_user, run_id)
+    if run.status not in (AutoLabelRunStatus.ACTIVE, AutoLabelRunStatus.PAUSED) or run.ner_sync_status not in (
+        NerSyncStatus.PENDING,
+        NerSyncStatus.RUNNING,
+    ):
+        raise AutoLabelRunConflictException("Only active or paused autolabel runs can be cancelled.")
+
+    batch_id = run.ner_batch_id
+    await db.commit()
+
+    if batch_id is not None:
+        try:
+            await ner_client.cancel_batch(batch_id)
+        except (NerBatchConflictError, NerBatchNotFoundError, NerUnavailableError, NerRequestError) as exc:
+            logger.warning("Best-effort NER cancel failed run_id=%s batch_id=%s: %s", run_id, batch_id, exc)
+
+    updated = (
+        await db.execute(
+            update(models.AutoLabelRun)
+            .where(
+                models.AutoLabelRun.run_id == run_id,
+                models.AutoLabelRun.status.in_((AutoLabelRunStatus.ACTIVE, AutoLabelRunStatus.PAUSED)),
+            )
+            .values(
+                status=AutoLabelRunStatus.CANCELLED,
+                ner_sync_status=NerSyncStatus.DONE,
+                updated_at=func.clock_timestamp(),
+            )
+            .returning(models.AutoLabelRun)
+        )
+    ).scalar_one_or_none()
+    if updated is None:
+        await db.rollback()
+        raise AutoLabelRunConflictException("Autolabel run can no longer be cancelled.")
+
+    await db.execute(
+        update(models.AutoLabel)
+        .where(
+            models.AutoLabel.run_id == run_id,
+            models.AutoLabel.auto_label_status.in_((AutoLabelProgress.PENDING, AutoLabelProgress.PROCESSING)),
+        )
+        .values(
+            auto_label_status=AutoLabelProgress.FAILED,
+            auto_label_message="Autolabel run was cancelled.",
+            updated_at=func.now(),
+        )
+    )
+    response = schemas.AutoLabelRun.model_validate(updated)
+    await db.commit()
+    return response
 
 
 async def query_auto_labels_by_run(
@@ -134,7 +323,8 @@ async def query_auto_label_by_id(db: AsyncSession, current_user: User, auto_labe
 async def insert_auto_labels(
     db: AsyncSession,
     current_user: User,
-    dispatcher: AutoLabelDispatcher,
+    dispatcher: AutoLabelRunDispatcher,
+    catalog: NerModelCatalogCache,
     request: schemas.CreateAutoLabels,
 ) -> schemas.CreateAutoLabelsResponse:
     """
@@ -143,7 +333,8 @@ async def insert_auto_labels(
     Args:
         db: Database to insert into.
         current_user: User performing the action.
-        dispatcher: Queue dispatcher for worker tasks.
+        dispatcher: Queue dispatcher for run submission.
+        catalog: Catalog used to validate NER parameters.
         request: Request specifying novel, model params, and chapter filters.
 
     Raises:
@@ -153,8 +344,7 @@ async def insert_auto_labels(
         This function ignores chapters the user has insufficient permissions for
         and chapters whose latest content already has an autolabel for this run.
     """
-    model_name = request.params.model_name
-    model_params_dump = request.params.model_dump(mode="json")
+    model_name = request.model_name
     logger.info(
         "Creating autolabel run novel_id=%s user_id=%s model_name=%s start=%s end=%s is_public=%s chapter_ids=%s",
         request.novel_id,
@@ -183,12 +373,15 @@ async def insert_auto_labels(
     if (await db.execute(permission_query)).scalar_one_or_none() is None:
         raise NovelNotFoundException(f"Novel with ID {request.novel_id} not found or not accessible.")
 
+    await validate_ner_params(catalog, model_name, request.params)
+
     # 1. Create the run.
     run = models.AutoLabelRun(
         novel_id=request.novel_id,
         triggered_by=current_user.user_id,
         model_name=model_name,
-        model_params=model_params_dump,
+        model_params=request.params,
+        ner_sync_status=NerSyncStatus.PENDING,
     )
     db.add(run)
     # Flush to get the server-generated run_id before we insert autolabels.
@@ -240,18 +433,6 @@ async def insert_auto_labels(
     try:
         result = await db.execute(stmt)
         result_rows = result.scalars().all()
-        await db.commit()
-        logger.info(
-            "Autolabel rows inserted run_id=%s count=%s",
-            run_id,
-            len(result_rows),
-        )
-        if len(result_rows) == 0:
-            logger.warning(
-                "Autolabel run has no matching chapter contents run_id=%s novel_id=%s",
-                run_id,
-                request.novel_id,
-            )
     except IntegrityError as e:
         await db.rollback()
         logger.exception("Autolabel insert integrity error run_id=%s novel_id=%s", run_id, request.novel_id)
@@ -263,67 +444,6 @@ async def insert_auto_labels(
         logger.exception("Autolabel insert failed run_id=%s novel_id=%s", run_id, request.novel_id)
         raise
 
-    # 3. Dispatch worker tasks.
-    jobs: list[tuple[uuid.UUID, uuid.UUID]] = []
-    for autolabel in result_rows:
-        job_id = uuid4()
-        autolabel.auto_label_last_job_id = job_id
-        logger.info(
-            "Autolabel job assigned run_id=%s auto_label_id=%s job_id=%s",
-            run_id,
-            autolabel.auto_label_id,
-            job_id,
-        )
-        jobs.append((job_id, autolabel.auto_label_id))
-    try:
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        logger.exception("Autolabel job id commit failed run_id=%s", run_id)
-        raise
-
-    ret = await asyncio.gather(
-        *(dispatcher.aenqueue(job_id, auto_label_id) for job_id, auto_label_id in jobs), return_exceptions=True
-    )
-
-    queued_count = 0
-    failed_count = 0
-    for i, result in enumerate(ret):
-        autolabel = result_rows[i]
-        if result is None:
-            autolabel.auto_label_message = "Job queued."
-            queued_count += 1
-            logger.info(
-                "Autolabel job queued run_id=%s auto_label_id=%s job_id=%s",
-                run_id,
-                autolabel.auto_label_id,
-                autolabel.auto_label_last_job_id,
-            )
-        else:
-            autolabel.auto_label_message = "Job failed to queue."
-            autolabel.auto_label_status = AutoLabelProgress.FAILED
-            failed_count += 1
-            logger.error(
-                "Autolabel job failed to queue run_id=%s auto_label_id=%s job_id=%s error=%s",
-                run_id,
-                autolabel.auto_label_id,
-                autolabel.auto_label_last_job_id,
-                result,
-            )
-    try:
-        await db.commit()
-        logger.info(
-            "Autolabel queue dispatch completed run_id=%s queued=%s failed=%s",
-            run_id,
-            queued_count,
-            failed_count,
-        )
-    except Exception:
-        await db.rollback()
-        logger.exception("Autolabel queue status commit failed run_id=%s", run_id)
-        raise
-
-    # 4. Build response.
     q = (
         select(models.AutoLabel.auto_label_id, nm.Chapter.chapter_id)
         .select_from(models.AutoLabel)
@@ -336,13 +456,24 @@ async def insert_auto_labels(
     new_result_rows = (await db.execute(q)).all()
     alcid_map: dict[uuid.UUID, uuid.UUID] = {row[0]: row[1] for row in new_result_rows}
 
-    run_schema = schemas.AutoLabelRun.model_validate(run)
     autolabel_schemas = [
         schemas.AutoLabelMetaWithCid(
             auto_label_meta=schemas.AutoLabelMeta.model_validate(al), chapter_id=alcid_map[al.auto_label_id]
         )
         for al in result_rows
     ]
+    if not result_rows:
+        run.ner_sync_status = NerSyncStatus.DONE
+        run.status = AutoLabelRunStatus.COMPLETE
+    run_schema = schemas.AutoLabelRun.model_validate(run)
+    await db.commit()
+
+    if result_rows:
+        try:
+            await dispatcher.aenqueue_submit(run_id)
+        except EnqueueFailedException:
+            logger.warning("Failed to enqueue NER submit; sweeper will recover run_id=%s", run_id)
+
     return schemas.CreateAutoLabelsResponse(run=run_schema, autolabels=autolabel_schemas)
 
 

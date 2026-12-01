@@ -1,14 +1,17 @@
 import { act, renderHook } from "@testing-library/react";
 import {
+	cancelAutolabelRunAutoLabelRunsRunIdCancelPost,
 	createAutolabelsAutoLabelsPost,
+	pauseAutolabelRunAutoLabelRunsRunIdPausePost,
 	readAutoLabelRunsAutoLabelRunsGet,
 	readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet,
+	resumeAutolabelRunAutoLabelRunsRunIdResumePost,
 } from "@/api/endpoints/default/default";
-import {
-	DoNothingParamsValue,
-	type AutoLabelMetaWithCid,
-	type AutoLabelProgress,
-	type AutoLabelRun,
+import type {
+	AutoLabelMetaWithCid,
+	AutoLabelProgress,
+	AutoLabelRun,
+	AutoLabelRunStatus,
 } from "@/api/models";
 import {
 	AUTO_LABEL_RUN_POLL_INTERVAL_MS,
@@ -17,22 +20,29 @@ import {
 } from "./useAutoLabelRuns";
 
 vi.mock("@/api/endpoints/default/default", () => ({
+	cancelAutolabelRunAutoLabelRunsRunIdCancelPost: vi.fn(),
 	createAutolabelsAutoLabelsPost: vi.fn(),
+	pauseAutolabelRunAutoLabelRunsRunIdPausePost: vi.fn(),
 	readAutoLabelRunsAutoLabelRunsGet: vi.fn(),
 	readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet: vi.fn(),
+	resumeAutolabelRunAutoLabelRunsRunIdResumePost: vi.fn(),
 }));
 
 const readRuns = vi.mocked(readAutoLabelRunsAutoLabelRunsGet);
 const readRunAutoLabels = vi.mocked(readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet);
 const createAutoLabels = vi.mocked(createAutolabelsAutoLabelsPost);
+const pauseRun = vi.mocked(pauseAutolabelRunAutoLabelRunsRunIdPausePost);
+const resumeRun = vi.mocked(resumeAutolabelRunAutoLabelRunsRunIdResumePost);
+const cancelRun = vi.mocked(cancelAutolabelRunAutoLabelRunsRunIdCancelPost);
 
-function makeRun(runId: string, minute = 0): AutoLabelRun {
+function makeRun(runId: string, minute = 0, status: AutoLabelRunStatus = "active"): AutoLabelRun {
 	return {
 		runId,
 		novelId: "novel-1",
 		triggeredBy: "user-1",
 		modelName: "do_nothing",
-		modelParams: DoNothingParamsValue,
+		modelParams: {},
+		status,
 		createdAt: `2026-11-22T10:${String(minute).padStart(2, "0")}:00Z`,
 	};
 }
@@ -74,15 +84,21 @@ beforeEach(() => {
 	readRuns.mockReset();
 	readRunAutoLabels.mockReset();
 	createAutoLabels.mockReset();
+	pauseRun.mockReset();
+	resumeRun.mockReset();
+	cancelRun.mockReset();
 });
 
 afterEach(() => {
 	vi.useRealTimers();
 });
 
-test("seeds runs on mount, loads selected run on demand, and polls active runs until done", async () => {
-	const runA = makeRun("run-a", 1);
-	readRuns.mockResolvedValueOnce(runsResponse([runA]));
+test("seeds runs on mount, loads selected run on demand, and polls active runs until complete", async () => {
+	const runActive = makeRun("run-a", 1, "active");
+	const runComplete = makeRun("run-a", 1, "complete");
+	readRuns
+		.mockResolvedValueOnce(runsResponse([runActive]))
+		.mockResolvedValueOnce(runsResponse([runComplete]));
 	readRunAutoLabels
 		.mockResolvedValueOnce(autoLabelsResponse([makeAutoLabel("al-1", "run-a", "processing")]))
 		.mockResolvedValueOnce(autoLabelsResponse([makeAutoLabel("al-1", "run-a", "done")]));
@@ -113,6 +129,7 @@ test("seeds runs on mount, loads selected run on demand, and polls active runs u
 
 	await advance(AUTO_LABEL_RUN_POLL_INTERVAL_MS);
 	expect(readRunAutoLabels).toHaveBeenCalledTimes(2);
+	expect(result.current.runs[0].run.status).toBe("complete");
 	expect(onSelectedRunChange).toHaveBeenLastCalledWith({
 		runId: "run-a",
 		status: "ready",
@@ -125,8 +142,11 @@ test("seeds runs on mount, loads selected run on demand, and polls active runs u
 });
 
 test("createRun adds and selects the new run, then polls it until finished", async () => {
-	readRuns.mockResolvedValueOnce(runsResponse([]));
-	const createdRun = makeRun("run-created", 5);
+	const createdRun = makeRun("run-created", 5, "active");
+	const finishedRun = makeRun("run-created", 5, "complete");
+	readRuns
+		.mockResolvedValueOnce(runsResponse([]))
+		.mockResolvedValueOnce(runsResponse([finishedRun]));
 	const pendingAl = makeAutoLabel("al-1", "run-created", "pending");
 	const doneAl = makeAutoLabel("al-1", "run-created", "done");
 	createAutoLabels.mockResolvedValueOnce({
@@ -143,13 +163,14 @@ test("createRun adds and selects the new run, then polls it until finished", asy
 	await advance(0);
 
 	await act(async () => {
-		const res = await result.current.createRun(DoNothingParamsValue, { start: 1, end: 5 });
+		const res = await result.current.createRun("do_nothing", {}, { start: 1, end: 5 });
 		expect(res).toEqual({ ok: true, run: createdRun });
 	});
 
 	expect(createAutoLabels).toHaveBeenCalledWith({
 		novelId: "novel-1",
-		params: DoNothingParamsValue,
+		modelName: "do_nothing",
+		params: {},
 		start: 1,
 		end: 5,
 		isPublic: null,
@@ -174,8 +195,8 @@ test("createRun adds and selects the new run, then polls it until finished", asy
 test("createRun returns typed error reasons without mutating state", async () => {
 	readRuns.mockResolvedValueOnce(runsResponse([]));
 	createAutoLabels.mockResolvedValueOnce({
-		status: 400,
-		data: { detail: "Invalid range" },
+		status: 503,
+		data: { detail: "NER unavailable" },
 		headers: new Headers(),
 	});
 
@@ -183,18 +204,65 @@ test("createRun returns typed error reasons without mutating state", async () =>
 	await advance(0);
 
 	await act(async () => {
-		expect(await result.current.createRun(DoNothingParamsValue, {})).toEqual({
+		expect(await result.current.createRun("do_nothing", {}, {})).toEqual({
 			ok: false,
-			reason: "badRequest",
+			reason: "unavailable",
 		});
 	});
 	expect(result.current.runs).toEqual([]);
 	expect(result.current.creating).toBe(false);
 });
 
+test("controlRun pauses, resumes, cancels, and stops polling while paused", async () => {
+	const active = makeRun("run-a", 1, "active");
+	const paused = makeRun("run-a", 1, "paused");
+	const cancelled = makeRun("run-a", 1, "cancelled");
+	readRuns.mockResolvedValue(runsResponse([active]));
+	readRunAutoLabels.mockResolvedValue(
+		autoLabelsResponse([makeAutoLabel("al-1", "run-a", "processing")]),
+	);
+	pauseRun.mockResolvedValueOnce({ status: 200, data: paused, headers: new Headers() });
+	resumeRun.mockResolvedValueOnce({ status: 200, data: active, headers: new Headers() });
+	cancelRun.mockResolvedValueOnce({ status: 200, data: cancelled, headers: new Headers() });
+
+	const { result } = renderHook(() => useAutoLabelRuns({ novelId: "novel-1" }));
+	await advance(0);
+
+	await act(async () => {
+		expect(await result.current.controlRun("run-a", "pause")).toEqual({
+			ok: true,
+			run: paused,
+		});
+	});
+	await advance(0);
+	expect(result.current.runs[0].run.status).toBe("paused");
+
+	const callsWhilePaused = readRunAutoLabels.mock.calls.length;
+	await advance(AUTO_LABEL_RUN_POLL_INTERVAL_MS * 5);
+	expect(readRunAutoLabels).toHaveBeenCalledTimes(callsWhilePaused);
+
+	await act(async () => {
+		expect(await result.current.controlRun("run-a", "resume")).toEqual({
+			ok: true,
+			run: active,
+		});
+	});
+	await advance(0);
+	expect(result.current.runs[0].run.status).toBe("active");
+
+	await act(async () => {
+		expect(await result.current.controlRun("run-a", "cancel")).toEqual({
+			ok: true,
+			run: cancelled,
+		});
+	});
+	await advance(0);
+	expect(result.current.runs[0].run.status).toBe("cancelled");
+});
+
 test("a poll that changes nothing does not trigger extra re-renders", async () => {
-	const runA = makeRun("run-a", 1);
-	readRuns.mockResolvedValueOnce(runsResponse([runA]));
+	const runA = makeRun("run-a", 1, "active");
+	readRuns.mockResolvedValue(runsResponse([runA]));
 	readRunAutoLabels.mockResolvedValue(
 		autoLabelsResponse([makeAutoLabel("al-1", "run-a", "processing")]),
 	);
@@ -217,8 +285,8 @@ test("a poll that changes nothing does not trigger extra re-renders", async () =
 });
 
 test("refreshAll reloads the run list and re-fetches the selected run", async () => {
-	const runA = makeRun("run-a", 1);
-	const runB = makeRun("run-b", 2);
+	const runA = makeRun("run-a", 1, "complete");
+	const runB = makeRun("run-b", 2, "complete");
 	readRuns
 		.mockResolvedValueOnce(runsResponse([runA]))
 		.mockResolvedValueOnce(runsResponse([runA, runB]));
@@ -247,13 +315,13 @@ test("refreshAll reloads the run list and re-fetches the selected run", async ()
 });
 
 test("backs off polling on unchanged responses and resets to base interval on progress", async () => {
-	const runA = makeRun("run-a", 1);
+	const runA = makeRun("run-a", 1, "active");
 	const processing = [makeAutoLabel("al-1", "run-a", "processing")];
 	const partialDone = [
 		makeAutoLabel("al-1", "run-a", "done"),
 		makeAutoLabel("al-2", "run-a", "processing"),
 	];
-	readRuns.mockResolvedValueOnce(runsResponse([runA]));
+	readRuns.mockResolvedValue(runsResponse([runA]));
 	readRunAutoLabels
 		.mockResolvedValueOnce(autoLabelsResponse(processing)) // initial select load
 		.mockResolvedValueOnce(autoLabelsResponse(processing)) // poll 1 (2s): unchanged -> next 4s

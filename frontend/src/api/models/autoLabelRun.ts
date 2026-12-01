@@ -4,8 +4,8 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
-import type { CluenerParams } from './cluenerParams';
-import type { DoNothingParams } from './doNothingParams';
+import type { AutoLabelRunModelParams } from './autoLabelRunModelParams';
+import type { AutoLabelRunStatus } from './autoLabelRunStatus';
 
 /**
  * Pydantic schema for an autolabel run (batch).
@@ -22,8 +22,9 @@ import type { DoNothingParams } from './doNothingParams';
 export interface AutoLabelRun {
   createdAt: string;
   modelName: string;
-  modelParams: CluenerParams | DoNothingParams;
+  modelParams: AutoLabelRunModelParams;
   novelId: string;
   runId: string;
+  status: AutoLabelRunStatus;
   triggeredBy: string;
 }

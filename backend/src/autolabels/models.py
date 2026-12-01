@@ -20,7 +20,13 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import UUID
 
-from src.autolabels.constants import MAX_MODEL_NAME_LEN, AutoLabelProgress, PromotionItemOutcome
+from src.autolabels.constants import (
+    MAX_MODEL_NAME_LEN,
+    AutoLabelProgress,
+    AutoLabelRunStatus,
+    NerSyncStatus,
+    PromotionItemOutcome,
+)
 from src.models import Base
 
 if TYPE_CHECKING:
@@ -54,9 +60,53 @@ class AutoLabelRun(Base):
     )
     model_name: Mapped[str] = mapped_column(String(MAX_MODEL_NAME_LEN), nullable=False)
     model_params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    status: Mapped[AutoLabelRunStatus] = mapped_column(
+        Enum(
+            AutoLabelRunStatus,
+            native_enum=False,
+            length=10,
+            values_callable=lambda x: [str(e.value) for e in x],
+            name="auto_label_run_status",
+        ),
+        nullable=False,
+        default=AutoLabelRunStatus.ACTIVE,
+        server_default=AutoLabelRunStatus.ACTIVE.value,
+    )
+    ner_batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID, nullable=True, index=True)
+    ner_last_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    ner_attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))
+    ner_sync_status: Mapped[NerSyncStatus] = mapped_column(
+        Enum(
+            NerSyncStatus,
+            native_enum=False,
+            length=10,
+            values_callable=lambda x: [str(e.value) for e in x],
+            name="auto_label_run_ner_sync_status",
+        ),
+        nullable=False,
+        default=NerSyncStatus.DONE,
+        server_default=NerSyncStatus.DONE.value,
+    )
+    claim_token: Mapped[uuid.UUID | None] = mapped_column(UUID, nullable=True)
+    claim_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     triggered_by_user: Mapped[User] = relationship(back_populates="autolabel_runs")
     autolabels_with_run: Mapped[list[AutoLabel]] = relationship(back_populates="run_of_autolabel")
+
+    __table_args__ = (
+        UniqueConstraint("claim_token", name="uq_auto_label_runs_claim_token"),
+        CheckConstraint(
+            "(claim_token IS NULL AND claim_expires_at IS NULL) OR "
+            "(claim_token IS NOT NULL AND claim_expires_at IS NOT NULL)",
+            name="ck_auto_label_runs_claim_token_expiration",
+        ),
+        Index(
+            "ix_auto_label_runs_active_ner_sync",
+            "updated_at",
+            "run_id",
+            postgresql_where=text("ner_sync_status IN ('pending', 'running')"),
+        ),
+    )
 
 
 class AutoLabel(Base):

@@ -1,4 +1,6 @@
+import logging
 from collections.abc import Mapping, Sequence
+from time import monotonic
 from typing import Any, Protocol
 
 from ner.exceptions import NerApiException
@@ -209,18 +211,21 @@ class Cluener:
         self.model: NERModel[CluenerParams] = CluenerModel(self.pipeline)
 
 
+logger = logging.getLogger(__name__)
 model_cache: dict[ModelName, NERModel[Any]] = {}
 
 
 def get_ner_model(model_name: ModelName) -> NERModel[Any]:
     if model_name in model_cache:
         return model_cache[model_name]
+    started_at = monotonic()
+    logger.info("Loading NER model model=%s", model_name)
     if model_name == "cluener":
         model: NERModel[Any] = Cluener().model
-        model_cache[model_name] = model
-        return model
-    if model_name == "do_nothing":
+    elif model_name == "do_nothing":
         model = DoNothingModel()
-        model_cache[model_name] = model
-        return model
-    raise ValueError(f"Model {model_name} not found in registry.")
+    else:
+        raise ValueError(f"Model {model_name} not found in registry.")
+    model_cache[model_name] = model
+    logger.info("Loaded NER model model=%s elapsed_s=%.2f", model_name, monotonic() - started_at)
+    return model

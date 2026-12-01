@@ -1,33 +1,44 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
 	createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPost,
+	pauseAutolabelRunAutoLabelRunsRunIdPausePost,
+	readAutolabelModelsAutoLabelModelsGet,
 	readAutoLabelRunsAutoLabelRunsGet,
+	readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet,
 	readLabelPromotionsNovelsNovelIdLabelPromotionsGet,
 } from "@/api/endpoints/default/default";
-import { DoNothingParamsValue, type AutoLabelRun } from "@/api/models";
+import type { AutoLabelRun } from "@/api/models";
 import { Prov } from "../../controller/types/helperTypes";
 import { LGProvId } from "../../controller/types/idTypes";
 import type { LabelGroupView } from "../../hooks/useTrackedLabelGroups";
 import { AutoLabelPanel } from "./AutoLabelPanel";
 
 vi.mock("@/api/endpoints/default/default", () => ({
+	cancelAutolabelRunAutoLabelRunsRunIdCancelPost: vi.fn(),
 	createAutolabelsAutoLabelsPost: vi.fn(),
 	createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPost: vi.fn(),
+	pauseAutolabelRunAutoLabelRunsRunIdPausePost: vi.fn(),
+	readAutolabelModelsAutoLabelModelsGet: vi.fn(),
 	readAutoLabelRunsAutoLabelRunsGet: vi.fn(),
 	readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet: vi.fn(),
 	readLabelPromotionsNovelsNovelIdLabelPromotionsGet: vi.fn(),
+	resumeAutolabelRunAutoLabelRunsRunIdResumePost: vi.fn(),
 }));
 
+const readModels = vi.mocked(readAutolabelModelsAutoLabelModelsGet);
 const readRuns = vi.mocked(readAutoLabelRunsAutoLabelRunsGet);
+const readRunAutoLabels = vi.mocked(readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet);
 const readPromotions = vi.mocked(readLabelPromotionsNovelsNovelIdLabelPromotionsGet);
 const createPromotion = vi.mocked(createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPost);
+const pauseRun = vi.mocked(pauseAutolabelRunAutoLabelRunsRunIdPausePost);
 
 const RUN_B: AutoLabelRun = {
 	createdAt: "2026-01-01T00:00:00Z",
 	modelName: "do_nothing",
-	modelParams: DoNothingParamsValue,
+	modelParams: {},
 	novelId: "novel-1",
 	runId: "22222222-0000-0000-0000-000000000002",
+	status: "complete",
 	triggeredBy: "user-1",
 };
 
@@ -44,22 +55,30 @@ const LABEL_GROUPS: [LGProvId, LabelGroupView][] = [
 ];
 
 beforeEach(() => {
+	readModels.mockReset();
 	readRuns.mockReset();
+	readRunAutoLabels.mockReset();
 	readPromotions.mockReset();
 	createPromotion.mockReset();
+	pauseRun.mockReset();
+	readModels.mockResolvedValue({
+		status: 200,
+		data: { available: true, models: [], reason: null },
+		headers: new Headers(),
+	});
 	readRuns.mockResolvedValue({ status: 200, data: [RUN_B], headers: new Headers() });
+	readRunAutoLabels.mockResolvedValue({ status: 200, data: [], headers: new Headers() });
 	readPromotions.mockResolvedValue({ status: 200, data: [], headers: new Headers() });
 });
 
 async function openPromoteDialog() {
-	const menu = await screen.findByRole("button", { name: "More actions for Run 22222222" });
-	fireEvent.keyDown(menu, { key: "Enter" });
-	fireEvent.click(await screen.findByRole("menuitem", { name: "Promote…" }));
+	const card = await screen.findByRole("article");
+	fireEvent.click(within(card).getByRole("button", { name: "Promote" }));
 	return within(await screen.findByRole("dialog"));
 }
 
 describe("AutoLabelPanel", () => {
-	it("promotes a run from its actions menu into the chosen label group", async () => {
+	it("promotes a run from its card action button into the chosen label group", async () => {
 		const setActive = vi.fn();
 		createPromotion.mockResolvedValueOnce({
 			status: 202,
@@ -78,9 +97,7 @@ describe("AutoLabelPanel", () => {
 				labelGroups={LABEL_GROUPS}
 				activeId={NAMES_ID}
 				setActive={setActive}
-				previewEnabled={false}
 				previewLoading={false}
-				onSetPreviewEnabled={vi.fn()}
 				onSelectedRunChange={vi.fn()}
 			/>,
 		);
@@ -121,9 +138,7 @@ describe("AutoLabelPanel", () => {
 				labelGroups={LABEL_GROUPS}
 				activeId={NAMES_ID}
 				setActive={vi.fn()}
-				previewEnabled={false}
 				previewLoading={false}
-				onSetPreviewEnabled={vi.fn()}
 				onSelectedRunChange={vi.fn()}
 			/>,
 		);
@@ -160,9 +175,7 @@ describe("AutoLabelPanel", () => {
 				labelGroups={LABEL_GROUPS}
 				activeId={NAMES_ID}
 				setActive={setActive}
-				previewEnabled={false}
 				previewLoading={false}
-				onSetPreviewEnabled={vi.fn()}
 				onSelectedRunChange={vi.fn()}
 			/>,
 		);
@@ -175,5 +188,62 @@ describe("AutoLabelPanel", () => {
 		);
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
 		expect(setActive).not.toHaveBeenCalled();
+	});
+
+	it("opens run details in a dialog, loads chapter statuses, and controls active runs", async () => {
+		const activeRun: AutoLabelRun = {
+			...RUN_B,
+			status: "active",
+			modelParams: { chunkSize: 500 },
+		};
+		const pausedRun: AutoLabelRun = { ...activeRun, status: "paused" };
+		readRuns.mockResolvedValue({ status: 200, data: [activeRun], headers: new Headers() });
+		readRunAutoLabels.mockResolvedValue({
+			status: 200,
+			data: [
+				{
+					chapterId: "ch-1",
+					autoLabelMeta: {
+						autoLabelId: "al-1",
+						runId: activeRun.runId,
+						chapterContentId: "cc-1",
+						autoLabelStatus: "done",
+						autoLabelMessage: null,
+						autoLabelLastJobId: null,
+					},
+				},
+			],
+			headers: new Headers(),
+		});
+		pauseRun.mockResolvedValueOnce({ status: 200, data: pausedRun, headers: new Headers() });
+
+		render(
+			<AutoLabelPanel
+				novelId="novel-1"
+				labelGroupServerId={() => "lg-names"}
+				onLabelGroupPromoted={vi.fn()}
+				chapterNumByServerId={new Map([["ch-1", 1]])}
+				currentChapterId="ch-1"
+				openChapterContentIds={new Map([["ch-1", "cc-1"]])}
+				labelGroups={LABEL_GROUPS}
+				activeId={NAMES_ID}
+				setActive={vi.fn()}
+				previewLoading={false}
+				onSelectedRunChange={vi.fn()}
+			/>,
+		);
+
+		const detailsButton = await screen.findByRole("button", {
+			name: "Show details for Run 22222222",
+		});
+		fireEvent.click(detailsButton);
+
+		const dialog = within(await screen.findByRole("dialog"));
+		expect(await dialog.findByText("Ch. 1")).toBeVisible();
+		expect(dialog.getByText("chunkSize: 500")).toBeVisible();
+
+		fireEvent.click(dialog.getByRole("button", { name: "Pause" }));
+		await waitFor(() => expect(pauseRun).toHaveBeenCalledWith(activeRun.runId));
+		expect(await dialog.findByText("paused")).toBeVisible();
 	});
 });

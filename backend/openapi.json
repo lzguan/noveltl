@@ -2464,6 +2464,29 @@
         }
       }
     },
+    "/auto-label-models": {
+      "get": {
+        "summary": "Read Autolabel Models",
+        "operationId": "read_autolabel_models_auto_label_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NerCatalogAvailability"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/auto-label-runs": {
       "get": {
         "summary": "Read Auto Label Runs",
@@ -2655,7 +2678,7 @@
     "/auto-labels": {
       "post": {
         "summary": "Create Autolabels",
-        "description": "Create a new autolabel run and autolabels for matching chapters.\n\nThe run is created first, then autolabel entries are inserted for each\nmatching chapter. Worker tasks are dispatched for each autolabel.",
+        "description": "Create a new autolabel run and autolabels for matching chapters.\n\nThe run is created first, then autolabel entries are inserted for each\nmatching chapter. One background job submits the run to NER.",
         "operationId": "create_autolabels_auto_labels_post",
         "security": [
           {
@@ -2728,6 +2751,231 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RequestConflictErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "NER catalog unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auto-label-runs/{runId}/pause": {
+      "post": {
+        "summary": "Pause Autolabel Run",
+        "operationId": "pause_autolabel_run_auto_label_runs__runId__pause_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Runid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoLabelRun"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run not found or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action conflicts with the run status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "NER service unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auto-label-runs/{runId}/resume": {
+      "post": {
+        "summary": "Resume Autolabel Run",
+        "operationId": "resume_autolabel_run_auto_label_runs__runId__resume_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Runid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoLabelRun"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run not found or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action conflicts with the run status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "NER service unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auto-label-runs/{runId}/cancel": {
+      "post": {
+        "summary": "Cancel Autolabel Run",
+        "operationId": "cancel_autolabel_run_auto_label_runs__runId__cancel_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Runid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoLabelRun"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run not found or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action conflicts with the run status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
                 }
               }
             }
@@ -9727,15 +9975,12 @@
             "title": "Modelname"
           },
           "modelParams": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CluenerParams"
-              },
-              {
-                "$ref": "#/components/schemas/DoNothingParams"
-              }
-            ],
+            "additionalProperties": true,
+            "type": "object",
             "title": "Modelparams"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AutoLabelRunStatus"
           },
           "createdAt": {
             "type": "string",
@@ -9750,10 +9995,22 @@
           "triggeredBy",
           "modelName",
           "modelParams",
+          "status",
           "createdAt"
         ],
         "title": "AutoLabelRun",
         "description": "Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created."
+      },
+      "AutoLabelRunStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "paused",
+          "cancelled",
+          "complete",
+          "failed"
+        ],
+        "title": "AutoLabelRunStatus"
       },
       "Body_create_chapters_by_upload_chapters_upload_post": {
         "properties": {
@@ -10116,53 +10373,6 @@
         "title": "ChapterTermMatches",
         "description": "Pydantic schema for how often a searched term occurs in one chapter.\n\nAttributes:\n    chapter_id: The UUID of the chapter containing the term.\n    chapter_num: The chapter's number in the novel.\n    chapter_content_id: The UUID of the content version that was counted; search it for offsets and previews.\n    match_count: The number of non-overlapping occurrences in that content."
       },
-      "CluenerParams": {
-        "properties": {
-          "modelName": {
-            "type": "string",
-            "const": "cluener",
-            "title": "Modelname",
-            "default": "cluener"
-          },
-          "chunkSize": {
-            "type": "integer",
-            "maximum": 512.0,
-            "exclusiveMinimum": 0.0,
-            "title": "Chunksize",
-            "default": 500
-          },
-          "separators": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/SepPriority"
-            },
-            "type": "object",
-            "title": "Separators",
-            "default": {
-              "\n": 1,
-              "\u3002": 2,
-              "\uff01": 2,
-              "\uff1f": 2,
-              ".": 2,
-              "!": 2,
-              "?": 2,
-              "\uff0c": 3,
-              "\uff1b": 3,
-              "\uff1a": 3,
-              ",": 3,
-              ";": 3,
-              ":": 3
-            }
-          },
-          "forceChunk": {
-            "type": "boolean",
-            "title": "Forcechunk",
-            "default": false
-          }
-        },
-        "type": "object",
-        "title": "CluenerParams",
-        "description": "Pydantic schema for a Cluener model.\n\nAttributes:\n    chunk_size: Integer between 1 and 512. Determines max size of chunks passed to NER model. Has default value 500.\n    separators: Dictionary of the form `char : SepPriority`. The predict algorithm will prioritize chunks ending in higher priority separators. Has default value (read the code to see what it is.)\n    force_chunk: If no separators found in some interval, force the chunker to chunk mid-sentence. Has default value False.\n\nNotes:\n    To validate this model without injecting default values, call `CluenerModelParams.model_validate(..., context={'skip_default_values' : True})`."
-      },
       "ConventionCategory": {
         "type": "string",
         "enum": [
@@ -10266,23 +10476,16 @@
             "format": "uuid",
             "title": "Novelid"
           },
+          "modelName": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Modelname"
+          },
           "params": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CluenerParams"
-              },
-              {
-                "$ref": "#/components/schemas/DoNothingParams"
-              }
-            ],
-            "title": "Params",
-            "discriminator": {
-              "propertyName": "modelName",
-              "mapping": {
-                "cluener": "#/components/schemas/CluenerParams",
-                "do_nothing": "#/components/schemas/DoNothingParams"
-              }
-            }
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
           },
           "chapterIds": {
             "anyOf": [
@@ -10336,10 +10539,11 @@
         "type": "object",
         "required": [
           "novelId",
+          "modelName",
           "params"
         ],
         "title": "CreateAutoLabels",
-        "description": "Pydantic schema for creating a new autolabel run.\n\nAttributes:\n    novel_id: UUID of novel to create auto labels for.\n    params: Parameters for the NER model. Discriminated by model_name attribute.\n    chapter_ids: Optional. Restrict to specific chapter UUIDs.\n    start: Optional. Restrict to chapters with number >= start.\n    end: Optional. Restrict to chapters with number < end.\n    is_public: Optional. Restrict to chapters with this specific public flag."
+        "description": "Pydantic schema for creating a new autolabel run.\n\nAttributes:\n    novel_id: UUID of novel to create auto labels for.\n    model_name: Model identifier from the NER catalog.\n    params: Parameters validated against the selected model schema.\n    chapter_ids: Optional. Restrict to specific chapter UUIDs.\n    start: Optional. Restrict to chapters with number >= start.\n    end: Optional. Restrict to chapters with number < end.\n    is_public: Optional. Restrict to chapters with this specific public flag."
       },
       "CreateAutoLabelsResponse": {
         "properties": {
@@ -10952,19 +11156,6 @@
         ],
         "title": "DetailHTTPErrorResponse",
         "description": "Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error."
-      },
-      "DoNothingParams": {
-        "properties": {
-          "modelName": {
-            "type": "string",
-            "const": "do_nothing",
-            "title": "Modelname",
-            "default": "do_nothing"
-          }
-        },
-        "type": "object",
-        "title": "DoNothingParams",
-        "description": "Pydantic schema for a DoNothing model.\n\nAttributes:\n    model_name: Literal \"do_nothing\"."
       },
       "EagerEntry": {
         "properties": {
@@ -12808,6 +12999,70 @@
         "title": "ModifyChapterContentResponse",
         "description": "Pydantic schema for the response after modifying chapter content.\n\nAttributes:\n    chapter_content_version: The new version number of the text content after applying the modifications.\n    chapter_content_id: The UUID of the text content that was modified.\n    label_data_id_map: A mapping from label data IDs before the text modification to label data IDs after the text modification"
       },
+      "NerCatalogAvailability": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_configured",
+                  "unreachable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/NerModelCatalogEntry"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "title": "NerCatalogAvailability"
+      },
+      "NerModelCatalogEntry": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "paramsSchema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Paramsschema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "description",
+          "paramsSchema"
+        ],
+        "title": "NerModelCatalogEntry"
+      },
       "NewBoolFieldRequest": {
         "properties": {
           "type": {
@@ -14053,15 +14308,6 @@
         ],
         "title": "Scope",
         "description": "The scope of a memory (i.e. how long it should be retained).\n\nLOCAL: Memory is only relevant to the current chapter.\nRECENT: Memory is relevant to the current chapter and a few subsequent chapters.\nPERSIST: Memory is relevant to all chapters and should be retained indefinitely until explicitly superseded or expired."
-      },
-      "SepPriority": {
-        "type": "integer",
-        "enum": [
-          1,
-          2,
-          3
-        ],
-        "title": "SepPriority"
       },
       "Signature": {
         "properties": {

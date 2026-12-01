@@ -3,6 +3,7 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -223,3 +224,26 @@ async def test_pause_resume_cancel_delete_and_contiguous_results_stream(
         assert client.delete(f"/batches/{batch_id}").status_code == 204
         assert client.get(f"/batches/{batch_id}").status_code == 404
         assert client.delete(f"/batches/{batch_id}").status_code == 404
+
+
+async def test_iter_request_lines_handles_split_multibyte_utf8_and_rejects_truncated_eof() -> None:
+    from ner.main import _iter_request_lines
+
+    class _FakeRequest:
+        def __init__(self, chunks: list[bytes]) -> None:
+            self._chunks = chunks
+
+        async def stream(self):
+            for chunk in self._chunks:
+                yield chunk
+
+    # Split 3-byte Chinese UTF-8 characters into 1-byte chunks across line boundaries.
+    raw = '{"id":"1","text":"林安走进城门"}\n{"id":"2","text":"青云宗"}\n'.encode()
+    one_byte_chunks = [bytes([b]) for b in raw]
+    lines = [line async for line in _iter_request_lines(_FakeRequest(one_byte_chunks), chunk_timeout=5.0)]  # type: ignore[arg-type]
+    assert lines == ['{"id":"1","text":"林安走进城门"}', '{"id":"2","text":"青云宗"}']
+
+    # Truncated UTF-8 sequence at EOF must still raise UnicodeDecodeError.
+    truncated = [b'{"text":"', "林".encode()[:2]]
+    with pytest.raises(UnicodeDecodeError):
+        _ = [line async for line in _iter_request_lines(_FakeRequest(truncated), chunk_timeout=5.0)]  # type: ignore[arg-type]

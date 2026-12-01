@@ -149,9 +149,22 @@ class NerWorker:
             return 0
 
         model_name, claimed = claimed_pair
+        batch_count = len({item.batch_id for item in claimed})
+        started_at = monotonic()
+        logger.info("Claimed %s NER items model=%s batches=%s", len(claimed), model_name, batch_count)
         updates = await asyncio.to_thread(self._run_model_slice, model_name, claimed)
         async with self.session_factory() as db:
             await commit_item_results(db, updates)
+        done_count = sum(1 for upd in updates if upd.status == "done")
+        failed_count = len(updates) - done_count
+        logger.info(
+            "Committed %s NER items model=%s done=%s failed=%s elapsed_s=%.2f",
+            len(updates),
+            model_name,
+            done_count,
+            failed_count,
+            monotonic() - started_at,
+        )
         return len(updates)
 
     async def run_forever(self) -> None:
@@ -164,19 +177,25 @@ class NerWorker:
                     await asyncio.wait_for(self._stop_event.wait(), timeout=self.poll_interval)
                 except TimeoutError:
                     continue
+        logger.info("Stopping ner-worker")
 
 
 async def _serve_worker() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+    if ner_settings.NER_TORCH_NUM_THREADS is not None:
+        import torch
+
+        torch.set_num_threads(ner_settings.NER_TORCH_NUM_THREADS)
     worker = NerWorker()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, worker.stop)
     logger.info(
-        "Starting ner-worker claim_size=%s batch_size=%s poll_interval=%s",
+        "Starting ner-worker claim_size=%s batch_size=%s poll_interval=%s torch_threads=%s",
         worker.claim_size,
         worker.batch_size,
         worker.poll_interval,
+        ner_settings.NER_TORCH_NUM_THREADS,
     )
     await worker.run_forever()
 

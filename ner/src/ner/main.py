@@ -1,4 +1,5 @@
 import asyncio
+import codecs
 import hashlib
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -50,6 +51,7 @@ def _build_models_catalog() -> tuple[ModelsResponse, str]:
 
 async def _iter_request_lines(request: Request, *, chunk_timeout: float) -> AsyncGenerator[str]:
     stream_iter = request.stream().__aiter__()
+    decoder = codecs.getincrementaldecoder("utf-8")()
     buf = ""
     while True:
         try:
@@ -58,10 +60,11 @@ async def _iter_request_lines(request: Request, *, chunk_timeout: float) -> Asyn
             break
         if not chunk:
             continue
-        buf += chunk.decode("utf-8")
+        buf += decoder.decode(chunk, final=False)
         while "\n" in buf:
             line, buf = buf.split("\n", 1)
             yield line
+    buf += decoder.decode(b"", final=True)
     if buf:
         yield buf
 

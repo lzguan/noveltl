@@ -16,6 +16,7 @@ dependencies = [
     "aiobotocore>=3.10.0",
     "cryptography>=50.0.2",
     "httpx2>=2.16.0",
+    "jsonschema>=4.23.0",
 ]
 
 [dependency-groups]
@@ -35,11 +36,6 @@ backend = [
     "pwdlib>=0.3.0",
     "python-multipart>=0.0.32",
 ]
-worker = [
-    "transformers>=5.22.1",
-    "torch>=2.15.0",
-    "hf>=2.4.0",
-]
 dev = [
     "pytest>=9.0.0",
     "pytest-asyncio>=1.4.0",
@@ -48,8 +44,8 @@ dev = [
     "pyrefly>=1.5.0",
     "pyyaml>=6.0.3",
     "types-pyyaml>=6.0.12.20260518",
+    "types-jsonschema>=4.23.0",
     "celery-types>=0.26.0",
-    "numpy>=2.5.2",
 ]
 agent = [
     "pydantic-ai-slim[openai]>=2.64.0",
@@ -64,20 +60,11 @@ default-groups = [
     "celery",
     "taskiq",
     "backend",
-    "worker",
     "dev",
     "agent",
     "tagent"
 ]
 required-version = ">=0.13.6"
-
-[[tool.uv.index]]
-name = "torch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
-
-[tool.uv.sources]
-torch = { index = "torch-cpu" }
 
 [tool.hatch.build.targets.sdist]
 include = ["src"]

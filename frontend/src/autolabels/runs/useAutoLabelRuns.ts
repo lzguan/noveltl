@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
+	cancelAutolabelRunAutoLabelRunsRunIdCancelPost,
 	createAutolabelsAutoLabelsPost,
+	pauseAutolabelRunAutoLabelRunsRunIdPausePost,
 	readAutoLabelRunsAutoLabelRunsGet,
 	readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet,
+	resumeAutolabelRunAutoLabelRunsRunIdResumePost,
 } from "@/api/endpoints/default/default";
-import type { AutoLabelRun, CluenerParams, DoNothingParams } from "@/api/models";
+import type { AutoLabelRun, CreateAutoLabelsParams } from "@/api/models";
+import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import {
 	applyRunAutoLabels,
 	applyRunCreated,
 	applyRunError,
 	applyRunLoading,
 	applyRunsList,
+	applyRunUpdated,
 	applySelectRun,
 	EMPTY_RUNS_STATE,
 	isRunActive,
@@ -25,14 +30,35 @@ export const AUTO_LABEL_RUN_POLL_INTERVAL_MS = 2000;
 export const MAX_IDLE_POLL_INTERVAL_MS = 15_000;
 const MAX_POLL_BACKOFF_MS = 30_000;
 
+export type AutoLabelRunControl = "pause" | "resume" | "cancel";
+
+export type PendingRunAction = {
+	readonly runId: string;
+	readonly action: AutoLabelRunControl;
+};
+
 export type CreateAutoLabelRunResult =
 	| { readonly ok: true; readonly run: AutoLabelRun }
-	| { readonly ok: false; readonly reason: "badRequest" | "notFound" | "failed" };
+	| {
+			readonly ok: false;
+			readonly reason: "badRequest" | "notFound" | "unavailable" | "failed";
+	  };
+
+export type ControlAutoLabelRunResult =
+	| { readonly ok: true; readonly run: AutoLabelRun }
+	| { readonly ok: false; readonly message: string };
 
 type LoopActions = {
 	refreshAll(): void;
+	refreshListSilently(): void;
 	reloadRun(runId: string): void;
 	wake(): void;
+};
+
+const CONTROL_ENDPOINTS = {
+	pause: pauseAutolabelRunAutoLabelRunsRunIdPausePost,
+	resume: resumeAutolabelRunAutoLabelRunsRunIdResumePost,
+	cancel: cancelAutolabelRunAutoLabelRunsRunIdCancelPost,
 };
 
 export function useAutoLabelRuns({
@@ -45,9 +71,11 @@ export function useAutoLabelRuns({
 	const [state, setState] = useState<AutoLabelRunsState>(EMPTY_RUNS_STATE);
 	const [refreshing, setRefreshing] = useState(false);
 	const [creating, setCreating] = useState(false);
+	const [pendingAction, setPendingAction] = useState<PendingRunAction | null>(null);
 	const stateRef = useRef<AutoLabelRunsState>(EMPTY_RUNS_STATE);
 	const actionsRef = useRef<LoopActions | null>(null);
 	const generationRef = useRef(0);
+	const pendingActionRef = useRef(false);
 
 	const commitState = useCallback((next: AutoLabelRunsState): boolean => {
 		if (sameRunsState(stateRef.current, next)) return false;
@@ -78,6 +106,11 @@ export function useAutoLabelRuns({
 			refreshAll() {
 				unchangedPolls = 0;
 				manualRefresh = true;
+				refreshListPending = true;
+				notify();
+			},
+			refreshListSilently() {
+				unchangedPolls = 0;
 				refreshListPending = true;
 				notify();
 			},
@@ -125,7 +158,7 @@ export function useAutoLabelRuns({
 				notify = wake;
 			});
 
-		const fetchRunsList = async () => {
+		const fetchRunsList = async (): Promise<"changed" | "unchanged" | "failed"> => {
 			const wasManual = manualRefresh;
 			refreshListPending = false;
 			manualRefresh = false;
@@ -134,13 +167,13 @@ export function useAutoLabelRuns({
 					{ novelId },
 					{ signal: abort.signal },
 				);
-				if (abort.signal.aborted) return;
+				if (abort.signal.aborted) return "unchanged";
 				if (resp.status !== 200) {
 					throw new Error(`Loading autolabel runs failed: ${resp.status}`);
 				}
 				const prevSelectedRunId = stateRef.current.selectedRunId;
 				const next = applyRunsList(stateRef.current, resp.data);
-				commitState(next);
+				const changed = commitState(next);
 				seeded = true;
 				consecutiveFailures = 0;
 
@@ -149,10 +182,12 @@ export function useAutoLabelRuns({
 				} else if (wasManual && next.selectedRunId !== null) {
 					pendingRunIds.add(next.selectedRunId);
 				}
+				return changed ? "changed" : "unchanged";
 			} catch (error) {
-				if (abort.signal.aborted) return;
+				if (abort.signal.aborted) return "unchanged";
 				consecutiveFailures += 1;
 				console.error("Failed to load autolabel runs:", error);
+				return "failed";
 			} finally {
 				if (wasManual && !manualRefresh && !abort.signal.aborted) {
 					setRefreshing(false);
@@ -208,41 +243,45 @@ export function useAutoLabelRuns({
 						refreshListPending = true;
 					} else {
 						wasTimerPoll = true;
+						refreshListPending = true;
 						for (const entry of stateRef.current.runs) {
 							if (isRunActive(entry)) pendingRunIds.add(entry.run.runId);
 						}
 					}
 				}
 
+				let anyFailed = false;
+				let anyChanged = false;
 				if (refreshListPending) {
-					await fetchRunsList();
+					const listOutcome = await fetchRunsList();
 					if (abort.signal.aborted) return;
+					if (listOutcome === "failed") anyFailed = true;
+					else if (listOutcome === "changed") anyChanged = true;
 				}
 
 				if (pendingRunIds.size > 0) {
 					const runIds = Array.from(pendingRunIds);
 					pendingRunIds.clear();
-					let anyFailed = false;
-					let anyChanged = false;
 					for (const runId of runIds) {
 						if (abort.signal.aborted) return;
 						const outcome = await fetchRunAutoLabels(runId);
 						if (outcome === "failed") anyFailed = true;
 						else if (outcome === "changed") anyChanged = true;
 					}
-					if (!abort.signal.aborted) {
-						if (anyFailed) {
-							consecutiveFailures += 1;
-							unchangedPolls = 0;
-						} else if (anyChanged) {
-							consecutiveFailures = 0;
-							unchangedPolls = 0;
-						} else if (wasTimerPoll) {
-							consecutiveFailures = 0;
-							unchangedPolls += 1;
-						} else {
-							consecutiveFailures = 0;
-						}
+				}
+
+				if (!abort.signal.aborted) {
+					if (anyFailed) {
+						consecutiveFailures += 1;
+						unchangedPolls = 0;
+					} else if (anyChanged) {
+						consecutiveFailures = 0;
+						unchangedPolls = 0;
+					} else if (wasTimerPoll) {
+						consecutiveFailures = 0;
+						unchangedPolls += 1;
+					} else {
+						consecutiveFailures = 0;
 					}
 				}
 			}
@@ -260,6 +299,8 @@ export function useAutoLabelRuns({
 			setState(EMPTY_RUNS_STATE);
 			setRefreshing(false);
 			setCreating(false);
+			pendingActionRef.current = false;
+			setPendingAction(null);
 			notifySelectedFromEffect({ runId: null });
 		};
 	}, [novelId, commitState]);
@@ -297,6 +338,7 @@ export function useAutoLabelRuns({
 			if (changed && next.selectedRunId === runId) {
 				onSelectedRunChange?.(toSelectedAutoLabelRun(next));
 			}
+			actionsRef.current?.refreshListSilently();
 			actionsRef.current?.reloadRun(runId);
 		},
 		[commitState, onSelectedRunChange],
@@ -310,7 +352,8 @@ export function useAutoLabelRuns({
 
 	const createRun = useCallback(
 		async (
-			params: CluenerParams | DoNothingParams,
+			modelName: string,
+			params: CreateAutoLabelsParams,
 			filter: ChapterFilter,
 		): Promise<CreateAutoLabelRunResult> => {
 			if (novelId === null) return { ok: false, reason: "failed" };
@@ -319,6 +362,7 @@ export function useAutoLabelRuns({
 			try {
 				const resp = await createAutolabelsAutoLabelsPost({
 					novelId,
+					modelName,
 					params,
 					start: filter.start ?? null,
 					end: filter.end ?? null,
@@ -339,8 +383,11 @@ export function useAutoLabelRuns({
 					actionsRef.current?.wake();
 					return { ok: true, run: resp.data.run };
 				}
-				if (resp.status === 400) return { ok: false, reason: "badRequest" };
+				if (resp.status === 400 || resp.status === 422) {
+					return { ok: false, reason: "badRequest" };
+				}
 				if (resp.status === 404) return { ok: false, reason: "notFound" };
+				if (resp.status === 503) return { ok: false, reason: "unavailable" };
 				return { ok: false, reason: "failed" };
 			} catch (error) {
 				console.error("Failed to create autolabel run:", error);
@@ -354,15 +401,59 @@ export function useAutoLabelRuns({
 		[novelId, commitState, onSelectedRunChange],
 	);
 
+	const controlRun = useCallback(
+		async (runId: string, action: AutoLabelRunControl): Promise<ControlAutoLabelRunResult> => {
+			if (pendingActionRef.current) {
+				return { ok: false, message: "Another run action is already in progress." };
+			}
+			const generation = generationRef.current;
+			pendingActionRef.current = true;
+			setPendingAction({ runId, action });
+			try {
+				const resp = await CONTROL_ENDPOINTS[action](runId);
+				if (generationRef.current !== generation) {
+					return { ok: false, message: "Novel changed while updating the run." };
+				}
+				if (resp.status === 200) {
+					const next = applyRunUpdated(stateRef.current, resp.data);
+					commitState(next);
+					actionsRef.current?.reloadRun(runId);
+					if (resp.data.status === "active") {
+						actionsRef.current?.wake();
+					}
+					return { ok: true, run: resp.data };
+				}
+				if (resp.status === 409) {
+					actionsRef.current?.refreshListSilently();
+				}
+				return {
+					ok: false,
+					message: apiErrorMessage(resp.data, `Could not ${action} autolabel run.`),
+				};
+			} catch (error) {
+				console.error(`Failed to ${action} autolabel run ${runId}:`, error);
+				return { ok: false, message: requestErrorMessage(error) };
+			} finally {
+				if (generationRef.current === generation) {
+					pendingActionRef.current = false;
+					setPendingAction(null);
+				}
+			}
+		},
+		[commitState],
+	);
+
 	return {
 		runs: state.runs,
 		selectedRunId: state.selectedRunId,
 		refreshing,
 		creating,
+		pendingAction,
 		selectRun,
 		deselectRun,
 		reloadRun,
 		refreshAll,
 		createRun,
+		controlRun,
 	};
 }

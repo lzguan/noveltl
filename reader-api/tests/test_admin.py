@@ -1,4 +1,6 @@
+import asyncio
 import uuid
+from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +17,7 @@ from src.admin.auth import (
     verify_admin_token,
 )
 from src.config import reader_settings
+from src.models import ReaderAdmin
 
 ADMIN_USERNAME = "operator"
 ADMIN_PASSWORD = "correct-horse-battery-staple"
@@ -22,19 +25,23 @@ ADMIN_SECRET = "test-admin-hmac-secret-0123456789"
 
 
 @pytest.fixture
-def configured_admin(monkeypatch: pytest.MonkeyPatch) -> str:
-    password_hash = hash_admin_password(ADMIN_PASSWORD)
-    monkeypatch.setattr(reader_settings, "READER_ADMIN_USERNAME", ADMIN_USERNAME)
-    monkeypatch.setattr(reader_settings, "READER_ADMIN_PASSWORD_HASH", password_hash)
+def configured_admin(
+    monkeypatch: pytest.MonkeyPatch,
+    create_admin: Callable[[str, str], ReaderAdmin],
+) -> ReaderAdmin:
     monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", ADMIN_SECRET)
     monkeypatch.setattr(reader_settings, "READER_ADMIN_TOKEN_TTL_SECONDS", 3600)
-    return password_hash
+    return create_admin(ADMIN_USERNAME, ADMIN_PASSWORD)
 
 
-def _login_headers(client: TestClient) -> dict[str, str]:
+def _login_headers(
+    client: TestClient,
+    username: str = ADMIN_USERNAME,
+    password: str = ADMIN_PASSWORD,
+) -> dict[str, str]:
     resp = client.post(
         "/admin/login",
-        json={"username": ADMIN_USERNAME, "password": ADMIN_PASSWORD},
+        json={"username": username, "password": password},
     )
     assert resp.status_code == 200
     assert resp.headers.get("cache-control") == "no-store"
@@ -157,11 +164,21 @@ def test_manage_admins_cli_entrypoint(
 
 def test_admin_token_verification_and_expiry(
     monkeypatch: pytest.MonkeyPatch,
-    configured_admin: str,
 ) -> None:
-    _ = configured_admin
-    token, _ = create_admin_token(ADMIN_USERNAME)
-    assert verify_admin_token(token) == ADMIN_USERNAME
+    monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", ADMIN_SECRET)
+    monkeypatch.setattr(reader_settings, "READER_ADMIN_TOKEN_TTL_SECONDS", 3600)
+    admin = ReaderAdmin(
+        admin_id=uuid.uuid4(),
+        username=ADMIN_USERNAME,
+        password_hash="scrypt$unused$unused",
+        token_version=2,
+    )
+    token, _ = create_admin_token(admin)
+    claims = verify_admin_token(token)
+    assert claims is not None
+    assert claims.admin_id == admin.admin_id
+    assert claims.username == ADMIN_USERNAME
+    assert claims.token_version == 2
     assert verify_admin_token(f"{token}tampered") is None
     assert verify_admin_token("malformed") is None
 
@@ -169,22 +186,26 @@ def test_admin_token_verification_and_expiry(
     monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", "different-secret")
     assert verify_admin_token(token) is None
 
+    # Blank secret invalidates token
+    monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", "   ")
+    assert verify_admin_token(token) is None
+
     # Expired token rejected
     monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", ADMIN_SECRET)
     monkeypatch.setattr(reader_settings, "READER_ADMIN_TOKEN_TTL_SECONDS", -10)
-    expired_token, _ = create_admin_token(ADMIN_USERNAME)
+    expired_token, _ = create_admin_token(admin)
     assert verify_admin_token(expired_token) is None
 
 
 def test_admin_unconfigured_returns_503(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
+    create_admin: Callable[[str, str], ReaderAdmin],
 ) -> None:
-    monkeypatch.setattr(reader_settings, "READER_ADMIN_USERNAME", "")
-    monkeypatch.setattr(reader_settings, "READER_ADMIN_PASSWORD_HASH", "")
+    create_admin(ADMIN_USERNAME, ADMIN_PASSWORD)
     monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", "")
 
-    login_resp = client.post("/admin/login", json={"username": "admin", "password": "pw"})
+    login_resp = client.post("/admin/login", json={"username": ADMIN_USERNAME, "password": ADMIN_PASSWORD})
     assert login_resp.status_code == 503
     assert login_resp.headers.get("cache-control") == "no-store"
 
@@ -192,10 +213,31 @@ def test_admin_unconfigured_returns_503(
     assert partners_resp.status_code == 503
     assert partners_resp.headers.get("cache-control") == "no-store"
 
+    monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", "   ")
+    assert (
+        client.post("/admin/login", json={"username": ADMIN_USERNAME, "password": ADMIN_PASSWORD}).status_code == 503
+    )
+
+
+def test_admin_login_with_zero_admins_returns_401(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", ADMIN_SECRET)
+    monkeypatch.setattr(reader_settings, "READER_ADMIN_TOKEN_TTL_SECONDS", 3600)
+
+    login_resp = client.post("/admin/login", json={"username": "admin", "password": "pw"})
+    assert login_resp.status_code == 401
+    assert login_resp.headers.get("cache-control") == "no-store"
+
+    partners_resp = client.get("/admin/partners")
+    assert partners_resp.status_code == 401
+    assert partners_resp.headers.get("cache-control") == "no-store"
+
 
 def test_admin_auth_rejects_bad_credentials_and_tokens(
     client: TestClient,
-    configured_admin: str,
+    configured_admin: ReaderAdmin,
 ) -> None:
     _ = configured_admin
 
@@ -215,9 +257,59 @@ def test_admin_auth_rejects_bad_credentials_and_tokens(
     assert bad_token.headers.get("cache-control") == "no-store"
 
 
+def test_multi_admin_disable_and_password_rotation_invalidation(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    create_admin: Callable[[str, str], ReaderAdmin],
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", ADMIN_SECRET)
+    monkeypatch.setattr(reader_settings, "READER_ADMIN_TOKEN_TTL_SECONDS", 3600)
+    create_admin("operator-a", "pw-a-1")
+    create_admin("operator-b", "pw-b-1")
+
+    headers_a1 = _login_headers(client, "operator-a", "pw-a-1")
+    headers_b = _login_headers(client, "operator-b", "pw-b-1")
+    assert client.get("/admin/partners", headers=headers_a1).status_code == 200
+    assert client.get("/admin/partners", headers=headers_b).status_code == 200
+
+    # Password rotation invalidates operator-a's prior token without affecting operator-b
+    async def _rotate_a() -> None:
+        async with async_session_factory() as db:
+            await manage_admins.set_admin_password(db, "operator-a", "pw-a-2")
+
+    asyncio.run(_rotate_a())
+    assert client.get("/admin/partners", headers=headers_a1).status_code == 401
+    assert client.post("/admin/login", json={"username": "operator-a", "password": "pw-a-1"}).status_code == 401
+    assert client.get("/admin/partners", headers=headers_b).status_code == 200
+
+    headers_a2 = _login_headers(client, "operator-a", "pw-a-2")
+    assert client.get("/admin/partners", headers=headers_a2).status_code == 200
+
+    # Disabling operator-a invalidates active tokens and blocks login without affecting operator-b
+    async def _disable_a() -> None:
+        async with async_session_factory() as db:
+            await manage_admins.disable_admin(db, "operator-a")
+
+    asyncio.run(_disable_a())
+    assert client.get("/admin/partners", headers=headers_a2).status_code == 401
+    assert client.post("/admin/login", json={"username": "operator-a", "password": "pw-a-2"}).status_code == 401
+    assert client.get("/admin/partners", headers=headers_b).status_code == 200
+
+    # Re-enabling keeps pre-disable tokens invalid, while fresh login succeeds
+    async def _enable_a() -> None:
+        async with async_session_factory() as db:
+            await manage_admins.enable_admin(db, "operator-a")
+
+    asyncio.run(_enable_a())
+    assert client.get("/admin/partners", headers=headers_a2).status_code == 401
+    headers_a3 = _login_headers(client, "operator-a", "pw-a-2")
+    assert client.get("/admin/partners", headers=headers_a3).status_code == 200
+
+
 def test_admin_partner_key_and_novel_management(
     client: TestClient,
-    configured_admin: str,
+    configured_admin: ReaderAdmin,
 ) -> None:
     _ = configured_admin
     admin_headers = _login_headers(client)

@@ -6,7 +6,8 @@ from datetime import UTC, datetime, timedelta
 
 import httpx2
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import QueuePool
 
 from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus, NerSyncStatus
 from src.autolabels.models import AutoLabel, AutoLabelRun
@@ -95,6 +96,7 @@ def test_ner_dispatch_kickers_match_tasks() -> None:
 
 async def test_submit_and_scheduled_sync_completes_run_and_deletes_batch(
     async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_scenario: DatabaseScenario,
 ) -> None:
     run, _ = await _seed_pending_run(async_test_db, xianxia_scenario, chapter_count=2)
@@ -170,15 +172,20 @@ async def test_submit_and_scheduled_sync_completes_run_and_deletes_batch(
     ner_client = NerClient(base_url="http://ner-api.test", transport=httpx2.MockTransport(handler))
 
     # 1. Submit streams items, releases claim, and schedules initial delayed sync.
-    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
+    assert (
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id)
+        == NerSyncStatus.RUNNING
+    )
     assert dispatcher.synced == [(run_id, INITIAL_SYNC_DELAY)]
 
     # 2. First sync ingests item 1, releases claim, and schedules next poll.
-    assert await sync_autolabel_run(async_test_db, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
+    assert (
+        await sync_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
+    )
     assert dispatcher.synced == [(run_id, INITIAL_SYNC_DELAY), (run_id, SYNC_POLL_DELAY)]
 
     # 3. Second sync ingests item 2, marks run done, releases claim, and deletes batch.
-    assert await sync_autolabel_run(async_test_db, ner_client, dispatcher, run_id) == NerSyncStatus.DONE
+    assert await sync_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id) == NerSyncStatus.DONE
     assert results_calls == [0, 1]
     assert deleted_batches == [batch_id]
 
@@ -239,6 +246,7 @@ async def test_live_claim_blocks_duplicate_delivery_and_expired_claim_is_reclaim
 
 async def test_transient_outage_releases_claim_and_404_marks_failed(
     async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_scenario: DatabaseScenario,
 ) -> None:
     run, _ = await _seed_pending_run(async_test_db, xianxia_scenario, chapter_count=1, model_name="do_nothing")
@@ -263,7 +271,10 @@ async def test_transient_outage_releases_claim_and_404_marks_failed(
     ner_client = NerClient(base_url="http://ner-api.test", transport=httpx2.MockTransport(handler))
 
     # Transient submit failure keeps run pending and releases claim for sweeper retry.
-    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, run_id) == NerSyncStatus.PENDING
+    assert (
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id)
+        == NerSyncStatus.PENDING
+    )
     async_test_db.expire_all()
     stored = (await async_test_db.execute(select(AutoLabelRun).where(AutoLabelRun.run_id == run_id))).scalar_one()
     assert stored.ner_sync_status == NerSyncStatus.PENDING
@@ -272,8 +283,13 @@ async def test_transient_outage_releases_claim_and_404_marks_failed(
 
     # Once reachable, submit succeeds; transient sync outage releases claim and schedules retry delay.
     mode = "offline_sync"
-    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
-    assert await sync_autolabel_run(async_test_db, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
+    assert (
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id)
+        == NerSyncStatus.RUNNING
+    )
+    assert (
+        await sync_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
+    )
     assert dispatcher.synced[-1] == (run_id, SYNC_ERROR_RETRY_DELAY)
     async_test_db.expire_all()
     stored = (await async_test_db.execute(select(AutoLabelRun).where(AutoLabelRun.run_id == run_id))).scalar_one()
@@ -282,7 +298,7 @@ async def test_transient_outage_releases_claim_and_404_marks_failed(
 
     # Explicit 404 (TTL expired / DB wiped) marks remaining items and run failed.
     mode = "expired"
-    assert await sync_autolabel_run(async_test_db, ner_client, dispatcher, run_id) == NerSyncStatus.FAILED
+    assert await sync_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id) == NerSyncStatus.FAILED
     async_test_db.expire_all()
     stored = (await async_test_db.execute(select(AutoLabelRun).where(AutoLabelRun.run_id == run_id))).scalar_one()
     assert stored.ner_sync_status == NerSyncStatus.FAILED
@@ -294,6 +310,7 @@ async def test_transient_outage_releases_claim_and_404_marks_failed(
 
 async def test_sweep_autolabel_runs_dispatches_stale_and_expired_only(
     async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_scenario: DatabaseScenario,
 ) -> None:
     novel = xianxia_scenario.novels["novel"]
@@ -376,7 +393,7 @@ async def test_sweep_autolabel_runs_dispatches_stale_and_expired_only(
 
     dispatcher = _RecordingRunDispatcher()
     result = await sweep_autolabel_runs(
-        async_test_db,
+        testing_async_session_local,
         dispatcher,
         pending_grace=timedelta(seconds=30),
         running_grace=timedelta(seconds=60),
@@ -392,6 +409,7 @@ async def test_sweep_autolabel_runs_dispatches_stale_and_expired_only(
 
 async def test_pause_and_cancel_skip_upload_reconcile_mid_upload_and_stop_polling(
     async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_scenario: DatabaseScenario,
 ) -> None:
     # 1. Paused before submit -> skips upload completely.
@@ -469,19 +487,28 @@ async def test_pause_and_cancel_skip_upload_reconcile_mid_upload_and_stop_pollin
     ner_client = NerClient(base_url="http://ner-api.test", transport=httpx2.MockTransport(handler))
     dispatcher = _RecordingRunDispatcher()
 
-    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, paused_run_id) == NerSyncStatus.PENDING
+    assert (
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, paused_run_id)
+        == NerSyncStatus.PENDING
+    )
     assert calls == []
     assert dispatcher.synced == []
 
     # 2. Paused mid-upload -> finishes creating batch, calls POST /pause, does not schedule sync.
-    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, mid_pause_run_id) == NerSyncStatus.RUNNING
+    assert (
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, mid_pause_run_id)
+        == NerSyncStatus.RUNNING
+    )
     assert calls == [("POST", "/batches"), ("POST", f"/batches/{pause_batch_id}/pause")]
     assert dispatcher.synced == []
 
     # 3. Cancelled mid-upload -> finishes creating batch, calls POST /cancel, marks items failed, stops polling.
     calls.clear()
     active_mid_upload["current"] = (mid_cancel_run_id, AutoLabelRunStatus.CANCELLED, cancel_batch_id)
-    assert await submit_autolabel_run(async_test_db, ner_client, dispatcher, mid_cancel_run_id) == NerSyncStatus.DONE
+    assert (
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, mid_cancel_run_id)
+        == NerSyncStatus.DONE
+    )
     assert calls == [("POST", "/batches"), ("POST", f"/batches/{cancel_batch_id}/cancel")]
     assert dispatcher.synced == []
 
@@ -498,7 +525,10 @@ async def test_pause_and_cancel_skip_upload_reconcile_mid_upload_and_stop_pollin
     assert [item.auto_label_status for item in cancelled_items] == [AutoLabelProgress.FAILED]
 
     # 4. Sync while paused does not reschedule another poll, and sweeper ignores paused runs.
-    assert await sync_autolabel_run(async_test_db, ner_client, dispatcher, mid_pause_run_id) == NerSyncStatus.RUNNING
+    assert (
+        await sync_autolabel_run(testing_async_session_local, ner_client, dispatcher, mid_pause_run_id)
+        == NerSyncStatus.RUNNING
+    )
     assert dispatcher.synced == []
 
     await async_test_db.execute(
@@ -509,10 +539,108 @@ async def test_pause_and_cancel_skip_upload_reconcile_mid_upload_and_stop_pollin
     await async_test_db.commit()
 
     sweep = await sweep_autolabel_runs(
-        async_test_db,
+        testing_async_session_local,
         dispatcher,
         pending_grace=timedelta(seconds=30),
         running_grace=timedelta(seconds=60),
     )
     assert sweep.submitted == ()
     assert sweep.synced == ()
+
+
+async def test_ner_workers_and_sweeper_hold_no_db_connection_during_external_io(
+    async_test_db: AsyncSession,
+    test_url: str,
+    xianxia_scenario: DatabaseScenario,
+) -> None:
+    run, _ = await _seed_pending_run(async_test_db, xianxia_scenario, chapter_count=2)
+    run_id = run.run_id
+    batch_id = uuid.uuid4()
+    submitted_items: list[dict[str, object]] = []
+
+    engine = create_async_engine(test_url, pool_size=2, max_overflow=0)
+    session_factory = async_sessionmaker(engine, autoflush=False, expire_on_commit=False)
+    checked_out: list[tuple[str, int]] = []
+
+    def record(event: str) -> None:
+        assert isinstance(engine.pool, QueuePool)
+        checked_out.append((event, engine.pool.checkedout()))
+
+    class _CheckingDispatcher:
+        async def aenqueue_submit(self, run_id: uuid.UUID) -> None:
+            record("dispatch_submit")
+
+        async def aenqueue_sync(self, run_id: uuid.UUID, *, delay: timedelta | None = None) -> None:
+            record("dispatch_sync")
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST" and request.url.path == "/batches":
+            raw = (await request.aread()).decode("utf-8")
+            record("http_post_batches")
+            for line in raw.splitlines():
+                submitted_items.append(json.loads(line))
+            return httpx2.Response(
+                202,
+                json={"batchId": str(batch_id), "status": "queued", "total": len(submitted_items)},
+            )
+        if request.method == "GET" and request.url.path == f"/batches/{batch_id}/results":
+            record("http_get_results")
+            after_seq = int(request.url.params["afterSeq"])
+            item = submitted_items[after_seq]
+            line = json.dumps(
+                {
+                    "seq": after_seq + 1,
+                    "id": str(item["id"]),
+                    "status": "done",
+                    "labels": [],
+                    "warnings": [],
+                    "error": None,
+                }
+            )
+            return httpx2.Response(
+                200,
+                content=(line + "\n").encode("utf-8"),
+                headers={"Content-Type": "application/x-ndjson"},
+            )
+        if request.method == "DELETE" and request.url.path == f"/batches/{batch_id}":
+            record("http_delete_batch")
+            return httpx2.Response(204)
+        return httpx2.Response(500)
+
+    ner_client = NerClient(base_url="http://ner-api.test", transport=httpx2.MockTransport(handler))
+    dispatcher = _CheckingDispatcher()
+
+    stale_pending = AutoLabelRun(
+        novel_id=xianxia_scenario.novels["novel"].novel_id,
+        triggered_by=xianxia_scenario.users["owner"].user_id,
+        model_name="do_nothing",
+        model_params={},
+        ner_sync_status=NerSyncStatus.PENDING,
+    )
+    async_test_db.add(stale_pending)
+    await async_test_db.flush()
+    stale_pending.updated_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=5)
+    await async_test_db.commit()
+
+    try:
+        assert await submit_autolabel_run(session_factory, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
+        assert await sync_autolabel_run(session_factory, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
+        assert await sync_autolabel_run(session_factory, ner_client, dispatcher, run_id) == NerSyncStatus.DONE
+        await sweep_autolabel_runs(
+            session_factory,
+            dispatcher,
+            pending_grace=timedelta(seconds=30),
+            running_grace=timedelta(seconds=60),
+        )
+    finally:
+        await engine.dispose()
+
+    assert checked_out == [
+        ("http_post_batches", 0),
+        ("dispatch_sync", 0),
+        ("http_get_results", 0),
+        ("dispatch_sync", 0),
+        ("http_get_results", 0),
+        ("http_delete_batch", 0),
+        ("dispatch_submit", 0),
+    ]

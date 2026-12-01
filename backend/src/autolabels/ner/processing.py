@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import case, func, or_, select, text, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus, NerSyncStatus
 from src.autolabels.exceptions import EnqueueFailedException
@@ -146,11 +146,6 @@ async def _release_claim(
             .returning(AutoLabelRun.status)
         )
     ).scalar_one_or_none()
-    if current_status is None:
-        await db.rollback()
-        return None
-
-    await db.commit()
     return current_status
 
 
@@ -206,7 +201,7 @@ def _convert_result_item(item: NerItemResult) -> _SyncedItemUpdate | None:
 
 
 async def _iter_pending_items(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     run_id: uuid.UUID,
     *,
     page_size: int = SUBMIT_PAGE_SIZE,
@@ -225,8 +220,8 @@ async def _iter_pending_items(
         )
         if after_id is not None:
             stmt = stmt.where(AutoLabel.auto_label_id > after_id)
-        rows = (await db.execute(stmt)).all()
-        await db.commit()
+        async with session_factory() as db:
+            rows = (await db.execute(stmt)).all()
         if not rows:
             break
         for auto_label_id, content_text in rows:
@@ -237,7 +232,7 @@ async def _iter_pending_items(
 
 
 async def _flush_synced_chunk(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     run_id: uuid.UUID,
     claim_token: uuid.UUID,
     updates: list[_SyncedItemUpdate],
@@ -245,56 +240,55 @@ async def _flush_synced_chunk(
     last_seq: int,
     lease_duration: timedelta,
 ) -> None:
-    now = func.clock_timestamp()
-    renewed = (
-        await db.execute(
-            update(AutoLabelRun)
-            .where(AutoLabelRun.run_id == run_id, AutoLabelRun.claim_token == claim_token)
-            .values(
-                ner_last_seq=func.greatest(AutoLabelRun.ner_last_seq, last_seq),
-                claim_expires_at=now + lease_duration,
-                updated_at=now,
+    async with session_factory.begin() as db:
+        now = func.clock_timestamp()
+        renewed = (
+            await db.execute(
+                update(AutoLabelRun)
+                .where(AutoLabelRun.run_id == run_id, AutoLabelRun.claim_token == claim_token)
+                .values(
+                    ner_last_seq=func.greatest(AutoLabelRun.ner_last_seq, last_seq),
+                    claim_expires_at=now + lease_duration,
+                    updated_at=now,
+                )
+                .returning(AutoLabelRun.run_id)
             )
-            .returning(AutoLabelRun.run_id)
-        )
-    ).scalar_one_or_none()
-    if renewed is None:
-        await db.rollback()
-        raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
+        ).scalar_one_or_none()
+        if renewed is None:
+            raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
 
-    if updates:
-        update_sql = text(
-            """
-            UPDATE auto_labels AS target
-            SET auto_label_status  = v.status,
-                auto_label_data    = v.data,
-                auto_label_message = v.message,
-                updated_at         = now()
-            FROM unnest(
-                CAST(:ids AS uuid[]),
-                CAST(:statuses AS text[]),
-                CAST(:data AS jsonb[]),
-                CAST(:messages AS text[])
-            ) AS v(auto_label_id, status, data, message)
-            WHERE target.auto_label_id = v.auto_label_id
-              AND target.run_id = :run_id
-            """
-        )
-        await db.execute(
-            update_sql,
-            {
-                "run_id": run_id,
-                "ids": [item.auto_label_id for item in updates],
-                "statuses": [item.status.value for item in updates],
-                "data": [json.dumps(item.data) if item.data is not None else None for item in updates],
-                "messages": [item.message for item in updates],
-            },
-        )
-    await db.commit()
+        if updates:
+            update_sql = text(
+                """
+                UPDATE auto_labels AS target
+                SET auto_label_status  = v.status,
+                    auto_label_data    = v.data,
+                    auto_label_message = v.message,
+                    updated_at         = now()
+                FROM unnest(
+                    CAST(:ids AS uuid[]),
+                    CAST(:statuses AS text[]),
+                    CAST(:data AS jsonb[]),
+                    CAST(:messages AS text[])
+                ) AS v(auto_label_id, status, data, message)
+                WHERE target.auto_label_id = v.auto_label_id
+                  AND target.run_id = :run_id
+                """
+            )
+            await db.execute(
+                update_sql,
+                {
+                    "run_id": run_id,
+                    "ids": [item.auto_label_id for item in updates],
+                    "statuses": [item.status.value for item in updates],
+                    "data": [json.dumps(item.data) if item.data is not None else None for item in updates],
+                    "messages": [item.message for item in updates],
+                },
+            )
 
 
 async def _commit_synced_results(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     run_id: uuid.UUID,
     claim_token: uuid.UUID,
     results: AsyncIterator[NerItemResult],
@@ -313,7 +307,7 @@ async def _commit_synced_results(
         seen_seq = item.seq
         if len(chunk) >= chunk_size:
             await _flush_synced_chunk(
-                db,
+                session_factory,
                 run_id,
                 claim_token,
                 chunk,
@@ -324,7 +318,7 @@ async def _commit_synced_results(
             chunk.clear()
     if chunk or seen_seq > committed_seq:
         await _flush_synced_chunk(
-            db,
+            session_factory,
             run_id,
             claim_token,
             chunk,
@@ -334,7 +328,7 @@ async def _commit_synced_results(
 
 
 async def submit_autolabel_run(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     ner_client: NerClient,
     dispatcher: AutoLabelRunDispatcher,
     run_id: uuid.UUID,
@@ -342,44 +336,49 @@ async def submit_autolabel_run(
     lease_duration: timedelta = RUN_CLAIM_DURATION,
     initial_sync_delay: timedelta | None = INITIAL_SYNC_DELAY,
 ) -> NerSyncStatus | None:
-    claimed = await claim_autolabel_run(
-        db,
-        run_id,
-        expected_status=NerSyncStatus.PENDING,
-        lease_duration=lease_duration,
-    )
+    async with session_factory() as db:
+        claimed = await claim_autolabel_run(
+            db,
+            run_id,
+            expected_status=NerSyncStatus.PENDING,
+            lease_duration=lease_duration,
+        )
     if claimed is None:
         return None
 
     if claimed.status == AutoLabelRunStatus.PAUSED:
-        await _release_claim(db, run_id, claimed.claim_token)
+        async with session_factory.begin() as db:
+            await _release_claim(db, run_id, claimed.claim_token)
         return NerSyncStatus.PENDING
     if claimed.status != AutoLabelRunStatus.ACTIVE:
-        await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE)
+        async with session_factory.begin() as db:
+            await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE)
         return NerSyncStatus.DONE
 
-    pending_count, processing_count = (
-        await db.execute(
-            select(
-                func.count().filter(AutoLabel.auto_label_status == AutoLabelProgress.PENDING),
-                func.count().filter(AutoLabel.auto_label_status == AutoLabelProgress.PROCESSING),
+    async with session_factory() as db:
+        pending_count, processing_count = (
+            await db.execute(
+                select(
+                    func.count().filter(AutoLabel.auto_label_status == AutoLabelProgress.PENDING),
+                    func.count().filter(AutoLabel.auto_label_status == AutoLabelProgress.PROCESSING),
+                )
+                .select_from(AutoLabel)
+                .where(AutoLabel.run_id == run_id)
             )
-            .select_from(AutoLabel)
-            .where(AutoLabel.run_id == run_id)
-        )
-    ).one()
-    await db.commit()
+        ).one()
     if pending_count == 0:
         if processing_count == 0:
-            await _release_claim(
-                db,
-                run_id,
-                claimed.claim_token,
-                new_status=NerSyncStatus.DONE,
-                run_status=AutoLabelRunStatus.COMPLETE,
-            )
+            async with session_factory.begin() as db:
+                await _release_claim(
+                    db,
+                    run_id,
+                    claimed.claim_token,
+                    new_status=NerSyncStatus.DONE,
+                    run_status=AutoLabelRunStatus.COMPLETE,
+                )
             return NerSyncStatus.DONE
-        await _release_claim(db, run_id, claimed.claim_token)
+        async with session_factory.begin() as db:
+            await _release_claim(db, run_id, claimed.claim_token)
         return NerSyncStatus.PENDING
 
     payloads = (
@@ -389,7 +388,7 @@ async def submit_autolabel_run(
             params=claimed.model_params,
             text=content_text,
         )
-        async for auto_label_id, content_text in _iter_pending_items(db, run_id)
+        async for auto_label_id, content_text in _iter_pending_items(session_factory, run_id)
     )
 
     try:
@@ -399,28 +398,50 @@ async def submit_autolabel_run(
         )
     except NerValidationError as exc:
         logger.error("NER rejected autolabel run run_id=%s: %s", run_id, exc)
-        await db.execute(
-            update(AutoLabel)
-            .where(
-                AutoLabel.run_id == run_id,
-                AutoLabel.auto_label_status == AutoLabelProgress.PENDING,
+        async with session_factory.begin() as db:
+            await db.execute(
+                update(AutoLabel)
+                .where(
+                    AutoLabel.run_id == run_id,
+                    AutoLabel.auto_label_status == AutoLabelProgress.PENDING,
+                )
+                .values(
+                    auto_label_status=AutoLabelProgress.FAILED,
+                    auto_label_message=str(exc)[:2000],
+                    updated_at=func.now(),
+                )
             )
-            .values(
-                auto_label_status=AutoLabelProgress.FAILED,
-                auto_label_message=str(exc)[:2000],
-                updated_at=func.now(),
-            )
-        )
-        await _release_claim(
-            db,
-            run_id,
-            claimed.claim_token,
-            new_status=NerSyncStatus.FAILED,
-            run_status=AutoLabelRunStatus.FAILED,
-        )
+            if (
+                await _release_claim(
+                    db,
+                    run_id,
+                    claimed.claim_token,
+                    new_status=NerSyncStatus.FAILED,
+                    run_status=AutoLabelRunStatus.FAILED,
+                )
+                is None
+            ):
+                raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}") from None
         return NerSyncStatus.FAILED
     except (NerUnavailableError, NerRequestError) as exc:
         logger.warning("Transient NER error submitting run_id=%s: %s", run_id, exc)
+        async with session_factory.begin() as db:
+            await db.execute(
+                update(AutoLabel)
+                .where(
+                    AutoLabel.run_id == run_id,
+                    AutoLabel.auto_label_status == AutoLabelProgress.PENDING,
+                )
+                .values(
+                    auto_label_message="Waiting for NER service.",
+                    updated_at=func.now(),
+                )
+            )
+            if await _release_claim(db, run_id, claimed.claim_token) is None:
+                raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}") from None
+        return NerSyncStatus.PENDING
+
+    async with session_factory.begin() as db:
         await db.execute(
             update(AutoLabel)
             .where(
@@ -428,34 +449,20 @@ async def submit_autolabel_run(
                 AutoLabel.auto_label_status == AutoLabelProgress.PENDING,
             )
             .values(
-                auto_label_message="Waiting for NER service.",
+                auto_label_status=AutoLabelProgress.PROCESSING,
+                auto_label_message="Queued in NER service.",
                 updated_at=func.now(),
             )
         )
-        await _release_claim(db, run_id, claimed.claim_token)
-        return NerSyncStatus.PENDING
-
-    await db.execute(
-        update(AutoLabel)
-        .where(
-            AutoLabel.run_id == run_id,
-            AutoLabel.auto_label_status == AutoLabelProgress.PENDING,
+        current_status = await _release_claim(
+            db,
+            run_id,
+            claimed.claim_token,
+            new_status=NerSyncStatus.RUNNING,
+            ner_batch_id=created.batch_id,
         )
-        .values(
-            auto_label_status=AutoLabelProgress.PROCESSING,
-            auto_label_message="Queued in NER service.",
-            updated_at=func.now(),
-        )
-    )
-    current_status = await _release_claim(
-        db,
-        run_id,
-        claimed.claim_token,
-        new_status=NerSyncStatus.RUNNING,
-        ner_batch_id=created.batch_id,
-    )
-    if current_status is None:
-        raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
+        if current_status is None:
+            raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
 
     if current_status == AutoLabelRunStatus.PAUSED:
         try:
@@ -483,7 +490,7 @@ async def submit_autolabel_run(
 
 
 async def sync_autolabel_run(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     ner_client: NerClient,
     dispatcher: AutoLabelRunDispatcher,
     run_id: uuid.UUID,
@@ -492,38 +499,42 @@ async def sync_autolabel_run(
     poll_delay: timedelta = SYNC_POLL_DELAY,
     error_retry_delay: timedelta = SYNC_ERROR_RETRY_DELAY,
 ) -> NerSyncStatus | None:
-    claimed = await claim_autolabel_run(
-        db,
-        run_id,
-        expected_status=NerSyncStatus.RUNNING,
-        lease_duration=lease_duration,
-    )
+    async with session_factory() as db:
+        claimed = await claim_autolabel_run(
+            db,
+            run_id,
+            expected_status=NerSyncStatus.RUNNING,
+            lease_duration=lease_duration,
+        )
     if claimed is None:
         return None
     batch_id = claimed.ner_batch_id
     if batch_id is None:
-        await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.PENDING)
+        async with session_factory.begin() as db:
+            await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.PENDING)
         return NerSyncStatus.PENDING
 
     if claimed.status == AutoLabelRunStatus.CANCELLED:
-        await db.execute(
-            update(AutoLabel)
-            .where(
-                AutoLabel.run_id == run_id,
-                AutoLabel.auto_label_status.in_(_IN_PROGRESS_ITEM_STATUSES),
+        async with session_factory.begin() as db:
+            await db.execute(
+                update(AutoLabel)
+                .where(
+                    AutoLabel.run_id == run_id,
+                    AutoLabel.auto_label_status.in_(_IN_PROGRESS_ITEM_STATUSES),
+                )
+                .values(
+                    auto_label_status=AutoLabelProgress.FAILED,
+                    auto_label_message="Autolabel run was cancelled.",
+                    updated_at=func.now(),
+                )
             )
-            .values(
-                auto_label_status=AutoLabelProgress.FAILED,
-                auto_label_message="Autolabel run was cancelled.",
-                updated_at=func.now(),
-            )
-        )
-        await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE)
+            if await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE) is None:
+                raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
         return NerSyncStatus.DONE
 
     try:
         await _commit_synced_results(
-            db,
+            session_factory,
             run_id,
             claimed.claim_token,
             ner_client.iter_batch_results(batch_id, after_seq=claimed.ner_last_seq),
@@ -532,29 +543,35 @@ async def sync_autolabel_run(
         )
     except NerBatchNotFoundError:
         logger.warning("NER batch missing/expired during sync run_id=%s batch_id=%s", run_id, batch_id)
-        await db.execute(
-            update(AutoLabel)
-            .where(
-                AutoLabel.run_id == run_id,
-                AutoLabel.auto_label_status.in_(_IN_PROGRESS_ITEM_STATUSES),
+        async with session_factory.begin() as db:
+            await db.execute(
+                update(AutoLabel)
+                .where(
+                    AutoLabel.run_id == run_id,
+                    AutoLabel.auto_label_status.in_(_IN_PROGRESS_ITEM_STATUSES),
+                )
+                .values(
+                    auto_label_status=AutoLabelProgress.FAILED,
+                    auto_label_message="NER batch expired before results were synced.",
+                    updated_at=func.now(),
+                )
             )
-            .values(
-                auto_label_status=AutoLabelProgress.FAILED,
-                auto_label_message="NER batch expired before results were synced.",
-                updated_at=func.now(),
-            )
-        )
-        await _release_claim(
-            db,
-            run_id,
-            claimed.claim_token,
-            new_status=NerSyncStatus.FAILED,
-            run_status=AutoLabelRunStatus.FAILED,
-        )
+            if (
+                await _release_claim(
+                    db,
+                    run_id,
+                    claimed.claim_token,
+                    new_status=NerSyncStatus.FAILED,
+                    run_status=AutoLabelRunStatus.FAILED,
+                )
+                is None
+            ):
+                raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}") from None
         return NerSyncStatus.FAILED
     except (NerUnavailableError, NerRequestError) as exc:
         logger.warning("Transient NER error syncing run_id=%s batch_id=%s: %s", run_id, batch_id, exc)
-        current_status = await _release_claim(db, run_id, claimed.claim_token)
+        async with session_factory.begin() as db:
+            current_status = await _release_claim(db, run_id, claimed.claim_token)
         if current_status == AutoLabelRunStatus.ACTIVE:
             try:
                 await dispatcher.aenqueue_sync(run_id, delay=error_retry_delay)
@@ -562,37 +579,38 @@ async def sync_autolabel_run(
                 logger.warning("Failed to schedule NER retry sync; sweeper will recover run_id=%s", run_id)
         return NerSyncStatus.RUNNING
 
-    remaining = (
-        await db.execute(
-            select(func.count())
-            .select_from(AutoLabel)
-            .where(
-                AutoLabel.run_id == run_id,
-                AutoLabel.auto_label_status.in_(_IN_PROGRESS_ITEM_STATUSES),
+    async with session_factory.begin() as db:
+        remaining = (
+            await db.execute(
+                select(func.count())
+                .select_from(AutoLabel)
+                .where(
+                    AutoLabel.run_id == run_id,
+                    AutoLabel.auto_label_status.in_(_IN_PROGRESS_ITEM_STATUSES),
+                )
             )
-        )
-    ).scalar_one()
+        ).scalar_one()
 
-    if remaining > 0:
-        current_status = await _release_claim(db, run_id, claimed.claim_token)
+        if remaining > 0:
+            current_status = await _release_claim(db, run_id, claimed.claim_token)
+        else:
+            current_status = await _release_claim(
+                db,
+                run_id,
+                claimed.claim_token,
+                new_status=NerSyncStatus.DONE,
+                run_status=AutoLabelRunStatus.COMPLETE,
+            )
         if current_status is None:
             raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
+
+    if remaining > 0:
         if current_status == AutoLabelRunStatus.ACTIVE:
             try:
                 await dispatcher.aenqueue_sync(run_id, delay=poll_delay)
             except EnqueueFailedException:
                 logger.warning("Failed to schedule next NER sync; sweeper will recover run_id=%s", run_id)
         return NerSyncStatus.RUNNING
-
-    current_status = await _release_claim(
-        db,
-        run_id,
-        claimed.claim_token,
-        new_status=NerSyncStatus.DONE,
-        run_status=AutoLabelRunStatus.COMPLETE,
-    )
-    if current_status is None:
-        raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
 
     try:
         await ner_client.delete_batch(batch_id)

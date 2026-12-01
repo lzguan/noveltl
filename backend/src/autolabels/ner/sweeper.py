@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import and_, func, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.autolabels.constants import AutoLabelRunStatus, NerSyncStatus
 from src.autolabels.models import AutoLabelRun
@@ -61,24 +61,24 @@ async def find_runs_to_sweep(
 
     pending_ids = list((await db.execute(pending_query)).scalars())
     running_ids = list((await db.execute(running_query)).scalars())
-    await db.commit()
     return pending_ids, running_ids
 
 
 async def sweep_autolabel_runs(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     dispatcher: AutoLabelRunDispatcher,
     *,
     pending_grace: timedelta = PENDING_SUBMIT_GRACE_PERIOD,
     running_grace: timedelta = RUNNING_SYNC_GRACE_PERIOD,
     limit: int | None = None,
 ) -> AutoLabelSweepResult:
-    pending_ids, running_ids = await find_runs_to_sweep(
-        db,
-        pending_grace=pending_grace,
-        running_grace=running_grace,
-        limit=limit,
-    )
+    async with session_factory() as db:
+        pending_ids, running_ids = await find_runs_to_sweep(
+            db,
+            pending_grace=pending_grace,
+            running_grace=running_grace,
+            limit=limit,
+        )
     submitted: list[uuid.UUID] = []
     synced: list[uuid.UUID] = []
     failed: list[uuid.UUID] = []

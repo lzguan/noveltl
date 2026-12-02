@@ -9,9 +9,9 @@ from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.toolsets.glossary.instructions.cultivation import GLOSSARY_CULTIVATION_INSTRUCTIONS
 from src.memory.agent.transactions import tool_transaction
+from src.memory.plugins.glossary.marks import CULTIVATION_MARK
 from src.memory.types import MemoryType, Scope
 
-CULTIVATION_MARK = "cultivation_level"
 CULTIVATION_WRITE_INSTRUCTIONS = """
 Maintain cultivation facts only for individual characters. Before each
 candidate, use character_state_memories for that exact person unless newly

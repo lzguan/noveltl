@@ -9,7 +9,7 @@ from datetime import timedelta
 from pydantic import TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from src.translations.actions import load_inputs, prune_memories, translate
+from src.translations.actions import filter_memories, load_inputs, prune_memories, translate
 from src.translations.actions.actions import (
     ActionCallback,
     ActionCallbacks,
@@ -163,6 +163,7 @@ class AsyncActionCallbacks(ActionCallbacks):
 
 _ACTION_STEPS: tuple[tuple[ActionName, tuple[ActionStepSpec, ...]], ...] = (
     ("load_inputs", load_inputs.STEPS),
+    ("filter_memories", filter_memories.STEPS),
     ("prune_memories", prune_memories.STEPS),
     ("translate", translate.STEPS),
 )

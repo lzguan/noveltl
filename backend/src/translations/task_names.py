@@ -1,5 +1,7 @@
 LOAD_INPUTS_LOAD = "src.translations.actions.load_inputs.load"
 
+FILTER_MEMORIES_FILTER = "src.translations.actions.filter_memories.filter_stage"
+
 PRUNE_MEMORIES_PREPARE = "src.translations.actions.prune_memories.prepare"
 PRUNE_MEMORIES_SUBMIT = "src.translations.actions.prune_memories.submit"
 PRUNE_MEMORIES_POLL = "src.translations.actions.prune_memories.poll"

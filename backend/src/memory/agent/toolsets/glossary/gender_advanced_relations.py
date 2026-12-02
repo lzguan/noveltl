@@ -7,11 +7,10 @@ from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.transactions import tool_transaction
 from src.memory.plugins.glossary import access
+from src.memory.plugins.glossary.marks import GENDER_PERCEPTION_MARK
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemory
 from src.memory.types import MemoryType, Scope
 from src.schemas import Page
-
-GENDER_PERCEPTION_MARK = "gender.perception"
 
 GLOSSARY_ADVANCED_GENDER_RELATION_READ_INSTRUCTIONS = """
 Use `gender_perception_memories` after forming a concrete candidate about how

@@ -6,11 +6,10 @@ from pydantic_ai import FunctionToolset, RunContext
 from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.transactions import tool_transaction
+from src.memory.plugins.glossary.marks import GENDER_MARK
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemory
 from src.memory.types import MemoryType, Scope
 from src.schemas import Page
-
-GENDER_MARK = "gender"
 
 GLOSSARY_GENDER_READ_INSTRUCTIONS = """
 Retrieve gender memories only after forming one specific candidate about a

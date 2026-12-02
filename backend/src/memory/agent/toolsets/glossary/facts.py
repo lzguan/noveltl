@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, get_args
+from typing import Annotated
 
 from pydantic import Field
 from pydantic_ai import FunctionToolset, RunContext
@@ -6,17 +6,10 @@ from pydantic_ai import FunctionToolset, RunContext
 from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.transactions import tool_transaction
+from src.memory.plugins.glossary.marks import FACT_CATEGORIES, FactCategory
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemory
 from src.memory.types import MemoryType, Scope
 from src.schemas import Page
-
-type FactCategory = Literal[
-    "age_stage",
-    "species",
-    "ability",
-    "limitation",
-]
-FACT_CATEGORIES: tuple[FactCategory, ...] = get_args(FactCategory.__value__)
 
 GLOSSARY_FACT_READ_INSTRUCTIONS = """
 Retrieve facts only after forming one specific candidate. Query its exact

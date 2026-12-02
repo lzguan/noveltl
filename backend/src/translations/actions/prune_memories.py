@@ -15,6 +15,7 @@ from src.translations.actions.common.inputs import (
 from src.translations.actions.common.memory_selections import apply_memory_selections, parse_memory_selection
 from src.translations.actions.common.outputs import output_records
 from src.translations.actions.common.prompts import format_memories
+from src.translations.actions.configs import PruneMemoriesConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
 from src.translations.broker import broker, schedule_source
@@ -31,7 +32,6 @@ from src.translations.codecs.registry import get_codec
 from src.translations.jsonl import aiter_jsonl_lines, encode_translation_record
 from src.translations.models import TranslationStage
 from src.translations.records import ChapterRecord, MemoriesRecord
-from src.translations.schemas import PruneMemoriesConfig
 from src.translations.task_names import (
     PRUNE_MEMORIES_FINALIZE,
     PRUNE_MEMORIES_POLL,

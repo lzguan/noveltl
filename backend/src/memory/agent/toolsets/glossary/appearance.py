@@ -1,6 +1,6 @@
 """Character appearance writes, separate from identity and capabilities."""
 
-from typing import Annotated, Literal, get_args
+from typing import Annotated
 
 from pydantic import Field
 from pydantic_ai import FunctionToolset, RunContext
@@ -8,10 +8,12 @@ from pydantic_ai import FunctionToolset, RunContext
 from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.transactions import tool_transaction
+from src.memory.plugins.glossary.marks import (
+    APPEARANCE_MARK,
+    APPEARANCE_MARKS,
+    AppearanceField,
+)
 from src.memory.types import MemoryType, Scope
-
-type AppearanceField = Literal["hair", "eyes", "markings", "stature_build", "anatomy", "apparent_age", "attire"]
-APPEARANCE_MARKS = {field: f"appearance.{field}" for field in get_args(AppearanceField.__value__)}
 
 APPEARANCE_INSTRUCTIONS = """
 Maintain explicit, identifying appearance of individual characters. Allowed
@@ -82,7 +84,7 @@ async def supersede_appearance_memory(
         scope,
         mark,
         replacement_term_names=[term_name],
-        expected_marks=[mark, "appearance"],
+        expected_marks=[mark, APPEARANCE_MARK],
     )
 
 
@@ -93,7 +95,7 @@ async def expire_appearance_memory(ctx: RunContext[MemAgentDeps], memory_id: str
         ctx,
         memory_id,
         [MemoryType.FACT],
-        marks=["appearance", *APPEARANCE_MARKS.values()],
+        marks=[APPEARANCE_MARK, *APPEARANCE_MARKS.values()],
     )
 
 

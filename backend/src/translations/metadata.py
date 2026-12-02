@@ -2,6 +2,12 @@
 
 from pydantic import TypeAdapter
 
+from src.translations.actions.configs import (
+    FilterMemoriesConfig,
+    LoadInputsConfig,
+    PruneMemoriesConfig,
+    TranslateConfig,
+)
 from src.translations.pipeline_schemas import (
     TranslationActionCheck,
     TranslationInputPort,
@@ -12,17 +18,15 @@ from src.translations.pipeline_schemas import (
 )
 from src.translations.schemas import (
     MAX_STAGES,
-    LoadInputsConfig,
-    PruneMemoriesConfig,
-    TranslateConfig,
     TranslationActionMetadata,
     TranslationActionsRead,
     TranslationJobDraft,
 )
 from src.translations.types import trace_pipeline, trace_stage
 
-_ACTIONS: dict[str, tuple[str, type[PruneMemoriesConfig] | type[TranslateConfig]]] = {
+_ACTIONS: dict[str, tuple[str, type[FilterMemoriesConfig] | type[PruneMemoriesConfig] | type[TranslateConfig]]] = {
     "translate": ("Translate", TranslateConfig),
+    "filter_memories": ("Filter memories", FilterMemoriesConfig),
     "prune_memories": ("Prune memories", PruneMemoriesConfig),
 }
 

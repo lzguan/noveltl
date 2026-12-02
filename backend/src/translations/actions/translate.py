@@ -16,6 +16,7 @@ from src.translations.actions.common.inputs import (
 from src.translations.actions.common.outputs import output_records
 from src.translations.actions.common.prompts import format_memories
 from src.translations.actions.common.staging import stage_chapter_outputs
+from src.translations.actions.configs import TranslateConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
 from src.translations.broker import broker, schedule_source
@@ -32,7 +33,6 @@ from src.translations.codecs.registry import get_codec
 from src.translations.jsonl import aiter_jsonl_lines, encode_translation_record
 from src.translations.models import TranslationStage
 from src.translations.records import ChapterRecord, ConventionsRecord, MemoriesRecord, TermsRecord
-from src.translations.schemas import TranslateConfig
 from src.translations.task_names import (
     TRANSLATE_FINALIZE,
     TRANSLATE_POLL,

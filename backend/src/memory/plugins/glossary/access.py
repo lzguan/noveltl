@@ -17,6 +17,21 @@ from src.memory.exceptions import (
 )
 from src.memory.models import Memory
 from src.memory.overlay import visible_rows, workspace_read
+from src.memory.plugins.glossary.marks import (
+    ALIAS_MARK as ALIAS_MARK,
+)
+from src.memory.plugins.glossary.marks import (
+    ALIAS_MARKS as ALIAS_MARKS,
+)
+from src.memory.plugins.glossary.marks import (
+    ALIAS_PERSONA_MARK as ALIAS_PERSONA_MARK,
+)
+from src.memory.plugins.glossary.marks import (
+    ALIAS_SPELLING_MARK as ALIAS_SPELLING_MARK,
+)
+from src.memory.plugins.glossary.marks import (
+    ALIAS_TRANSFORMATION_MARK as ALIAS_TRANSFORMATION_MARK,
+)
 from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemory, AgentGlossaryMemoryPage, AgentGlossaryTerm
 from src.memory.plugins.glossary.types import TermKind
@@ -33,19 +48,9 @@ type ContainsQuery = Callable[
 ]
 
 GLOSSARY_PLUGIN_NAME: Final[PluginName] = "glossary"
-# ``alias`` was the original, untyped mark.  Keep it in this set so existing
+# ``alias`` was the original, untyped mark.  Keep it in ALIAS_MARKS so existing
 # memories remain useful, but only the dedicated alias writer may create new
-# links and it always uses one of the typed marks below.
-ALIAS_MARK: Final = "alias"
-ALIAS_SPELLING_MARK: Final = "alias.spelling"
-ALIAS_PERSONA_MARK: Final = "alias.persona"
-ALIAS_TRANSFORMATION_MARK: Final = "alias.transformation"
-ALIAS_MARKS: Final = (
-    ALIAS_MARK,
-    ALIAS_SPELLING_MARK,
-    ALIAS_PERSONA_MARK,
-    ALIAS_TRANSFORMATION_MARK,
-)
+# links and it always uses one of the typed marks in glossary/marks.py.
 MAX_ALIAS_TERMS: Final = 32
 MAX_ALIAS_EDGES: Final = 64
 

@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, get_args
+from typing import Annotated
 
 from pydantic import Field
 from pydantic_ai import FunctionToolset, ModelRetry, RunContext
@@ -7,18 +7,16 @@ from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.transactions import tool_transaction
 from src.memory.plugins.glossary import access
+from src.memory.plugins.glossary.marks import (
+    GENDER_FACT_ASPECTS as GENDER_FACT_ASPECTS,
+)
+from src.memory.plugins.glossary.marks import (
+    GENDER_FACT_MARKS,
+    GenderFactAspect,
+)
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemory
 from src.memory.schemas import AgentModel
 from src.memory.types import MemoryType, Scope
-
-type GenderFactAspect = Literal["body", "identity", "presentation", "change_rule"]
-GENDER_FACT_ASPECTS: tuple[GenderFactAspect, ...] = get_args(GenderFactAspect.__value__)
-GENDER_FACT_MARKS: dict[GenderFactAspect, str] = {
-    "body": "gender.body",
-    "identity": "gender.identity",
-    "presentation": "gender.presentation",
-    "change_rule": "gender.change_rule",
-}
 
 
 class AdvancedGenderState(AgentModel):

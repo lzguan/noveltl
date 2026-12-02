@@ -121,9 +121,7 @@ async def test_arun_tasks_preserves_processing_error_when_failure_claim_is_lost(
 ) -> None:
     memory_job_id, [chapter_id] = await _make_memory_job(async_test_db, chapter_count=1)
 
-    async def fail_after_expiration(
-        _db: AsyncSession, _task: agent_tasks.ClaimedTask
-    ) -> agent_tasks.CompletedMemoryTask:
+    async def fail_after_expiration(_task: agent_tasks.ClaimedTask) -> agent_tasks.CompletedMemoryTask:
         async with testing_async_session_local() as other_db:
             await other_db.execute(
                 update(MemoryJob)

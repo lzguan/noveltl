@@ -9,5 +9,4 @@ from src.publishing.processing import process_publish_job
 
 @broker.task(task_name=PUBLISH_NOVEL)
 async def publish_novel(job_id: str) -> None:
-    async with AsyncSessionLocal() as db:
-        await process_publish_job(db, uuid.UUID(job_id))
+    await process_publish_job(AsyncSessionLocal, uuid.UUID(job_id))

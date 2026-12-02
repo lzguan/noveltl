@@ -27,7 +27,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import DataError, IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
 from src.autolabels import models as autolabel_models
@@ -309,7 +309,7 @@ async def _renew_claim(
 
 
 async def process_promotion_job(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     promotion_id: uuid.UUID,
     *,
     claim_duration: timedelta = PROMOTION_CLAIM_DURATION,
@@ -318,72 +318,73 @@ async def process_promotion_job(
     # Each batch commits its labels, item outcomes and renewed claim together, so an interrupted
     # job resumes from its first unprocessed item. Returns False if the job was not claimable.
     claim_token = uuid.uuid4()
-    job = await claim_promotion_job(db, promotion_id, claim_token, claim_duration)
-    if job is None:
-        return False
-    label_group_id = job.label_group_id
-    skip_existing_labels = job.skip_existing_labels
+    async with session_factory() as db:
+        job = await claim_promotion_job(db, promotion_id, claim_token, claim_duration)
+        if job is None:
+            return False
+        label_group_id = job.label_group_id
+        skip_existing_labels = job.skip_existing_labels
     started = perf_counter()
     item = autolabel_models.LabelPromotionJobItem
     try:
         while True:
-            auto_label_ids = list(
-                (
-                    await db.execute(
-                        select(item.auto_label_id)
-                        .where(item.promotion_id == promotion_id, item.outcome.is_(None))
-                        .order_by(item.position)
-                        .limit(batch_size)
+            async with session_factory.begin() as db:
+                auto_label_ids = list(
+                    (
+                        await db.execute(
+                            select(item.auto_label_id)
+                            .where(item.promotion_id == promotion_id, item.outcome.is_(None))
+                            .order_by(item.position)
+                            .limit(batch_size)
+                        )
+                    ).scalars()
+                )
+                if not auto_label_ids:
+                    break
+                valid, outcomes = await _check_items(db, auto_label_ids)
+                for missing in set(auto_label_ids) - set(valid) - outcomes.keys():
+                    outcomes[missing] = (PromotionItemOutcome.FAILED, "The autolabel no longer exists.")
+                if valid:
+                    await _insert_items(
+                        db, label_group_id, valid, outcomes, skip_existing_labels=skip_existing_labels
                     )
-                ).scalars()
-            )
-            if not auto_label_ids:
-                break
-            valid, outcomes = await _check_items(db, auto_label_ids)
-            for missing in set(auto_label_ids) - set(valid) - outcomes.keys():
-                outcomes[missing] = (PromotionItemOutcome.FAILED, "The autolabel no longer exists.")
-            if valid:
-                await _insert_items(db, label_group_id, valid, outcomes, skip_existing_labels=skip_existing_labels)
+                await db.execute(
+                    update(item),
+                    [
+                        {
+                            "promotion_id": promotion_id,
+                            "auto_label_id": auto_label_id,
+                            "outcome": outcome,
+                            "message": message,
+                        }
+                        for auto_label_id, (outcome, message) in outcomes.items()
+                    ],
+                )
+                await _renew_claim(db, promotion_id, claim_token, claim_duration)
+        async with session_factory.begin() as db:
+            await _renew_claim(db, promotion_id, claim_token, claim_duration, status=AutoLabelProgress.DONE)
             await db.execute(
-                update(item),
-                [
-                    {
-                        "promotion_id": promotion_id,
-                        "auto_label_id": auto_label_id,
-                        "outcome": outcome,
-                        "message": message,
-                    }
-                    for auto_label_id, (outcome, message) in outcomes.items()
-                ],
+                update(autolabel_models.LabelPromotionJob)
+                .where(autolabel_models.LabelPromotionJob.promotion_id == promotion_id)
+                .values(claim_token=None, claim_expires_at=None)
             )
-            await _renew_claim(db, promotion_id, claim_token, claim_duration)
-            await db.commit()
-        await _renew_claim(db, promotion_id, claim_token, claim_duration, status=AutoLabelProgress.DONE)
-        await db.execute(
-            update(autolabel_models.LabelPromotionJob)
-            .where(autolabel_models.LabelPromotionJob.promotion_id == promotion_id)
-            .values(claim_token=None, claim_expires_at=None)
-        )
-        await db.commit()
     except PromotionClaimLostError:
-        await db.rollback()
         raise
     except Exception as error:
-        await db.rollback()
-        await db.execute(
-            update(autolabel_models.LabelPromotionJob)
-            .where(
-                autolabel_models.LabelPromotionJob.promotion_id == promotion_id,
-                autolabel_models.LabelPromotionJob.claim_token == claim_token,
+        async with session_factory.begin() as db:
+            await db.execute(
+                update(autolabel_models.LabelPromotionJob)
+                .where(
+                    autolabel_models.LabelPromotionJob.promotion_id == promotion_id,
+                    autolabel_models.LabelPromotionJob.claim_token == claim_token,
+                )
+                .values(
+                    status=AutoLabelProgress.FAILED,
+                    message=f"Promotion failed: {error}",
+                    claim_token=None,
+                    claim_expires_at=None,
+                )
             )
-            .values(
-                status=AutoLabelProgress.FAILED,
-                message=f"Promotion failed: {error}",
-                claim_token=None,
-                claim_expires_at=None,
-            )
-        )
-        await db.commit()
         raise
     logger.info(
         "Label promotion finished promotion_id=%s elapsed_ms=%.2f", promotion_id, (perf_counter() - started) * 1000

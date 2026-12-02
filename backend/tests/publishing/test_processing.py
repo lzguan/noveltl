@@ -1,6 +1,8 @@
+import httpx2
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import QueuePool
 
 from src.novels.constants import Role, Visibility
 from src.publishing.client import ReaderClient
@@ -66,7 +68,7 @@ def worker_scenario(test_db: Session, no_hash: PasswordHash) -> tuple[DatabaseSc
 
 async def test_worker_all_mode_chunked_sync_and_atomic_claim(
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     worker_scenario: tuple[DatabaseScenario, PublishingTarget],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -87,7 +89,9 @@ async def test_worker_all_mode_chunked_sync_and_atomic_claim(
     test_db.add(job)
     test_db.commit()
 
-    finished = await process_publish_job(async_test_db, job.job_id, reader_client=reader_client, chunk_size=2)
+    finished = await process_publish_job(
+        testing_async_session_local, job.job_id, reader_client=reader_client, chunk_size=2
+    )
     assert finished is not None
     assert finished.status == "completed"
     assert finished.total_chapters == 5
@@ -118,13 +122,13 @@ async def test_worker_all_mode_chunked_sync_and_atomic_claim(
 
     # Re-claiming an already completed job returns None and sends no extra requests.
     request_count_before = len(fake_reader.requests)
-    assert await process_publish_job(async_test_db, job.job_id, reader_client=reader_client) is None
+    assert await process_publish_job(testing_async_session_local, job.job_id, reader_client=reader_client) is None
     assert len(fake_reader.requests) == request_count_before
 
 
 async def test_worker_range_mode(
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     worker_scenario: tuple[DatabaseScenario, PublishingTarget],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -147,7 +151,9 @@ async def test_worker_range_mode(
     test_db.add(job)
     test_db.commit()
 
-    finished = await process_publish_job(async_test_db, job.job_id, reader_client=reader_client, chunk_size=10)
+    finished = await process_publish_job(
+        testing_async_session_local, job.job_id, reader_client=reader_client, chunk_size=10
+    )
     assert finished is not None
     assert finished.status == "completed"
     assert finished.total_chapters == 3
@@ -158,7 +164,7 @@ async def test_worker_range_mode(
 
 async def test_worker_outdated_mode_and_metadata_only_sync(
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     worker_scenario: tuple[DatabaseScenario, PublishingTarget],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -190,7 +196,9 @@ async def test_worker_outdated_mode_and_metadata_only_sync(
     test_db.add(job)
     test_db.commit()
 
-    finished = await process_publish_job(async_test_db, job.job_id, reader_client=reader_client, chunk_size=2)
+    finished = await process_publish_job(
+        testing_async_session_local, job.job_id, reader_client=reader_client, chunk_size=2
+    )
     assert finished is not None
     assert finished.status == "completed"
     assert finished.total_chapters == 3
@@ -212,7 +220,9 @@ async def test_worker_outdated_mode_and_metadata_only_sync(
     test_db.add(meta_job)
     test_db.commit()
 
-    meta_finished = await process_publish_job(async_test_db, meta_job.job_id, reader_client=reader_client)
+    meta_finished = await process_publish_job(
+        testing_async_session_local, meta_job.job_id, reader_client=reader_client
+    )
     assert meta_finished is not None
     assert meta_finished.status == "completed"
     assert meta_finished.total_chapters == 0
@@ -226,7 +236,7 @@ async def test_worker_outdated_mode_and_metadata_only_sync(
 
 async def test_worker_records_partial_progress_on_chunk_failure(
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     worker_scenario: tuple[DatabaseScenario, PublishingTarget],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -248,7 +258,9 @@ async def test_worker_records_partial_progress_on_chunk_failure(
     test_db.add(job)
     test_db.commit()
 
-    failed = await process_publish_job(async_test_db, job.job_id, reader_client=reader_client, chunk_size=2)
+    failed = await process_publish_job(
+        testing_async_session_local, job.job_id, reader_client=reader_client, chunk_size=2
+    )
     assert failed is not None
     assert failed.status == "failed"
     assert failed.total_chapters == 5
@@ -257,3 +269,55 @@ async def test_worker_records_partial_progress_on_chunk_failure(
     assert failed.error_message is not None
     assert "500" in failed.error_message
     assert failed.completed_at is not None
+
+
+async def test_worker_holds_no_db_connection_during_reader_http_calls(
+    test_db: Session,
+    test_url: str,
+    worker_scenario: tuple[DatabaseScenario, PublishingTarget],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(publishing_settings, "ALLOW_PRIVATE_PUBLISH_TARGETS", True)
+    scenario, target = worker_scenario
+    novel = scenario.novels["novel"]
+    fake_reader = FakeReaderServer()
+    fake_reader.seed_novel(
+        str(novel.novel_id),
+        title="Old Title",
+        chapters={
+            1: ("Chapter 1", "Latest text 1", str(scenario.contents["ch1_v2"].chapter_content_id)),
+            2: ("Chapter 2", "Latest text 2", str(scenario.contents["ch2_v2"].chapter_content_id)),
+        },
+    )
+
+    job = PublishJob(
+        novel_id=novel.novel_id,
+        target_id=target.target_id,
+        initiated_by_user_id=scenario.users["owner"].user_id,
+        status="pending",
+        mode="outdated",
+        include_novel_metadata=True,
+    )
+    test_db.add(job)
+    test_db.commit()
+
+    engine = create_async_engine(test_url, pool_size=2, max_overflow=0)
+    session_factory = async_sessionmaker(engine, autoflush=False, expire_on_commit=False)
+    base_transport = fake_reader.transport()
+    checked_out: list[int] = []
+
+    async def recording_handler(request: httpx2.Request) -> httpx2.Response:
+        assert isinstance(engine.pool, QueuePool)
+        checked_out.append(engine.pool.checkedout())
+        return await base_transport.handle_async_request(request)
+
+    reader_client = ReaderClient(transport=httpx2.MockTransport(recording_handler))
+    try:
+        finished = await process_publish_job(session_factory, job.job_id, reader_client=reader_client, chunk_size=2)
+    finally:
+        await engine.dispose()
+
+    assert finished is not None
+    assert finished.status == "completed"
+    # 1 GET /status + 2 POST /sync chunks for chapters [3, 4] and [5].
+    assert checked_out == [0, 0, 0]

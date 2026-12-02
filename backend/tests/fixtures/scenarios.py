@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from src.auth.constants import UserType
@@ -448,6 +448,7 @@ async def xianxia_labels_scenario(
     xianxia_autolabels_scenario: DatabaseScenario,
     test_db: Session,
     async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
 ) -> DatabaseScenario:
     scenario = xianxia_autolabels_scenario
     created = await create_promotion_job(
@@ -458,7 +459,7 @@ async def xianxia_labels_scenario(
         CreateLabelDataByAutoLabel(run_id=scenario.autolabel_runs["cluener"].run_id),
     )
     assert created.item_count == len(scenario.autolabels)
-    assert await process_promotion_job(async_test_db, created.promotion_id)
+    assert await process_promotion_job(testing_async_session_local, created.promotion_id)
     assert (
         await query_promotion_failures(
             async_test_db, scenario.users["owner"], created.promotion_id, limit=1, offset=0

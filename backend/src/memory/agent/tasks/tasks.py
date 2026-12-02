@@ -74,7 +74,7 @@ class CompletedMemoryTask:
 
 
 async def aiterate_tasks(
-    db_factory: async_sessionmaker[AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     claim_token: uuid.UUID,
     claim_next_task: Callable[[AsyncSession, uuid.UUID], Awaitable[MemoryChapterTask | None]],
 ) -> AsyncGenerator[ClaimedTask]:
@@ -83,7 +83,7 @@ async def aiterate_tasks(
     Caller should release task.
     """
     while True:
-        async with db_factory() as db:
+        async with session_factory() as db:
             task = await claim_next_task(db, claim_token)
             if task is None:
                 return
@@ -92,10 +92,10 @@ async def aiterate_tasks(
 
 
 async def arun_tasks[T: CompletedMemoryTask](
-    db_factory: async_sessionmaker[AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     claim_token: uuid.UUID,
     claim_next_task: Callable[[AsyncSession, uuid.UUID], Awaitable[MemoryChapterTask | None]],
-    process_task: Callable[[AsyncSession, ClaimedTask], Awaitable[T]],
+    process_task: Callable[[ClaimedTask], Awaitable[T]],
 ) -> AsyncGenerator[T]:
     """
     Pseudocode:
@@ -105,11 +105,10 @@ async def arun_tasks[T: CompletedMemoryTask](
         On failure, release with failure
         On success, release with success
     """
-    async for task in aiterate_tasks(db_factory, claim_token, claim_next_task):
+    async for task in aiterate_tasks(session_factory, claim_token, claim_next_task):
         try:
-            async with db_factory() as db:
-                result = await process_task(db, task)
-                await _complete_workspace_task(db, task, result, claim_token, db_factory)
+            result = await process_task(task)
+            await _complete_workspace_task(session_factory, task, result, claim_token)
         except MemoryJobClaimLostException:
             raise
         except Exception:
@@ -120,7 +119,7 @@ async def arun_tasks[T: CompletedMemoryTask](
                 task.stage_num,
             )
             try:
-                async with db_factory() as db:
+                async with session_factory() as db:
                     released = await fail_task(db, task.memory_job_id, task.chapter_id, claim_token, task.stage_num)
                 if not released:
                     logger.warning(
@@ -141,7 +140,7 @@ async def arun_tasks[T: CompletedMemoryTask](
 
 
 async def _run_single_task(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     stages: Mapping[int, StageConfig],
     memory_group_id: uuid.UUID,
     task: ClaimedTask,
@@ -163,26 +162,29 @@ async def _run_single_task(
             .scalar_subquery()
         )
     )
-    ccid, cctext, cnum = (await db.execute(q)).one()
-    workspace = MemoryWorkspace(memory_job_id=task.memory_job_id, chapter_id=task.chapter_id, stage_num=task.stage_num)
-    db.add(workspace)
-    await db.flush()
-    workspace_id = workspace.workspace_id
-    await db.commit()
+    async with session_factory.begin() as db:
+        ccid, cctext, cnum = (await db.execute(q)).one()
+        workspace = MemoryWorkspace(
+            memory_job_id=task.memory_job_id, chapter_id=task.chapter_id, stage_num=task.stage_num
+        )
+        db.add(workspace)
+        await db.flush()
+        workspace_id = workspace.workspace_id
     context = MemAccessContext(memory_group_id, task.chapter_id, ccid, workspace_id)
-    deps = MemAgentDeps(db, context)
     try:
-        stage = stages[task.stage_num]
-        # Every tool in a run shares deps.db, which cannot serve concurrent operations.
-        with ToolManager.parallel_execution_mode("sequential"):
-            match stage:
-                case RecordMemoriesStageConfig():
-                    result = await run_recording_stage(deps, cctext, cnum, lang_name, stage)
-                case SummarizeConventionsStageConfig():
-                    result = await run_conventions_stage(deps, cnum, lang_name, stage)
-                case TranslateTermsStageConfig():
-                    result = await run_term_translation_stage(deps, cctext, cnum, lang_name, stage)
-        await db.commit()
+        async with session_factory() as db:
+            deps = MemAgentDeps(db, context)
+            stage = stages[task.stage_num]
+            # Every tool in a run shares deps.db, which cannot serve concurrent operations.
+            with ToolManager.parallel_execution_mode("sequential"):
+                match stage:
+                    case RecordMemoriesStageConfig():
+                        result = await run_recording_stage(deps, cctext, cnum, lang_name, stage)
+                    case SummarizeConventionsStageConfig():
+                        result = await run_conventions_stage(deps, cnum, lang_name, stage)
+                    case TranslateTermsStageConfig():
+                        result = await run_term_translation_stage(deps, cctext, cnum, lang_name, stage)
+            await db.commit()
         return CompletedMemoryTask(
             memory_job_id=task.memory_job_id,
             memory_group_id=memory_group_id,
@@ -195,37 +197,34 @@ async def _run_single_task(
             workspace_id=workspace_id,
         )
     except BaseException:
-        await db.rollback()
-        await _cleanup_workspace(db, workspace_id)
+        await _cleanup_workspace(session_factory, workspace_id)
         raise
 
 
-async def _cleanup_workspace(db: AsyncSession, workspace_id: uuid.UUID) -> None:
+async def _cleanup_workspace(session_factory: async_sessionmaker[AsyncSession], workspace_id: uuid.UUID) -> None:
     try:
-        await discard_workspace(db, workspace_id)
-        await db.commit()
+        async with session_factory.begin() as db:
+            await discard_workspace(db, workspace_id)
     except Exception:
-        await db.rollback()
         logger.exception("Could not clean up memory workspace workspace_id=%s", workspace_id)
 
 
 async def _complete_workspace_task(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     task: ClaimedTask,
     result: CompletedMemoryTask,
     claim_token: uuid.UUID,
-    db_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     workspace_id = result.workspace_id
     try:
-        await publish_workspace(
-            db,
-            workspace_id,
-            claim_token,
-        )
+        async with session_factory() as db:
+            await publish_workspace(
+                db,
+                workspace_id,
+                claim_token,
+            )
     except WorkspaceCommitUnknownError:
-        await db.rollback()
-        async with db_factory() as verification:
+        async with session_factory() as verification:
             status = await verification.scalar(
                 select(MemoryChapterTask.task_status).where(
                     MemoryChapterTask.memory_job_id == task.memory_job_id,
@@ -234,19 +233,18 @@ async def _complete_workspace_task(
                 )
             )
         if status == JobStatus.COMPLETED:
-            await _cleanup_workspace(db, workspace_id)
+            await _cleanup_workspace(session_factory, workspace_id)
             return
-        await _cleanup_workspace(db, workspace_id)
+        await _cleanup_workspace(session_factory, workspace_id)
         raise
     except BaseException:
-        await db.rollback()
-        await _cleanup_workspace(db, workspace_id)
+        await _cleanup_workspace(session_factory, workspace_id)
         raise
-    await _cleanup_workspace(db, workspace_id)
+    await _cleanup_workspace(session_factory, workspace_id)
 
 
 async def run_tasks(
-    db_factory: async_sessionmaker[AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     memory_job_id: uuid.UUID,
     claim_next_task: Callable[[AsyncSession, uuid.UUID, TaskSchedule], Awaitable[MemoryChapterTask | None]],
     *,
@@ -268,7 +266,7 @@ async def run_tasks(
     owns_claim = False
 
     try:
-        async with db_factory() as db:
+        async with session_factory() as db:
             job = await claim_job(db, memory_job_id, claim_token, claim_duration)
             if job is None:
                 return
@@ -287,18 +285,18 @@ async def run_tasks(
                 raise RuntimeError(f"Memory group {memory_group_id} has no configured language")
 
         async for completed_task in arun_tasks(
-            db_factory,
+            session_factory,
             claim_token,
             lambda db, token: claim_next_task(db, token, schedule),
-            lambda db, task: _run_single_task(db, stages, memory_group_id, task, lang_name),
+            lambda task: _run_single_task(session_factory, stages, memory_group_id, task, lang_name),
         ):
-            async with db_factory() as db:
+            async with session_factory() as db:
                 if not await refresh_job(db, memory_job_id, claim_token, claim_duration):
                     raise MemoryJobClaimLostException(f"Lost claim while refreshing memory job {memory_job_id}")
             yield completed_task
     finally:
         if owns_claim:
-            async with db_factory() as db:
+            async with session_factory() as db:
                 if not await release_job(db, memory_job_id, claim_token):
                     logger.warning(
                         "Could not release memory job claim job_id=%s claim_token=%s",
@@ -308,7 +306,7 @@ async def run_tasks(
 
 
 async def run_one_task(
-    db_factory: async_sessionmaker[AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     memory_job_id: uuid.UUID,
     chapter_id: uuid.UUID,
     stage_num: int = 0,
@@ -318,7 +316,7 @@ async def run_one_task(
     """Run one pending chapter task, returning ``None`` when it cannot be claimed."""
     result = None
     async for task_result in run_tasks(
-        db_factory,
+        session_factory,
         memory_job_id,
         lambda db, claim_token, schedule: claim_task(
             db, memory_job_id, chapter_id, claim_token, schedule, stage_num=stage_num
@@ -330,7 +328,7 @@ async def run_one_task(
 
 
 async def run_all_tasks(
-    db_factory: async_sessionmaker[AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     memory_job_id: uuid.UUID,
     *,
     claim_duration: timedelta = DEFAULT_CLAIM_DURATION,
@@ -338,7 +336,7 @@ async def run_all_tasks(
     """Run every pending chapter task in a job in chapter order."""
     async with aclosing(
         run_tasks(
-            db_factory,
+            session_factory,
             memory_job_id,
             lambda db, claim_token, schedule: claim_next_task(db, memory_job_id, claim_token, schedule),
             claim_duration=claim_duration,

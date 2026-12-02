@@ -23,22 +23,20 @@ SWEEP_AUTOLABEL_RUNS_CRON = "* * * * *"
 async def submit_autolabel_run_task(run_id: str) -> None:
     ner_client = NerClient()
     dispatcher = TaskiqAutoLabelRunDispatcher()
-    async with AsyncSessionLocal() as db:
-        try:
-            await submit_autolabel_run(db, ner_client, dispatcher, uuid.UUID(run_id))
-        except AutoLabelRunClaimLostError:
-            logger.warning("Autolabel submit claim lost run_id=%s", run_id)
+    try:
+        await submit_autolabel_run(AsyncSessionLocal, ner_client, dispatcher, uuid.UUID(run_id))
+    except AutoLabelRunClaimLostError:
+        logger.warning("Autolabel submit claim lost run_id=%s", run_id)
 
 
 @broker.task(task_name=SYNC_AUTOLABEL_RUN)
 async def sync_autolabel_run_task(run_id: str) -> None:
     ner_client = NerClient()
     dispatcher = TaskiqAutoLabelRunDispatcher()
-    async with AsyncSessionLocal() as db:
-        try:
-            await sync_autolabel_run(db, ner_client, dispatcher, uuid.UUID(run_id))
-        except AutoLabelRunClaimLostError:
-            logger.warning("Autolabel sync claim lost run_id=%s", run_id)
+    try:
+        await sync_autolabel_run(AsyncSessionLocal, ner_client, dispatcher, uuid.UUID(run_id))
+    except AutoLabelRunClaimLostError:
+        logger.warning("Autolabel sync claim lost run_id=%s", run_id)
 
 
 @broker.task(
@@ -47,5 +45,4 @@ async def sync_autolabel_run_task(run_id: str) -> None:
 )
 async def sweep_autolabel_runs_task() -> None:
     dispatcher = TaskiqAutoLabelRunDispatcher()
-    async with AsyncSessionLocal() as db:
-        await sweep_autolabel_runs(db, dispatcher)
+    await sweep_autolabel_runs(AsyncSessionLocal, dispatcher)

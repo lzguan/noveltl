@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import and_, func, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.autolabels.constants import AutoLabelProgress
 from src.autolabels.models import LabelPromotionJob
@@ -47,19 +47,18 @@ async def find_stale_promotion_ids(
     if limit is not None:
         query = query.limit(limit)
     promotion_ids = list((await db.execute(query)).scalars())
-    # Release the read transaction before callers perform broker I/O.
-    await db.commit()
     return promotion_ids
 
 
 async def sweep_stale_promotions(
-    db: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
     dispatcher: PromotionDispatcher,
     *,
     pending_grace: timedelta = PENDING_PROMOTION_GRACE_PERIOD,
     limit: int | None = None,
 ) -> PromotionSweepResult:
-    promotion_ids = await find_stale_promotion_ids(db, pending_grace=pending_grace, limit=limit)
+    async with session_factory() as db:
+        promotion_ids = await find_stale_promotion_ids(db, pending_grace=pending_grace, limit=limit)
     enqueued: list[uuid.UUID] = []
     failed: list[uuid.UUID] = []
     for promotion_id in promotion_ids:

@@ -6,7 +6,7 @@ import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
@@ -100,7 +100,7 @@ def _label_count(db: Session, label_group_id: uuid.UUID) -> int:
 async def test_failed_initial_enqueue_is_recovered_by_sweep_with_original_job_id(
     client: TestClient,
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_autolabels_scenario: DatabaseScenario,
     recording_promotion_dispatcher: RecordingPromotionDispatcher,
 ) -> None:
@@ -138,12 +138,12 @@ async def test_failed_initial_enqueue_is_recovered_by_sweep_with_original_job_id
     test_db.commit()
 
     sweep_dispatcher = RecordingPromotionDispatcher()
-    result = await sweep_stale_promotions(async_test_db, sweep_dispatcher)
+    result = await sweep_stale_promotions(testing_async_session_local, sweep_dispatcher)
 
     assert result == PromotionSweepResult(enqueued=(promotion_id,), failed=())
     assert sweep_dispatcher.promotions == [promotion_id]
 
-    assert await process_promotion_job(async_test_db, sweep_dispatcher.promotions[0])
+    assert await process_promotion_job(testing_async_session_local, sweep_dispatcher.promotions[0])
     assert set(_outcomes(test_db, promotion_id).values()) == {(PromotionItemOutcome.DONE, None)}
     job = test_db.get_one(LabelPromotionJob, promotion_id)
     assert job.status == AutoLabelProgress.DONE
@@ -162,7 +162,9 @@ async def test_failed_initial_enqueue_is_recovered_by_sweep_with_original_job_id
 
 
 async def test_expired_claim_lease_is_redispatched_and_finishes_with_original_job_id(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     scenario = xianxia_autolabels_scenario
     _add_autolabelled_chapters(test_db, scenario)
@@ -176,12 +178,12 @@ async def test_expired_claim_lease_is_redispatched_and_finishes_with_original_jo
     )
 
     sweep_dispatcher = RecordingPromotionDispatcher()
-    result = await sweep_stale_promotions(async_test_db, sweep_dispatcher)
+    result = await sweep_stale_promotions(testing_async_session_local, sweep_dispatcher)
 
     assert result == PromotionSweepResult(enqueued=(promotion_id,), failed=())
     assert sweep_dispatcher.promotions == [promotion_id]
 
-    assert await process_promotion_job(async_test_db, sweep_dispatcher.promotions[0])
+    assert await process_promotion_job(testing_async_session_local, sweep_dispatcher.promotions[0])
     assert set(_outcomes(test_db, promotion_id).values()) == {(PromotionItemOutcome.DONE, None)}
     job = test_db.get_one(LabelPromotionJob, promotion_id)
     assert job.status == AutoLabelProgress.DONE
@@ -193,7 +195,9 @@ async def test_expired_claim_lease_is_redispatched_and_finishes_with_original_jo
 
 
 async def test_duplicate_delivery_persists_a_single_set_of_labels(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     scenario = xianxia_autolabels_scenario
     _add_autolabelled_chapters(test_db, scenario)
@@ -205,11 +209,11 @@ async def test_duplicate_delivery_persists_a_single_set_of_labels(
     )
 
     sweep_dispatcher = RecordingPromotionDispatcher()
-    await sweep_stale_promotions(async_test_db, sweep_dispatcher)
-    await sweep_stale_promotions(async_test_db, sweep_dispatcher)
+    await sweep_stale_promotions(testing_async_session_local, sweep_dispatcher)
+    await sweep_stale_promotions(testing_async_session_local, sweep_dispatcher)
     assert sweep_dispatcher.promotions == [promotion_id, promotion_id]
 
-    outcomes = [await process_promotion_job(async_test_db, pid) for pid in sweep_dispatcher.promotions]
+    outcomes = [await process_promotion_job(testing_async_session_local, pid) for pid in sweep_dispatcher.promotions]
     assert outcomes == [True, False]
 
     test_db.expire_all()
@@ -221,7 +225,9 @@ async def test_duplicate_delivery_persists_a_single_set_of_labels(
 
 
 async def test_fresh_pending_live_claimed_and_finished_jobs_are_not_redispatched(
-    test_db: Session, async_test_db: AsyncSession, xianxia_autolabels_scenario: DatabaseScenario
+    test_db: Session,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    xianxia_autolabels_scenario: DatabaseScenario,
 ) -> None:
     scenario = xianxia_autolabels_scenario
     second_group_id = _add_label_group(test_db, scenario, "live-processing-group")
@@ -259,7 +265,7 @@ async def test_fresh_pending_live_claimed_and_finished_jobs_are_not_redispatched
     )
 
     sweep_dispatcher = RecordingPromotionDispatcher()
-    result = await sweep_stale_promotions(async_test_db, sweep_dispatcher)
+    result = await sweep_stale_promotions(testing_async_session_local, sweep_dispatcher)
 
     assert result == PromotionSweepResult(enqueued=(), failed=())
     assert sweep_dispatcher.promotions == []
@@ -267,7 +273,7 @@ async def test_fresh_pending_live_claimed_and_finished_jobs_are_not_redispatched
 
 async def test_enqueue_error_on_one_stale_job_is_logged_and_does_not_abort_others(
     test_db: Session,
-    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
     xianxia_autolabels_scenario: DatabaseScenario,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -303,7 +309,7 @@ async def test_enqueue_error_on_one_stale_job_is_logged_and_does_not_abort_other
 
     dispatcher = FlakyPromotionDispatcher()
     with caplog.at_level(logging.ERROR, logger="src.autolabels.promotions.sweeper"):
-        result = await sweep_stale_promotions(async_test_db, dispatcher)
+        result = await sweep_stale_promotions(testing_async_session_local, dispatcher)
 
     assert result == PromotionSweepResult(enqueued=(succeeding_id,), failed=(failing_id,))
     assert dispatcher.promotions == [succeeding_id]

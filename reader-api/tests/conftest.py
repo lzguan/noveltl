@@ -11,10 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import NullPool
 
 from alembic import command
+from src.admin.auth import hash_admin_password_async
 from src.auth import generate_api_key
 from src.database import get_async_db
 from src.main import app
-from src.models import Base, ReaderPartner, ReaderPartnerKey
+from src.models import Base, ReaderAdmin, ReaderPartner, ReaderPartnerKey
 
 READER_API_ROOT = Path(__file__).resolve().parent.parent
 FALLBACK_TEST_DB_NAME = "reader_test"
@@ -145,6 +146,29 @@ def create_partner_with_key(
                 await db.refresh(partner)
                 await db.refresh(key)
                 return partner, key, raw_key
+
+        return asyncio.run(_inner())
+
+    return _create
+
+
+@pytest.fixture
+def create_admin(
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> Callable[[str, str], ReaderAdmin]:
+    import asyncio
+
+    def _create(username: str, password: str) -> ReaderAdmin:
+        async def _inner() -> ReaderAdmin:
+            async with async_session_factory() as db:
+                admin = ReaderAdmin(
+                    username=username,
+                    password_hash=await hash_admin_password_async(password),
+                )
+                db.add(admin)
+                await db.commit()
+                await db.refresh(admin)
+                return admin
 
         return asyncio.run(_inner())
 

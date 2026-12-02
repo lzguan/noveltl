@@ -12,8 +12,6 @@ class ReaderSettings(BaseSettings):
     READER_TEST_DB_URL: str = Field(default="")
     READER_PUBLIC_BASE_URL: str = Field(default="http://localhost:5174", min_length=1)
     READER_INSTANCE_NAME: str = Field(default="NovelTL Reader", min_length=1)
-    READER_ADMIN_USERNAME: str = Field(default="")
-    READER_ADMIN_PASSWORD_HASH: str = Field(default="")
     READER_ADMIN_SECRET: str = Field(default="")
     READER_ADMIN_TOKEN_TTL_SECONDS: int = Field(default=86400, ge=60)
     READER_FEEDBACK_HASH_SALT: str = Field(default="")
@@ -24,11 +22,7 @@ class ReaderSettings(BaseSettings):
 
     @property
     def is_admin_configured(self) -> bool:
-        return bool(
-            self.READER_ADMIN_USERNAME.strip()
-            and self.READER_ADMIN_PASSWORD_HASH.strip()
-            and self.READER_ADMIN_SECRET.strip()
-        )
+        return bool(self.READER_ADMIN_SECRET.strip())
 
     @property
     def feedback_hash_salt(self) -> str:

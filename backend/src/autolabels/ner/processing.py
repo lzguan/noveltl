@@ -110,7 +110,7 @@ async def claim_autolabel_run(
     )
 
 
-async def _release_claim(
+async def release_claim(
     db: AsyncSession,
     run_id: uuid.UUID,
     claim_token: uuid.UUID,
@@ -348,11 +348,11 @@ async def submit_autolabel_run(
 
     if claimed.status == AutoLabelRunStatus.PAUSED:
         async with session_factory.begin() as db:
-            await _release_claim(db, run_id, claimed.claim_token)
+            await release_claim(db, run_id, claimed.claim_token)
         return NerSyncStatus.PENDING
     if claimed.status != AutoLabelRunStatus.ACTIVE:
         async with session_factory.begin() as db:
-            await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE)
+            await release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE)
         return NerSyncStatus.DONE
 
     async with session_factory() as db:
@@ -369,7 +369,7 @@ async def submit_autolabel_run(
     if pending_count == 0:
         if processing_count == 0:
             async with session_factory.begin() as db:
-                await _release_claim(
+                await release_claim(
                     db,
                     run_id,
                     claimed.claim_token,
@@ -378,7 +378,7 @@ async def submit_autolabel_run(
                 )
             return NerSyncStatus.DONE
         async with session_factory.begin() as db:
-            await _release_claim(db, run_id, claimed.claim_token)
+            await release_claim(db, run_id, claimed.claim_token)
         return NerSyncStatus.PENDING
 
     payloads = (
@@ -412,7 +412,7 @@ async def submit_autolabel_run(
                 )
             )
             if (
-                await _release_claim(
+                await release_claim(
                     db,
                     run_id,
                     claimed.claim_token,
@@ -437,7 +437,7 @@ async def submit_autolabel_run(
                     updated_at=func.now(),
                 )
             )
-            if await _release_claim(db, run_id, claimed.claim_token) is None:
+            if await release_claim(db, run_id, claimed.claim_token) is None:
                 raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}") from None
         return NerSyncStatus.PENDING
 
@@ -454,7 +454,7 @@ async def submit_autolabel_run(
                 updated_at=func.now(),
             )
         )
-        current_status = await _release_claim(
+        current_status = await release_claim(
             db,
             run_id,
             claimed.claim_token,
@@ -511,7 +511,7 @@ async def sync_autolabel_run(
     batch_id = claimed.ner_batch_id
     if batch_id is None:
         async with session_factory.begin() as db:
-            await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.PENDING)
+            await release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.PENDING)
         return NerSyncStatus.PENDING
 
     if claimed.status == AutoLabelRunStatus.CANCELLED:
@@ -528,7 +528,7 @@ async def sync_autolabel_run(
                     updated_at=func.now(),
                 )
             )
-            if await _release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE) is None:
+            if await release_claim(db, run_id, claimed.claim_token, new_status=NerSyncStatus.DONE) is None:
                 raise AutoLabelRunClaimLostError(f"Lost claim on autolabel run {run_id}")
         return NerSyncStatus.DONE
 
@@ -557,7 +557,7 @@ async def sync_autolabel_run(
                 )
             )
             if (
-                await _release_claim(
+                await release_claim(
                     db,
                     run_id,
                     claimed.claim_token,
@@ -571,7 +571,7 @@ async def sync_autolabel_run(
     except (NerUnavailableError, NerRequestError) as exc:
         logger.warning("Transient NER error syncing run_id=%s batch_id=%s: %s", run_id, batch_id, exc)
         async with session_factory.begin() as db:
-            current_status = await _release_claim(db, run_id, claimed.claim_token)
+            current_status = await release_claim(db, run_id, claimed.claim_token)
         if current_status == AutoLabelRunStatus.ACTIVE:
             try:
                 await dispatcher.aenqueue_sync(run_id, delay=error_retry_delay)
@@ -592,9 +592,9 @@ async def sync_autolabel_run(
         ).scalar_one()
 
         if remaining > 0:
-            current_status = await _release_claim(db, run_id, claimed.claim_token)
+            current_status = await release_claim(db, run_id, claimed.claim_token)
         else:
-            current_status = await _release_claim(
+            current_status = await release_claim(
                 db,
                 run_id,
                 claimed.claim_token,

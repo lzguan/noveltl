@@ -24,13 +24,89 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { AlertCircleIcon, CheckCircleIcon } from "lucide-react";
-import { parseChapterUploadV1, type ChapterUploadSummary } from "./chapterUploadFile";
+import {
+	getChapterUploadErrorMessage,
+	parseChapterUploadV1,
+	type ChapterUploadSummary,
+} from "./chapterUploadFile";
 
 type UploadChaptersDialogProps = {
 	novels: Novel[];
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 };
+
+type ChapterUploadFileFieldProps = {
+	allowClear?: boolean;
+	description?: string;
+	disabled: boolean;
+	file: File | null;
+	fileError: string | null;
+	fileInputKey: number;
+	id: string;
+	label?: string;
+	onClear?: () => void;
+	onFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+	summary: ChapterUploadSummary | null;
+};
+
+function useChapterUploadFile() {
+	const [file, setFile] = useState<File | null>(null);
+	const [fileError, setFileError] = useState<string | null>(null);
+	const [fileInputKey, setFileInputKey] = useState(0);
+	const [isParsing, setIsParsing] = useState(false);
+	const [summary, setSummary] = useState<ChapterUploadSummary | null>(null);
+	const parsingFileRef = useRef<File | null>(null);
+
+	function clearFile() {
+		parsingFileRef.current = null;
+		setFile(null);
+		setFileError(null);
+		setFileInputKey((current) => current + 1);
+		setIsParsing(false);
+		setSummary(null);
+	}
+
+	async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+		const selectedFile = event.currentTarget.files?.[0] ?? null;
+		parsingFileRef.current = selectedFile;
+		setFile(selectedFile);
+		setFileError(null);
+		setSummary(null);
+
+		if (selectedFile === null) {
+			setIsParsing(false);
+			return;
+		}
+
+		setIsParsing(true);
+		try {
+			const result = parseChapterUploadV1(await selectedFile.text());
+			if (parsingFileRef.current !== selectedFile) return;
+			if (!result.ok) {
+				setFileError(result.error);
+				return;
+			}
+			setSummary(result.summary);
+		} catch {
+			if (parsingFileRef.current === selectedFile) {
+				setFileError("The selected file could not be read.");
+			}
+		} finally {
+			if (parsingFileRef.current === selectedFile) setIsParsing(false);
+		}
+	}
+
+	return {
+		clearFile,
+		file,
+		fileError,
+		fileInputKey,
+		handleFileChange,
+		isParsing,
+		summary,
+	};
+}
 
 function UploadSummary({ file, summary }: { file: File; summary: ChapterUploadSummary }) {
 	return (
@@ -65,28 +141,66 @@ function UploadSummary({ file, summary }: { file: File; summary: ChapterUploadSu
 	);
 }
 
+function ChapterUploadFileField({
+	allowClear = false,
+	description = "Choose a V1 JSON document containing between 1 and 10,000 chapters.",
+	disabled,
+	file,
+	fileError,
+	fileInputKey,
+	id,
+	label = "Chapter file",
+	onClear,
+	onFileChange,
+	summary,
+}: ChapterUploadFileFieldProps) {
+	return (
+		<>
+			<Field data-disabled={disabled} data-invalid={fileError !== null}>
+				<FieldLabel htmlFor={id}>{label}</FieldLabel>
+				<div className="flex items-center gap-2">
+					<Input
+						key={fileInputKey}
+						accept=".json,application/json"
+						aria-invalid={fileError !== null}
+						disabled={disabled}
+						id={id}
+						type="file"
+						onChange={onFileChange}
+					/>
+					{allowClear && file !== null && onClear !== undefined && (
+						<Button
+							type="button"
+							variant="outline"
+							disabled={disabled}
+							onClick={onClear}
+						>
+							Clear
+						</Button>
+					)}
+				</div>
+				<FieldDescription>{description}</FieldDescription>
+				{fileError !== null && <FieldError>{fileError}</FieldError>}
+			</Field>
+
+			{file !== null && summary !== null && <UploadSummary file={file} summary={summary} />}
+		</>
+	);
+}
+
 function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDialogProps) {
-	const [file, setFile] = useState<File | null>(null);
-	const [fileError, setFileError] = useState<string | null>(null);
-	const [fileInputKey, setFileInputKey] = useState(0);
-	const [isParsing, setIsParsing] = useState(false);
+	const { clearFile, file, fileError, fileInputKey, handleFileChange, isParsing, summary } =
+		useChapterUploadFile();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [selectedNovelId, setSelectedNovelId] = useState("");
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const [successCount, setSuccessCount] = useState<number | null>(null);
-	const [summary, setSummary] = useState<ChapterUploadSummary | null>(null);
-	const parsingFileRef = useRef<File | null>(null);
 
 	function resetDialog() {
-		parsingFileRef.current = null;
-		setFile(null);
-		setFileError(null);
-		setFileInputKey((current) => current + 1);
-		setIsParsing(false);
+		clearFile();
 		setSelectedNovelId("");
 		setSubmitError(null);
 		setSuccessCount(null);
-		setSummary(null);
 	}
 
 	function handleOpenChange(nextOpen: boolean) {
@@ -95,35 +209,9 @@ function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDial
 		onOpenChange(nextOpen);
 	}
 
-	async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-		const selectedFile = event.currentTarget.files?.[0] ?? null;
-		parsingFileRef.current = selectedFile;
-		setFile(selectedFile);
-		setFileError(null);
+	function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
 		setSubmitError(null);
-		setSummary(null);
-
-		if (selectedFile === null) {
-			setIsParsing(false);
-			return;
-		}
-
-		setIsParsing(true);
-		try {
-			const result = parseChapterUploadV1(await selectedFile.text());
-			if (parsingFileRef.current !== selectedFile) return;
-			if (!result.ok) {
-				setFileError(result.error);
-				return;
-			}
-			setSummary(result.summary);
-		} catch {
-			if (parsingFileRef.current === selectedFile) {
-				setFileError("The selected file could not be read.");
-			}
-		} finally {
-			if (parsingFileRef.current === selectedFile) setIsParsing(false);
-		}
+		void handleFileChange(event);
 	}
 
 	async function submit(event: React.SubmitEvent<HTMLFormElement>) {
@@ -143,16 +231,12 @@ function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDial
 				return;
 			}
 
-			switch (response.status) {
-				case 400:
-				case 401:
-				case 404:
-				case 409:
-					setSubmitError(response.data.detail);
-					break;
-				default:
-					setSubmitError("The chapters could not be uploaded. Please try again.");
-			}
+			setSubmitError(
+				getChapterUploadErrorMessage(
+					response,
+					"The chapters could not be uploaded. Please try again.",
+				),
+			);
 		} catch {
 			setSubmitError("The chapters could not be uploaded. Please try again.");
 		} finally {
@@ -223,28 +307,16 @@ function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDial
 								</Select>
 							</Field>
 
-							<Field data-disabled={isSubmitting} data-invalid={fileError !== null}>
-								<FieldLabel htmlFor="chapter-upload-file">Chapter file</FieldLabel>
-								<Input
-									key={fileInputKey}
-									accept=".json,application/json"
-									aria-invalid={fileError !== null}
-									disabled={isSubmitting}
-									id="chapter-upload-file"
-									type="file"
-									onChange={handleFileChange}
-								/>
-								<FieldDescription>
-									Choose a V1 JSON document containing between 1 and 10,000
-									chapters.
-								</FieldDescription>
-								{fileError !== null && <FieldError>{fileError}</FieldError>}
-							</Field>
+							<ChapterUploadFileField
+								disabled={isSubmitting}
+								file={file}
+								fileError={fileError}
+								fileInputKey={fileInputKey}
+								id="chapter-upload-file"
+								onFileChange={onFileChange}
+								summary={summary}
+							/>
 						</FieldGroup>
-
-						{file !== null && summary !== null && (
-							<UploadSummary file={file} summary={summary} />
-						)}
 
 						<DialogFooter>
 							<Button
@@ -279,4 +351,4 @@ function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDial
 	);
 }
 
-export { UploadChaptersDialog };
+export { ChapterUploadFileField, UploadChaptersDialog, useChapterUploadFile };

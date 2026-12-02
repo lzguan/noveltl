@@ -1,5 +1,7 @@
 import { Result, Schema } from "effect";
 
+import type { createChaptersByUploadChaptersUploadPostResponseError } from "@/api/endpoints/default/default";
+
 const MAX_CHAPTERS = 10_000;
 const MAX_CHAPTER_TITLE_LENGTH = 255;
 
@@ -47,22 +49,50 @@ function parseChapterUploadV1(text: string): ChapterUploadParseResult {
 		};
 	}
 
-	const chapterNumbers = decoded.success.chapters.map((chapter) => chapter.chapterNum);
-	const publicCount = decoded.success.chapters.filter(
-		(chapter) => chapter.chapterIsPublic === true,
-	).length;
+	const seenChapterNums = new Set<number>();
+	let minChapterNum = Number.POSITIVE_INFINITY;
+	let maxChapterNum = Number.NEGATIVE_INFINITY;
+	let publicCount = 0;
+
+	for (const chapter of decoded.success.chapters) {
+		if (seenChapterNums.has(chapter.chapterNum)) {
+			return {
+				error: `Duplicate chapter number ${chapter.chapterNum} in file.`,
+				ok: false,
+			};
+		}
+		seenChapterNums.add(chapter.chapterNum);
+		if (chapter.chapterNum < minChapterNum) minChapterNum = chapter.chapterNum;
+		if (chapter.chapterNum > maxChapterNum) maxChapterNum = chapter.chapterNum;
+		if (chapter.chapterIsPublic === true) publicCount += 1;
+	}
 
 	return {
 		ok: true,
 		summary: {
 			chapterCount: decoded.success.chapters.length,
 			draftCount: decoded.success.chapters.length - publicCount,
-			maxChapterNum: Math.max(...chapterNumbers),
-			minChapterNum: Math.min(...chapterNumbers),
+			maxChapterNum,
+			minChapterNum,
 			publicCount,
 		},
 	};
 }
 
-export { parseChapterUploadV1 };
+function getChapterUploadErrorMessage(
+	response: createChaptersByUploadChaptersUploadPostResponseError,
+	fallback: string,
+): string {
+	switch (response.status) {
+		case 400:
+		case 401:
+		case 404:
+		case 409:
+			return response.data.detail;
+		default:
+			return fallback;
+	}
+}
+
+export { getChapterUploadErrorMessage, parseChapterUploadV1 };
 export type { ChapterUploadParseResult, ChapterUploadSummary };

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import {
+	createChaptersByUploadChaptersUploadPost,
 	createNovelNovelsPost,
 	readSourceWorksSourceWorksGet,
 } from "@/api/endpoints/default/default";
@@ -12,6 +13,7 @@ vi.mock("@/api/endpoints/default/default", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/api/endpoints/default/default")>();
 	return {
 		...original,
+		createChaptersByUploadChaptersUploadPost: vi.fn(),
 		createNovelNovelsPost: vi.fn(),
 		readSourceWorksSourceWorksGet: vi.fn(),
 	};
@@ -40,7 +42,16 @@ const languages: Language[] = [
 	{ languageCode: "ja", languageName: "Japanese" },
 ];
 
-function renderDialog(onCreated = vi.fn()) {
+function fileWithText(contents: string, name = "chapters.json") {
+	const file = new File([contents], name, { type: "application/json" });
+	Object.defineProperty(file, "text", {
+		configurable: true,
+		value: () => Promise.resolve(contents),
+	});
+	return file;
+}
+
+function renderDialog(onCreated = vi.fn(), onOpenChange = vi.fn()) {
 	return render(
 		<MemoryRouter>
 			<CreateNovelDialog
@@ -48,7 +59,7 @@ function renderDialog(onCreated = vi.fn()) {
 				languagesError={false}
 				loadingLanguages={false}
 				onCreated={onCreated}
-				onOpenChange={vi.fn()}
+				onOpenChange={onOpenChange}
 				open
 			/>
 		</MemoryRouter>,
@@ -79,6 +90,19 @@ describe("CreateNovelDialog", () => {
 		});
 		vi.mocked(createNovelNovelsPost).mockResolvedValue({
 			data: createdNovel,
+			headers: new Headers(),
+			status: 200,
+		});
+		vi.mocked(createChaptersByUploadChaptersUploadPost).mockResolvedValue({
+			data: [
+				{
+					chapterId: "chapter-1",
+					chapterIsPublic: true,
+					chapterNum: 1,
+					chapterTitle: "One",
+					novelId: createdNovel.novelId,
+				},
+			],
 			headers: new Headers(),
 			status: 200,
 		});
@@ -183,5 +207,110 @@ describe("CreateNovelDialog", () => {
 		expect(await screen.findByText("Could not create the novel.")).toBeVisible();
 		expect(screen.getByRole("dialog", { name: "Create novel" })).toBeVisible();
 		expect(screen.getByLabelText("Title")).toHaveValue("Keep this title");
+	});
+
+	it("uploads the optional chapter file right after creating the novel", async () => {
+		const onCreated = vi.fn();
+		const onOpenChange = vi.fn();
+		renderDialog(onCreated, onOpenChange);
+
+		const file = fileWithText(
+			JSON.stringify({
+				chapters: [
+					{
+						chapterContentText: "One",
+						chapterIsPublic: true,
+						chapterNum: 1,
+					},
+				],
+			}),
+		);
+
+		fireEvent.change(await screen.findByLabelText("Title"), {
+			target: { value: "Test Novel" },
+		});
+		await openSelect("Language");
+		fireEvent.click(await screen.findByRole("option", { name: "Japanese" }));
+		fireEvent.change(screen.getByLabelText("Chapter file (optional)"), {
+			target: { files: [file] },
+		});
+
+		expect(await screen.findByText("chapters.json")).toBeVisible();
+		fireEvent.click(screen.getByRole("button", { name: "Create novel" }));
+
+		await waitFor(() =>
+			expect(createChaptersByUploadChaptersUploadPost).toHaveBeenCalledWith({
+				file,
+				novelId: createdNovel.novelId,
+				version: "v1",
+			}),
+		);
+		expect(onCreated).toHaveBeenCalledWith(createdNovel);
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it("blocks creation while an invalid chapter file is selected and allows clearing it", async () => {
+		renderDialog();
+
+		fireEvent.change(await screen.findByLabelText("Title"), {
+			target: { value: "Test Novel" },
+		});
+		await openSelect("Language");
+		fireEvent.click(await screen.findByRole("option", { name: "Japanese" }));
+		fireEvent.change(screen.getByLabelText("Chapter file (optional)"), {
+			target: { files: [fileWithText('{"chapters":')] },
+		});
+
+		expect(await screen.findByRole("alert")).toBeVisible();
+		expect(screen.getByRole("button", { name: "Create novel" })).toBeDisabled();
+		expect(createNovelNovelsPost).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+		expect(screen.getByRole("button", { name: "Create novel" })).toBeEnabled();
+	});
+
+	it("retries only the chapter upload when novel creation succeeds but upload fails", async () => {
+		vi.mocked(createChaptersByUploadChaptersUploadPost).mockResolvedValueOnce({
+			data: { detail: "A chapter number already exists." },
+			headers: new Headers(),
+			status: 409,
+		});
+		const onCreated = vi.fn();
+		const onOpenChange = vi.fn();
+		renderDialog(onCreated, onOpenChange);
+
+		const file = fileWithText(
+			JSON.stringify({
+				chapters: [{ chapterContentText: "One", chapterNum: 1 }],
+			}),
+		);
+
+		fireEvent.change(await screen.findByLabelText("Title"), {
+			target: { value: "Test Novel" },
+		});
+		await openSelect("Language");
+		fireEvent.click(await screen.findByRole("option", { name: "Japanese" }));
+		fireEvent.change(screen.getByLabelText("Chapter file (optional)"), {
+			target: { files: [file] },
+		});
+		await screen.findByText("chapters.json");
+
+		fireEvent.click(screen.getByRole("button", { name: "Create novel" }));
+
+		expect(await screen.findByText("Novel created, but chapter upload failed")).toBeVisible();
+		expect(screen.getByText("A chapter number already exists.")).toBeVisible();
+		expect(onCreated).toHaveBeenCalledTimes(1);
+		expect(onOpenChange).not.toHaveBeenCalledWith(false);
+
+		fireEvent.click(screen.getByRole("button", { name: "Retry upload" }));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(createNovelNovelsPost).toHaveBeenCalledTimes(1);
+		expect(createChaptersByUploadChaptersUploadPost).toHaveBeenCalledTimes(2);
+		expect(createChaptersByUploadChaptersUploadPost).toHaveBeenLastCalledWith({
+			file,
+			novelId: createdNovel.novelId,
+			version: "v1",
+		});
 	});
 });

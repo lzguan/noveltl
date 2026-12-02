@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { createNovelNovelsPost } from "@/api/endpoints/default/default";
+import {
+	createChaptersByUploadChaptersUploadPost,
+	createNovelNovelsPost,
+} from "@/api/endpoints/default/default";
 import type { CreateNovel, Language, Novel } from "@/api/models";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,6 +20,8 @@ import { FieldGroup } from "@/components/ui/field";
 import { AlertCircleIcon } from "lucide-react";
 import { NovelMetadataFields } from "./NovelMetadataFields";
 import { SourceWorkSearchField } from "./SourceWorkSearchField";
+import { ChapterUploadFileField, useChapterUploadFile } from "./UploadChaptersDialog";
+import { getChapterUploadErrorMessage } from "./chapterUploadFile";
 import { createNovelDefaultValues, type CreateNovelFormValues } from "./createNovelForm";
 
 type CreateNovelDialogProps = {
@@ -36,7 +41,12 @@ function CreateNovelDialog({
 	onOpenChange,
 	onCreated,
 }: CreateNovelDialogProps) {
+	const [createdNovel, setCreatedNovel] = useState<Novel | null>(null);
+	const [isUploading, setIsUploading] = useState(false);
 	const [submitError, setSubmitError] = useState(false);
+	const [uploadError, setUploadError] = useState<string | null>(null);
+	const { clearFile, file, fileError, fileInputKey, handleFileChange, isParsing, summary } =
+		useChapterUploadFile();
 
 	const {
 		control,
@@ -47,19 +57,70 @@ function CreateNovelDialog({
 		setValue,
 	} = useForm<CreateNovelFormValues>({ defaultValues: createNovelDefaultValues });
 
+	const isBusy = isSubmitting || isUploading;
+	const hasInvalidFile = file !== null && summary === null;
+
 	function clearDialog() {
 		reset(createNovelDefaultValues);
+		clearFile();
+		setCreatedNovel(null);
 		setSubmitError(false);
+		setUploadError(null);
 	}
 
 	function handleOpenChange(nextOpen: boolean) {
-		if (isSubmitting) return;
+		if (isBusy) return;
 		if (!nextOpen) clearDialog();
 		onOpenChange(nextOpen);
 	}
 
+	function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+		setUploadError(null);
+		void handleFileChange(event);
+	}
+
+	function onClearFile() {
+		setUploadError(null);
+		clearFile();
+	}
+
+	async function uploadChapters(novel: Novel, chapterFile: File): Promise<boolean> {
+		setIsUploading(true);
+		setUploadError(null);
+		try {
+			const response = await createChaptersByUploadChaptersUploadPost({
+				file: chapterFile,
+				novelId: novel.novelId,
+				version: "v1",
+			});
+			if (response.status === 200) {
+				clearDialog();
+				onOpenChange(false);
+				return true;
+			}
+
+			setUploadError(
+				getChapterUploadErrorMessage(
+					response,
+					"The novel was created, but its chapters could not be uploaded. Please try again.",
+				),
+			);
+			return false;
+		} catch {
+			setUploadError(
+				"The novel was created, but its chapters could not be uploaded. Please try again.",
+			);
+			return false;
+		} finally {
+			setIsUploading(false);
+		}
+	}
+
 	async function submit(values: CreateNovelFormValues) {
+		if (isParsing || hasInvalidFile) return;
+
 		setSubmitError(false);
+		setUploadError(null);
 		const payload: CreateNovel = {
 			languageCode: values.languageCode,
 			novelAuthor: values.novelAuthor.trim() || null,
@@ -70,79 +131,182 @@ function CreateNovelDialog({
 			sourceWorkId: values.sourceWorkId,
 		};
 
+		let novel: Novel;
 		try {
 			const response = await createNovelNovelsPost(payload);
 			if (response.status !== 200) {
 				setSubmitError(true);
 				return;
 			}
-			onCreated(response.data);
-			clearDialog();
-			onOpenChange(false);
+			novel = response.data;
 		} catch {
 			setSubmitError(true);
+			return;
 		}
+
+		onCreated(novel);
+		if (file === null) {
+			clearDialog();
+			onOpenChange(false);
+			return;
+		}
+
+		const uploaded = await uploadChapters(novel, file);
+		if (!uploaded) {
+			setCreatedNovel(novel);
+		}
+	}
+
+	async function retryUpload(event: React.SubmitEvent<HTMLFormElement>) {
+		event.preventDefault();
+		if (
+			createdNovel === null ||
+			file === null ||
+			summary === null ||
+			isParsing ||
+			isUploading
+		) {
+			return;
+		}
+		await uploadChapters(createdNovel, file);
 	}
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogContent
 				className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl"
-				showCloseButton={!isSubmitting}
+				showCloseButton={!isBusy}
 			>
 				<DialogHeader>
 					<DialogTitle>Create novel</DialogTitle>
 					<DialogDescription>
-						Add a novel to your edit workspace. You can begin adding chapters afterward.
+						{createdNovel !== null
+							? `"${createdNovel.novelTitle}" has been created. You can retry uploading its chapters or skip for now.`
+							: "Add a novel to your edit workspace. You can optionally upload initial chapters now or add them later."}
 					</DialogDescription>
 				</DialogHeader>
 
-				<form className="flex flex-col gap-6" onSubmit={handleSubmit(submit)}>
-					{submitError && (
-						<Alert variant="destructive">
-							<AlertCircleIcon />
-							<AlertTitle>Could not create the novel.</AlertTitle>
-							<AlertDescription>
-								Check the form and try again. Your entries have been preserved.
-							</AlertDescription>
-						</Alert>
-					)}
+				{createdNovel !== null ? (
+					<form className="flex flex-col gap-6" onSubmit={retryUpload}>
+						{uploadError !== null && (
+							<Alert variant="destructive">
+								<AlertCircleIcon />
+								<AlertTitle>Novel created, but chapter upload failed</AlertTitle>
+								<AlertDescription>{uploadError}</AlertDescription>
+							</Alert>
+						)}
 
-					<NovelMetadataFields
-						control={control}
-						errors={errors}
-						isDisabled={isSubmitting}
-						languages={languages}
-						languagesError={languagesError}
-						loadingLanguages={loadingLanguages}
-						register={register}
-					/>
+						<FieldGroup>
+							<ChapterUploadFileField
+								disabled={isUploading}
+								file={file}
+								fileError={fileError}
+								fileInputKey={fileInputKey}
+								id="create-novel-chapter-file"
+								onFileChange={onFileChange}
+								summary={summary}
+							/>
+						</FieldGroup>
 
-					<FieldGroup>
-						<SourceWorkSearchField
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								disabled={isUploading}
+								onClick={() => handleOpenChange(false)}
+							>
+								Skip
+							</Button>
+							<Button
+								type="submit"
+								disabled={
+									isParsing || isUploading || file === null || summary === null
+								}
+							>
+								{isParsing
+									? "Reading file..."
+									: isUploading
+										? "Uploading chapters..."
+										: "Retry upload"}
+							</Button>
+						</DialogFooter>
+					</form>
+				) : (
+					<form className="flex flex-col gap-6" onSubmit={handleSubmit(submit)}>
+						{submitError && (
+							<Alert variant="destructive">
+								<AlertCircleIcon />
+								<AlertTitle>Could not create the novel.</AlertTitle>
+								<AlertDescription>
+									Check the form and try again. Your entries have been preserved.
+								</AlertDescription>
+							</Alert>
+						)}
+
+						<NovelMetadataFields
 							control={control}
-							isDisabled={isSubmitting}
-							setValue={setValue}
+							errors={errors}
+							isDisabled={isBusy}
+							languages={languages}
+							languagesError={languagesError}
+							loadingLanguages={loadingLanguages}
+							register={register}
 						/>
-					</FieldGroup>
 
-					<DialogFooter>
-						<Button
-							type="button"
-							variant="outline"
-							disabled={isSubmitting}
-							onClick={() => handleOpenChange(false)}
-						>
-							Cancel
-						</Button>
-						<Button
-							type="submit"
-							disabled={isSubmitting || loadingLanguages || languagesError}
-						>
-							{isSubmitting ? "Creating..." : "Create novel"}
-						</Button>
-					</DialogFooter>
-				</form>
+						<FieldGroup>
+							<SourceWorkSearchField
+								control={control}
+								isDisabled={isBusy}
+								setValue={setValue}
+							/>
+						</FieldGroup>
+
+						<FieldGroup>
+							<ChapterUploadFileField
+								allowClear
+								description="Optionally choose a V1 JSON document containing between 1 and 10,000 chapters."
+								disabled={isBusy}
+								file={file}
+								fileError={fileError}
+								fileInputKey={fileInputKey}
+								id="create-novel-chapter-file"
+								label="Chapter file (optional)"
+								onClear={onClearFile}
+								onFileChange={onFileChange}
+								summary={summary}
+							/>
+						</FieldGroup>
+
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								disabled={isBusy}
+								onClick={() => handleOpenChange(false)}
+							>
+								Cancel
+							</Button>
+							<Button
+								type="submit"
+								disabled={
+									isBusy ||
+									isParsing ||
+									hasInvalidFile ||
+									loadingLanguages ||
+									languagesError
+								}
+							>
+								{isParsing
+									? "Reading file..."
+									: isUploading
+										? "Uploading chapters..."
+										: isSubmitting
+											? "Creating..."
+											: "Create novel"}
+							</Button>
+						</DialogFooter>
+					</form>
+				)}
 			</DialogContent>
 		</Dialog>
 	);

@@ -36,7 +36,7 @@ services:
       - test
 
   garage:
-    image: dxflrs/garage:v2.4.1
+    image: dxflrs/garage:v2.6.0
     restart: unless-stopped
     command: /garage server --single-node --default-bucket
     environment:
@@ -44,12 +44,14 @@ services:
       GARAGE_DEFAULT_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:?Set AWS_ACCESS_KEY_ID for Garage S3 access}
       GARAGE_DEFAULT_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY:?Set AWS_SECRET_ACCESS_KEY for Garage S3 access}
       GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-noveltl}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-}
     volumes:
       - ./garage.toml:/etc/garage.toml
       - garage_meta:/var/lib/garage/meta
       - garage_data:/var/lib/garage/data
     ports:
       - "127.0.0.1:3900:3900"
+      - "3903:3903"
 
   filters-worker:
     image: ghcr.io/lzguan/noveltl-filters-worker:latest

@@ -16,7 +16,9 @@ from botocore.config import Config
 
 KIND = "reader_feedback.v1"
 DEFAULT_BUCKET = "analytics"
-SLUG_TIMESTAMP_RE = re.compile(r"(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.jsonl\.gz$")
+SLUG_TIMESTAMP_RE = re.compile(
+    r"(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.jsonl\.gz$"
+)
 
 
 def _s3_client():
@@ -24,7 +26,9 @@ def _s3_client():
         "s3",
         endpoint_url=os.environ.get("S3_ENDPOINT_URL"),
         region_name=os.environ.get("S3_REGION"),
-        config=Config(s3={"addressing_style": os.environ.get("S3_ADDRESSING_STYLE", "auto")}),
+        config=Config(
+            s3={"addressing_style": os.environ.get("S3_ADDRESSING_STYLE", "auto")}
+        ),
     )
 
 
@@ -84,18 +88,22 @@ def _export_feedback(
     )
     with urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
-        export_until = resp.headers.get("X-Export-Until") or until or datetime.now(UTC).isoformat()
+        export_until = (
+            resp.headers.get("X-Export-Until") or until or datetime.now(UTC).isoformat()
+        )
         return raw, export_until
 
 
 def _format_until_slug(export_until: str) -> str:
     try:
-        parsed = datetime.fromisoformat(export_until.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(export_until)
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=UTC)
         return parsed.astimezone(UTC).strftime("%Y-%m-%dT%H-%M-%SZ")
     except ValueError:
-        return "".join(ch if ch.isalnum() or ch in ("-", "_") else "-" for ch in export_until)
+        return "".join(
+            ch if ch.isalnum() or ch in ("-", "_") else "-" for ch in export_until
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -122,7 +130,9 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Exclusive lower bound ISO timestamp (or 'auto' to resume from latest S3 export)",
     )
-    parser.add_argument("--until", default=None, help="Inclusive upper bound ISO timestamp")
+    parser.add_argument(
+        "--until", default=None, help="Inclusive upper bound ISO timestamp"
+    )
     parser.add_argument(
         "--bucket",
         default=os.environ.get("ANALYTICS_BUCKET", DEFAULT_BUCKET),
@@ -133,7 +143,9 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Write export to a local path instead of uploading to S3 (.gz writes gzipped NDJSON)",
     )
-    parser.add_argument("--timeout", type=float, default=60.0, help="HTTP request timeout in seconds")
+    parser.add_argument(
+        "--timeout", type=float, default=60.0, help="HTTP request timeout in seconds"
+    )
 
     args = parser.parse_args(argv)
     api_url = args.api_url.strip().rstrip("/")
@@ -161,7 +173,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"resuming from latest S3 export watermark: {since}")
 
     try:
-        ndjson_bytes, export_until = _export_feedback(api_url, token, since, args.until, args.timeout)
+        ndjson_bytes, export_until = _export_feedback(
+            api_url, token, since, args.until, args.timeout
+        )
     except (HTTPError, URLError) as exc:
         print(f"Failed to export feedback from {api_url}: {exc}", file=sys.stderr)
         return 1
@@ -192,7 +206,9 @@ def main(argv: list[str] | None = None) -> int:
         ContentType="application/x-ndjson",
         ContentEncoding="gzip",
     )
-    print(f"uploaded {row_count} row(s) to s3://{args.bucket}/{key} (until={export_until})")
+    print(
+        f"uploaded {row_count} row(s) to s3://{args.bucket}/{key} (until={export_until})"
+    )
     return 0
 
 

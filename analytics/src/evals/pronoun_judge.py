@@ -107,7 +107,7 @@ def main() -> None:
     parser.add_argument("--concurrency", type=int, default=5)
     args = parser.parse_args()
     if not os.environ.get("DEEPSEEK_API_KEY"):
-        parser.error("DEEPSEEK_API_KEY is not set (try: uv run --env-file ../.env python -m src.evals.pronoun_judge)")
+        parser.error("DEEPSEEK_API_KEY is not set (try: uv run --env-file ../.env.studio python -m src.evals.pronoun_judge)")
 
     dataset = build_dataset(args.job_ids or [DEFAULT_JOB], _parse_chapters(args.chapters))
     report = dataset.evaluate_sync(lambda inputs: inputs.translation, max_concurrency=args.concurrency)

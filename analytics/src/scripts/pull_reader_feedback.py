@@ -115,13 +115,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--username",
-        default=os.environ.get("READER_ADMIN_USERNAME", ""),
-        help="Admin username for /admin/login when --token is not given (prompted interactively on a TTY)",
-    )
-    parser.add_argument(
-        "--password",
-        default=os.environ.get("READER_ADMIN_PASSWORD", ""),
-        help="Admin password for /admin/login when --token is not given (prompted interactively on a TTY)",
+        default="",
+        help="Admin username for /admin/login when --token is not given (prompted interactively if omitted)",
     )
     parser.add_argument(
         "--since",
@@ -146,15 +141,12 @@ def main(argv: list[str] | None = None) -> int:
 
     token = args.token.strip()
     if not token:
-        username = args.username.strip()
-        password = args.password
-        if sys.stdin.isatty():
-            if not username:
-                username = input("Reader admin username: ").strip()
-            if not password:
-                password = getpass.getpass("Reader admin password: ")
+        if not sys.stdin.isatty():
+            parser.error("Provide --token when running non-interactively.")
+        username = args.username.strip() or input("Reader admin username: ").strip()
+        password = getpass.getpass("Reader admin password: ")
         if not username or not password:
-            parser.error("Provide --token or both --username and --password (or run interactively on a TTY).")
+            parser.error("Both username and password are required.")
         try:
             token = _login_for_token(api_url, username, password, args.timeout)
         except (HTTPError, URLError, RuntimeError) as exc:

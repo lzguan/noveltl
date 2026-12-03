@@ -13,6 +13,7 @@ import duckdb
 from botocore.config import Config
 
 from .connection import connect
+from .create_schema import create_schema
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS_DIR = Path(__file__).parent / "sql" / "kinds"
@@ -103,6 +104,7 @@ def load_staged(con: duckdb.DuckDBPyConnection, kind: Kind, out_dir: Path) -> No
 def ingest(kinds: list[Kind], bucket: str) -> None:
     s3 = _s3()
     con = connect()
+    create_schema(con)
     loader_version = _git_version()
     loaded = con.execute("SELECT kind, file_sha256, source_path FROM ingests").fetchall()
     loaded_paths = {path for _, _, path in loaded}
@@ -154,7 +156,7 @@ def main() -> None:
     kinds = available_kinds()
     parser = argparse.ArgumentParser(description="Load new export files into the analytics store.")
     parser.add_argument("kinds", nargs="*", help=f"kinds to load (default: all of {', '.join(kinds)})")
-    parser.add_argument("--bucket", default="analytics")
+    parser.add_argument("--bucket", default=os.environ.get("ANALYTICS_BUCKET", "analytics"))
     args = parser.parse_args()
     if unknown := [name for name in args.kinds if name not in kinds]:
         parser.error(f"unknown kind(s): {', '.join(unknown)}")

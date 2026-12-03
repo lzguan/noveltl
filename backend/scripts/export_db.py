@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections import defaultdict
 from collections.abc import Iterator
@@ -15,6 +16,7 @@ from typing import Any, BinaryIO
 from uuid import UUID
 
 import boto3
+from botocore.exceptions import ClientError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -92,6 +94,62 @@ def finished_job_ids(session: Session, since: datetime, until: datetime) -> list
             .order_by(TranslationStage.job_id)
         )
     )
+
+
+def _is_missing_s3_object(error: ClientError) -> bool:
+    code = error.response.get("Error", {}).get("Code", "")
+    return code in {"NoSuchKey", "404", "NotFound"}
+
+
+def filter_exportable_jobs(session: Session, job_ids: list[UUID]) -> list[UUID]:
+    if not job_ids:
+        return []
+
+    options = _store_options()
+    client: Any = boto3.client(
+        "s3",
+        endpoint_url=options["endpoint_url"],
+        region_name=options["region"],
+        aws_access_key_id=options["access_key_id"],
+        aws_secret_access_key=options["secret_access_key"],
+        config=options["config"],
+    )
+    bucket = str(options["bucket"])
+
+    rows = session.execute(
+        select(TranslationStage.job_id, TranslationTask.output_file_id, StoredFile.object_key)
+        .join(TranslationTask, TranslationTask.stage_id == TranslationStage.stage_id)
+        .outerjoin(StoredFile, StoredFile.file_id == TranslationTask.output_file_id)
+        .where(TranslationStage.job_id.in_(job_ids))
+    ).all()
+
+    keys_by_job: dict[UUID, list[str | None]] = defaultdict(list)
+    for job_id, _output_file_id, object_key in rows:
+        keys_by_job[job_id].append(object_key)
+
+    exportable: list[UUID] = []
+    for job_id in job_ids:
+        missing_keys: list[str] = []
+        for object_key in keys_by_job.get(job_id, []):
+            if object_key is None:
+                missing_keys.append("<missing stored_files row>")
+                continue
+            try:
+                client.head_object(Bucket=bucket, Key=object_key)
+            except ClientError as exc:
+                if _is_missing_s3_object(exc):
+                    missing_keys.append(object_key)
+                else:
+                    raise
+        if missing_keys:
+            print(
+                f"warning: skipping job {job_id}: {len(missing_keys)} missing object(s) in s3://{bucket} "
+                f"(first: {missing_keys[0]})",
+                file=sys.stderr,
+            )
+            continue
+        exportable.append(job_id)
+    return exportable
 
 
 def dump_translation_jobs(
@@ -307,6 +365,10 @@ def main() -> None:
         job_ids = [job_id for job_id in finished_job_ids(session, since, until) if job_id not in exported]
         if not job_ids:
             print(f"no jobs to export since {since.isoformat()}")
+            return
+        job_ids = filter_exportable_jobs(session, job_ids)
+        if not job_ids:
+            print(f"no exportable jobs since {since.isoformat()}")
             return
         name = until.astimezone(UTC).strftime(NAME_FORMAT) + SUFFIX
         with tempfile.TemporaryFile() as spool:

@@ -1,4 +1,4 @@
-import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import {
 	FEEDBACK_EMOJI_OPTIONS,
@@ -81,7 +81,7 @@ export function ChapterFeedbackWidget({
 		);
 	}
 
-	function handleDetailedSubmit(event: FormEvent<HTMLFormElement>) {
+	function handleDetailedSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const formData = new FormData(event.currentTarget);
 		formData.set("js", "1");
@@ -330,7 +330,7 @@ export function AnchoredFeedbackSheet({
 		);
 	}
 
-	function handleSubmit(event: FormEvent<HTMLFormElement>) {
+	function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const formData = new FormData(event.currentTarget);
 		formData.set("js", "1");

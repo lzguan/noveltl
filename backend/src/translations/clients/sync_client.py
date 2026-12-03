@@ -32,8 +32,8 @@ class SyncChatClient(BatchJobClient):
     ) -> None:
         if max_concurrency <= 0:
             raise ValueError("max_concurrency must be positive")
-        # A factory, not a client: a Celery step runs on a fresh event loop each time, and
-        # an async client binds to the loop it first runs on.
+        # A factory, not a client: open a fresh AsyncOpenAI per create_batch_job call so
+        # callers on different event loops (e.g. tests) never share a loop-bound client.
         self.client_factory = client_factory
         self.store = store
         self.provider_models = dict(provider_models)

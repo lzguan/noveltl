@@ -41,8 +41,6 @@ from src.filters.service import (
 from src.schemas import Model
 from test_support.test_data.scenarios import DatabaseScenario
 
-pytestmark = [pytest.mark.integration, pytest.mark.slow]
-
 
 def _dump(value: Model) -> dict[str, object]:
     return value.model_dump(mode="json", by_alias=True, exclude_computed_fields=True)

@@ -85,13 +85,7 @@ asyncio_default_fixture_loop_scope = "function"
 log_cli = true
 log_cli_level = "INFO"
 log_cli_format = "%(message)s"
-markers = [
-    "agent: marks tests that call a live LLM provider and may incur cost",
-    "implementation: marks heavy model implementation tests",
-    "integration: marks tests that exercise external service boundaries",
-    "slow: marks tests that take a long time",
-]
-addopts = "-ra -q -m 'not slow and not agent and not integration'"
+addopts = "-ra -q"
 
 [tool.ruff]
 target-version = "py315"

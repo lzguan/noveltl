@@ -1,8 +1,11 @@
 import hashlib
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
+from src.database import get_async_db
+from src.main import create_app
 from src.models import ReaderPartner, ReaderPartnerKey
 
 
@@ -12,6 +15,7 @@ def test_healthz_and_ingest_health(
 ) -> None:
     healthz = client.get("/healthz")
     assert healthz.status_code == 200
+    assert healthz.headers.get("cache-control") == "no-store"
     assert healthz.json() == {"ok": True}
 
     _, _, raw_key = create_partner_with_key("Studio")
@@ -23,6 +27,33 @@ def test_healthz_and_ingest_health(
     assert body["protocolVersion"] == 1
     assert body["name"]
     assert body["publicBaseUrl"]
+
+
+def test_healthz_returns_503_when_db_unavailable() -> None:
+    test_app = create_app(enable_docs=False)
+
+    class _FailingSession:
+        async def execute(self, _stmt: object) -> None:
+            raise OperationalError("SELECT 1", {}, Exception("db down"))
+
+    async def failing_db() -> AsyncGenerator[object]:
+        yield _FailingSession()
+
+    test_app.dependency_overrides[get_async_db] = failing_db
+    with TestClient(test_app) as failing_client:
+        resp = failing_client.get("/healthz")
+    assert resp.status_code == 503
+    assert resp.headers.get("cache-control") == "no-store"
+
+
+def test_docs_routes_toggle() -> None:
+    with TestClient(create_app(enable_docs=False)) as disabled_client:
+        assert disabled_client.get("/docs").status_code == 404
+        assert disabled_client.get("/redoc").status_code == 404
+        assert disabled_client.get("/openapi.json").status_code == 404
+
+    with TestClient(create_app(enable_docs=True)) as enabled_client:
+        assert enabled_client.get("/openapi.json").status_code == 200
 
 
 def test_ingest_unified_sync_lifecycle(

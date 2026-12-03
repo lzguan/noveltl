@@ -1,7 +1,9 @@
 import argparse
+import getpass
 import gzip
 import json
 import os
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +17,7 @@ from botocore.config import Config
 KIND = "reader_feedback.v1"
 DEFAULT_API_URL = "http://localhost:8001"
 DEFAULT_BUCKET = "analytics"
+SLUG_TIMESTAMP_RE = re.compile(r"(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.jsonl\.gz$")
 
 
 def _s3_client():
@@ -24,6 +27,23 @@ def _s3_client():
         region_name=os.environ.get("S3_REGION"),
         config=Config(s3={"addressing_style": os.environ.get("S3_ADDRESSING_STYLE", "auto")}),
     )
+
+
+def _latest_s3_export_until(bucket: str) -> str | None:
+    prefix = f"exports/{KIND}/"
+    paginator = _s3_client().get_paginator("list_objects_v2")
+    latest: datetime | None = None
+    for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+        for obj in page.get("Contents", []):
+            key = obj.get("Key", "")
+            match = SLUG_TIMESTAMP_RE.search(key)
+            if match is None:
+                continue
+            date_part, hour, minute, second = match.groups()
+            ts = datetime.fromisoformat(f"{date_part}T{hour}:{minute}:{second}+00:00")
+            if latest is None or ts > latest:
+                latest = ts
+    return latest.isoformat() if latest is not None else None
 
 
 def _login_for_token(api_url: str, username: str, password: str, timeout: float) -> str:
@@ -96,14 +116,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--username",
         default=os.environ.get("READER_ADMIN_USERNAME", ""),
-        help="Admin username for /admin/login when --token is not given",
+        help="Admin username for /admin/login when --token is not given (prompted interactively on a TTY)",
     )
     parser.add_argument(
         "--password",
         default=os.environ.get("READER_ADMIN_PASSWORD", ""),
-        help="Admin password for /admin/login when --token is not given",
+        help="Admin password for /admin/login when --token is not given (prompted interactively on a TTY)",
     )
-    parser.add_argument("--since", default=None, help="Exclusive lower bound ISO timestamp")
+    parser.add_argument(
+        "--since",
+        default=None,
+        help="Exclusive lower bound ISO timestamp (or 'auto' to resume from latest S3 export)",
+    )
     parser.add_argument("--until", default=None, help="Inclusive upper bound ISO timestamp")
     parser.add_argument(
         "--bucket",
@@ -122,16 +146,29 @@ def main(argv: list[str] | None = None) -> int:
 
     token = args.token.strip()
     if not token:
-        if not args.username or not args.password:
-            parser.error("Provide --token or both --username and --password.")
+        username = args.username.strip()
+        password = args.password
+        if sys.stdin.isatty():
+            if not username:
+                username = input("Reader admin username: ").strip()
+            if not password:
+                password = getpass.getpass("Reader admin password: ")
+        if not username or not password:
+            parser.error("Provide --token or both --username and --password (or run interactively on a TTY).")
         try:
-            token = _login_for_token(api_url, args.username, args.password, args.timeout)
+            token = _login_for_token(api_url, username, password, args.timeout)
         except (HTTPError, URLError, RuntimeError) as exc:
             print(f"Failed to authenticate with {api_url}: {exc}", file=sys.stderr)
             return 1
 
+    since = args.since
+    if since == "auto":
+        since = _latest_s3_export_until(args.bucket)
+        if since:
+            print(f"resuming from latest S3 export watermark: {since}")
+
     try:
-        ndjson_bytes, export_until = _export_feedback(api_url, token, args.since, args.until, args.timeout)
+        ndjson_bytes, export_until = _export_feedback(api_url, token, since, args.until, args.timeout)
     except (HTTPError, URLError) as exc:
         print(f"Failed to export feedback from {api_url}: {exc}", file=sys.stderr)
         return 1

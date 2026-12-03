@@ -169,6 +169,7 @@ services:
       - .env.studio
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
+      STUDIO_ENABLE_DOCS: "${STUDIO_ENABLE_DOCS:-true}"
     # Reload against the bind-mounted source. The image CMD has no --reload,
     # since the same Dockerfile target builds the production image. Watching
     # only src keeps the reloader off the .venv volume; without watchfiles in

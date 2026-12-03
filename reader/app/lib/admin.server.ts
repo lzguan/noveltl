@@ -48,6 +48,37 @@ export type AdminNovel = {
 	publicUrl: string;
 };
 
+export type AdminFeedbackKind = "reaction" | "issue" | "comment";
+
+export type AdminFeedbackAnchor = {
+	paragraphIndex: number;
+	startOffset: number;
+	endOffset: number;
+	quote: string;
+};
+
+export type AdminFeedbackItem = {
+	feedbackId: string;
+	novelId: string;
+	novelTitle: string;
+	chapterId: string;
+	chapterNum: number;
+	contentHash: string;
+	externalVersion: string | null;
+	kind: string;
+	emoji: string | null;
+	category: string | null;
+	message: string | null;
+	anchor: AdminFeedbackAnchor | null;
+	clientHash: string;
+	createdAt: string;
+};
+
+export type AdminFeedbackList = {
+	items: AdminFeedbackItem[];
+	nextCursor: string | null;
+};
+
 export class AdminApiError extends Error {
 	readonly status: number;
 	readonly detail: string;
@@ -67,6 +98,58 @@ function backendBaseUrl(): string {
 
 function isProduction(): boolean {
 	return process.env.NODE_ENV === "production";
+}
+
+export function isSameOriginRequest(request: Request): boolean {
+	let requestUrl: URL;
+	try {
+		requestUrl = new URL(request.url);
+	} catch {
+		return false;
+	}
+
+	const forwardedHost = request.headers.get("x-forwarded-host")?.split(",", 1)[0]?.trim();
+	const hostHeader = request.headers.get("host")?.trim();
+	const expectedHost = (forwardedHost || hostHeader || requestUrl.host).toLowerCase();
+	if (!expectedHost) {
+		return false;
+	}
+
+	const forwardedProto = request.headers
+		.get("x-forwarded-proto")
+		?.split(",", 1)[0]
+		?.trim()
+		.toLowerCase();
+	const requireHttps = forwardedProto === "https" || requestUrl.protocol === "https:";
+
+	const matchesTarget = (rawUrl: string): boolean => {
+		if (!rawUrl || rawUrl === "null") return false;
+		let parsed: URL;
+		try {
+			parsed = new URL(rawUrl);
+		} catch {
+			return false;
+		}
+		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+			return false;
+		}
+		if (requireHttps && parsed.protocol !== "https:") {
+			return false;
+		}
+		return parsed.host.toLowerCase() === expectedHost;
+	};
+
+	const origin = request.headers.get("origin")?.trim();
+	if (origin !== undefined) {
+		return matchesTarget(origin);
+	}
+
+	const referer = request.headers.get("referer")?.trim();
+	if (referer !== undefined) {
+		return matchesTarget(referer);
+	}
+
+	return true;
 }
 
 export function readAdminToken(cookieHeader: string | null): string | null {
@@ -316,9 +399,76 @@ export async function listAdminNovels(token: string): Promise<AdminNovel[]> {
 	return raw.map(parseAdminNovel);
 }
 
+function parseOptionalFeedbackAnchor(value: unknown): AdminFeedbackAnchor | null {
+	if (!isRecord(value)) return null;
+	if (
+		typeof value.paragraphIndex !== "number" ||
+		typeof value.startOffset !== "number" ||
+		typeof value.endOffset !== "number" ||
+		typeof value.quote !== "string"
+	) {
+		return null;
+	}
+	return {
+		paragraphIndex: value.paragraphIndex,
+		startOffset: value.startOffset,
+		endOffset: value.endOffset,
+		quote: value.quote,
+	};
+}
+
+function parseAdminFeedbackItem(value: unknown): AdminFeedbackItem {
+	if (!isRecord(value) || !isRecord(value.payload)) {
+		throw new AdminApiError(502, "Unexpected admin feedback item payload");
+	}
+	const payload = value.payload;
+	return {
+		feedbackId: expectString(value, "feedbackId"),
+		novelId: expectString(value, "novelId"),
+		novelTitle: expectString(value, "novelTitle"),
+		chapterId: expectString(value, "chapterId"),
+		chapterNum: expectNumber(value, "chapterNum"),
+		contentHash: expectString(value, "contentHash"),
+		externalVersion: expectNullableString(value, "externalVersion"),
+		kind: expectString(value, "kind"),
+		emoji: typeof payload.emoji === "string" ? payload.emoji : null,
+		category: typeof payload.category === "string" ? payload.category : null,
+		message: typeof payload.message === "string" ? payload.message : null,
+		anchor: parseOptionalFeedbackAnchor(payload.anchor),
+		clientHash: expectString(value, "clientHash"),
+		createdAt: expectString(value, "createdAt"),
+	};
+}
+
 export async function deleteAdminNovel(token: string, novelId: string): Promise<void> {
 	await adminRequest(`/admin/novels/${encodeURIComponent(novelId)}`, {
 		method: "DELETE",
 		token,
 	});
+}
+
+export async function listAdminFeedback(
+	token: string,
+	options?: {
+		novelId?: string | null;
+		kind?: AdminFeedbackKind | null;
+		limit?: number;
+		before?: string | null;
+	},
+): Promise<AdminFeedbackList> {
+	const params = new URLSearchParams();
+	if (options?.novelId) params.set("novelId", options.novelId);
+	if (options?.kind) params.set("kind", options.kind);
+	if (typeof options?.limit === "number") params.set("limit", String(options.limit));
+	if (options?.before) params.set("before", options.before);
+	const query = params.size > 0 ? `?${params.toString()}` : "";
+
+	const raw = await adminRequest(`/admin/feedback${query}`, { method: "GET", token });
+	if (!isRecord(raw) || !Array.isArray(raw.items)) {
+		throw new AdminApiError(502, "Unexpected admin feedback response");
+	}
+	return {
+		items: raw.items.map(parseAdminFeedbackItem),
+		nextCursor: expectNullableString(raw, "nextCursor"),
+	};
 }

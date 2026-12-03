@@ -10,24 +10,19 @@ Evaluation directions are in [evaluation plans](evaluation-plans.md).
 | Concern | Code |
 | --- | --- |
 | Producer: finished translation jobs to JSONL | [export_db.py](../../backend/scripts/export_db.py) |
+| Producer: reader feedback NDJSON export pull | [pull_reader_feedback.py](../../analytics/src/scripts/pull_reader_feedback.py) |
 | Connection (local `store.duckdb`) | [connection.py](../../analytics/src/connection.py) |
-| Store DDL | [create_tables.sql](../../analytics/src/sql/create_tables.sql), applied by [create_schema.py](../../analytics/src/create_schema.py) |
+| Store DDL (`translation_job.v1` + `reader_feedback`) | [create_tables.sql](../../analytics/src/sql/create_tables.sql), applied by [create_schema.py](../../analytics/src/create_schema.py) |
 | Loader runner | [ingest.py](../../analytics/src/ingest.py) |
-| Per-kind record-to-table SQL | [sql/kinds/](../../analytics/src/sql/kinds/) |
+| Per-kind record-to-table SQL (`translation_job.v1`, `reader_feedback.v1`) | [sql/kinds/](../../analytics/src/sql/kinds/) |
 | Read helper for evals | [chapters.py](../../analytics/src/chapters.py) |
 | First Pydantic Evals eval | [pronoun_judge.py](../../analytics/src/evals/pronoun_judge.py) |
 
 ## Flow
 
-1. `backend/: uv run python scripts/export_db.py` writes one gzipped JSONL file
-   per run to `exports/translation_job.v1/<until>.jsonl.gz`. It exports jobs
-   whose tasks are all complete and whose IDs are absent from previous export
-   headers. Explicit `--since` bypasses this check to allow re-exports. Records: `header` (producer, git version with
-   `-dirty`, watermark, job ids), then per job `job` (config, normalized
-   `condition`), `chapter`, `blob` (`sha256`, `kind`, `content`; hash covers kind, NUL, and UTF-8 content,
-   JSON as sorted compact JSON; once per run), and `stream` (stage, stream,
-   `data_name`, blob hash, task and output-file ids). Metadata comes from six
-   batched queries; only task output files are fetched per object.
+1. Producers write gzipped JSONL files to `exports/<kind>/<until>.jsonl.gz` (or local files):
+   - `translation_job.v1`: `backend/: uv run python scripts/export_db.py` (also supports `--out <dir>`). Exports jobs whose tasks are all complete and whose IDs are absent from previous export headers (explicit `--since` bypasses this check). Records: `header` (producer, git version with `-dirty`, watermark, job ids), then per job `job` (config, normalized `condition`), `chapter`, `blob` (`sha256`, `kind`, `content`; hash covers kind, NUL, and UTF-8 content, JSON as sorted compact JSON; once per run), and `stream` (stage, stream, `data_name`, blob hash, task and output-file ids). Metadata comes from six batched queries; only task output files are fetched per object.
+   - `reader_feedback.v1`: `analytics/: uv run python -m src.scripts.pull_reader_feedback` logs into `reader-api` (`/admin/login` or `--token`), fetches `/admin/feedback/export` NDJSON (`--since`/`--until`), and writes locally (`--output`) or uploads to `exports/reader_feedback.v1/<until>.jsonl.gz` (skipping upload when 0 rows).
 2. `analytics/: uv run python -m src.ingest [kind ...]` lists `exports/<kind>/`,
    skips keys already in `ingests.source_path`, downloads and hashes each new
    file, and skips (with a warning) content whose hash is already loaded under
@@ -37,7 +32,7 @@ Evaluation directions are in [evaluation plans](evaluation-plans.md).
    writing Parquet to `analytics/.data/staging/<ingest_id>/`. `$name` parameters are bound locally.
 4. One transaction against local `store.duckdb` runs `INSERT INTO <table> BY NAME SELECT *
    FROM read_parquet(?) ON CONFLICT DO NOTHING` per table in file order
-   (foreign keys first), then staging is deleted.
+   (foreign keys first; `reader_feedback` deduplicates on `feedback_id`), then staging is deleted.
 
 A new source is a kind folder plus DDL, as long as it is JSONL. The store is
 meant to be rebuildable from the bucket rather than migrated.

@@ -18,8 +18,8 @@ alongside memory retrieval in
 [term_inputs.py](../../backend/src/translations/actions/common/term_inputs.py).
 The loader snapshots its mappings as a `terms` stream, filtering exact source
 forms against each pinned chapter's text. Translation consumes that optional
-stream in a canonical-rendering prompt section; the mappings survive pruning
-and subsequent translation stages unchanged.
+stream in a canonical-rendering prompt section; the mappings survive filtering,
+pruning, and subsequent translation stages unchanged.
 
 ## Storage and review
 
@@ -53,10 +53,12 @@ aliases, plus bounded definition/relation context. Stages with
 another source form's rendering an exact mapping. Alias traversal and accepted
 marks remain owned by glossary accessors.
 
-The accepted marks are centralized in `access.ALIAS_MARKS`: plain `alias`,
-`alias.spelling`, `alias.persona`, and `alias.transformation`. The plain mark
-is accepted for untyped alias edges; this does not establish that older rows
-exist. Do not scatter prefix matching or additional mark lists across callers.
+The accepted marks are centralized in
+[marks.py](../../backend/src/memory/plugins/glossary/marks.py) (`ALIAS_MARKS`,
+re-exported by `glossary/access.py`): plain `alias`, `alias.spelling`,
+`alias.persona`, and `alias.transformation`. The plain mark is accepted for
+untyped alias edges; do not scatter prefix matching or additional mark lists
+across callers.
 
 Context models live beside the helper in `tools.py`. Keep them typed through
 execution and serialize only in the prompt builder. The stage derives the exact
@@ -84,8 +86,6 @@ user-entered names are only trimmed. Terms absent from the glossary cannot be
 translated by this stage. Missing definition associations or abbreviation aliases can
 hide relevant older context even when it exists elsewhere in the group.
 Successful stage completion does not establish translation quality.
-See [naming observations](naming-observations.md) for source-backed examples
-and the distinction between missing context, missing source terms, and style.
 
 ## Tests
 

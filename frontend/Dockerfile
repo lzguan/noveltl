@@ -34,6 +34,9 @@ EXPOSE 5173
 CMD pnpm run dev
 
 FROM base AS build
+ARG VITE_APP_NAME
+ARG VITE_APP_LOGO_URL
+ARG VITE_APP_FAVICON_URL
 RUN pnpm build
 
 FROM caddy:2.11.7-alpine AS production

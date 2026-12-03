@@ -12,6 +12,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { APP_LOGO_URL, APP_NAME } from "@/lib/brand";
 import { AppRoutes, routeTo } from "@/routes";
 import { ChevronDownIcon, LogInIcon, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react";
 
@@ -107,9 +108,18 @@ function AppShell() {
 				<div className="mx-auto flex h-11 w-full max-w-6xl items-center justify-between gap-3 px-6">
 					<Link
 						to={routeTo.edit.dashboard()}
-						className="shrink-0 text-sm font-semibold tracking-tight"
+						className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight"
 					>
-						NovelTL
+						{APP_LOGO_URL ? (
+							<img
+								src={APP_LOGO_URL}
+								alt=""
+								width={20}
+								height={20}
+								className="h-5 w-5 object-contain"
+							/>
+						) : null}
+						<span>{APP_NAME}</span>
 					</Link>
 					<UserMenu />
 				</div>

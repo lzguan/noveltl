@@ -54,6 +54,8 @@ services:
       target: base
     depends_on:
       - reader-api
+    env_file:
+      - .env.reader
     environment:
       READER_BACKEND_URL: http://reader-api:8001
     volumes:

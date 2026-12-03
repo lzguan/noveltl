@@ -7,7 +7,8 @@ import {
 	type FeedbackEmoji,
 	type FeedbackIssueCategory,
 } from "../lib/feedbackAnchor";
-import { DEFAULT_MASCOT_CONFIG, type MascotConfig, type MascotState } from "../lib/mascot";
+import type { MascotConfig } from "../lib/mascot";
+import { useMascotDirector } from "../lib/useMascotDirector";
 import { FeedbackMascot } from "./FeedbackMascot";
 
 export type FeedbackActionData =
@@ -25,27 +26,24 @@ export type FeedbackActionData =
 type ChapterFeedbackWidgetProps = {
 	contentHash: string;
 	feedbackStatus: "thanks" | "error" | null;
-	mascot?: MascotConfig;
+	mascot?: MascotConfig | null;
 };
 
 export function ChapterFeedbackWidget({
 	contentHash,
 	feedbackStatus,
-	mascot = DEFAULT_MASCOT_CONFIG,
+	mascot = null,
 }: ChapterFeedbackWidgetProps) {
 	const reactionFetcher = useFetcher<FeedbackActionData>();
 	const detailedFetcher = useFetcher<FeedbackActionData>();
 	const detailedFormRef = useRef<HTMLFormElement>(null);
 	const [open, setOpen] = useState(feedbackStatus !== null);
 	const [showNote, setShowNote] = useState(false);
-	const [glowCount, setGlowCount] = useState(0);
-	const [selectedEmoji, setSelectedEmoji] = useState<FeedbackEmoji | null>(null);
+	const [lastSubmittedEmoji, setLastSubmittedEmoji] = useState<FeedbackEmoji | null>(null);
+	const director = useMascotDirector(mascot, feedbackStatus !== null ? "clicked" : "idle");
 
 	const reactionSucceeded = reactionFetcher.data?.ok === true;
 	const detailedSucceeded = detailedFetcher.data?.ok === true;
-	const mascotState: MascotState =
-		selectedEmoji ??
-		(detailedSucceeded || feedbackStatus === "thanks" ? "happy" : open ? "listening" : "idle");
 
 	useEffect(() => {
 		if (detailedFetcher.state === "idle" && detailedFetcher.data?.ok) {
@@ -54,22 +52,28 @@ export function ChapterFeedbackWidget({
 	}, [detailedFetcher.state, detailedFetcher.data]);
 
 	function handleMascotClick() {
-		setGlowCount((count) => count + 1);
-		setOpen((current) => {
-			if (current) {
-				setShowNote(false);
-			}
-			return !current;
-		});
+		if (open) {
+			setOpen(false);
+			setShowNote(false);
+			director.close();
+			return;
+		}
+		setOpen(true);
+		director.open();
 	}
 
 	function handleReactionClick(event: MouseEvent<HTMLButtonElement>, emoji: FeedbackEmoji) {
 		event.preventDefault();
-		setGlowCount((count) => count + 1);
-		if (emoji === selectedEmoji) {
+		if (director.busy || reactionFetcher.state !== "idle") {
 			return;
 		}
-		setSelectedEmoji(emoji);
+		if (!director.triggerEmoji(emoji)) {
+			return;
+		}
+		if (emoji === lastSubmittedEmoji) {
+			return;
+		}
+		setLastSubmittedEmoji(emoji);
 		reactionFetcher.submit(
 			{
 				kind: "reaction",
@@ -85,7 +89,7 @@ export function ChapterFeedbackWidget({
 		event.preventDefault();
 		const formData = new FormData(event.currentTarget);
 		formData.set("js", "1");
-		setGlowCount((count) => count + 1);
+		director.triggerNoteSent();
 		detailedFetcher.submit(formData, { method: "post" });
 	}
 
@@ -93,6 +97,7 @@ export function ChapterFeedbackWidget({
 		reactionFetcher.data && !reactionFetcher.data.ok ? reactionFetcher.data.error : null;
 	const detailedError =
 		detailedFetcher.data && !detailedFetcher.data.ok ? detailedFetcher.data.error : null;
+	const emojisDisabled = director.busy || reactionFetcher.state !== "idle";
 
 	return (
 		<section id="chapter-feedback" aria-label="Chapter feedback" className="mt-8">
@@ -101,18 +106,13 @@ export function ChapterFeedbackWidget({
 					type="button"
 					onClick={handleMascotClick}
 					aria-expanded={open}
-					aria-label={mascot.prompt}
+					aria-label={mascot?.prompt ?? "Feedback"}
 					className="group inline-flex cursor-pointer items-center gap-2 rounded-full p-1 transition focus-visible:outline focus-visible:outline-ink"
 				>
-					<span
-						key={glowCount}
-						className={glowCount > 0 ? "inky-mascot-glow inline-flex" : "inline-flex"}
-					>
-						<FeedbackMascot state={mascotState} size="md" config={mascot} />
-					</span>
+					<FeedbackMascot frame={director.frame} size="md" config={mascot} />
 					{!open ? (
 						<span className="text-xs text-muted transition group-hover:text-ink">
-							{mascot.prompt}
+							{mascot?.prompt ?? "Feedback"}
 						</span>
 					) : null}
 				</button>
@@ -126,7 +126,7 @@ export function ChapterFeedbackWidget({
 						<input type="hidden" name="kind" value="reaction" />
 						<input type="hidden" name="contentHash" value={contentHash} />
 						{FEEDBACK_EMOJI_OPTIONS.map((option, index) => {
-							const isSelected = selectedEmoji === option.value;
+							const isSelected = lastSubmittedEmoji === option.value;
 							return (
 								<button
 									key={option.value}
@@ -136,10 +136,10 @@ export function ChapterFeedbackWidget({
 									title={option.label}
 									aria-label={option.label}
 									aria-pressed={isSelected}
-									disabled={reactionFetcher.state !== "idle"}
+									disabled={emojisDisabled}
 									onClick={(event) => handleReactionClick(event, option.value)}
 									style={{ animationDelay: `${index * 30}ms` }}
-									className={`inky-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-sm transition hover:bg-hover disabled:opacity-60 ${
+									className={`inky-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-sm transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${
 										isSelected ? "border-ink bg-hover" : "border-line bg-page"
 									}`}
 								>
@@ -248,19 +248,16 @@ export function ChapterFeedbackWidget({
 
 type FeedbackModeDockProps = {
 	onExit: () => void;
-	mascot?: MascotConfig;
+	mascot?: MascotConfig | null;
 };
 
-export function FeedbackModeDock({
-	onExit,
-	mascot = DEFAULT_MASCOT_CONFIG,
-}: FeedbackModeDockProps) {
+export function FeedbackModeDock({ onExit, mascot = null }: FeedbackModeDockProps) {
 	return (
 		<div
 			role="status"
 			className="inky-pop-up fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-line bg-page/95 py-1.5 pr-2.5 pl-2 shadow-md backdrop-blur"
 		>
-			<FeedbackMascot state="listening" size="sm" config={mascot} />
+			<FeedbackMascot frame={mascot?.clickedFrame ?? null} size="sm" config={mascot} />
 			<span className="text-xs text-ink">Tap a word</span>
 			<button
 				type="button"
@@ -278,29 +275,29 @@ type AnchoredFeedbackSheetProps = {
 	anchor: FeedbackAnchor;
 	contentHash: string;
 	onClose: () => void;
-	mascot?: MascotConfig;
+	mascot?: MascotConfig | null;
 };
 
 export function AnchoredFeedbackSheet({
 	anchor,
 	contentHash,
 	onClose,
-	mascot = DEFAULT_MASCOT_CONFIG,
+	mascot = null,
 }: AnchoredFeedbackSheetProps) {
 	const reactionFetcher = useFetcher<FeedbackActionData>();
 	const sheetFetcher = useFetcher<FeedbackActionData>();
 	const [showNote, setShowNote] = useState(false);
-	const [glowCount, setGlowCount] = useState(1);
-	const [selectedEmoji, setSelectedEmoji] = useState<FeedbackEmoji | null>(null);
+	const [lastSubmittedEmoji, setLastSubmittedEmoji] = useState<FeedbackEmoji | null>(null);
 	const [category, setCategory] = useState<FeedbackIssueCategory>("typo");
 	const [message, setMessage] = useState("");
+	const director = useMascotDirector(mascot, "clicked");
 
 	const reactionSucceeded = reactionFetcher.data?.ok === true;
 	const submitted = sheetFetcher.data?.ok === true;
 	const reactionError =
 		reactionFetcher.data && !reactionFetcher.data.ok ? reactionFetcher.data.error : null;
 	const error = sheetFetcher.data && !sheetFetcher.data.ok ? sheetFetcher.data.error : null;
-	const mascotState: MascotState = selectedEmoji ?? (submitted ? "happy" : "listening");
+	const emojisDisabled = director.busy || reactionFetcher.state !== "idle";
 
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
@@ -314,11 +311,16 @@ export function AnchoredFeedbackSheet({
 
 	function handleReactionClick(event: MouseEvent<HTMLButtonElement>, emoji: FeedbackEmoji) {
 		event.preventDefault();
-		setGlowCount((count) => count + 1);
-		if (emoji === selectedEmoji) {
+		if (director.busy || reactionFetcher.state !== "idle") {
 			return;
 		}
-		setSelectedEmoji(emoji);
+		if (!director.triggerEmoji(emoji)) {
+			return;
+		}
+		if (emoji === lastSubmittedEmoji) {
+			return;
+		}
+		setLastSubmittedEmoji(emoji);
 		reactionFetcher.submit(
 			{
 				kind: "reaction",
@@ -334,7 +336,7 @@ export function AnchoredFeedbackSheet({
 		event.preventDefault();
 		const formData = new FormData(event.currentTarget);
 		formData.set("js", "1");
-		setGlowCount((count) => count + 1);
+		director.triggerNoteSent();
 		sheetFetcher.submit(formData, { method: "post" });
 	}
 
@@ -462,9 +464,7 @@ export function AnchoredFeedbackSheet({
 				</div>
 
 				<div className="flex flex-wrap items-center gap-2">
-					<span key={glowCount} className="inky-mascot-glow inline-flex shrink-0">
-						<FeedbackMascot state={mascotState} size="md" config={mascot} />
-					</span>
+					<FeedbackMascot frame={director.frame} size="md" config={mascot} />
 
 					<form
 						method="post"
@@ -474,7 +474,7 @@ export function AnchoredFeedbackSheet({
 						<input type="hidden" name="kind" value="reaction" />
 						<input type="hidden" name="contentHash" value={contentHash} />
 						{FEEDBACK_EMOJI_OPTIONS.map((option, index) => {
-							const isSelected = selectedEmoji === option.value;
+							const isSelected = lastSubmittedEmoji === option.value;
 							return (
 								<button
 									key={option.value}
@@ -484,10 +484,10 @@ export function AnchoredFeedbackSheet({
 									title={option.label}
 									aria-label={option.label}
 									aria-pressed={isSelected}
-									disabled={reactionFetcher.state !== "idle"}
+									disabled={emojisDisabled}
 									onClick={(event) => handleReactionClick(event, option.value)}
 									style={{ animationDelay: `${index * 30}ms` }}
-									className={`inky-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-sm transition hover:bg-hover disabled:opacity-60 ${
+									className={`inky-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-sm transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${
 										isSelected ? "border-ink bg-hover" : "border-line bg-page"
 									}`}
 								>

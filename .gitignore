@@ -32,3 +32,4 @@ docs/memory/agent-evals/logs/*.jsonl
 .data
 agent-evals/
 opencode.json
+/reader/brand/

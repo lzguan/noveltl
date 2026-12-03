@@ -2,6 +2,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -288,7 +289,11 @@ def main() -> None:
     parser.add_argument(
         "--since", type=datetime.fromisoformat, help="include previously exported jobs finished after this time"
     )
-    parser.add_argument("--bucket", default="analytics", help="destination bucket (default: analytics)")
+    parser.add_argument(
+        "--bucket",
+        default=os.environ.get("ANALYTICS_BUCKET", "analytics"),
+        help="destination bucket (default: ANALYTICS_BUCKET or analytics)",
+    )
     parser.add_argument("--prefix", default="exports", help="key prefix inside the bucket (default: exports)")
     parser.add_argument("--out", type=Path, help="write to this local directory instead of the bucket")
     args = parser.parse_args()

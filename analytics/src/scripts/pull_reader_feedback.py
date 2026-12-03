@@ -15,7 +15,6 @@ import boto3
 from botocore.config import Config
 
 KIND = "reader_feedback.v1"
-DEFAULT_API_URL = "http://localhost:8001"
 DEFAULT_BUCKET = "analytics"
 SLUG_TIMESTAMP_RE = re.compile(r"(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.jsonl\.gz$")
 
@@ -105,8 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--api-url",
-        default=os.environ.get("READER_API_URL", DEFAULT_API_URL),
-        help="Base URL of reader-api (default: READER_API_URL or http://localhost:8001)",
+        default=os.environ.get("READER_API_URL", ""),
+        help="Base URL of reader-api (or set READER_API_URL)",
     )
     parser.add_argument(
         "--token",
@@ -137,7 +136,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=60.0, help="HTTP request timeout in seconds")
 
     args = parser.parse_args(argv)
-    api_url = args.api_url.rstrip("/")
+    api_url = args.api_url.strip().rstrip("/")
+    if not api_url:
+        parser.error("Provide --api-url or set READER_API_URL.")
 
     token = args.token.strip()
     if not token:

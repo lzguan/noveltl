@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Effect } from "effect";
 import { UserMenu } from "@/components/navigation/AppShell";
-import { APP_LOGO_URL, APP_NAME } from "@/lib/brand";
 import { routeTo } from "@/routes";
 import {
 	readChaptersByNovelChaptersGet,
@@ -428,18 +427,9 @@ export function EditNovelPage() {
 		() => (
 			<Link
 				to={routeTo.edit.dashboard()}
-				className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight hover:opacity-80"
+				className="shrink-0 text-sm font-semibold tracking-tight hover:opacity-80"
 			>
-				{APP_LOGO_URL ? (
-					<img
-						src={APP_LOGO_URL}
-						alt=""
-						width={20}
-						height={20}
-						className="h-5 w-5 object-contain"
-					/>
-				) : null}
-				<span>{APP_NAME}</span>
+				NovelTL
 			</Link>
 		),
 		[],

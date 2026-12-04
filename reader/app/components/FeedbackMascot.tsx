@@ -189,7 +189,7 @@ export function FeedbackMascot({ frame, size = "md", config }: FeedbackMascotPro
 				<span
 					key={`bubble:${activeFrame.seq ?? 0}:${activeFrame.bubble}`}
 					role="status"
-					className="mascot-bubble pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-max max-w-[14rem] rounded-lg border border-ink/25 bg-page px-2.5 py-1 text-left text-[11px] leading-snug font-medium text-ink shadow-md"
+					className="mascot-bubble pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-max max-w-56 rounded-lg border border-ink/25 bg-page px-2.5 py-1 text-left text-[11px] leading-snug font-medium text-ink shadow-md"
 				>
 					{activeFrame.bubble}
 				</span>

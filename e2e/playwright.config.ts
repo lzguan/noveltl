@@ -75,7 +75,7 @@ export default defineConfig({
 				STUDIO_REDIS_PORT: redisPort,
 				STUDIO_SECRET_KEY: secretKey,
 			},
-			url: new URL("/openapi.json", backendUrl).toString(),
+			url: new URL("/healthz", backendUrl).toString(),
 			reuseExistingServer: !process.env.CI,
 		},
 		{

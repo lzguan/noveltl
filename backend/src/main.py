@@ -48,6 +48,10 @@ def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
         openapi_url="/openapi.json" if enable_docs else None,
     )
 
+    @application.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
     application.include_router(auth_router)
     application.include_router(novel_router)
     application.include_router(label_router)

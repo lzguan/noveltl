@@ -1,4 +1,4 @@
-export const FEEDBACK_EMOJIS = ["love", "funny", "shocked", "sad", "confused"] as const;
+export const FEEDBACK_EMOJIS = ["love", "funny", "shocked", "sad", "confused", "slap"] as const;
 export type FeedbackEmoji = (typeof FEEDBACK_EMOJIS)[number];
 
 export const FEEDBACK_EMOJI_OPTIONS: ReadonlyArray<{
@@ -11,6 +11,7 @@ export const FEEDBACK_EMOJI_OPTIONS: ReadonlyArray<{
 	{ value: "shocked", icon: "😮", label: "Shocked" },
 	{ value: "sad", icon: "😢", label: "Sad" },
 	{ value: "confused", icon: "🤔", label: "Confused" },
+	{ value: "slap", icon: "👋", label: "Slap" },
 ];
 
 export const FEEDBACK_ISSUE_CATEGORIES = [

@@ -1,5 +1,12 @@
 import { type MouseEvent, useEffect, useState } from "react";
-import { data, Link, redirect, type ShouldRevalidateFunctionArgs, useNavigate } from "react-router";
+import {
+	data,
+	Link,
+	redirect,
+	type ShouldRevalidateFunctionArgs,
+	useLocation,
+	useNavigate,
+} from "react-router";
 import {
 	AnchoredFeedbackSheet,
 	ChapterFeedbackWidget,
@@ -27,6 +34,10 @@ import {
 	resolveCaretOffsetInElement,
 	resolvePointToCaret,
 } from "../lib/feedbackAnchor";
+import { loadExternalMascot, type MascotConfig } from "../lib/mascot";
+import { DEFAULT_SITE_NAME } from "../lib/site";
+import { getSiteConfig } from "../lib/site.server";
+import { useSiteConfig } from "../root";
 import type { Route } from "./+types/chapter";
 
 export async function loader({ params, request }: Route.LoaderArgs) {
@@ -53,6 +64,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 					};
 		return data(
 			{
+				siteName: getSiteConfig().name,
 				novelId,
 				novelTitle: chapter.novelTitle,
 				contentsHref: `/novel/${novelId}`,
@@ -136,8 +148,8 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-	if (!loaderData) return [{ title: "Reader" }];
-	return [{ title: `${loaderData.title} · ${loaderData.novelTitle}` }];
+	if (!loaderData) return [{ title: DEFAULT_SITE_NAME }];
+	return [{ title: `${loaderData.title} · ${loaderData.novelTitle} · ${loaderData.siteName}` }];
 }
 
 type NavLink = { href: string; label: string } | null;
@@ -222,6 +234,34 @@ function useArrowKeyNavigation(
 	}, [navigate, prevHref, nextHref, disabled]);
 }
 
+function useChapterMascot(
+	chapterKey: string,
+	search: string,
+	mascotModuleUrl: string,
+): MascotConfig | null {
+	const requestKey = `${mascotModuleUrl}:${chapterKey}:${search}`;
+	const [resolved, setResolved] = useState<{
+		requestKey: string;
+		mascot: MascotConfig | null;
+	} | null>(null);
+
+	useEffect(() => {
+		let cancelled = false;
+		void loadExternalMascot(mascotModuleUrl, { chapterKey, search }).then((mascot) => {
+			if (cancelled) return;
+			setResolved({ requestKey, mascot });
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [chapterKey, mascotModuleUrl, requestKey, search]);
+
+	if (!resolved || resolved.requestKey !== requestKey) {
+		return null;
+	}
+	return resolved.mascot;
+}
+
 export default function ChapterPage({ loaderData }: Route.ComponentProps) {
 	const {
 		novelId,
@@ -235,7 +275,10 @@ export default function ChapterPage({ loaderData }: Route.ComponentProps) {
 		next,
 		feedbackStatus,
 	} = loaderData;
+	const site = useSiteConfig();
+	const location = useLocation();
 	const chapterKey = `${novelId}:${chapterNum}`;
+	const chapterMascot = useChapterMascot(chapterKey, location.search, site.mascotModuleUrl);
 	const [feedbackMode, setFeedbackMode] = useState(false);
 	const [selectedAnchor, setSelectedAnchor] = useState<{
 		chapterKey: string;
@@ -331,9 +374,10 @@ export default function ChapterPage({ loaderData }: Route.ComponentProps) {
 				</article>
 
 				<ChapterFeedbackWidget
-					key={chapterKey}
+					key={`${chapterKey}:${chapterMascot?.id ?? "none"}`}
 					contentHash={contentHash}
 					feedbackStatus={feedbackStatus}
+					mascot={chapterMascot}
 				/>
 
 				<div className="mt-8 mb-6">
@@ -342,15 +386,16 @@ export default function ChapterPage({ loaderData }: Route.ComponentProps) {
 			</main>
 
 			{feedbackMode && !activeAnchor ? (
-				<FeedbackModeDock onExit={toggleFeedbackMode} />
+				<FeedbackModeDock onExit={toggleFeedbackMode} mascot={chapterMascot} />
 			) : null}
 
 			{activeAnchor ? (
 				<AnchoredFeedbackSheet
-					key={`${chapterKey}:${activeAnchor.paragraphIndex}:${activeAnchor.startOffset}:${activeAnchor.endOffset}`}
+					key={`${chapterKey}:${chapterMascot?.id ?? "none"}:${activeAnchor.paragraphIndex}:${activeAnchor.startOffset}:${activeAnchor.endOffset}`}
 					anchor={activeAnchor}
 					contentHash={contentHash}
 					onClose={() => setSelectedAnchor(null)}
+					mascot={chapterMascot}
 				/>
 			) : null}
 		</>

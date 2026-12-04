@@ -2,6 +2,8 @@ import { data, Link } from "react-router";
 import { SiteHeader } from "../components/SiteHeader";
 import { revalidateUnlessSettings } from "../components/SettingsBar";
 import { listNovels, toRouteError } from "../lib/api.server";
+import { DEFAULT_SITE_NAME } from "../lib/site";
+import { getSiteConfig } from "../lib/site.server";
 import type { Route } from "./+types/home";
 
 export async function loader() {
@@ -9,6 +11,7 @@ export async function loader() {
 		const novels = await listNovels();
 		return data(
 			{
+				siteName: getSiteConfig().name,
 				novels: novels
 					.map((novel) => ({
 						novelId: novel.novelId,
@@ -31,8 +34,8 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export const shouldRevalidate = revalidateUnlessSettings;
 
-export function meta() {
-	return [{ title: "Library · Reader" }];
+export function meta({ loaderData }: Route.MetaArgs) {
+	return [{ title: `Library · ${loaderData?.siteName ?? DEFAULT_SITE_NAME}` }];
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {

@@ -78,6 +78,13 @@ def test_submit_feedback_kinds_and_validation(
     )
     assert reaction_resp.status_code == 201
     assert reaction_resp.headers.get("cache-control") == "no-store"
+
+    slap_resp = client.post(
+        f"/novels/{novel_id}/chapters/1/feedback",
+        json={"kind": "reaction", "emoji": "slap"},
+        headers={"User-Agent": "TestReader/1.0", "X-Forwarded-For": "203.0.113.10"},
+    )
+    assert slap_resp.status_code == 201
     reaction_body = reaction_resp.json()
     assert reaction_body["feedbackId"]
     assert reaction_body["createdAt"]
@@ -192,14 +199,17 @@ def test_submit_feedback_kinds_and_validation(
     assert listed.status_code == 200
     assert listed.headers.get("cache-control") == "no-store"
     items = listed.json()["items"]
-    assert len(items) == 3
+    assert len(items) == 4
 
-    by_kind = {item["kind"]: item for item in items}
-    assert by_kind["reaction"]["contentHash"] == chapter_data["contentHash"]
-    assert by_kind["reaction"]["externalVersion"] == "v1"
-    assert by_kind["reaction"]["payload"] == {"emoji": "love"}
-    assert by_kind["reaction"]["novelTitle"] == "Moonlit Blade"
+    reactions = [item for item in items if item["kind"] == "reaction"]
+    assert len(reactions) == 2
+    assert {item["payload"]["emoji"] for item in reactions} == {"love", "slap"}
+    love_reaction = next(item for item in reactions if item["payload"]["emoji"] == "love")
+    assert love_reaction["contentHash"] == chapter_data["contentHash"]
+    assert love_reaction["externalVersion"] == "v1"
+    assert love_reaction["novelTitle"] == "Moonlit Blade"
 
+    by_kind = {item["kind"]: item for item in items if item["kind"] != "reaction"}
     assert by_kind["issue"]["contentHash"] == "custom-viewed-hash"
     assert by_kind["issue"]["payload"] == {
         "category": "typo",
@@ -212,10 +222,10 @@ def test_submit_feedback_kinds_and_validation(
         },
     }
     # Same IP+UA -> same clientHash; different IP+UA -> different clientHash; never raw IP/UA
-    assert by_kind["reaction"]["clientHash"] == by_kind["issue"]["clientHash"]
-    assert by_kind["comment"]["clientHash"] != by_kind["reaction"]["clientHash"]
-    assert "203.0.113.10" not in by_kind["reaction"]["clientHash"]
-    assert "TestReader" not in by_kind["reaction"]["clientHash"]
+    assert love_reaction["clientHash"] == by_kind["issue"]["clientHash"]
+    assert by_kind["comment"]["clientHash"] != love_reaction["clientHash"]
+    assert "203.0.113.10" not in love_reaction["clientHash"]
+    assert "TestReader" not in love_reaction["clientHash"]
 
 
 def test_admin_feedback_list_filtering_pagination_and_export(

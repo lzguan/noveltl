@@ -150,7 +150,7 @@ class PublicChapterDetail(Model):
     next: PublicChapterNav | None
 
 
-FeedbackEmoji = Literal["love", "funny", "shocked", "sad", "confused"]
+FeedbackEmoji = Literal["love", "funny", "shocked", "sad", "confused", "slap"]
 FeedbackIssueCategory = Literal["typo", "mistranslation", "name_consistency", "formatting", "other"]
 FeedbackKind = Literal["reaction", "issue", "comment"]
 

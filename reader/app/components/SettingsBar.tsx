@@ -16,7 +16,7 @@ import {
 } from "../lib/settings";
 import type { loader as rootLoader } from "../root";
 
-const SETTINGS_FETCHER_KEY = "reader-settings";
+export const SETTINGS_FETCHER_KEY = "reader-settings";
 
 export function useReaderSettings(): ReaderSettings {
 	const rootData = useRouteLoaderData<typeof rootLoader>("root");

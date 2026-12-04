@@ -931,6 +931,7 @@ components:
           - shocked
           - sad
           - confused
+          - slap
           title: Emoji
         contentHash:
           anyOf:

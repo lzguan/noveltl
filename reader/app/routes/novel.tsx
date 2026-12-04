@@ -3,6 +3,8 @@ import { SiteHeader } from "../components/SiteHeader";
 import { revalidateUnlessSettings } from "../components/SettingsBar";
 import { getNovel, listChapters, notFound, toRouteError } from "../lib/api.server";
 import { chapterHref, chapterLabel, isUuid, sortChapters } from "../lib/chapters";
+import { DEFAULT_SITE_NAME } from "../lib/site";
+import { getSiteConfig } from "../lib/site.server";
 import type { Route } from "./+types/novel";
 
 export async function loader({ params }: Route.LoaderArgs) {
@@ -12,6 +14,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 		const [novel, chapters] = await Promise.all([getNovel(novelId), listChapters(novelId)]);
 		return data(
 			{
+				siteName: getSiteConfig().name,
 				novel: {
 					novelId: novel.novelId,
 					novelTitle: novel.title,
@@ -37,7 +40,8 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 export const shouldRevalidate = revalidateUnlessSettings;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-	return [{ title: loaderData ? `${loaderData.novel.novelTitle} · Reader` : "Reader" }];
+	const siteName = loaderData?.siteName ?? DEFAULT_SITE_NAME;
+	return [{ title: loaderData ? `${loaderData.novel.novelTitle} · ${siteName}` : siteName }];
 }
 
 export default function NovelPage({ loaderData }: Route.ComponentProps) {

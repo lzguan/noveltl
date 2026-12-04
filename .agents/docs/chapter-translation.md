@@ -9,20 +9,20 @@ as optional context by translation prompts.
 
 | Responsibility | Source |
 | --- | --- |
-| Signature type, type inference, lifecycle states | [types.py](../../backend/src/translations/types.py) |
-| Typed stage configs, signatures, input sources | [actions/configs.py](../../backend/src/translations/actions/configs.py) (re-exported by [schemas.py](../../backend/src/translations/schemas.py)) |
-| Public job/stage/task envelopes | [schemas.py](../../backend/src/translations/schemas.py) |
-| Provider settings (`QwenSettings`, `OpenRouterSettings`) | [config.py](../../backend/src/translations/config.py) |
-| Reading previous stage, building outputs, staging, storing files | [actions/common/](../../backend/src/translations/actions/common/) |
-| Action modules (`load_inputs`, `filter_memories`, `prune_memories`, `translate`) | [actions/](../../backend/src/translations/actions/) |
-| Action discovery and form metadata | [metadata.py](../../backend/src/translations/metadata.py) |
-| Job/stage/batch/task & staged output/accept models | [models.py](../../backend/src/translations/models.py), [tasks/jobs.py](../../backend/src/translations/tasks/jobs.py) |
-| Controls, dispatch reporting, output preview/accept | [service.py](../../backend/src/translations/service.py), [outputs.py](../../backend/src/translations/outputs.py), [router.py](../../backend/src/translations/router.py) |
-| Worker callback contract, step specs, wrappers, runner | [actions.py](../../backend/src/translations/actions/actions.py), [execution/](../../backend/src/translations/actions/execution/), [runner.py](../../backend/src/translations/actions/execution/runner.py) |
-| Lease ownership | [claims.py](../../backend/src/translations/tasks/claims.py) |
-| Normalized data, JSONL, output completeness | [records.py](../../backend/src/translations/records.py), [jsonl.py](../../backend/src/translations/jsonl.py), [validation.py](../../backend/src/translations/validation.py) |
-| Provider transport and response codecs | [clients/](../../backend/src/translations/clients/), [codecs/](../../backend/src/translations/codecs/) |
-| Frontend pipeline builder, results viewer, review/accept | [translations panel](../../frontend/src/edit/panels/translations/), [TranslationReviewPanel.tsx](../../frontend/src/edit/panels/translations/TranslationReviewPanel.tsx) |
+| Signature type, type inference, lifecycle states | [types.py](../../editor-backend/src/translations/types.py) |
+| Typed stage configs, signatures, input sources | [actions/configs.py](../../editor-backend/src/translations/actions/configs.py) (re-exported by [schemas.py](../../editor-backend/src/translations/schemas.py)) |
+| Public job/stage/task envelopes | [schemas.py](../../editor-backend/src/translations/schemas.py) |
+| Provider settings (`QwenSettings`, `OpenRouterSettings`) | [config.py](../../editor-backend/src/translations/config.py) |
+| Reading previous stage, building outputs, staging, storing files | [actions/common/](../../editor-backend/src/translations/actions/common/) |
+| Action modules (`load_inputs`, `filter_memories`, `prune_memories`, `translate`) | [actions/](../../editor-backend/src/translations/actions/) |
+| Action discovery and form metadata | [metadata.py](../../editor-backend/src/translations/metadata.py) |
+| Job/stage/batch/task & staged output/accept models | [models.py](../../editor-backend/src/translations/models.py), [tasks/jobs.py](../../editor-backend/src/translations/tasks/jobs.py) |
+| Controls, dispatch reporting, output preview/accept | [service.py](../../editor-backend/src/translations/service.py), [outputs.py](../../editor-backend/src/translations/outputs.py), [router.py](../../editor-backend/src/translations/router.py) |
+| Worker callback contract, step specs, wrappers, runner | [actions.py](../../editor-backend/src/translations/actions/actions.py), [execution/](../../editor-backend/src/translations/actions/execution/), [runner.py](../../editor-backend/src/translations/actions/execution/runner.py) |
+| Lease ownership | [claims.py](../../editor-backend/src/translations/tasks/claims.py) |
+| Normalized data, JSONL, output completeness | [records.py](../../editor-backend/src/translations/records.py), [jsonl.py](../../editor-backend/src/translations/jsonl.py), [validation.py](../../editor-backend/src/translations/validation.py) |
+| Provider transport and response codecs | [clients/](../../editor-backend/src/translations/clients/), [codecs/](../../editor-backend/src/translations/codecs/) |
+| Frontend pipeline builder, results viewer, review/accept | [translations panel](../../editor-frontend/src/edit/panels/translations/), [TranslationReviewPanel.tsx](../../editor-frontend/src/edit/panels/translations/TranslationReviewPanel.tsx) |
 
 ## API and worker sessions
 
@@ -42,19 +42,19 @@ connection (`expire_on_commit=False`), runs the step, then runs `finish_claim`
 and commits. Read helpers commit after reading and before slow I/O (`_stage`,
 `stage_types`, `batch_chapter_ids`, `resolve_inputs`, `get_file` before
 `fetch_file`, `store_lines` before upload). `store_lines`
-([files.py](../../backend/src/translations/actions/common/files.py)) commits
+([files.py](../../editor-backend/src/translations/actions/common/files.py)) commits
 `insert_file` immediately after upload (before `finish_claim`), `runner.py`
 calls `session.expunge(task)`, and `finish_claim`
-([claims.py](../../backend/src/translations/tasks/claims.py)) writes the staged
+([claims.py](../../editor-backend/src/translations/tasks/claims.py)) writes the staged
 task fields via one guarded Core `UPDATE`. `@stage_chapter_outputs`
-([staging.py](../../backend/src/translations/actions/common/staging.py)) runs
+([staging.py](../../editor-backend/src/translations/actions/common/staging.py)) runs
 inside `translate.finalize` so staged output upserts land behind `finish_claim`'s
 fence. There is no mid-step lease renewal: a step must finish within its 300 s
 lease or it fails at the fence.
 
-Steps run on taskiq ([broker.py](../../backend/src/translations/broker.py),
-[taskiq_actions.py](../../backend/src/translations/actions/execution/taskiq_actions.py)):
-queue `translations` on `STUDIO_TRANSLATIONS_DATABASE`, messages carry the task
+Steps run on taskiq ([broker.py](../../editor-backend/src/translations/broker.py),
+[taskiq_actions.py](../../editor-backend/src/translations/actions/execution/taskiq_actions.py)):
+queue `translations` on `EDITOR_TRANSLATIONS_DATABASE`, messages carry the task
 ID as a string, one worker process with `--max-async-tasks 16` on a pooled
 engine of 16+16 connections. Pending polls go through `schedule_by_time` into a
 `ListRedisScheduleSource` (prefix `translations-schedules`), delivered by
@@ -82,17 +82,17 @@ into its typed config. Untouched streams pass through unchanged.
 | Action | Inputs | Outputs | Notes |
 | --- | --- | --- | --- |
 | `load_inputs` | none | `chapter` + declared streams | Snapshots pinned chapters, memories, terms, conventions from Postgres |
-| `filter_memories` | `chapter`, `memories` | `memories` | Deterministic single-step filter (`READY → FINALIZING → COMPLETE`) using [marks.py](../../backend/src/memory/plugins/glossary/marks.py); queries `TranslationJobChapter` / `GlossaryAssociation` / `GlossaryTerm` when `event_lookback_chapters` or `only_mentioned_terms` is enabled |
+| `filter_memories` | `chapter`, `memories` | `memories` | Deterministic single-step filter (`READY → FINALIZING → COMPLETE`) using [marks.py](../../editor-backend/src/memory/plugins/glossary/marks.py); queries `TranslationJobChapter` / `GlossaryAssociation` / `GlossaryTerm` when `event_lookback_chapters` or `only_mentioned_terms` is enabled |
 | `prune_memories` | `chapter`, `memories` | `memories` | LLM batch index-selection pruner |
 | `translate` | `chapter`; optional `memories`, `terms`, `conventions` | `chapter` | LLM batch translator; `finalize` stages outputs into `TranslationChapterOutput` |
 
-`trace_pipeline` in [types.py](../../backend/src/translations/types.py) is the
+`trace_pipeline` in [types.py](../../editor-backend/src/translations/types.py) is the
 single statement of the type rules (`linked`, `broken`, `incompatible`,
 `absent`). `infer_pipeline` enforces it at creation (`TranslationJobCreate.validate_pipeline`)
 and at runtime (`stage_types` in `actions/common/inputs.py`). `check_pipeline`
-in [metadata.py](../../backend/src/translations/metadata.py) backs
+in [metadata.py](../../editor-backend/src/translations/metadata.py) backs
 `POST /translation-jobs/check` for the frontend lane diagram
-([pipeline-diagram/](../../frontend/src/edit/panels/translations/pipeline-diagram/));
+([pipeline-diagram/](../../editor-frontend/src/edit/panels/translations/pipeline-diagram/));
 layout and port compatibility come strictly from the backend response. Stage
 numbers in errors and `source` indices are stored numbers (user's first stage is
 `1`).
@@ -119,15 +119,15 @@ path.
 ## Output staging and accept workflow
 
 - `translate.finalize` is decorated with `@stage_chapter_outputs`
-  ([staging.py](../../backend/src/translations/actions/common/staging.py)),
+  ([staging.py](../../editor-backend/src/translations/actions/common/staging.py)),
   upserting translated chapter text into `TranslationChapterOutput`
-  ([models.py](../../backend/src/translations/models.py)) inside the guarded
+  ([models.py](../../editor-backend/src/translations/models.py)) inside the guarded
   completion transaction.
-- Preview and DB-side accept live in [outputs.py](../../backend/src/translations/outputs.py)
-  and [router.py](../../backend/src/translations/router.py) (recording
+- Preview and DB-side accept live in [outputs.py](../../editor-backend/src/translations/outputs.py)
+  and [router.py](../../editor-backend/src/translations/router.py) (recording
   `TranslationChapterAccept` audit rows when accepted into a target novel's
   chapters) and are surfaced in
-  [TranslationReviewPanel.tsx](../../frontend/src/edit/panels/translations/TranslationReviewPanel.tsx).
+  [TranslationReviewPanel.tsx](../../editor-frontend/src/edit/panels/translations/TranslationReviewPanel.tsx).
 
 ## Source and memory selection
 
@@ -137,12 +137,12 @@ Ranges have inclusive starts and exclusive ends. The loader captures chapters
 and memories when its task first runs, not at creation; retrying the loader
 re-reads the database.
 
-[Memory retrieval](../../backend/src/translations/actions/common/memory_inputs.py)
+[Memory retrieval](../../editor-backend/src/translations/actions/common/memory_inputs.py)
 runs in the loader and uses active pending/approved memories at chapter N (`end`
 is null or `> N`; `start < N` by default via `exclude_current_chapter`, else
 `<= N`). Optional filters distinguish `None` (unfiltered) from `[]` (none).
 
-[Pruning selections](../../backend/src/translations/actions/common/memory_selections.py)
+[Pruning selections](../../editor-backend/src/translations/actions/common/memory_selections.py)
 are strict integer indices into the previous stage's candidates (re-read in
 `finalize`). Duplicate/out-of-range indices and unmatched records fail; output
 retains original candidate order.
@@ -154,11 +154,11 @@ with `register_steps`. Task names live in `task_names.py` (keep them stable;
 queued messages reference them). `run_claimed_step` and `ready_next_task` take a
 session factory and contain no dispatch.
 
-- [async_actions.py](../../backend/src/translations/actions/execution/async_actions.py)
+- [async_actions.py](../../editor-backend/src/translations/actions/execution/async_actions.py)
   (unaudited, for local eval use) runs a batch's stages in-process behind a
   shared semaphore, bypassing `control_translation_job`.
 - Model `qwen-flash-sync` uses
-  [sync_client.py](../../backend/src/translations/clients/sync_client.py) behind
+  [sync_client.py](../../editor-backend/src/translations/clients/sync_client.py) behind
   `BatchJobClient`: sends up to 4 concurrent `AsyncOpenAI` chat-completions
   calls inside `submit` (must fit the 300 s lease; use small batches) and writes
   results to `translations/sync-batches/<uuid>.jsonl` (no `StoredFile` row, not
@@ -168,9 +168,9 @@ session factory and contain no dispatch.
   resumes the right step. Cancellation revokes claims and marks all unfinished
   scoped tasks, including future stages.
 
-Tests: [control](../../backend/tests/translations/test_controls.py),
-[claim](../../backend/tests/translations/test_claims.py),
-[validation](../../backend/tests/translations/test_validation.py),
-[filter_memories](../../backend/tests/translations/test_filter_memories.py),
-[source deletion](../../backend/tests/translations/test_source_deletion.py), and
-[tests/translations](../../backend/tests/translations/).
+Tests: [control](../../editor-backend/tests/translations/test_controls.py),
+[claim](../../editor-backend/tests/translations/test_claims.py),
+[validation](../../editor-backend/tests/translations/test_validation.py),
+[filter_memories](../../editor-backend/tests/translations/test_filter_memories.py),
+[source deletion](../../editor-backend/tests/translations/test_source_deletion.py), and
+[tests/translations](../../editor-backend/tests/translations/).

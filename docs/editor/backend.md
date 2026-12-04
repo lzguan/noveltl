@@ -49,7 +49,7 @@ These identifiers will be used throughout both the frontend and backend extensiv
 
 ### Label operations
 
-See [backend/src/labels](../../backend/src/labels/) for details.
+See [editor-backend/src/labels](../../editor-backend/src/labels/) for details.
 
 
 A label operation is either an add operation, a delete operation, or an update operation. Specifically, 
@@ -158,7 +158,7 @@ To mitigate this problem, we will temporarily store request *results* in a Redis
 }
 ```
 
-Note that the request body itself is **not** stored — only the status, the resolved status code, the success response, and any error. The entry shape lives in [backend/src/requests/cache.py](../../backend/src/requests/cache.py).
+Note that the request body itself is **not** stored — only the status, the resolved status code, the success response, and any error. The entry shape lives in [editor-backend/src/requests/cache.py](../../editor-backend/src/requests/cache.py).
 
 A request that uses this feature follows this workflow:
 
@@ -167,7 +167,7 @@ A request that uses this feature follows this workflow:
     - Atomically insert `requestKey -> {status: "pending", ...}` into Redis (a set-if-absent). If the key already exists, the request is a duplicate: reject it with a **409** whose body sets `cacheConflict: true`.
     - Otherwise process the request. On success, overwrite the entry with `{status: "success", status_code, response}`. On an `HTTPException`, overwrite it with `{status: "failure", status_code, error}` and re-raise. (A genuine 409 from the handler is re-surfaced with `cacheConflict: false`, so the client can distinguish a real conflict from a duplicate-key collision.)
 
-This workflow is implemented as a pair of decorators in [backend/src/requests/decorators.py](../../backend/src/requests/decorators.py) — `ttl_cache` for synchronous endpoints and `attl_cache` for async endpoints — together with an `serialize_response_model` helper that serializes the success payload. Cached editor endpoints include `POST /label-groups`, `POST /label-groups/{labelGroupId}/label-datas`, `PATCH /label-datas/{labelDataId}`, and `PATCH /chapters/{chapterId}/content`.
+This workflow is implemented as a pair of decorators in [editor-backend/src/requests/decorators.py](../../editor-backend/src/requests/decorators.py) — `ttl_cache` for synchronous endpoints and `attl_cache` for async endpoints — together with an `serialize_response_model` helper that serializes the success payload. Cached editor endpoints include `POST /label-groups`, `POST /label-groups/{labelGroupId}/label-datas`, `PATCH /label-datas/{labelDataId}`, and `PATCH /chapters/{chapterId}/content`.
 
 ```mermaid
 %%{init: {'theme': 'dark', 'themeVariables': { 'primaryColor': '#1e293b', 'primaryTextColor': '#e2e8f0', 'primaryBorderColor': '#334155', 'lineColor': '#94a3b8', 'secondaryColor': '#0f172a', 'tertiaryColor': '#1e293b'}}}%%

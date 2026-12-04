@@ -28,12 +28,12 @@ RUN pnpm install --frozen-lockfile \
     && sudo rm -rf /var/lib/apt/lists/*
 WORKDIR ${PROJECT_ROOT}
 
-COPY --chown=vscode:vscode backend/pyproject.toml backend/uv.lock* ./backend/
-WORKDIR ${PROJECT_ROOT}/backend
+COPY --chown=vscode:vscode editor-backend/pyproject.toml editor-backend/uv.lock* ./editor-backend/
+WORKDIR ${PROJECT_ROOT}/editor-backend
 RUN uv sync --all-groups --no-install-project && rm -rf .venv
 WORKDIR ${PROJECT_ROOT}
 
-COPY --chown=vscode:vscode frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./frontend/
-WORKDIR ${PROJECT_ROOT}/frontend
+COPY --chown=vscode:vscode editor-frontend/package.json editor-frontend/pnpm-lock.yaml editor-frontend/pnpm-workspace.yaml ./editor-frontend/
+WORKDIR ${PROJECT_ROOT}/editor-frontend
 RUN pnpm fetch
 WORKDIR ${PROJECT_ROOT}

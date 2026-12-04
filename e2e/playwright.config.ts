@@ -3,11 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 const frontendUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const backendUrl = process.env.E2E_API_URL ?? "http://127.0.0.1:8001";
 const frontendBackendUrl = process.env.VITE_BACKEND_URL ?? backendUrl;
-const dbUrl = process.env.E2E_DB_URL ?? process.env.STUDIO_TEST_DB_URL ?? "";
+const dbUrl = process.env.E2E_DB_URL ?? process.env.EDITOR_TEST_DB_URL ?? "";
 const redisHost =
-	process.env.E2E_REDIS_HOST ?? process.env.STUDIO_TEST_REDIS_HOST ?? "studio-test-redis";
-const redisPort = process.env.E2E_REDIS_PORT ?? process.env.STUDIO_TEST_REDIS_PORT ?? "6379";
-const secretKey = process.env.STUDIO_SECRET_KEY ?? "e2e-secret";
+	process.env.E2E_REDIS_HOST ?? process.env.EDITOR_TEST_REDIS_HOST ?? "editor-test-redis";
+const redisPort = process.env.E2E_REDIS_PORT ?? process.env.EDITOR_TEST_REDIS_PORT ?? "6379";
+const secretKey = process.env.EDITOR_SECRET_KEY ?? "e2e-secret";
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -67,19 +67,19 @@ export default defineConfig({
 	webServer: [
 		{
 			command:
-				"uv --directory ../backend run --no-sync uvicorn src.main:app --host 0.0.0.0 --port 8001",
+				"uv --directory ../editor-backend run --no-sync uvicorn src.main:app --host 0.0.0.0 --port 8001",
 			env: {
 				...process.env,
-				STUDIO_DB_URL: dbUrl,
-				STUDIO_REDIS_HOST: redisHost,
-				STUDIO_REDIS_PORT: redisPort,
-				STUDIO_SECRET_KEY: secretKey,
+				EDITOR_DB_URL: dbUrl,
+				EDITOR_REDIS_HOST: redisHost,
+				EDITOR_REDIS_PORT: redisPort,
+				EDITOR_SECRET_KEY: secretKey,
 			},
 			url: new URL("/healthz", backendUrl).toString(),
 			reuseExistingServer: !process.env.CI,
 		},
 		{
-			command: "pnpm --dir ../frontend dev --host 0.0.0.0",
+			command: "pnpm --dir ../editor-frontend dev --host 0.0.0.0",
 			env: {
 				...process.env,
 				VITE_BACKEND_URL: frontendBackendUrl,

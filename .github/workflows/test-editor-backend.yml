@@ -1,0 +1,61 @@
+name: Run editor backend tests
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: noveltl_test
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d noveltl_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      EDITOR_DB_URL: postgresql+psycopg://postgres:postgres@localhost:5432/noveltl_test
+      EDITOR_REDIS_HOST: localhost
+      EDITOR_REDIS_PORT: 6379
+      EDITOR_SECRET_KEY: backend-ci-secret-key
+      EDITOR_TEST_DB_URL: postgresql+psycopg://postgres:postgres@localhost:5432/noveltl_test
+      EDITOR_TEST_REDIS_HOST: localhost
+      EDITOR_TEST_REDIS_PORT: 6379
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
+        with:
+          version-file: editor-backend/pyproject.toml
+      - name: Install dependencies
+        run: uv --directory editor-backend sync --locked --no-default-groups --group backend --group dev --group agent --group tagent --group taskiq --group celery
+      - name: Validate migrations
+        run: uv --directory editor-backend run --no-sync alembic upgrade head
+      - name: Run tests
+        run: uv --directory editor-backend run --no-sync pytest

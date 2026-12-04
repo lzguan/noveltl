@@ -12,18 +12,18 @@ link to focused tests. Backend database behavior needs the real PostgreSQL
 fixtures. Task tests replace paid inference with Pydantic AI test/function models;
 passing them does not establish naming quality.
 
-- **Studio backend (`backend/`):** The session-scoped `database_schema` fixture in
-  [conftest.py](../../backend/tests/conftest.py) is not `autouse`, so unit and
+- **Studio backend (`editor-backend/`):** The session-scoped `database_schema` fixture in
+  [conftest.py](../../editor-backend/tests/conftest.py) is not `autouse`, so unit and
   filesystem-only tests run without DB setup. When DB fixtures are used,
   `test_async_engine` uses `NullPool` (TestClient runs its own event loop), and
   each `test_db` setup detects non-empty tables via `_table_reset_plan` and runs
   `DELETE FROM` on dirty tables in reverse FK order (identities are not
   restarted). Tests that need custom DDL (e.g.
-  [test_shadow_schema.py](../../backend/tests/memory/test_shadow_schema.py),
+  [test_shadow_schema.py](../../editor-backend/tests/memory/test_shadow_schema.py),
   which runs `alembic upgrade head`) create and drop an isolated schema instead
-  of altering `public`. `studio-test-db` runs on tmpfs with `fsync`,
+  of altering `public`. `editor-test-db` runs on tmpfs with `fsync`,
   `synchronous_commit`, and `full_page_writes` off.
-- **Sibling services:** `reader-api` tests run `alembic upgrade head` +
+- **Sibling services:** `reader-backend` tests run `alembic upgrade head` +
   `alembic check` against `reader-test-db` ([compose.reader.yaml](../../compose.reader.yaml));
   `ner` tests run against `ner-test-db` ([compose.ner.yaml](../../compose.ner.yaml)).
 - **Static & doc checks:** Pure file moves or import changes can use static checks
@@ -35,8 +35,8 @@ passing them does not establish naming quality.
 After a public Studio schema change, run both steps from the repository root:
 
 ```bash
-uv --directory backend run --no-sync python -m scripts.extract_openapi
-pnpm --dir frontend generate:api
+uv --directory editor-backend run --no-sync python -m scripts.extract_openapi
+pnpm --dir editor-frontend generate:api
 ```
 
 Review OpenAPI and generated client changes together. The frontend generator
@@ -49,7 +49,7 @@ actual schema before regenerating clients for such a change.
 
 For frontend behavior changes, use the
 [frontend-conventions skill](../skills/frontend-conventions/SKILL.md). Commands
-are listed in [frontend/package.json](../../frontend/package.json).
+are listed in [editor-frontend/package.json](../../editor-frontend/package.json).
 
 Frontend tests default to jsdom. Files that never render or touch browser APIs
 start with `// @vitest-environment node` to skip jsdom setup; `setupTests.ts`
@@ -71,13 +71,13 @@ selection) and passed on retry.
   select") and the DOM selection after Edit/focus ("lost before typing").
 - Unproven app races that could drop selection under load: `switchChapter`
   returns early when the tab is already `loading`, discarding the highlight
-  ([chapterManager.ts](../../frontend/src/edit/managers/chapterManager.ts)); the
+  ([chapterManager.ts](../../editor-frontend/src/edit/managers/chapterManager.ts)); the
   cached open path keeps the highlight only when `isTextSynced()`
-  ([novelDataManager.ts](../../frontend/src/edit/controller/novelDataManager.ts)).
+  ([novelDataManager.ts](../../editor-frontend/src/edit/controller/novelDataManager.ts)).
 - CI runs e2e against its own Postgres service
   ([test-e2e.yml](../../.github/workflows/test-e2e.yml)), retains traces on
   failure and retries (`retain-on-failure-and-retries`), and uploads
   `playwright-report/` and `test-results/` on `if: ${{ !cancelled() }}` so
   passing retries still keep traces.
-- Local runs use Compose `studio-test-db`/`studio-test-redis`; the seed drops all
+- Local runs use Compose `editor-test-db`/`editor-test-redis`; the seed drops all
   tables, so never overlap e2e with backend pytest.

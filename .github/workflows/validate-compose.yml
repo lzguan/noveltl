@@ -22,13 +22,13 @@ jobs:
       - name: Prepare example env files
         run: |
           cp .env.example .env
-          cp .env.studio.example .env.studio
+          cp .env.editor.example .env.editor
           cp .env.reader.example .env.reader
           cp .env.ner.example .env.ner
       - name: Validate Compose configurations
         run: |
           docker compose config --quiet
-          docker compose -f compose.studio.yaml --env-file .env.studio config --quiet
+          docker compose -f compose.editor.yaml --env-file .env.editor config --quiet
           docker compose -f compose.reader.yaml --env-file .env.reader config --quiet
           docker compose -f compose.ner.yaml --env-file .env.ner config --quiet
           docker compose -f compose.yaml -f .devcontainer/docker-compose.yml config --quiet

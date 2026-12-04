@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BACKEND_DIR="$(dirname "$SCRIPT_DIR")/../backend"
+BACKEND_DIR="$(dirname "$SCRIPT_DIR")/../editor-backend"
 
 # Get alembic current revision
 ALEMBIC_REV=$(cd "$BACKEND_DIR" && alembic current 2>/dev/null | awk '{print $1}')
@@ -10,7 +10,7 @@ ALEMBIC_REV=$(cd "$BACKEND_DIR" && alembic current 2>/dev/null | awk '{print $1}
 DATE=$(date +%Y-%m-%d_%H%M%S)
 FILENAME="backup_${DATE}_${ALEMBIC_REV}.sql"
 
-if ! pg_dump "${STUDIO_DB_URL/postgresql+psycopg:/postgresql:}" > "$SCRIPT_DIR/$FILENAME"; then
+if ! pg_dump "${EDITOR_DB_URL/postgresql+psycopg:/postgresql:}" > "$SCRIPT_DIR/$FILENAME"; then
   rm -f "$SCRIPT_DIR/$FILENAME"
   echo "Backup failed, cleaned up partial file"
   exit 1

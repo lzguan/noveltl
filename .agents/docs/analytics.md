@@ -9,7 +9,7 @@ Evaluation directions are in [evaluation plans](evaluation-plans.md).
 
 | Concern | Code |
 | --- | --- |
-| Producer: finished translation jobs to JSONL | [export_db.py](../../backend/scripts/export_db.py) |
+| Producer: finished translation jobs to JSONL | [export_db.py](../../editor-backend/scripts/export_db.py) |
 | Producer: reader feedback NDJSON export pull | [pull_reader_feedback.py](../../analytics/src/scripts/pull_reader_feedback.py) |
 | Connection (local `store.duckdb`) | [connection.py](../../analytics/src/connection.py) |
 | Store DDL (`translation_job.v1` + `reader_feedback`) | [create_tables.sql](../../analytics/src/sql/create_tables.sql), applied by [create_schema.py](../../analytics/src/create_schema.py) |
@@ -21,8 +21,8 @@ Evaluation directions are in [evaluation plans](evaluation-plans.md).
 ## Flow
 
 1. Producers write gzipped JSONL files to `exports/<kind>/<until>.jsonl.gz` (or local files):
-   - `translation_job.v1`: `backend/: uv run python scripts/export_db.py` (also supports `--out <dir>`). Exports jobs whose tasks are all complete and whose IDs are absent from previous export headers (explicit `--since` bypasses this check). Records: `header` (producer, git version with `-dirty`, watermark, job ids), then per job `job` (config, normalized `condition`), `chapter`, `blob` (`sha256`, `kind`, `content`; hash covers kind, NUL, and UTF-8 content, JSON as sorted compact JSON; once per run), and `stream` (stage, stream, `data_name`, blob hash, task and output-file ids). Metadata comes from six batched queries; only task output files are fetched per object.
-   - `reader_feedback.v1`: `analytics/: uv run python -m src.scripts.pull_reader_feedback` logs into `reader-api` (`/admin/login` or `--token`), fetches `/admin/feedback/export` NDJSON (`--since`/`--until`), and writes locally (`--output`) or uploads to `exports/reader_feedback.v1/<until>.jsonl.gz` (skipping upload when 0 rows).
+   - `translation_job.v1`: `editor-backend/: uv run python scripts/export_db.py` (also supports `--out <dir>`). Exports jobs whose tasks are all complete and whose IDs are absent from previous export headers (explicit `--since` bypasses this check). Records: `header` (producer, git version with `-dirty`, watermark, job ids), then per job `job` (config, normalized `condition`), `chapter`, `blob` (`sha256`, `kind`, `content`; hash covers kind, NUL, and UTF-8 content, JSON as sorted compact JSON; once per run), and `stream` (stage, stream, `data_name`, blob hash, task and output-file ids). Metadata comes from six batched queries; only task output files are fetched per object.
+   - `reader_feedback.v1`: `analytics/: uv run python -m src.scripts.pull_reader_feedback` logs into `reader-backend` (`/admin/login` or `--token`), fetches `/admin/feedback/export` NDJSON (`--since`/`--until`), and writes locally (`--output`) or uploads to `exports/reader_feedback.v1/<until>.jsonl.gz` (skipping upload when 0 rows).
 2. `analytics/: uv run python -m src.ingest [kind ...]` lists `exports/<kind>/`,
    skips keys already in `ingests.source_path`, downloads and hashes each new
    file, and skips (with a warning) content whose hash is already loaded under

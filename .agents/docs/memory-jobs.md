@@ -6,16 +6,16 @@ Code checked 2026-12-03.
 
 | Responsibility | Source |
 | --- | --- |
-| Stored parameter versions and internal stage configs | [config.py](../../backend/src/memory/agent/config.py) |
-| Agent provider & result-log settings (`InceptionSettings`, `MemoryAgentLogSettings`) | [settings.py](../../backend/src/memory/agent/settings.py) |
-| Job/task rows & typed workspace/shadow schema | [models.py](../../backend/src/memory/models.py), [shadow_models.py](../../backend/src/memory/shadow_models.py) |
-| Publication, cleanup, read overlay, staging | [workspaces.py](../../backend/src/memory/workspaces.py), [overlay.py](../../backend/src/memory/overlay.py), [staging.py](../../backend/src/memory/staging.py) |
-| Tool/workspace transaction helpers | [transactions.py](../../backend/src/memory/agent/transactions.py) |
-| Creation, claims, schedule, execution, retries | [tasks/jobs.py](../../backend/src/memory/agent/tasks/jobs.py), [tasks/schedule.py](../../backend/src/memory/agent/tasks/schedule.py), [tasks/tasks.py](../../backend/src/memory/agent/tasks/tasks.py) |
-| Continuity summary & glossary queries/marks | [memory/access.py](../../backend/src/memory/access.py), [glossary/access.py](../../backend/src/memory/plugins/glossary/access.py), [glossary/marks.py](../../backend/src/memory/plugins/glossary/marks.py) |
-| Agent factories, model registry, thin stage runners | [agents/](../../backend/src/memory/agent/agents/), [registry.py](../../backend/src/memory/agent/registry.py), [stages/](../../backend/src/memory/agent/stages/) |
-| Access checks, dispatch, response construction | [service.py](../../backend/src/memory/agent/service.py) |
-| Worker entry points and result logging | [dispatch/](../../backend/src/memory/agent/dispatch/) |
+| Stored parameter versions and internal stage configs | [config.py](../../editor-backend/src/memory/agent/config.py) |
+| Agent provider & result-log settings (`InceptionSettings`, `MemoryAgentLogSettings`) | [settings.py](../../editor-backend/src/memory/agent/settings.py) |
+| Job/task rows & typed workspace/shadow schema | [models.py](../../editor-backend/src/memory/models.py), [shadow_models.py](../../editor-backend/src/memory/shadow_models.py) |
+| Publication, cleanup, read overlay, staging | [workspaces.py](../../editor-backend/src/memory/workspaces.py), [overlay.py](../../editor-backend/src/memory/overlay.py), [staging.py](../../editor-backend/src/memory/staging.py) |
+| Tool/workspace transaction helpers | [transactions.py](../../editor-backend/src/memory/agent/transactions.py) |
+| Creation, claims, schedule, execution, retries | [tasks/jobs.py](../../editor-backend/src/memory/agent/tasks/jobs.py), [tasks/schedule.py](../../editor-backend/src/memory/agent/tasks/schedule.py), [tasks/tasks.py](../../editor-backend/src/memory/agent/tasks/tasks.py) |
+| Continuity summary & glossary queries/marks | [memory/access.py](../../editor-backend/src/memory/access.py), [glossary/access.py](../../editor-backend/src/memory/plugins/glossary/access.py), [glossary/marks.py](../../editor-backend/src/memory/plugins/glossary/marks.py) |
+| Agent factories, model registry, thin stage runners | [agents/](../../editor-backend/src/memory/agent/agents/), [registry.py](../../editor-backend/src/memory/agent/registry.py), [stages/](../../editor-backend/src/memory/agent/stages/) |
+| Access checks, dispatch, response construction | [service.py](../../editor-backend/src/memory/agent/service.py) |
+| Worker entry points and result logging | [dispatch/](../../editor-backend/src/memory/agent/dispatch/) |
 
 ## Configuration and task identity
 
@@ -27,7 +27,7 @@ to V3 for execution and API responses.
 
 Creation inserts every stage's tasks in one `INSERT .. FROM SELECT` over a
 `UNION ALL`. `stage_task_chapters` in
-[jobs.py](../../backend/src/memory/agent/tasks/jobs.py) creates one task per
+[jobs.py](../../editor-backend/src/memory/agent/tasks/jobs.py) creates one task per
 chapter, except conventions, which gets one task on the range's last chapter so
 stage barriers place it after recording and before naming. Ranges are
 `[start, end)`. The task PK is `(memory_job_id, chapter_id, stage_num)`; tasks
@@ -60,21 +60,21 @@ run_memory_job()                           # taskiq entry (async)
 
 `run_memory_task() → run_one_task() → run_tasks()` uses `claim_task()` instead
 of `claim_next_task()`. Worker entry points log completed and skipped (`result
-is None`) stages via [log_results.py](../../backend/src/memory/agent/dispatch/log_results.py).
+is None`) stages via [log_results.py](../../editor-backend/src/memory/agent/dispatch/log_results.py).
 
 - **Session ownership:** Every outer lifecycle phase (claim, workspace creation,
   agent run, publication, commit verification, cleanup, failure marking, lease
   refresh/release) uses its own short-lived session from `session_factory`
-  ([tasks/tasks.py](../../backend/src/memory/agent/tasks/tasks.py)). Inside
+  ([tasks/tasks.py](../../editor-backend/src/memory/agent/tasks/tasks.py)). Inside
   `_run_single_task`, a single `AsyncSession` backs `MemAgentDeps.db`, so the
   stage runs under `ToolManager.parallel_execution_mode("sequential")` and every
   tool/hook uses async `tool_transaction`
-  ([transactions.py](../../backend/src/memory/agent/transactions.py)) to commit
+  ([transactions.py](../../editor-backend/src/memory/agent/transactions.py)) to commit
   completed operations (including read tools) and roll back failed attempts
   before returning to the model. Without a workspace, `tool_transaction` /
   `workspace_transaction` preserve the caller's transaction ownership.
 - **Scheduling & ordering:** `TaskSchedule`
-  ([schedule.py](../../backend/src/memory/agent/tasks/schedule.py)) compiles
+  ([schedule.py](../../editor-backend/src/memory/agent/tasks/schedule.py)) compiles
   atomic claim queries (`next_unfinished`, `unfinished_prerequisites`,
   `run_order`). All current jobs use `StageBarrierSchedule` (ordered by
   `stage_num`, then `chapter_num`; a failed task blocks later work until
@@ -105,7 +105,7 @@ is None`) stages via [log_results.py](../../backend/src/memory/agent/dispatch/lo
 
 Workspaces reference `(memory_job_id, chapter_id, stage_num)` with typed shadow
 tables for memories, terms, associations, translations, and conventions
-([shadow_models.py](../../backend/src/memory/shadow_models.py), squashed into the
+([shadow_models.py](../../editor-backend/src/memory/shadow_models.py), squashed into the
 initial Alembic migration). Published and shadow models share column-only mixins
 and import `Base` from `src.model_base` (avoiding circular registration with
 `src.models`).
@@ -145,26 +145,26 @@ and import `Base` from `src.model_base` (avoiding circular registration with
 
 ## Adding a stage or agent
 
-Paths under `backend/src/memory/agent/` unless noted:
+Paths under `editor-backend/src/memory/agent/` unless noted:
 
-1. [config.py](../../backend/src/memory/agent/config.py): add `<X>Config`
+1. [config.py](../../editor-backend/src/memory/agent/config.py): add `<X>Config`
    (`extra="forbid"`) and `<X>StageConfig` to the `StageConfig` union (do not
    extend legacy V1/V2 models).
-2. `StageName` in [memory/types.py](../../backend/src/memory/types.py).
+2. `StageName` in [memory/types.py](../../editor-backend/src/memory/types.py).
 3. `stage_task_chapters` case in `tasks/jobs.py` (`match` checked by pyrefly).
 4. `agents/<x>.py` (using `registry.model_configuration`), `prompts/<x>.py`,
    `stages/<x>.py`.
 5. `_run_single_task` branch and `CompletedMemoryTask.result` union in
    `tasks/tasks.py`.
 6. Regenerate OpenAPI & frontend client ([verification](verification.md)).
-7. Update [stages.ts](../../frontend/src/memory/agent/stages.ts) and
-   [CreateMemoryJobForm.tsx](../../frontend/src/memory/agent/components/CreateMemoryJobForm.tsx).
+7. Update [stages.ts](../../editor-frontend/src/memory/agent/stages.ts) and
+   [CreateMemoryJobForm.tsx](../../editor-frontend/src/memory/agent/components/CreateMemoryJobForm.tsx).
 
 When stubbing inference in tests, monkeypatch `model_configuration` on the
 `agents/<x>` module that imported it, not on `registry`.
 
 ## Tests
 
-- [Config](../../backend/tests/memory/test_memory_job_config.py), [tasks & retries](../../backend/tests/memory/test_memory_agent_tasks.py), [worker concurrency](../../backend/tests/memory/test_memory_agent_worker.py)
-- [Service](../../backend/tests/memory/test_memory_agent_service.py), [router](../../backend/tests/memory/test_memory_agent_router.py)
-- [Shadow schema](../../backend/tests/memory/test_shadow_schema.py), [reads](../../backend/tests/memory/test_shadow_reads.py), [writes](../../backend/tests/memory/test_shadow_writes.py), [publication](../../backend/tests/memory/test_workspace_publication.py), [transactions](../../backend/tests/memory/test_workspace_transactions.py)
+- [Config](../../editor-backend/tests/memory/test_memory_job_config.py), [tasks & retries](../../editor-backend/tests/memory/test_memory_agent_tasks.py), [worker concurrency](../../editor-backend/tests/memory/test_memory_agent_worker.py)
+- [Service](../../editor-backend/tests/memory/test_memory_agent_service.py), [router](../../editor-backend/tests/memory/test_memory_agent_router.py)
+- [Shadow schema](../../editor-backend/tests/memory/test_shadow_schema.py), [reads](../../editor-backend/tests/memory/test_shadow_reads.py), [writes](../../editor-backend/tests/memory/test_shadow_writes.py), [publication](../../editor-backend/tests/memory/test_workspace_publication.py), [transactions](../../editor-backend/tests/memory/test_workspace_transactions.py)

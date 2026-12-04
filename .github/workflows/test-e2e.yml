@@ -39,7 +39,7 @@ jobs:
       E2E_DB_URL: postgresql+psycopg://postgres:postgres@localhost:5432/noveltl_e2e
       E2E_REDIS_HOST: localhost
       E2E_REDIS_PORT: 6379
-      STUDIO_SECRET_KEY: e2e-ci-secret-key
+      EDITOR_SECRET_KEY: e2e-ci-secret-key
 
     steps:
       - name: Checkout repository
@@ -49,7 +49,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
         with:
-          version-file: backend/pyproject.toml
+          version-file: editor-backend/pyproject.toml
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
@@ -57,15 +57,15 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version-file: frontend/package.json
+          node-version-file: editor-frontend/package.json
           cache: pnpm
           cache-dependency-path: |
             e2e/pnpm-lock.yaml
-            frontend/pnpm-lock.yaml
+            editor-frontend/pnpm-lock.yaml
       - name: Install backend dependencies
-        run: uv --directory backend sync --locked --no-default-groups --group backend --group dev --group agent --group taskiq --group celery
+        run: uv --directory editor-backend sync --locked --no-default-groups --group backend --group dev --group agent --group taskiq --group celery
       - name: Install frontend dependencies
-        run: pnpm --dir frontend install --frozen-lockfile
+        run: pnpm --dir editor-frontend install --frozen-lockfile
       - name: Install end-to-end dependencies
         run: pnpm --dir e2e install --frozen-lockfile
       - name: Install Chromium

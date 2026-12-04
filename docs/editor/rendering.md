@@ -4,7 +4,7 @@
 
 This is the fourth and final chapter in the series describing how the editor works. The [Managers and Hooks](./managers.md) chapter ended with the manager layer building and mutating a **`SegmentManager`** — the in-memory model of a chapter's text and its labels. This chapter is about the other end of that handoff: how that model becomes an on-screen, editable document. Today the editing surface is [CodeMirror](https://codemirror.net/), and this chapter focuses on that integration.
 
-> Historical note: the editor previously rendered through a small custom labeled-text component library. That rendering layer has been removed in favour of CodeMirror; what survives of the old library is only the framework-agnostic text/label model — the `SegmentManager` — now living at [frontend/src/edit/lib/text-model/](../../frontend/src/edit/lib/text-model/).
+> Historical note: the editor previously rendered through a small custom labeled-text component library. That rendering layer has been removed in favour of CodeMirror; what survives of the old library is only the framework-agnostic text/label model — the `SegmentManager` — now living at [editor-frontend/src/edit/lib/text-model/](../../editor-frontend/src/edit/lib/text-model/).
 
 ## Where rendering sits
 
@@ -28,7 +28,7 @@ graph LR
     MGR -->|"mutates"| SM
 ```
 
-The two panels involved are [EditorPanel.tsx](../../frontend/src/edit/panels/EditorPanel.tsx) — a thin wrapper that shows a loading state or mounts the editor — and [CodeMirrorEditor.tsx](../../frontend/src/edit/panels/editor/CodeMirrorEditor.tsx), which holds all of the integration. The editor is keyed by the chapter id, so switching chapters tears down and rebuilds the `EditorView` against the new chapter's segment manager.
+The two panels involved are [EditorPanel.tsx](../../editor-frontend/src/edit/panels/EditorPanel.tsx) — a thin wrapper that shows a loading state or mounts the editor — and [CodeMirrorEditor.tsx](../../editor-frontend/src/edit/panels/editor/CodeMirrorEditor.tsx), which holds all of the integration. The editor is keyed by the chapter id, so switching chapters tears down and rebuilds the `EditorView` against the new chapter's segment manager.
 
 ## Text and caret out
 
@@ -55,16 +55,16 @@ Editability is controlled by a CodeMirror `Compartment` holding `EditorState.rea
 
 ## Label-mode interaction
 
-In `label` mode, a right-click opens the label context menu ([LabelContextMenu.tsx](../../frontend/src/edit/labeling/LabelContextMenu.tsx)). The editor resolves:
+In `label` mode, a right-click opens the label context menu ([LabelContextMenu.tsx](../../editor-frontend/src/edit/labeling/LabelContextMenu.tsx)). The editor resolves:
 
 - the clicked position (`view.posAtCoords`) and any existing labels there, by asking the labeling **source** (`labelsAt`);
 - the current text selection (from the DOM selection mapped back to document offsets via `view.posAtDOM`), and the candidate target group(s) via the source's `addTargets`.
 
-Choosing **Add** opens the add-label form ([AddLabelForm.tsx](../../frontend/src/edit/labeling/AddLabelForm.tsx)) in a popover anchored at the selection's screen coordinates (`view.coordsAtPos`); submitting calls the labeling **sink**'s `add`, and deleting a label from the menu calls the sink's `remove`. As established in the [Managers and Hooks](./managers.md) chapter, those sink calls land on `editorManager.labelOp` and flow into the controller — the editor itself never edits the model directly. This is the concrete realization of the labeling source/sink contract that the previous chapter deferred to here.
+Choosing **Add** opens the add-label form ([AddLabelForm.tsx](../../editor-frontend/src/edit/labeling/AddLabelForm.tsx)) in a popover anchored at the selection's screen coordinates (`view.coordsAtPos`); submitting calls the labeling **sink**'s `add`, and deleting a label from the menu calls the sink's `remove`. As established in the [Managers and Hooks](./managers.md) chapter, those sink calls land on `editorManager.labelOp` and flow into the controller — the editor itself never edits the model directly. This is the concrete realization of the labeling source/sink contract that the previous chapter deferred to here.
 
 ## The `SegmentManager` as a data boundary
 
-For rendering purposes, the segment manager ([segmentManager.ts](../../frontend/src/edit/lib/text-model/core/segmentManager.ts)) is just a contract with two halves:
+For rendering purposes, the segment manager ([segmentManager.ts](../../editor-frontend/src/edit/lib/text-model/core/segmentManager.ts)) is just a contract with two halves:
 
 - **Read** (used by CodeMirror): `getText()` for the initial document, `getSegments()` for projecting label decorations, `getLabel` / `labelsAt` for hit-testing in label mode, and `subscribe()` to be notified when labels change.
 - **Write** (used by the manager layer, not the editor): `insertTextAt` / `deleteTextAt` / `addLabel` / `removeLabel` / `updateLabel`.

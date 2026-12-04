@@ -1,0 +1,32 @@
+name: Run editor frontend tests
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: './editor-frontend/package.json'
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: editor-frontend/package.json
+          cache: pnpm
+          cache-dependency-path: ./editor-frontend/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm --dir editor-frontend ci
+      - name: Run tests
+        run: pnpm --dir editor-frontend run test:ci

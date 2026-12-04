@@ -1,21 +1,21 @@
 # Autolabels UI and editor preview boundary
 
-Implementation notes for the frontend autolabels modules under `frontend/src/autolabels/`
+Implementation notes for the frontend autolabels modules under `editor-frontend/src/autolabels/`
 and their boundary with the editor controller.
 
 ## Source map
 
 | Responsibility | Source |
 | --- | --- |
-| Run state, pure reducers, match status | [autoLabelRunsState.ts](../../frontend/src/autolabels/runs/autoLabelRunsState.ts) |
-| Run list loading, polling, creation, lifecycle controls | [useAutoLabelRuns.ts](../../frontend/src/autolabels/runs/useAutoLabelRuns.ts) |
-| Dynamic NER model catalog fetch | [useAutoLabelModels.ts](../../frontend/src/autolabels/runs/useAutoLabelModels.ts) |
-| Prop-only runs cards, detail dialog, and creation form | [AutoLabelRunsList.tsx](../../frontend/src/autolabels/runs/AutoLabelRunsList.tsx), [AutoLabelRunDetailDialog.tsx](../../frontend/src/autolabels/runs/AutoLabelRunDetailDialog.tsx), [CreateAutoLabelPanel.tsx](../../frontend/src/autolabels/runs/CreateAutoLabelPanel.tsx), [AutoLabelParamsForm.tsx](../../frontend/src/autolabels/runs/AutoLabelParamsForm.tsx), [autoLabelParamFields.tsx](../../frontend/src/autolabels/runs/autoLabelParamFields.tsx) |
-| Promotion job polling and UI | [usePromotionJobs.ts](../../frontend/src/autolabels/promotions/usePromotionJobs.ts), [promotionJobsState.ts](../../frontend/src/autolabels/promotions/promotionJobsState.ts), [PromotionJobsList.tsx](../../frontend/src/autolabels/promotions/PromotionJobsList.tsx) |
-| Panel wiring and promotion dialog | [AutoLabelPanel.tsx](../../frontend/src/edit/panels/autoLabels/AutoLabelPanel.tsx), [PromoteAutoLabelDialog.tsx](../../frontend/src/edit/panels/autoLabels/PromoteAutoLabelDialog.tsx) |
-| Synced open-chapter content tracker | [useOpenChapterContents.ts](../../frontend/src/edit/hooks/useOpenChapterContents.ts) |
-| Live preview fetch, cache, UTF-16 spans | [useAutoLabelPreview.ts](../../frontend/src/autolabels/preview/useAutoLabelPreview.ts) |
-| Editor page wiring | [EditNovelPage.tsx](../../frontend/src/edit/pages/EditNovelPage.tsx) |
+| Run state, pure reducers, match status | [autoLabelRunsState.ts](../../editor-frontend/src/autolabels/runs/autoLabelRunsState.ts) |
+| Run list loading, polling, creation, lifecycle controls | [useAutoLabelRuns.ts](../../editor-frontend/src/autolabels/runs/useAutoLabelRuns.ts) |
+| Dynamic NER model catalog fetch | [useAutoLabelModels.ts](../../editor-frontend/src/autolabels/runs/useAutoLabelModels.ts) |
+| Prop-only runs cards, detail dialog, and creation form | [AutoLabelRunsList.tsx](../../editor-frontend/src/autolabels/runs/AutoLabelRunsList.tsx), [AutoLabelRunDetailDialog.tsx](../../editor-frontend/src/autolabels/runs/AutoLabelRunDetailDialog.tsx), [CreateAutoLabelPanel.tsx](../../editor-frontend/src/autolabels/runs/CreateAutoLabelPanel.tsx), [AutoLabelParamsForm.tsx](../../editor-frontend/src/autolabels/runs/AutoLabelParamsForm.tsx), [autoLabelParamFields.tsx](../../editor-frontend/src/autolabels/runs/autoLabelParamFields.tsx) |
+| Promotion job polling and UI | [usePromotionJobs.ts](../../editor-frontend/src/autolabels/promotions/usePromotionJobs.ts), [promotionJobsState.ts](../../editor-frontend/src/autolabels/promotions/promotionJobsState.ts), [PromotionJobsList.tsx](../../editor-frontend/src/autolabels/promotions/PromotionJobsList.tsx) |
+| Panel wiring and promotion dialog | [AutoLabelPanel.tsx](../../editor-frontend/src/edit/panels/autoLabels/AutoLabelPanel.tsx), [PromoteAutoLabelDialog.tsx](../../editor-frontend/src/edit/panels/autoLabels/PromoteAutoLabelDialog.tsx) |
+| Synced open-chapter content tracker | [useOpenChapterContents.ts](../../editor-frontend/src/edit/hooks/useOpenChapterContents.ts) |
+| Live preview fetch, cache, UTF-16 spans | [useAutoLabelPreview.ts](../../editor-frontend/src/autolabels/preview/useAutoLabelPreview.ts) |
+| Editor page wiring | [EditNovelPage.tsx](../../editor-frontend/src/edit/pages/EditNovelPage.tsx) |
 
 ## Ownership and data flow
 
@@ -40,7 +40,7 @@ flowchart LR
 ```
 
 - `AutoLabelPanel` is mounted with `keepMounted: true` and `key={novelServerId}` in
-  [EditNovelPage.tsx](../../frontend/src/edit/pages/EditNovelPage.tsx), so switching
+  [EditNovelPage.tsx](../../editor-frontend/src/edit/pages/EditNovelPage.tsx), so switching
   right-panel tabs keeps polling alive while switching novels remounts both hooks.
 - When `textChanged` fires, `openChapterContentIds` sets that chapter's entry to `null`,
   which drops `previewTarget` to `null` on the same render and aborts any in-flight
@@ -48,7 +48,7 @@ flowchart LR
 
 ## Run entry state machine
 
-Defined in [autoLabelRunsState.ts](../../frontend/src/autolabels/runs/autoLabelRunsState.ts).
+Defined in [autoLabelRunsState.ts](../../editor-frontend/src/autolabels/runs/autoLabelRunsState.ts).
 
 ```mermaid
 %%{init: {"theme": "dark", "themeVariables": {"lineColor": "#e2e8f0"}}}%%
@@ -70,12 +70,12 @@ stateDiagram-v2
   runs list (to pick up `status` transitions) and active run items.
 - Runs are displayed as cards with a toggleable radio button for preview selection,
   Pause/Resume/Cancel/Promote buttons, and an Info button that opens
-  [AutoLabelRunDetailDialog.tsx](../../frontend/src/autolabels/runs/AutoLabelRunDetailDialog.tsx)
+  [AutoLabelRunDetailDialog.tsx](../../editor-frontend/src/autolabels/runs/AutoLabelRunDetailDialog.tsx)
   (which refreshes chapter statuses via `reloadRun`).
 
 ## Read loop in `useAutoLabelRuns`
 
-[useAutoLabelRuns.ts](../../frontend/src/autolabels/runs/useAutoLabelRuns.ts) runs a single
+[useAutoLabelRuns.ts](../../editor-frontend/src/autolabels/runs/useAutoLabelRuns.ts) runs a single
 async consumer loop per `novelId` so at most one read sequence is in flight at a time.
 
 ```mermaid
@@ -103,7 +103,7 @@ flowchart TD
 
 ## Preview fetch lifecycle
 
-[useAutoLabelPreview.ts](../../frontend/src/autolabels/preview/useAutoLabelPreview.ts) derives
+[useAutoLabelPreview.ts](../../editor-frontend/src/autolabels/preview/useAutoLabelPreview.ts) derives
 `matchingAutoLabelId`, `needsFetch`, `loading`, and `preview` during render from
 `(selectedRun, target, cache, failedId)`:
 

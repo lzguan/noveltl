@@ -9,7 +9,7 @@ treatment.
 
 This document describes the service's data model and invariants. For exact
 request and response shapes, refer to
-[`backend/src/labels/schemas.py`](../backend/src/labels/schemas.py) and the
+[`editor-backend/src/labels/schemas.py`](../editor-backend/src/labels/schemas.py) and the
 generated OpenAPI schema.
 
 ## Data model
@@ -108,13 +108,13 @@ not-found-style result, avoiding disclosure of private data.
 
 ## Code guide
 
-- [`backend/src/labels/models.py`](../backend/src/labels/models.py): database
+- [`editor-backend/src/labels/models.py`](../editor-backend/src/labels/models.py): database
   relationships and constraints
-- [`backend/src/labels/service.py`](../backend/src/labels/service.py): queries,
+- [`editor-backend/src/labels/service.py`](../editor-backend/src/labels/service.py): queries,
   mutations, and autolabel promotion
-- [`backend/src/labels/permissions.py`](../backend/src/labels/permissions.py):
+- [`editor-backend/src/labels/permissions.py`](../editor-backend/src/labels/permissions.py):
   database-level access filters
-- [`backend/src/labels/utils.py`](../backend/src/labels/utils.py): validation
+- [`editor-backend/src/labels/utils.py`](../editor-backend/src/labels/utils.py): validation
   and application of streamed label operations
-- [`backend/src/labels/router.py`](../backend/src/labels/router.py): HTTP
+- [`editor-backend/src/labels/router.py`](../editor-backend/src/labels/router.py): HTTP
   endpoints

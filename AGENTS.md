@@ -10,8 +10,10 @@ Primary challenges this project aims to solve are consistency of translating nam
 
 Core services are split by responsibility:
 
-- `backend/` - FastAPI application, database models, migrations, background-job logic, and tests
-- `frontend/` - React application, UI components, route pages, and generated API client code
+- `editor-backend/` - FastAPI application, database models, migrations, background-job logic, and tests
+- `editor-frontend/` - React application, UI components, route pages, and generated API client code
+- `reader-backend/` - Reader FastAPI application, migrations, public/ingest/admin API, and tests
+- `reader-frontend/` - Reader React Router SSR application
 - `docs/` - technical documentation and design notes
 - `.agents/docs/` - agent-maintained implementation notes and code navigation
 - repo root config - local environment and multi-service setup such as `compose.yaml` and devcontainer files
@@ -50,14 +52,16 @@ Do not bring up what you plan to record unless the user wants you to record some
 
 ## Project scripts
 
-- Frontend: `pnpm --dir frontend check` (type check), `pnpm --dir frontend lint` (ESLint), `pnpm --dir frontend test` (vitest). See [`frontend/package.json`](frontend/package.json) for more details.
-- Backend: `uv --directory backend run ruff check` (lint), `uv --directory backend run pyrefly check` (type check), `uv --directory backend run pytest` (tests). See [`backend/pyproject.toml`](backend/pyproject.toml) for more details.
+- Editor frontend: `pnpm --dir editor-frontend check` (type check), `pnpm --dir editor-frontend lint` (lint), `pnpm --dir editor-frontend test` (vitest). See [`editor-frontend/package.json`](editor-frontend/package.json) for more details.
+- Editor backend: `uv --directory editor-backend run ruff check` (lint), `uv --directory editor-backend run pyrefly check` (type check), `uv --directory editor-backend run pytest` (tests). See [`editor-backend/pyproject.toml`](editor-backend/pyproject.toml) for more details.
+- Reader frontend: `pnpm --dir reader-frontend check`, `pnpm --dir reader-frontend lint`, `pnpm --dir reader-frontend test:ci`.
+- Reader backend: `uv --directory reader-backend run ruff check`, `uv --directory reader-backend run pyrefly check`, `uv --directory reader-backend run pytest`.
 
 See [scripts.md](docs/scripts.md) for more scripts.
 
 Don't run the entire test suite unless your changes span multiple areas of the codebase.
 
-When generating database migrations, start with `uv --directory <service> run alembic revision --autogenerate -m "name of migration"` (e.g. `backend` or `reader-api`) and add any migration-specific logic from there.
+When generating database migrations, start with `uv --directory <service> run alembic revision --autogenerate -m "name of migration"` (e.g. `editor-backend` or `reader-backend`) and add any migration-specific logic from there.
 
 If any scripts time out, it may be due to lacking hardware. Confirm with the user before proceeding with a rerun.
 

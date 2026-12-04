@@ -26,12 +26,12 @@ services:
     profiles:
       - test
 
-  reader-api:
-    image: ghcr.io/lzguan/noveltl-reader-api-dev:latest
+  reader-backend:
+    image: ghcr.io/lzguan/noveltl-reader-backend-dev:latest
     pull_policy: missing
     build:
-      context: ./reader-api
-      target: reader-api
+      context: ./reader-backend
+      target: reader-backend
     depends_on:
       - reader-db
     env_file:
@@ -41,26 +41,26 @@ services:
       READER_ENABLE_DOCS: "${READER_ENABLE_DOCS:-true}"
     command: uv run --no-sync uvicorn src.main:app --host 0.0.0.0 --port 8001 --reload --reload-dir src
     volumes:
-      - ./reader-api:/home/newuser/reader-api
-      - /home/newuser/reader-api/.venv
+      - ./reader-backend:/home/newuser/reader-backend
+      - /home/newuser/reader-backend/.venv
     ports:
       - "${READER_API_PORT:-8001}:8001"
 
-  reader:
-    image: ghcr.io/lzguan/noveltl-reader-dev:latest
+  reader-frontend:
+    image: ghcr.io/lzguan/noveltl-reader-frontend-dev:latest
     pull_policy: missing
     build:
-      context: ./reader
+      context: ./reader-frontend
       target: base
     depends_on:
-      - reader-api
+      - reader-backend
     env_file:
       - .env.reader
     environment:
-      READER_BACKEND_URL: http://reader-api:8001
+      READER_BACKEND_URL: http://reader-backend:8001
     volumes:
-      - ./reader:/home/newuser/reader
-      - /home/newuser/reader/node_modules
+      - ./reader-frontend:/home/newuser/reader-frontend
+      - /home/newuser/reader-frontend/node_modules
     ports:
       - "${READER_PORT:-5174}:5173"
 

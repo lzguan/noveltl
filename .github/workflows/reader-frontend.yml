@@ -1,0 +1,31 @@
+name: Reader frontend checks and tests
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ./reader-frontend/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: reader-frontend/package.json
+          cache: pnpm
+          cache-dependency-path: ./reader-frontend/pnpm-lock.yaml
+      - run: pnpm --dir reader-frontend install --frozen-lockfile
+      - run: pnpm --dir reader-frontend run check
+      - run: pnpm --dir reader-frontend run lint
+      - run: pnpm --dir reader-frontend run format:check
+      - run: pnpm --dir reader-frontend run test:ci
+      - run: pnpm --dir reader-frontend run build

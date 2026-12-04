@@ -1,0 +1,33 @@
+name: Type check and lint editor backend
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
+        with:
+          version-file: editor-backend/pyproject.toml
+      - run: uv --directory editor-backend sync --locked --no-default-groups --group dev
+      - run: uv --directory editor-backend run --no-sync ruff check
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
+        with:
+          version-file: editor-backend/pyproject.toml
+      - run: uv --directory editor-backend sync --locked
+      - run: uv --directory editor-backend run --no-sync pyrefly check

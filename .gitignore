@@ -18,7 +18,7 @@ handoff.md
 *.log
 .pnpm-store/
 .ruff_cache/
-backend/logs/
+editor-backend/logs/
 playwright-mcp-output
 .playwright-mcp
 tsconfig.tsbuildinfo
@@ -32,4 +32,4 @@ docs/memory/agent-evals/logs/*.jsonl
 .data
 agent-evals/
 opencode.json
-/reader/brand/
+/reader-frontend/brand/

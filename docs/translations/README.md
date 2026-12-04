@@ -6,7 +6,7 @@
 ## Translation stage artifact contract
 
 Normalized stage artifacts use JSONL records keyed by `TranslationDataKey`
-(`backend/src/translations/types.py`). Every key contains:
+(`editor-backend/src/translations/types.py`). Every key contains:
 
 - `chapter_id`: the source chapter UUID from the job's chapter associations.
 - `data_name`: the component type, currently `chapter` or `memories`.
@@ -70,8 +70,8 @@ request or chunk identifiers. `BatchLineCodec[KeyT]` remains generic; it does
 not require request keys to equal stored component keys. Provider input JSONL
 also follows the provider's format, rather than this normalized artifact contract.
 
-The key and record types are implemented in `backend/src/translations/types.py`
-and `backend/src/translations/records.py`. Each line contains `chapter_id`,
+The key and record types are implemented in `editor-backend/src/translations/types.py`
+and `editor-backend/src/translations/records.py`. Each line contains `chapter_id`,
 `data_name`, and `payload`. `TranslationRecord` discriminates on `data_name`:
 
 - `chapter`: the payload is the complete chapter text as a string.

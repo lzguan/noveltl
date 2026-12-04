@@ -4,18 +4,18 @@
 
 | Responsibility | Source |
 | --- | --- |
-| Translation table and shared accessors | [plugins/translations/](../../backend/src/memory/plugins/translations/) |
-| Typed naming context and read-only agent tool | [toolsets/translations/tools.py](../../backend/src/memory/agent/toolsets/translations/tools.py) |
-| Naming instructions and request formatting | [prompts/term_translation.py](../../backend/src/memory/agent/prompts/term_translation.py) |
-| Agent output schema and staged writes | [capabilities/term_translation.py](../../backend/src/memory/agent/capabilities/term_translation.py) |
-| HTTP endpoints and permission-aware mutations | [router.py](../../backend/src/memory/plugins/translations/router.py), [service.py](../../backend/src/memory/plugins/translations/service.py) |
-| Page loading and local mapping updates | [useGlossaryTerms.ts](../../frontend/src/memory/hooks/useGlossaryTerms.ts) |
-| Translation editing and review controls | [TermTranslationEditor.tsx](../../frontend/src/memory/components/TermTranslationEditor.tsx) |
+| Translation table and shared accessors | [plugins/translations/](../../editor-backend/src/memory/plugins/translations/) |
+| Typed naming context and read-only agent tool | [toolsets/translations/tools.py](../../editor-backend/src/memory/agent/toolsets/translations/tools.py) |
+| Naming instructions and request formatting | [prompts/term_translation.py](../../editor-backend/src/memory/agent/prompts/term_translation.py) |
+| Agent output schema and staged writes | [capabilities/term_translation.py](../../editor-backend/src/memory/agent/capabilities/term_translation.py) |
+| HTTP endpoints and permission-aware mutations | [router.py](../../editor-backend/src/memory/plugins/translations/router.py), [service.py](../../editor-backend/src/memory/plugins/translations/service.py) |
+| Page loading and local mapping updates | [useGlossaryTerms.ts](../../editor-frontend/src/memory/hooks/useGlossaryTerms.ts) |
+| Translation editing and review controls | [TermTranslationEditor.tsx](../../editor-frontend/src/memory/components/TermTranslationEditor.tsx) |
 
 Naming tools use glossary accessors for terms, definitions, relations, and aliases.
 Naming tools share translation-plugin accessors. Chapter-loader retrieval lives
 alongside memory retrieval in
-[term_inputs.py](../../backend/src/translations/actions/common/term_inputs.py).
+[term_inputs.py](../../editor-backend/src/translations/actions/common/term_inputs.py).
 The loader snapshots its mappings as a `terms` stream, filtering exact source
 forms against each pinned chapter's text. Translation consumes that optional
 stream in a canonical-rendering prompt section; the mappings survive filtering,
@@ -54,7 +54,7 @@ another source form's rendering an exact mapping. Alias traversal and accepted
 marks remain owned by glossary accessors.
 
 The accepted marks are centralized in
-[marks.py](../../backend/src/memory/plugins/glossary/marks.py) (`ALIAS_MARKS`,
+[marks.py](../../editor-backend/src/memory/plugins/glossary/marks.py) (`ALIAS_MARKS`,
 re-exported by `glossary/access.py`): plain `alias`, `alias.spelling`,
 `alias.persona`, and `alias.transformation`. The plain mark is accepted for
 untyped alias edges; do not scatter prefix matching or additional mark lists
@@ -89,7 +89,7 @@ Successful stage completion does not establish translation quality.
 
 ## Tests
 
-- [Access/context](../../backend/tests/memory/test_term_translations.py): aliases, review status, uniqueness, and deletion.
-- [Tasks](../../backend/tests/memory/test_memory_agent_tasks.py): naming retries and skipping agent creation.
-- [API](../../backend/tests/memory/test_term_translation_router.py): permission checks, batch scoping, manual saves, review, and deletion.
-- [UI](../../frontend/src/memory/components/TermTranslations.test.tsx): page batching, editing/review/deletion, error handling, stale responses, and pagination.
+- [Access/context](../../editor-backend/tests/memory/test_term_translations.py): aliases, review status, uniqueness, and deletion.
+- [Tasks](../../editor-backend/tests/memory/test_memory_agent_tasks.py): naming retries and skipping agent creation.
+- [API](../../editor-backend/tests/memory/test_term_translation_router.py): permission checks, batch scoping, manual saves, review, and deletion.
+- [UI](../../editor-frontend/src/memory/components/TermTranslations.test.tsx): page batching, editing/review/deletion, error handling, stale responses, and pagination.

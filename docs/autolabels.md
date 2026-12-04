@@ -14,7 +14,7 @@ Inference runs in the `autolabels-worker` process, a Celery application with its
 
 ## Backend architecture
 
-See [backend/src/autolabels/](../backend/src/autolabels/) for the implementation.
+See [editor-backend/src/autolabels/](../editor-backend/src/autolabels/) for the implementation.
 
 ### Data flow
 

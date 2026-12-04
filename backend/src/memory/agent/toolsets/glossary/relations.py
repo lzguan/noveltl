@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, get_args
+from typing import Annotated
 
 from pydantic import Field
 from pydantic_ai import FunctionToolset, RunContext
@@ -6,41 +6,17 @@ from pydantic_ai import FunctionToolset, RunContext
 from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.transactions import tool_transaction
-from src.memory.plugins.glossary.access import ALIAS_MARKS
+from src.memory.plugins.glossary.marks import (
+    ALIAS_MARKS,
+    RELATION_WRITE_CATEGORIES,
+    RelationReadCategory,
+    RelationWriteCategory,
+)
+from src.memory.plugins.glossary.marks import (
+    RELATION_READ_CATEGORIES as RELATION_READ_CATEGORIES,
+)
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemoryPage
 from src.memory.types import MemoryType, Scope
-
-type RelationReadCategory = Literal[
-    "alias",
-    "kinship",
-    "friendship",
-    "romance",
-    "mentorship",
-    "rank",
-    "membership",
-    "service",
-    "ownership",
-    "alliance",
-    "rivalry",
-    "organizational_hierarchy",
-    "commercial_partnership",
-]
-type RelationWriteCategory = Literal[
-    "kinship",
-    "friendship",
-    "romance",
-    "mentorship",
-    "rank",
-    "membership",
-    "service",
-    "ownership",
-    "alliance",
-    "rivalry",
-    "organizational_hierarchy",
-    "commercial_partnership",
-]
-RELATION_READ_CATEGORIES: tuple[RelationReadCategory, ...] = get_args(RelationReadCategory.__value__)
-RELATION_WRITE_CATEGORIES: tuple[RelationWriteCategory, ...] = get_args(RelationWriteCategory.__value__)
 
 GLOSSARY_RELATION_READ_INSTRUCTIONS = """
 Query one existing participant most likely to reveal the candidate

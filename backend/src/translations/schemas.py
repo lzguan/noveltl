@@ -1,22 +1,63 @@
 import uuid
-from collections.abc import Mapping
 from datetime import datetime
-from typing import Annotated, Any, ClassVar, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
-from src.memory.types import MemoryType, PluginName
 from src.novels.constants import NovelType, Visibility
 from src.schemas import Model
+from src.translations.actions.configs import (
+    DEFAULT_MEMORY_FILTER_CATEGORIES as DEFAULT_MEMORY_FILTER_CATEGORIES,
+)
+from src.translations.actions.configs import (
+    ConventionsInput as ConventionsInput,
+)
+from src.translations.actions.configs import (
+    FilterMemoriesConfig as FilterMemoriesConfig,
+)
+from src.translations.actions.configs import (
+    FilterMemoriesStageCreate as FilterMemoriesStageCreate,
+)
+from src.translations.actions.configs import (
+    LoadInputsConfig as LoadInputsConfig,
+)
+from src.translations.actions.configs import (
+    MemoriesInput as MemoriesInput,
+)
+from src.translations.actions.configs import (
+    MemoryFilterCategory as MemoryFilterCategory,
+)
+from src.translations.actions.configs import (
+    PruneMemoriesConfig as PruneMemoriesConfig,
+)
+from src.translations.actions.configs import (
+    PruneMemoriesStageCreate as PruneMemoriesStageCreate,
+)
+from src.translations.actions.configs import (
+    StageConfig as StageConfig,
+)
+from src.translations.actions.configs import (
+    TermsInput as TermsInput,
+)
+from src.translations.actions.configs import (
+    TranslateConfig as TranslateConfig,
+)
+from src.translations.actions.configs import (
+    TranslateStageCreate as TranslateStageCreate,
+)
+from src.translations.actions.configs import (
+    TranslationInput as TranslationInput,
+)
+from src.translations.actions.configs import (
+    TranslationStageCreate as TranslationStageCreate,
+)
+from src.translations.actions.configs import (
+    stage_config as stage_config,
+)
 from src.translations.types import (
-    ActionName,
-    ActionSignature,
-    ModelName,
-    StreamType,
     TranslationTaskStatus,
     infer_pipeline,
 )
-from src.translations.ui import UIHints
 
 MAX_STAGES = 5
 
@@ -29,158 +70,6 @@ class TranslationActionMetadata(Model):
 
 class TranslationActionsRead(Model):
     actions: list[TranslationActionMetadata]
-
-
-class PruneMemoriesConfig(Model):
-    model_config = ConfigDict(extra="forbid")
-
-    model: ModelName = Field(title="Model", json_schema_extra=UIHints(control="select").schema_extra())
-    instructions: str = Field(
-        default="",
-        title="Instructions",
-        json_schema_extra=UIHints(control="textarea", show_after="model").schema_extra(),
-    )
-    temperature: float | None = Field(
-        default=None,
-        ge=0,
-        allow_inf_nan=False,
-        title="Temperature",
-        description="Leave blank to use the provider default.",
-        json_schema_extra=UIHints(control="number", show_after="model", placeholder="Provider default").schema_extra(),
-    )
-    max_output_tokens: int | None = Field(
-        default=None,
-        gt=0,
-        title="Max output tokens",
-        description="Leave blank to use the provider default.",
-        json_schema_extra=UIHints(control="number", show_after="model", placeholder="Provider default").schema_extra(),
-    )
-
-    SIGNATURE: ClassVar[ActionSignature] = ActionSignature(
-        inputs={"chapter": "chapter", "memories": "memories"},
-        outputs={"memories": "memories"},
-    )
-
-    def signature(self) -> ActionSignature:
-        return self.SIGNATURE
-
-
-class PruneMemoriesStageCreate(Model):
-    action: Literal["prune_memories"]
-    config: PruneMemoriesConfig
-
-
-class TranslateConfig(Model):
-    model_config = ConfigDict(extra="forbid")
-
-    model: ModelName = Field(title="Model", json_schema_extra=UIHints(control="select").schema_extra())
-    target_language: str = Field(
-        default="English",
-        min_length=1,
-        title="Target language",
-        json_schema_extra=UIHints(control="text", show_after="model").schema_extra(),
-    )
-    instructions: str = Field(
-        default="",
-        title="Instructions",
-        json_schema_extra=UIHints(control="textarea", show_after="model").schema_extra(),
-    )
-    temperature: float | None = Field(
-        default=None,
-        ge=0,
-        allow_inf_nan=False,
-        title="Temperature",
-        description="Leave blank to use the provider default.",
-        json_schema_extra=UIHints(control="number", show_after="model", placeholder="Provider default").schema_extra(),
-    )
-    max_output_tokens: int | None = Field(
-        default=None,
-        gt=0,
-        title="Max output tokens",
-        description="Leave blank to use the provider default.",
-        json_schema_extra=UIHints(control="number", show_after="model", placeholder="Provider default").schema_extra(),
-    )
-
-    SIGNATURE: ClassVar[ActionSignature] = ActionSignature(
-        inputs={"chapter": "chapter"},
-        optional_inputs={"memories": "memories", "terms": "terms", "conventions": "conventions"},
-        outputs={"chapter": "chapter"},
-    )
-
-    def signature(self) -> ActionSignature:
-        return self.SIGNATURE
-
-
-class TranslateStageCreate(Model):
-    action: Literal["translate"]
-    config: TranslateConfig
-
-
-type TranslationStageCreate = Annotated[
-    PruneMemoriesStageCreate | TranslateStageCreate,
-    Field(discriminator="action"),
-]
-
-
-class MemoriesInput(Model):
-    model_config = ConfigDict(extra="forbid")
-
-    type: Literal["memories"]
-    memory_group_id: uuid.UUID
-    plugin_names: list[PluginName] | None = None
-    memory_types: list[MemoryType] | None = None
-    exclude_current_chapter: bool = True
-
-
-class TermsInput(Model):
-    model_config = ConfigDict(extra="forbid")
-
-    type: Literal["terms"]
-    memory_group_id: uuid.UUID
-
-
-class ConventionsInput(Model):
-    model_config = ConfigDict(extra="forbid")
-
-    type: Literal["conventions"]
-    memory_group_id: uuid.UUID
-
-
-type TranslationInput = Annotated[MemoriesInput | TermsInput | ConventionsInput, Field(discriminator="type")]
-
-
-class LoadInputsConfig(Model):
-    model_config = ConfigDict(extra="forbid")
-
-    inputs: dict[str, TranslationInput] = Field(default_factory=dict)
-
-    @model_validator(mode="after")
-    def validate_inputs(self) -> Self:
-        # Stages bind streams by name, and each stream is named after its type for now.
-        for name, source in self.inputs.items():
-            if name != source.type:
-                raise ValueError(f"Input stream {name!r} must be named {source.type!r}")
-        return self
-
-    def signature(self) -> ActionSignature:
-        outputs: dict[str, StreamType] = {"chapter": "chapter"}
-        outputs.update({name: source.type for name, source in self.inputs.items()})
-        return ActionSignature(inputs={}, outputs=outputs)
-
-
-type StageConfig = LoadInputsConfig | PruneMemoriesConfig | TranslateConfig
-
-_action_name = TypeAdapter(ActionName)
-
-
-def stage_config(action: str, config: Mapping[str, Any]) -> StageConfig:
-    match _action_name.validate_python(action):
-        case "load_inputs":
-            return LoadInputsConfig.model_validate(config)
-        case "prune_memories":
-            return PruneMemoriesConfig.model_validate(config)
-        case "translate":
-            return TranslateConfig.model_validate(config)
 
 
 class TranslationJobConfig(Model):

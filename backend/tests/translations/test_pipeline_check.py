@@ -46,8 +46,12 @@ def test_the_loader_is_the_source_and_an_empty_draft_ends_at_its_outputs() -> No
         ("chapter", "chapter", 0),
         ("memories", "memories", 0),
     ]
-    assert addable(result) == {"translate": None, "prune_memories": None}
-    assert addable(check({}, [])) == {"translate": None, "prune_memories": "requires memories"}
+    assert addable(result) == {"translate": None, "filter_memories": None, "prune_memories": None}
+    assert addable(check({}, [])) == {
+        "translate": None,
+        "filter_memories": "requires memories",
+        "prune_memories": "requires memories",
+    }
 
 
 def test_each_port_links_to_the_stage_that_last_wrote_its_stream() -> None:
@@ -101,7 +105,11 @@ def test_a_stage_with_a_broken_port_is_warned_about_and_feeds_nothing() -> None:
     assert [port.stream for port in result.stages[2].outputs] == ["memories"]
     assert links(result, 4) == {"chapter": ("linked", 1), "memories": ("absent", None)} | ABSENT_CONTEXT
     assert [(end.stream, end.source) for end in result.ends] == [("chapter", 4)]
-    assert addable(result) == {"translate": None, "prune_memories": "requires memories"}
+    assert addable(result) == {
+        "translate": None,
+        "filter_memories": "requires memories",
+        "prune_memories": "requires memories",
+    }
 
 
 def test_a_full_pipeline_accepts_no_more_stages() -> None:
@@ -164,6 +172,7 @@ def test_route_checks_drafts_for_authenticated_users() -> None:
             "ends": [{"stream": "chapter", "type": "chapter", "source": 0}],
             "addable": [
                 {"action": "translate", "warning": None},
+                {"action": "filter_memories", "warning": "requires memories"},
                 {"action": "prune_memories", "warning": "requires memories"},
             ],
         }

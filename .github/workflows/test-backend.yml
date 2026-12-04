@@ -59,5 +59,3 @@ jobs:
         run: uv --directory backend run --no-sync alembic upgrade head
       - name: Run tests
         run: uv --directory backend run --no-sync pytest
-      - name: Run integration tests
-        run: uv --directory backend run --no-sync pytest -m integration

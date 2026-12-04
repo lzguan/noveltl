@@ -1,7 +1,9 @@
 import argparse
+import getpass
 import gzip
 import json
 import os
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,8 +15,10 @@ import boto3
 from botocore.config import Config
 
 KIND = "reader_feedback.v1"
-DEFAULT_API_URL = "http://localhost:8001"
 DEFAULT_BUCKET = "analytics"
+SLUG_TIMESTAMP_RE = re.compile(
+    r"(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.jsonl\.gz$"
+)
 
 
 def _s3_client():
@@ -22,8 +26,27 @@ def _s3_client():
         "s3",
         endpoint_url=os.environ.get("S3_ENDPOINT_URL"),
         region_name=os.environ.get("S3_REGION"),
-        config=Config(s3={"addressing_style": os.environ.get("S3_ADDRESSING_STYLE", "auto")}),
+        config=Config(
+            s3={"addressing_style": os.environ.get("S3_ADDRESSING_STYLE", "auto")}
+        ),
     )
+
+
+def _latest_s3_export_until(bucket: str) -> str | None:
+    prefix = f"exports/{KIND}/"
+    paginator = _s3_client().get_paginator("list_objects_v2")
+    latest: datetime | None = None
+    for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+        for obj in page.get("Contents", []):
+            key = obj.get("Key", "")
+            match = SLUG_TIMESTAMP_RE.search(key)
+            if match is None:
+                continue
+            date_part, hour, minute, second = match.groups()
+            ts = datetime.fromisoformat(f"{date_part}T{hour}:{minute}:{second}+00:00")
+            if latest is None or ts > latest:
+                latest = ts
+    return latest.isoformat() if latest is not None else None
 
 
 def _login_for_token(api_url: str, username: str, password: str, timeout: float) -> str:
@@ -65,18 +88,22 @@ def _export_feedback(
     )
     with urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
-        export_until = resp.headers.get("X-Export-Until") or until or datetime.now(UTC).isoformat()
+        export_until = (
+            resp.headers.get("X-Export-Until") or until or datetime.now(UTC).isoformat()
+        )
         return raw, export_until
 
 
 def _format_until_slug(export_until: str) -> str:
     try:
-        parsed = datetime.fromisoformat(export_until.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(export_until)
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=UTC)
         return parsed.astimezone(UTC).strftime("%Y-%m-%dT%H-%M-%SZ")
     except ValueError:
-        return "".join(ch if ch.isalnum() or ch in ("-", "_") else "-" for ch in export_until)
+        return "".join(
+            ch if ch.isalnum() or ch in ("-", "_") else "-" for ch in export_until
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -85,8 +112,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--api-url",
-        default=os.environ.get("READER_API_URL", DEFAULT_API_URL),
-        help="Base URL of reader-api (default: READER_API_URL or http://localhost:8001)",
+        default=os.environ.get("READER_API_URL", ""),
+        help="Base URL of reader-api (or set READER_API_URL)",
     )
     parser.add_argument(
         "--token",
@@ -95,16 +122,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--username",
-        default=os.environ.get("READER_ADMIN_USERNAME", ""),
-        help="Admin username for /admin/login when --token is not given",
+        default="",
+        help="Admin username for /admin/login when --token is not given (prompted interactively if omitted)",
     )
     parser.add_argument(
-        "--password",
-        default=os.environ.get("READER_ADMIN_PASSWORD", ""),
-        help="Admin password for /admin/login when --token is not given",
+        "--since",
+        default=None,
+        help="Exclusive lower bound ISO timestamp (or 'auto' to resume from latest S3 export)",
     )
-    parser.add_argument("--since", default=None, help="Exclusive lower bound ISO timestamp")
-    parser.add_argument("--until", default=None, help="Inclusive upper bound ISO timestamp")
+    parser.add_argument(
+        "--until", default=None, help="Inclusive upper bound ISO timestamp"
+    )
     parser.add_argument(
         "--bucket",
         default=os.environ.get("ANALYTICS_BUCKET", DEFAULT_BUCKET),
@@ -115,23 +143,39 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Write export to a local path instead of uploading to S3 (.gz writes gzipped NDJSON)",
     )
-    parser.add_argument("--timeout", type=float, default=60.0, help="HTTP request timeout in seconds")
+    parser.add_argument(
+        "--timeout", type=float, default=60.0, help="HTTP request timeout in seconds"
+    )
 
     args = parser.parse_args(argv)
-    api_url = args.api_url.rstrip("/")
+    api_url = args.api_url.strip().rstrip("/")
+    if not api_url:
+        parser.error("Provide --api-url or set READER_API_URL.")
 
     token = args.token.strip()
     if not token:
-        if not args.username or not args.password:
-            parser.error("Provide --token or both --username and --password.")
+        if not sys.stdin.isatty():
+            parser.error("Provide --token when running non-interactively.")
+        username = args.username.strip() or input("Reader admin username: ").strip()
+        password = getpass.getpass("Reader admin password: ")
+        if not username or not password:
+            parser.error("Both username and password are required.")
         try:
-            token = _login_for_token(api_url, args.username, args.password, args.timeout)
+            token = _login_for_token(api_url, username, password, args.timeout)
         except (HTTPError, URLError, RuntimeError) as exc:
             print(f"Failed to authenticate with {api_url}: {exc}", file=sys.stderr)
             return 1
 
+    since = args.since
+    if since == "auto":
+        since = _latest_s3_export_until(args.bucket)
+        if since:
+            print(f"resuming from latest S3 export watermark: {since}")
+
     try:
-        ndjson_bytes, export_until = _export_feedback(api_url, token, args.since, args.until, args.timeout)
+        ndjson_bytes, export_until = _export_feedback(
+            api_url, token, since, args.until, args.timeout
+        )
     except (HTTPError, URLError) as exc:
         print(f"Failed to export feedback from {api_url}: {exc}", file=sys.stderr)
         return 1
@@ -162,7 +206,9 @@ def main(argv: list[str] | None = None) -> int:
         ContentType="application/x-ndjson",
         ContentEncoding="gzip",
     )
-    print(f"uploaded {row_count} row(s) to s3://{args.bucket}/{key} (until={export_until})")
+    print(
+        f"uploaded {row_count} row(s) to s3://{args.bucket}/{key} (until={export_until})"
+    )
     return 0
 
 

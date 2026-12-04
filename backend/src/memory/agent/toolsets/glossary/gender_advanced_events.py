@@ -1,5 +1,5 @@
 import json
-from typing import Annotated, Literal, get_args
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field
@@ -11,19 +11,18 @@ from src.memory.agent.transactions import tool_transaction
 from src.memory.agent.types import OccurrenceRetentionConfig
 from src.memory.exceptions import GlossaryTermNotFoundException
 from src.memory.plugins.glossary import access
+from src.memory.plugins.glossary.marks import (
+    GENDER_EVENT_KINDS as GENDER_EVENT_KINDS,
+)
+from src.memory.plugins.glossary.marks import (
+    GENDER_EVENT_MARKS,
+    GenderEventKind,
+)
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemory
 from src.memory.types import Creator, MemoryType, Scope
 from src.schemas import Page
 
-type GenderEventKind = Literal[
-    "transformation",
-    "body_swap",
-    "possession",
-    "reveal",
-]
 type OtherGenderEventKind = Literal["body_swap", "possession", "reveal"]
-GENDER_EVENT_KINDS: tuple[GenderEventKind, ...] = get_args(GenderEventKind.__value__)
-GENDER_EVENT_MARKS: dict[GenderEventKind, str] = {kind: f"gender.event.{kind}" for kind in GENDER_EVENT_KINDS}
 
 GLOSSARY_ADVANCED_GENDER_EVENT_READ_INSTRUCTIONS = """
 Use `gender_event_memories` to retrieve one kind of gender-related event for

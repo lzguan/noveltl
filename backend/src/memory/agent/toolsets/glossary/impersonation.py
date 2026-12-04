@@ -8,9 +8,9 @@ from pydantic_ai import FunctionToolset, ModelRetry, RunContext
 from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.transactions import tool_transaction
+from src.memory.plugins.glossary.marks import IMPERSONATION_MARK
 from src.memory.types import MemoryType, Scope
 
-IMPERSONATION_MARK = "impersonation"
 IMPERSONATION_INSTRUCTIONS = """
 Maintain active impersonation: an actor is posing as a different, independently
 existing person. This is a directional relation, NOT an alias. An invented

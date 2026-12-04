@@ -38,6 +38,7 @@ services:
       - .env.reader
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
+      READER_ENABLE_DOCS: "${READER_ENABLE_DOCS:-true}"
     command: uv run --no-sync uvicorn src.main:app --host 0.0.0.0 --port 8001 --reload --reload-dir src
     volumes:
       - ./reader-api:/home/newuser/reader-api

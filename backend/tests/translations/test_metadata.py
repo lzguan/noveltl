@@ -6,7 +6,15 @@ from fastapi.testclient import TestClient
 from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from src.translations.router import router
-from src.translations.schemas import PruneMemoriesConfig, TranslateConfig, TranslateStageCreate, TranslationJobCreate
+from src.translations.schemas import (
+    DEFAULT_MEMORY_FILTER_CATEGORIES,
+    FilterMemoriesConfig,
+    FilterMemoriesStageCreate,
+    PruneMemoriesConfig,
+    TranslateConfig,
+    TranslateStageCreate,
+    TranslationJobCreate,
+)
 
 
 def test_action_metadata_supports_pipeline_builder() -> None:
@@ -21,13 +29,39 @@ def test_action_metadata_supports_pipeline_builder() -> None:
     assert response.status_code == 200
     actions = {action["name"]: action for action in response.json()["actions"]}
     # The loader is inserted by job creation and is not offered to the builder.
-    configs = {"translate": TranslateConfig, "prune_memories": PruneMemoriesConfig}
+    configs = {
+        "translate": TranslateConfig,
+        "filter_memories": FilterMemoriesConfig,
+        "prune_memories": PruneMemoriesConfig,
+    }
     assert actions.keys() == configs.keys()
     for name in configs:
         action = actions[name]
         assert action.keys() == {"name", "label", "configSchema"}
         assert action["label"]
         assert action["configSchema"]["type"] == "object"
+
+    filter_schema = actions["filter_memories"]["configSchema"]
+    assert filter_schema["additionalProperties"] is False
+    assert "required" not in filter_schema
+    filter_props = filter_schema["properties"]
+    assert filter_props["maxSummaries"]["default"] == 1
+    assert filter_props["categories"]["default"] == [category.value for category in DEFAULT_MEMORY_FILTER_CATEGORIES]
+    assert filter_props["onlyMentionedTerms"]["default"] is True
+    assert filter_props["expandAliases"]["default"] is True
+    assert filter_props["eventLookbackChapters"]["default"] == 3
+    default_filter_request = TranslationJobCreate.model_validate(
+        {
+            "novelId": str(uuid4()),
+            "config": {"batchSize": 100},
+            "inputs": {"memories": {"type": "memories", "memoryGroupId": str(uuid4())}},
+            "stages": [{"action": "filter_memories", "config": {}}],
+        }
+    )
+    assert isinstance(default_filter_request.stages[0], FilterMemoriesStageCreate)
+    assert default_filter_request.stages[0].config.max_summaries == 1
+    assert default_filter_request.stages[0].config.categories == list(DEFAULT_MEMORY_FILTER_CATEGORIES)
+    assert default_filter_request.stages[0].config.event_lookback_chapters == 3
 
     schema = actions["translate"]["configSchema"]
     assert schema["required"] == ["model"]

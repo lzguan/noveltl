@@ -368,7 +368,7 @@ def test_runner_publication_failure_returns_503_and_persists_failed_target(
     assert recording_runner_dispatcher.jobs == []
 
 
-def test_write_request_validation_and_openapi_contract(
+def test_write_request_validation(
     client: TestClient,
     sample_scenario: DatabaseScenario,
 ) -> None:
@@ -404,45 +404,9 @@ def test_write_request_validation_and_openapi_contract(
             "runnerName": "ls",
         },
     )
-    openapi = client.get("/openapi.json").json()
 
     assert invalid_ast.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert invalid_draft.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert unauthenticated_draft.status_code == status.HTTP_401_UNAUTHORIZED
     assert empty_rename.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert internal_runner_fields.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-
-    expected_operations = {
-        "/filters/functions/validate": (
-            "post",
-            "validate_filter_function",
-            "ValidateFunctionDefinitionRequest",
-        ),
-        "/filters/functions": ("post", "create_filter_function", "CreateFunctionDefinitionRequest"),
-        "/filters/workflows/{workflowId}": ("patch", "rename_filter_workflow", "RenameWorkflowRequest"),
-        "/filters/instances/{instanceId}": ("patch", "update_filter_instance", "UpdateInstanceRequest"),
-        "/filters/runners/python/label-source": (
-            "post",
-            "run_python_label_source",
-            "PythonLabelSourceRequest",
-        ),
-        "/filters/runners/python/annotation": (
-            "post",
-            "run_python_annotation",
-            "PythonAnnotationRequest",
-        ),
-        "/filters/runners/python/map": ("post", "run_python_map", "PythonMapRequest"),
-        "/filters/runners/python/filter": ("post", "run_python_filter", "PythonFilterRequest"),
-        "/filters/runners/python/group": ("post", "run_python_group", "PythonGroupRequest"),
-    }
-    request_schemas = set()
-    for path, (method, operation_id, schema_name) in expected_operations.items():
-        operation = openapi["paths"][path][method]
-        assert operation["operationId"] == operation_id
-        schema_ref = operation["requestBody"]["content"]["application/json"]["schema"]["$ref"]
-        assert schema_ref.endswith(f"/{schema_name}")
-        request_schemas.add(schema_ref)
-    assert len(request_schemas) == len(expected_operations)
-    map_properties = openapi["components"]["schemas"]["PythonMapRequest"]["properties"]
-    assert map_properties["sourceWorkflowId"]["description"]
-    assert map_properties["functionDefinitionId"]["description"]

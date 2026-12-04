@@ -14,10 +14,10 @@ from src.novels.models import Chapter, ChapterContent
 from src.translations.actions.actions import ActionTaskContext
 from src.translations.actions.common.memory_inputs import iter_batch_memories
 from src.translations.actions.common.term_inputs import read_term_translation_map
+from src.translations.actions.configs import ConventionsInput, MemoriesInput, TermsInput, TranslationInput, stage_config
 from src.translations.jsonl import aiter_translation_records
 from src.translations.models import TranslationJob, TranslationJobChapter, TranslationStage, TranslationTask
 from src.translations.records import ChapterRecord, ConventionContent, ConventionsRecord, TermsRecord, TranslationRecord
-from src.translations.schemas import ConventionsInput, MemoriesInput, TermsInput, TranslationInput, stage_config
 from src.translations.types import (
     ActionSignature,
     ActionType,

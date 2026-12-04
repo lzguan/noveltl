@@ -1,7 +1,7 @@
 [project]
 name = "analytics"
 version = "0.1.0"
-description = "Add your description here"
+description = "Local DuckDB analytics store and evaluation scripts for NovelTL"
 readme = "README.md"
 authors = [
     { name = "yellowjuice", email = "leo.ziqi@gmail.com" }

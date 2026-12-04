@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import Toolset
+from pydantic_ai.exceptions import ModelHTTPError, ModelQuotaExceededError, UnexpectedModelBehavior
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, UserPromptPart
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
@@ -615,3 +616,140 @@ async def test_worker_discards_drafts_on_model_failure(
     assert await async_test_db.scalar(select(func.count()).select_from(GlossaryTerm)) == 0
     assert await async_test_db.scalar(select(func.count()).select_from(Memory)) == 0
     assert await async_test_db.scalar(select(func.count()).select_from(MemoryWorkspace)) == 0
+
+
+async def test_run_one_task_retries_transient_llm_errors_with_clean_workspace(
+    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    memory_job_id, [chapter_id] = await _make_memory_job(
+        async_test_db, chapter_count=1, toolsets={"glossary_terms": {}}
+    )
+    attempts = 0
+    step_in_attempt = 0
+
+    async def respond(_messages, _info):
+        nonlocal attempts, step_in_attempt
+        step_in_attempt += 1
+        if step_in_attempt == 1:
+            attempts += 1
+            if attempts == 1:
+                return ModelResponse(
+                    parts=[ToolCallPart("add_term", {"term_name": "DraftOnly", "term_kind": "concept"})]
+                )
+            if attempts == 2:
+                step_in_attempt = 0
+                raise UnexpectedModelBehavior("Malformed tool response")
+            return ModelResponse(parts=[ToolCallPart("add_term", {"term_name": "FinalTerm", "term_kind": "concept"})])
+        step_in_attempt = 0
+        if attempts == 1:
+            raise ModelHTTPError(status_code=503, model_name="test-model")
+        return ModelResponse(parts=[TextPart("done")])
+
+    agent = Agent(
+        FunctionModel(respond),
+        deps_type=MemAgentDeps,
+        capabilities=[Toolset(glossary_term_toolset)],
+    )
+    monkeypatch.setattr(recording, "create_recording_agent", lambda _model_name, _toolsets: agent)
+
+    completed = await agent_tasks.run_one_task(
+        testing_async_session_local, memory_job_id, chapter_id, retry_base_delay=0.0
+    )
+    assert completed is not None
+    assert attempts == 3
+
+    async_test_db.expunge_all()
+    task = await async_test_db.get(MemoryChapterTask, (memory_job_id, chapter_id, 0))
+    assert task is not None and task.task_status == JobStatus.COMPLETED
+    terms = list(await async_test_db.scalars(select(GlossaryTerm.term)))
+    assert terms == ["FinalTerm"]
+    assert await async_test_db.scalar(select(func.count()).select_from(MemoryWorkspace)) == 0
+
+
+async def test_run_one_task_marks_failed_after_exhausting_retries(
+    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    memory_job_id, [chapter_id] = await _make_memory_job(async_test_db, chapter_count=1)
+    attempts = 0
+
+    async def respond(_messages, _info):
+        nonlocal attempts
+        attempts += 1
+        raise ModelHTTPError(status_code=502, model_name="test-model")
+
+    agent = Agent(FunctionModel(respond), deps_type=MemAgentDeps)
+    monkeypatch.setattr(recording, "create_recording_agent", lambda _model_name, _toolsets: agent)
+
+    with pytest.raises(ModelHTTPError):
+        await agent_tasks.run_one_task(testing_async_session_local, memory_job_id, chapter_id, retry_base_delay=0.0)
+
+    assert attempts == agent_tasks.DEFAULT_MAX_TASK_RETRIES + 1
+    async_test_db.expunge_all()
+    task = await async_test_db.get(MemoryChapterTask, (memory_job_id, chapter_id, 0))
+    assert task is not None and task.task_status == JobStatus.FAILED
+    assert await async_test_db.scalar(select(func.count()).select_from(MemoryWorkspace)) == 0
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        ModelHTTPError(status_code=401, model_name="test-model"),
+        ModelQuotaExceededError(model_name="test-model", message="Quota exceeded"),
+    ],
+)
+async def test_run_one_task_does_not_retry_non_retryable_model_errors(
+    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    exc: Exception,
+) -> None:
+    memory_job_id, [chapter_id] = await _make_memory_job(async_test_db, chapter_count=1)
+    attempts = 0
+
+    async def respond(_messages, _info):
+        nonlocal attempts
+        attempts += 1
+        raise exc
+
+    agent = Agent(FunctionModel(respond), deps_type=MemAgentDeps)
+    monkeypatch.setattr(recording, "create_recording_agent", lambda _model_name, _toolsets: agent)
+
+    with pytest.raises(type(exc)):
+        await agent_tasks.run_one_task(testing_async_session_local, memory_job_id, chapter_id, retry_base_delay=0.0)
+
+    assert attempts == 1
+    async_test_db.expunge_all()
+    task = await async_test_db.get(MemoryChapterTask, (memory_job_id, chapter_id, 0))
+    assert task is not None and task.task_status == JobStatus.FAILED
+
+
+async def test_run_one_task_stops_retrying_when_claim_is_lost(
+    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    memory_job_id, [chapter_id] = await _make_memory_job(async_test_db, chapter_count=1)
+    attempts = 0
+
+    async def respond(_messages, _info):
+        nonlocal attempts
+        attempts += 1
+        async with testing_async_session_local.begin() as db:
+            await db.execute(
+                update(MemoryJob)
+                .where(MemoryJob.memory_job_id == memory_job_id)
+                .values(claim_token=None, claim_expires_at=None)
+            )
+        raise ModelHTTPError(status_code=503, model_name="test-model")
+
+    agent = Agent(FunctionModel(respond), deps_type=MemAgentDeps)
+    monkeypatch.setattr(recording, "create_recording_agent", lambda _model_name, _toolsets: agent)
+
+    with pytest.raises(MemoryJobClaimLostException):
+        await agent_tasks.run_one_task(testing_async_session_local, memory_job_id, chapter_id, retry_base_delay=0.0)
+
+    assert attempts == 1

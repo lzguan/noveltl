@@ -15,6 +15,7 @@ class ReaderSettings(BaseSettings):
     READER_ADMIN_SECRET: str = Field(default="")
     READER_ADMIN_TOKEN_TTL_SECONDS: int = Field(default=86400, ge=60)
     READER_FEEDBACK_HASH_SALT: str = Field(default="")
+    READER_ENABLE_DOCS: bool = Field(default=False)
 
     @property
     def normalized_public_base_url(self) -> str:

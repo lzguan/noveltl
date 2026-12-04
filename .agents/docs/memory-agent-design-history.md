@@ -3,8 +3,10 @@
 This is a retrospective of the design discussion and early evaluation cycles,
 not a specification or a benchmark report. Sections follow the order of the
 discussion rather than assigning dates to decisions that were not dated.
-Implementation details belong in the [memory data model](../../docs/memory/data-model.md);
-artifact locations are documented in the [eval README](../../agent-evals/README.md).
+Implementation details belong in the [memory data model](../../docs/memory/data-model.md)
+and [memory jobs](memory-jobs.md); the earlier `agent-evals/` harness referenced
+in early sections has since been retired in favor of [analytics](analytics.md)
+and [evaluation plans](evaluation-plans.md).
 
 All examples below are synthetic or abstract. This record deliberately omits
 source titles, character names, quotations, plot details, corpus identifiers,
@@ -264,8 +266,10 @@ optimization against the same small checkpoint set. This is not validation for
 unattended processing over an entire long work. Reviewable batches, memory
 snapshots, correction, and reruns remain important safeguards.
 
-Translation architecture is still undecided. The proposed comparison is forced
-context injection versus agent-selected retrieval, with a no-memory control.
+At the time of this cycle, translation architecture was still undecided (forced
+context injection has since been implemented in
+[chapter translation](chapter-translation.md)). The proposed comparison was
+forced context injection versus agent-selected retrieval, with a no-memory control.
 Use the same source, translator model, and memory snapshot, initially keeping
 translation memory read-only. The ultimate criterion is improved translation
 consistency and acceptable correction effort, not merely cleaner memory marks.

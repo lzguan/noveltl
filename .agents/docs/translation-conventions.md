@@ -61,8 +61,9 @@ an unset start means the first chapter.
 - Context (`conventions_context`): every convention in the group, rejected ones
   included, each with a handle from `MemAgentDeps.convention_handles`
   (`UUIDCache(prefix="c")`), plus up to 200 glossary terms occurring in the
-  range (`glossary.get_terms_in_chapter_range`, by first occurrence) with kind,
-  first chapter, newest active definition (cut to 200 characters), and current
+  range (`glossary.get_terms_in_chapter_range`, sorted by
+  `(term_kind, first_chapter_num, term)`) with kind, first chapter, newest
+  active definition (cut to 200 characters), known `aliases`, and current
   translation. The runner skips the model when no terms occur; the range is
   stated in the request prompt from the task's chapter number.
 - Tools: `search_glossary_terms`, `term_occurrences`
@@ -87,45 +88,7 @@ an unset start means the first chapter.
 Tested only against FunctionModel ([test_conventions_agent.py](../../backend/tests/memory/test_conventions_agent.py),
 [output](../../backend/tests/memory/test_conventions_agent_output.py),
 [context](../../backend/tests/memory/test_conventions_context.py)).
-
-## Observed behavior
-
-Working prompt guidance (2026-11-08), motivated by the conventions snapshots and
-the five pending rules in the local chapter-1–50 trial, is implemented in
-`CONVENTIONS_INSTRUCTIONS` and the conventions toolset instructions:
-
-- A coherent shared decision may cover a closed family; unseen members are not
-  required. Normally use two or three examples, with complete short ladders
-  allowed when their structure matters. New terms should not cause example-list
-  growth when they already fit an existing rule.
-- Preserve consistent established renderings unless a specific semantic error
-  or inconsistency motivates change. Separate evidence from editorial choice;
-  suffix matching alone does not establish shared meaning in every occurrence.
-- Preserve the source's name/alias choice and identity disclosure. Definitions
-  and aliases do not establish prose voice or dialogue register. Avoid style
-  claims requiring source excerpts the agent cannot read.
-
-These are provisional guidance, not a demonstrated quality improvement or a
-fixed global convention/example budget. The motivating DB trial used
-`deepseek:deepseek-v4-flash-low`, had no canonical term mappings at review time,
-and included an overly prescriptive transformed-form naming rule. A fresh live
-comparison is still needed; existing editable conventions may correctly remain
-unchanged when a rerun supplies no new evidence.
-
-One trial (2026-11-03, environment-specific group
-`40c9245c-e452-4a68-99e3-63c250ced001`, chapters 1–49 of 下班，然后变成魔法少女,
-`deepseek-v4-flash-low`, hand-written conventions informed by
-[naming observations](naming-observations.md)) re-recorded and re-named every
-chapter, so recording variance is mixed into the comparison:
-
-- Targeted families became consistent (codenames such as 白玫 → White Rose,
-  樱 → Sakura; 种级 → Seed-rank), and the agent extended the rank pattern to an
-  unmentioned 卵/蠖/蛹 ladder.
-- Broad rules apply broadly (e.g. 卵阶 and 卵级 both became Egg-rank).
-  Unconstrained morphemes still varied (魔力 as Mana and Magic in one run).
-- The recorder never created 国度 as a term, so the abbreviation rule had nothing
-  to act on.
-
-This shows the agent follows conventions; it does not measure quality. A cleaner
-comparison runs naming-only jobs on one recorded group with conventions on and
-off.
+Prompt guidance (closed-family rules, preserving established renderings and
+identity disclosure, avoiding unsupported style claims without source excerpts)
+lives in [prompts/conventions.py](../../backend/src/memory/agent/prompts/conventions.py)
+and has not been evaluated in a controlled naming-only A/B yet.

@@ -4,6 +4,7 @@ import {
 	clearAdminCookie,
 	createAdminPartner,
 	deleteAdminNovel,
+	isSameOriginRequest,
 	listAdminNovels,
 	listAdminPartners,
 	mintAdminPartnerKey,
@@ -59,6 +60,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
+	if (!isSameOriginRequest(request)) {
+		return data<AdminActionResult>(
+			{ error: "Cross-origin request rejected." },
+			{ status: 403, headers: NO_STORE_HEADERS },
+		);
+	}
+
 	const formData = await request.formData();
 	const intent = formData.get("intent");
 
@@ -181,6 +189,9 @@ export default function AdminDashboard({ loaderData, actionData }: Route.Compone
 				<div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
 					<div className="flex items-center gap-4">
 						<span className="font-semibold text-ink">Reader Admin</span>
+						<Link to="/admin/feedback" className="text-sm">
+							Feedback
+						</Link>
 						<Link to="/" className="text-sm">
 							Public library
 						</Link>
@@ -332,24 +343,40 @@ export default function AdminDashboard({ loaderData, actionData }: Route.Compone
 															</span>
 														</div>
 														{!isRevoked ? (
-															<Form method="post">
-																<input
-																	type="hidden"
-																	name="intent"
-																	value="revoke-key"
-																/>
-																<input
-																	type="hidden"
-																	name="keyId"
-																	value={key.keyId}
-																/>
-																<button
-																	type="submit"
-																	className="cursor-pointer rounded border border-line px-2.5 py-0.5 text-xs hover:bg-hover"
+															<details className="group text-right">
+																<summary className="inline-block cursor-pointer list-none rounded border border-line px-2.5 py-0.5 text-xs hover:bg-hover">
+																	<span className="group-open:hidden">
+																		Revoke
+																	</span>
+																	<span className="hidden group-open:inline">
+																		Cancel
+																	</span>
+																</summary>
+																<Form
+																	method="post"
+																	className="mt-2 flex items-center justify-end gap-2"
 																>
-																	Revoke
-																</button>
-															</Form>
+																	<span className="text-xs text-muted">
+																		Revoke {key.keyPrefix}…?
+																	</span>
+																	<input
+																		type="hidden"
+																		name="intent"
+																		value="revoke-key"
+																	/>
+																	<input
+																		type="hidden"
+																		name="keyId"
+																		value={key.keyId}
+																	/>
+																	<button
+																		type="submit"
+																		className="cursor-pointer rounded border border-red-500/50 bg-red-500/10 px-2.5 py-0.5 text-xs font-medium text-red-700 hover:bg-red-500/20 dark:text-red-300"
+																	>
+																		Confirm revoke
+																	</button>
+																</Form>
+															</details>
 														) : null}
 													</li>
 												);
@@ -392,16 +419,37 @@ export default function AdminDashboard({ loaderData, actionData }: Route.Compone
 											{formatDate(novel.updatedAt)}
 										</p>
 									</div>
-									<Form method="post">
-										<input type="hidden" name="intent" value="delete-novel" />
-										<input type="hidden" name="novelId" value={novel.novelId} />
-										<button
-											type="submit"
-											className="cursor-pointer rounded border border-line px-3 py-1 text-xs hover:bg-hover"
+									<details className="group text-right">
+										<summary className="inline-block cursor-pointer list-none rounded border border-line px-3 py-1 text-xs hover:bg-hover">
+											<span className="group-open:hidden">Delete</span>
+											<span className="hidden group-open:inline">Cancel</span>
+										</summary>
+										<Form
+											method="post"
+											className="mt-2 flex flex-wrap items-center justify-end gap-2"
 										>
-											Delete
-										</button>
-									</Form>
+											<span className="text-xs text-muted">
+												Delete novel and all {novel.chapterCount}{" "}
+												{novel.chapterCount === 1 ? "chapter" : "chapters"}?
+											</span>
+											<input
+												type="hidden"
+												name="intent"
+												value="delete-novel"
+											/>
+											<input
+												type="hidden"
+												name="novelId"
+												value={novel.novelId}
+											/>
+											<button
+												type="submit"
+												className="cursor-pointer rounded border border-red-500/50 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-500/20 dark:text-red-300"
+											>
+												Confirm delete
+											</button>
+										</Form>
+									</details>
 								</li>
 							))}
 						</ul>

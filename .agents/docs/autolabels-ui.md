@@ -10,8 +10,8 @@ and their boundary with the editor controller.
 | Run state, pure reducers, match status | [autoLabelRunsState.ts](../../frontend/src/autolabels/runs/autoLabelRunsState.ts) |
 | Run list loading, polling, creation, lifecycle controls | [useAutoLabelRuns.ts](../../frontend/src/autolabels/runs/useAutoLabelRuns.ts) |
 | Dynamic NER model catalog fetch | [useAutoLabelModels.ts](../../frontend/src/autolabels/runs/useAutoLabelModels.ts) |
-| Prop-only runs cards, detail dialog, and creation form | [AutoLabelRunsList.tsx](../../frontend/src/autolabels/runs/AutoLabelRunsList.tsx), [AutoLabelRunDetailDialog.tsx](../../frontend/src/autolabels/runs/AutoLabelRunDetailDialog.tsx), [CreateAutoLabelPanel.tsx](../../frontend/src/autolabels/runs/CreateAutoLabelPanel.tsx) |
-| Promotion job polling and UI | [usePromotionJobs.ts](../../frontend/src/autolabels/promotions/usePromotionJobs.ts), [PromotionJobsList.tsx](../../frontend/src/autolabels/promotions/PromotionJobsList.tsx) |
+| Prop-only runs cards, detail dialog, and creation form | [AutoLabelRunsList.tsx](../../frontend/src/autolabels/runs/AutoLabelRunsList.tsx), [AutoLabelRunDetailDialog.tsx](../../frontend/src/autolabels/runs/AutoLabelRunDetailDialog.tsx), [CreateAutoLabelPanel.tsx](../../frontend/src/autolabels/runs/CreateAutoLabelPanel.tsx), [AutoLabelParamsForm.tsx](../../frontend/src/autolabels/runs/AutoLabelParamsForm.tsx), [autoLabelParamFields.tsx](../../frontend/src/autolabels/runs/autoLabelParamFields.tsx) |
+| Promotion job polling and UI | [usePromotionJobs.ts](../../frontend/src/autolabels/promotions/usePromotionJobs.ts), [promotionJobsState.ts](../../frontend/src/autolabels/promotions/promotionJobsState.ts), [PromotionJobsList.tsx](../../frontend/src/autolabels/promotions/PromotionJobsList.tsx) |
 | Panel wiring and promotion dialog | [AutoLabelPanel.tsx](../../frontend/src/edit/panels/autoLabels/AutoLabelPanel.tsx), [PromoteAutoLabelDialog.tsx](../../frontend/src/edit/panels/autoLabels/PromoteAutoLabelDialog.tsx) |
 | Synced open-chapter content tracker | [useOpenChapterContents.ts](../../frontend/src/edit/hooks/useOpenChapterContents.ts) |
 | Live preview fetch, cache, UTF-16 spans | [useAutoLabelPreview.ts](../../frontend/src/autolabels/preview/useAutoLabelPreview.ts) |
@@ -39,7 +39,7 @@ flowchart LR
     Promotions -->|"onJobFinished"| LabelGroupMgr["labelGroupMgr.reloadPromotedLabelGroup"]
 ```
 
-- `AutoLabelPanel` is mounted with `keepMounted: true` and `key={novel.novel.novelId}` in
+- `AutoLabelPanel` is mounted with `keepMounted: true` and `key={novelServerId}` in
   [EditNovelPage.tsx](../../frontend/src/edit/pages/EditNovelPage.tsx), so switching
   right-panel tabs keeps polling alive while switching novels remounts both hooks.
 - When `textChanged` fires, `openChapterContentIds` sets that chapter's entry to `null`,
@@ -85,7 +85,7 @@ flowchart TD
     HasWork -->|"No"| Sleep{"Sleep until nextDelay() or notify()"}
     Sleep -->|"Woken by refreshAll / reloadRun / selectRun / createRun"| HasWork
     Sleep -->|"Timer fired, !seeded"| QueueList["refreshListPending = true"] --> HasWork
-    Sleep -->|"Timer fired, seeded"| QueueActive["Queue active ready runs into pendingRunIds"] --> HasWork
+    Sleep -->|"Timer fired, seeded"| QueueActive["Set refreshListPending = true and queue active runs into pendingRunIds"] --> HasWork
     HasWork -->|"Yes"| DoList{"refreshListPending?"}
     DoList -->|"Yes"| FetchList["GET /auto-label-runs"] --> DoRuns
     DoList -->|"No"| DoRuns{"pendingRunIds non-empty?"}

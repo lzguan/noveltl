@@ -8,7 +8,7 @@ from fastapi import FastAPI
 
 from src.auth.router import router as auth_router
 from src.autolabels.router import router as autolabel_router
-from src.config import log_settings
+from src.config import app_settings, log_settings
 from src.editing.router import router as editing_router
 from src.filters.router import router as filter_router
 from src.labels.router import router as label_router
@@ -41,23 +41,36 @@ ch.setFormatter(formatter)
 logger.addHandler(ch)
 
 
-app = FastAPI()
+def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
+    application = FastAPI(
+        docs_url="/docs" if enable_docs else None,
+        redoc_url="/redoc" if enable_docs else None,
+        openapi_url="/openapi.json" if enable_docs else None,
+    )
 
-app.include_router(auth_router)
-app.include_router(novel_router)
-app.include_router(label_router)
-app.include_router(autolabel_router)
-app.include_router(language_router)
-app.include_router(editing_router)
-app.include_router(requests_router)
-app.include_router(filter_router)
-app.include_router(memory_router)
-app.include_router(glossary_memory_router)
-app.include_router(term_translations_router)
-app.include_router(conventions_router)
-app.include_router(memory_agent_router)
-app.include_router(translations_router)
-app.include_router(publishing_router)
+    @application.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    application.include_router(auth_router)
+    application.include_router(novel_router)
+    application.include_router(label_router)
+    application.include_router(autolabel_router)
+    application.include_router(language_router)
+    application.include_router(editing_router)
+    application.include_router(requests_router)
+    application.include_router(filter_router)
+    application.include_router(memory_router)
+    application.include_router(glossary_memory_router)
+    application.include_router(term_translations_router)
+    application.include_router(conventions_router)
+    application.include_router(memory_agent_router)
+    application.include_router(translations_router)
+    application.include_router(publishing_router)
+    return application
+
+
+app = create_app()
 
 if __name__ == "__main__":
     import uvicorn

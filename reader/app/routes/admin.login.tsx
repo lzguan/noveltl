@@ -3,6 +3,7 @@ import {
 	AdminApiError,
 	adminLogin,
 	clearAdminCookie,
+	isSameOriginRequest,
 	listAdminPartners,
 	readAdminToken,
 	serializeAdminCookie,
@@ -34,6 +35,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
+	if (!isSameOriginRequest(request)) {
+		return data(
+			{ error: "Cross-origin request rejected." },
+			{ status: 403, headers: NO_STORE_HEADERS },
+		);
+	}
+
 	const formData = await request.formData();
 	const usernameRaw = formData.get("username");
 	const passwordRaw = formData.get("password");

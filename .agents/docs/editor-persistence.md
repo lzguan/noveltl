@@ -1,6 +1,6 @@
 # Editor persistence and request recovery
 
-Code checked 2026-11-03. This note covers the persistence boundary; detailed
+Code checked 2026-12-03. This note covers the persistence boundary; detailed
 rendering and text-model documentation remains in the existing human docs.
 
 ## Entry points
@@ -69,10 +69,9 @@ offsets from an older version can highlight the wrong span. A mismatch raises
 `chapterOpened` with `validCCId: false`, which nothing surfaces to the user yet.
 
 Server-side callers should go through `gotoText` in `EditNovelPage`, shared by
-Filters and term search, which maps `ccServId` to `desiredCCId`. Until
-2026-11-06 Filters passed `{ start, end, ccServId }` directly, so the version
-check never ran; structural typing accepted the wrong field name because
-`desiredCCId` is optional.
+Filters and term search, which maps `ccServId` to `desiredCCId`. Because
+`desiredCCId` is optional, passing a misnamed field silently skips the version
+check.
 
 Proposed, not done (the user prefers not to change the controller for now):
 make `desiredCCId` required whenever a highlight is passed, so a missing or
@@ -100,8 +99,10 @@ conversion in [edit/utils/textPositions.ts](../../frontend/src/edit/utils/textPo
   Navigation ranges remain code points through `gotoText`; `editorManager`
   converts them after the referenced chapter loads. Search range ends use the
   term's code-point length. Filter ranges share this navigation path.
-- `autolabelManager` converts preview labels against the matching, synced chapter
-  text. Raw autolabel results remain in API units.
+- [useAutoLabelPreview.ts](../../frontend/src/autolabels/preview/useAutoLabelPreview.ts)
+  converts preview labels against the matching, synced chapter text supplied via
+  [useOpenChapterContents.ts](../../frontend/src/edit/hooks/useOpenChapterContents.ts)
+  (see [Autolabels UI](autolabels-ui.md)). Raw autolabel results remain in API units.
 - `isTextSynced()` compares local text with the last successfully saved snapshot
   and excludes queued/in-flight text work. Failed saves therefore cannot make
   server positions valid for divergent local text.
@@ -111,13 +112,11 @@ Existing incorrectly stored labels are not repaired by these conversions.
 ## Regression entry points
 
 - [Unicode offset E2E cases](../../e2e/tests/editor-unicode-offsets.spec.ts)
-  reproduce insertion persistence, deletion validation, server-label rendering,
-  and search-preview highlighting after supplementary Unicode characters. The
-  tests assert correct behavior without expected-failure markers, and also cover
-  rare-CJK navigation into cached and newly loaded chapters.
-  The four defects were reproduced against real browser/API/database boundaries
-  on 2026-11-08. The E2E seed reflects existing tables before dropping them so
-  leftover tables from other checkouts do not block the reset.
+  cover insertion persistence, deletion validation, server-label rendering,
+  search-preview highlighting after supplementary Unicode characters, and
+  rare-CJK navigation into cached and newly loaded chapters. The E2E seed
+  reflects existing tables before dropping them so leftover tables from other
+  checkouts do not block the reset.
 - [Request manager](../../frontend/src/edit/controller/__test__/requestmanager.test.ts) and [ID repository](../../frontend/src/edit/controller/__test__/idRepository.test.ts).
 - [Novel services](../../backend/tests/novels/test_novels_service.py) and [permissions](../../backend/tests/novels/test_novels_permissions.py).
 - [Label streams](../../backend/tests/labels/test_label_stream.py).

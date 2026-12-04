@@ -1,9 +1,9 @@
-# Reader architecture and publishing plans
+# Reader architecture and publishing
 
-Current status as of 2026-11-27:
-- **Implemented (`master`):** Translation output staging, right-panel review, and DB-side accept ([outputs.py](../../backend/src/translations/outputs.py), [TranslationReviewPanel.tsx](../../frontend/src/edit/panels/translations/TranslationReviewPanel.tsx)); standalone [reader-api](../../reader-api/src/main.py) FastAPI service backed by `reader-db`, plus [reader](../../reader/app/lib/api.server.ts) SSR app.
-- **Implemented (`feature/reader-admin-and-sync`):** Unified additive/update-only `POST /ingest/novels/{externalId}/sync`, Reader Admin (`/admin/*` in [admin/router.py](../../reader-api/src/admin/router.py), `/admin/dashboard` & `/admin/login` SSR routes in [admin.dashboard.tsx](../../reader/app/routes/admin.dashboard.tsx)), and [reader-api.yml](../../.github/workflows/reader-api.yml) CI workflow.
-- **Planned (Slices 3–5):** Studio publishing backend + Settings/Publish UI (`backend/src/publishing/`, `frontend/`) and mobile-first mascot Reader Feedback (`reader-api/`, `reader/`, `analytics/`).
+Implemented on `master` (checked 2026-12-03): standalone
+[reader-api](../../reader-api/src/main.py), SSR [reader](../../reader/app/lib/api.server.ts)
+app, DB-backed multi-admin auth, Studio publishing backend & UI, and mobile-first
+reader feedback + analytics export.
 
 ## Service split and boundaries
 
@@ -34,13 +34,25 @@ flowchart LR
     BROWSER["Public Browser"] --> RSSR
 ```
 
+## Source map
+
+| Concern | Source |
+| --- | --- |
+| Reader API routes (public, ingest, admin) | [public/router.py](../../reader-api/src/public/router.py), [ingest/router.py](../../reader-api/src/ingest/router.py), [admin/router.py](../../reader-api/src/admin/router.py) |
+| Reader API schemas, models, partner/admin auth | [schemas.py](../../reader-api/src/schemas.py), [models.py](../../reader-api/src/models.py), [auth.py](../../reader-api/src/auth.py), [admin/auth.py](../../reader-api/src/admin/auth.py) |
+| Reader CLI management scripts | [manage_admins.py](../../reader-api/scripts/manage_admins.py), [manage_partners.py](../../reader-api/scripts/manage_partners.py) |
+| Reader SSR routes, admin & feedback | [routes.ts](../../reader/app/routes.ts), [admin.dashboard.tsx](../../reader/app/routes/admin.dashboard.tsx), [admin.server.ts](../../reader/app/lib/admin.server.ts), [chapter.tsx](../../reader/app/routes/chapter.tsx), [ChapterFeedback.tsx](../../reader/app/components/ChapterFeedback.tsx), [FeedbackMascot.tsx](../../reader/app/components/FeedbackMascot.tsx) |
+| Studio publishing backend | [backend/src/publishing/](../../backend/src/publishing/) (`models.py`, `router.py`, `service.py`, `processing.py`, `tasks.py`, `security.py`, `config.py`) |
+| Studio Settings & Publish UI | [SettingsPage.tsx](../../frontend/src/settings/pages/SettingsPage.tsx), [publishing components](../../frontend/src/publishing/components/), [PublishNovelDialog.tsx](../../frontend/src/edit/panels/PublishNovelDialog.tsx) |
+| Feedback pull into analytics | [pull_reader_feedback.py](../../analytics/src/scripts/pull_reader_feedback.py) (see [analytics](analytics.md)) |
+
 ## Communication protocol (`protocolVersion: 1`)
 
-Ingest endpoints live in [ingest/router.py](../../reader-api/src/ingest/router.py), admin endpoints in [admin/router.py](../../reader-api/src/admin/router.py), and public read endpoints in [public/router.py](../../reader-api/src/public/router.py) with camelCase JSON schemas in [schemas.py](../../reader-api/src/schemas.py). Partner keys are Bearer `rapi_...` tokens hashed with SHA-256 in `reader_partner_keys` ([auth.py](../../reader-api/src/auth.py)), manageable via [manage_partners.py](../../reader-api/scripts/manage_partners.py) or `/admin`.
+Partner keys are Bearer `rapi_...` tokens hashed with SHA-256 in `reader_partner_keys`, manageable via `manage_partners.py` or `/admin`.
 
 ```mermaid
 sequenceDiagram
-    participant Studio as Studio backend / jobs-worker (planned)
+    participant Studio as Studio backend / jobs-worker
     participant RAPI as reader-api
     participant RDB as reader-db
     participant SSR as reader SSR
@@ -62,31 +74,18 @@ sequenceDiagram
     RAPI-->>SSR: 200 JSON + ETag + Cache-Control (or 304)
 ```
 
-Key contract details:
+Key invariants:
 - `external_id` on `reader_novels` is partner-scoped (`UNIQUE(partner_id, external_id)`), immutable, and ingest-only. Chapters key on `(novel_id, chapter_num)`.
 - Partner ingest is strictly **additive/update-only** (no partner delete endpoints); only Reader Admin deletes novels or chapters (`DELETE /admin/novels/{novelId}`, `DELETE /admin/novels/{novelId}/chapters/{chapterNum}`).
 - `content_hash` (SHA-256 of `body`) is computed by `reader-api` for ETags and analytics; `external_version` stores Studio's `chapter_content_id` for live diffing without mirroring published state in Studio's DB.
 - Postgres `func.now()` is the single source of truth for timestamps in `reader-api`.
-- Reader Admin auth ([admin/auth.py](../../reader-api/src/admin/auth.py)) stores multi-admin credentials in `reader_admins` ([models.py](../../reader-api/src/models.py)) using stdlib `hashlib.scrypt` via `asyncio.to_thread` (with dummy-hash verification on unknown/disabled usernames), managed via [manage_admins.py](../../reader-api/scripts/manage_admins.py) (`create-admin`, `set-password`, `list-admins`, `disable-admin`, `enable-admin`). Tokens are HMAC-SHA256 signed with `READER_ADMIN_SECRET` (`{"sub": admin_id, "usr": username, "ver": token_version, "exp": ...}`), checked against `reader_admins` (`disabled_at IS NULL` and matching `token_version`) in `require_admin` so password rotation or disabling immediately revokes active tokens; `/admin/*` returns `503` only when `READER_ADMIN_SECRET` is blank/unset and `401` on unknown, disabled, or zero-admin logins. The SSR app stores the token in `HttpOnly; SameSite=Lax` cookies in [admin.server.ts](../../reader/app/lib/admin.server.ts) with zero auth cookies on public reader routes.
+- **Reader Admin auth:** Multi-admin credentials live in `reader_admins` using stdlib `hashlib.scrypt` via `asyncio.to_thread` (with dummy-hash verification on unknown/disabled usernames). HMAC-SHA256 tokens signed with `READER_ADMIN_SECRET` (`{"sub", "usr", "ver", "exp"}`) are checked against `reader_admins` (`disabled_at IS NULL` and matching `token_version`) in `require_admin` so password rotation or disabling revokes active tokens immediately. `/admin/*` returns `503` when `READER_ADMIN_SECRET` is blank/unset and `401` on unknown/disabled/zero-admin logins. SSR stores the token in `HttpOnly; SameSite=Lax; Path=/admin` (+ `Secure` in prod) cookies with zero auth cookies on public routes.
+- **Studio publishing:** DB targets only (`publishing_targets` with Fernet-encrypted `rapi_...` key + `key_prefix`, `user_publishing_targets` with `owner`/`publisher` roles); SSRF guard in `security.py` controlled by `STUDIO_ALLOW_PRIVATE_PUBLISH_TARGETS=true` for local Compose. Publishing is decoupled from `chapter_is_public`. Range-based `publish_jobs` run on `jobs-worker` (Taskiq) with a partial unique index on active `(novel_id, target_id)` and `async_sessionmaker` short-lived sessions stepping `cursor_chapter_num` in 50-chapter chunks to `/sync`.
+- **Reader feedback:** Append-only `reader_feedback` table with typed envelope (`feedback_id`, `novel_id`, `chapter_id`, `chapter_num`, `content_hash`, `external_version`, `kind`, `client_hash`, `created_at`) + Pydantic-validated JSONB `payload` (`reaction`, `issue` with optional word/paragraph `anchor`, `comment`). In `reader/`, `ChapterFeedback.tsx` toggles inline feedback with a React `<button>` (backed by progressive-enhancement form `action` in `chapter.tsx`) plus a top-bar "Feedback" mode toggle for word-anchored reports. Exported via `GET /admin/feedback/export` NDJSON stream.
 
 ## Schema and migrations
 
-Models live in [reader-api/src/models.py](../../reader-api/src/models.py) with Alembic migrations in [reader-api/alembic/versions](../../reader-api/alembic/versions/) (`compare_type=True` and `compare_server_default=True` in [reader-api/alembic/env.py](../../reader-api/alembic/env.py)). [reader-api/tests/conftest.py](../../reader-api/tests/conftest.py) runs `alembic upgrade head` + `alembic check` against `reader_test`.
-
-## Planned next slices (agreed 2026-11-27)
-
-- **Slice 3 (Studio publishing backend — `backend/src/publishing/`):**
-  - DB targets only (no global env default): `publishing_targets` (Fernet-encrypted `rapi_...` key + `key_prefix`) and `user_publishing_targets` (`owner` / `publisher` roles).
-  - SSRF guard (with `ALLOW_PRIVATE_PUBLISH_TARGETS=true` for local Compose), target CRUD + Test & Save (`GET /ingest/health`) + key rotation (`PATCH`), live status diff (`GET /novels/{novelId}/publish/status`).
-  - Decoupled from `chapter_is_public`; novel editors/owners with target access can publish.
-  - Range-based `publish_jobs` running on existing `jobs-worker` (Taskiq): partial unique index on active `(novel_id, target_id)`, single atomic `pending -> processing` flip (no `claim_token`), `cursor_chapter_num` stepping in 50-chapter chunks to `POST /ingest/novels/{externalId}/sync`, stale `updated_at` fails for manual retry.
-- **Slice 4 (Studio Settings & Publish UI — `frontend/`):**
-  - Dedicated `/settings` page (linked from user profile dropdown) for target management (Add/Test/Rotate/Delete/Share).
-  - Novel editor Publish Dialog for target picker, live diff counts, range/outdated/all publish, job progress, and `"View on Reader ↗"`.
-- **Slice 5 (Reader feedback & mascot — `reader-api/`, `reader/`, `analytics/`):**
-  - Append-only `reader_feedback` table with typed envelope (`feedback_id`, `novel_id`, `chapter_id`, `chapter_num`, `content_hash`, `external_version`, `kind`, `client_hash`, `created_at`) + Pydantic-validated JSONB `payload` (`reaction`, `issue` with optional word/paragraph `anchor`, `comment`); keep v1 lightweight without heavy rate-limit infra until traffic warrants it.
-  - Mobile-first UX in `reader/`: unobtrusive mascot below chapter text (above bottom `ChapterNav`) expanding inline (`<details>`) to quick emoji reactions + detailed feedback form, plus an opt-in top-bar "Feedback Mode" toggle where tapping a word pops up the mascot with pre-filled paragraph/character offsets (bottom sheet on mobile).
-  - Pull-based analytics export: `GET /admin/feedback/export` NDJSON stream pulled by a private script into Garage S3 `exports/reader_feedback.v1/<until>.jsonl.gz` for [analytics](analytics.md).
+Models live in [reader-api/src/models.py](../../reader-api/src/models.py) with Alembic migrations in [reader-api/alembic/versions](../../reader-api/alembic/versions/) (`compare_type=True` and `compare_server_default=True` in [reader-api/alembic/env.py](../../reader-api/alembic/env.py)). [reader-api/tests/conftest.py](../../reader-api/tests/conftest.py) runs `alembic upgrade head` + `alembic check` against `READER_TEST_DB_URL` (`reader-test-db` in [compose.reader.yaml](../../compose.reader.yaml)), falling back to `reader_test` on `STUDIO_TEST_DB_URL`.
 
 ## Exploratory future ideas (uncommitted)
 

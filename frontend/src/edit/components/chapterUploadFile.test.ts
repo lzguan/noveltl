@@ -72,4 +72,20 @@ describe("parseChapterUploadV1", () => {
 			ok: false,
 		});
 	});
+
+	it("rejects duplicate chapter numbers in the same file", () => {
+		expect(
+			parseChapterUploadV1(
+				JSON.stringify({
+					chapters: [
+						{ chapterContentText: "One", chapterNum: 2 },
+						{ chapterContentText: "Duplicate", chapterNum: 2 },
+					],
+				}),
+			),
+		).toEqual({
+			error: "Duplicate chapter number 2 in file.",
+			ok: false,
+		});
+	});
 });

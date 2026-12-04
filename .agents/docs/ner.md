@@ -1,6 +1,9 @@
-# NER Microservice Architecture & Intended Usage
+# NER Microservice Architecture & Studio Integration
 
-Current status (2026-11-29): Standalone `ner/` microservice implemented on `feature/ner-api` (`ner-api`, `ner-worker`, Alembic migration, tests, Compose, CI, and GHCR publish targets). Studio backend/frontend integration is a separate follow-up PR.
+Implemented on `master`: standalone `ner/` microservice (`ner-api`, `ner-worker`,
+Alembic migrations, tests, Compose, CI, GHCR publish targets) and full Studio
+backend/frontend integration (`backend/src/autolabels/ner/`,
+[Autolabels UI](autolabels-ui.md)).
 
 ## Service split and topology
 
@@ -63,19 +66,18 @@ When `NER_API_KEY` is non-empty, all routes except `GET /health` require `Author
 - **Model-owned batch compatibility:** `NERModel.predict_batch(items: Sequence[InferenceInput[P]], *, batch_size: int) -> list[InferenceOutput]` accepts per-item `text` + `params` and returns per-item `InferenceOutput(labels, warnings, error)`.
   - For `cluener`, all params are pre-inference chunking config (`chunk_size`, `separators`, `force_chunk`), so chunks across all claimed items are length-sorted and batched into one `transformers.pipeline(chunk_texts, batch_size=...)` call.
   - Future models with inference-time params (e.g. GLiNER label sets) sub-group `items` internally by their batch-compatible key before running inference.
-- **Fault isolation & TTL sweep:** Per-item chunking/alignment errors fail only that item. Every 5 minutes `ner-worker` sweeps completed/cancelled batches older than `NER_JOB_TTL_SECONDS` (default 24h).
+- **Fault isolation, threads & TTL sweep:** Per-item chunking/alignment errors fail only that item. `NER_TORCH_NUM_THREADS` ([config.py](../../ner/src/ner/config.py), [compose.ner.yaml](../../compose.ner.yaml)) caps PyTorch CPU threads in `ner-worker`. Every 5 minutes `ner-worker` sweeps completed/cancelled batches older than `NER_JOB_TTL_SECONDS` (default 24h).
 
-## Intended consumer usage (future Studio integration)
+## Studio integration & run lifecycle
 
-- **Dynamic models & validation:** Cache `GET /models` lazily in memory with a TTL (e.g. 5m) and `ETag` revalidation (no cron or startup coupling). Render UI forms dynamically from `paramsSchema` (e.g. `@rjsf/shadcn`), and validate user params locally against Draft 2020-12 `paramsSchema` (refreshing cache once on miss or `ner-api` parse error).
-- **Streaming submit & incremental ingest:** Pass consumer DB primary keys (e.g. `auto_label_id`) as `item.id` with a deterministic `Idempotency-Key`. Persist `batch_id` + `last_seq` cursor in the consumer DB, stream finished JSONL lines via `/results?afterSeq=last_seq` committing in small batches (short ~10s fast-poll for small runs + periodic sweeper backstop for long runs), mark unfinished rows failed on `404` (TTL expiry), and call best-effort `DELETE /batches/{batchId}` once fully persisted.
+Studio integrates via [backend/src/autolabels/ner/](../../backend/src/autolabels/ner/) (`catalog.py`, `client.py`, `processing.py`, `sweeper.py`, `tasks.py`) and dynamic `@rjsf/shadcn` forms in [AutoLabelParamsForm.tsx](../../frontend/src/autolabels/runs/AutoLabelParamsForm.tsx) (see [Autolabels UI](autolabels-ui.md)):
 
-## Studio run lifecycle
-
-`AutoLabelRun.status` (`active | paused | cancelled | complete | failed`) is tracked separately from `ner_sync_status` (`pending | running | done | failed`):
-- **Pause (`active → paused`):** If `ner_batch_id` exists, calls `POST /batches/{id}/pause` directly (`503` if unreachable); otherwise skips upload when `submit` sees `paused` (or pauses immediately after upload if paused mid-flight). Poller and sweeper do not poll paused runs.
-- **Resume (`paused → active`):** If `ner_batch_id` exists, calls `POST /batches/{id}/resume` and enqueues `sync`; if still `pending`, enqueues `submit`.
-- **Cancel (`active | paused → cancelled`):** Calls best-effort `POST /batches/{id}/cancel` when a batch exists, marks unfinished Studio items `failed`, and sets `ner_sync_status = done` immediately so polling stops (if `submit` is actively mid-upload, `submit` observes `cancelled` on release and cancels the new batch).
+- **Dynamic models & validation:** `catalog.py` lazily caches `GET /models` with TTL + `ETag` revalidation, validates user params locally against Draft 2020-12 `paramsSchema`, and refreshes once on cache miss or parse error.
+- **Streaming submit & incremental ingest:** `processing.py` takes `async_sessionmaker[AsyncSession]` (short-lived sessions around NER HTTP calls), passes `auto_label_id` as `item.id` with a deterministic `Idempotency-Key`, persists `ner_batch_id` + `last_seq`, and ingests `/results?afterSeq=last_seq` via delayed Taskiq re-enqueues (`INITIAL_SYNC_DELAY = 2s`, `SYNC_POLL_DELAY = 5s`, `SYNC_ERROR_RETRY_DELAY = 15s`) plus a 1-minute cron sweeper (`ner/tasks.py`). Unfinished rows are marked failed on `404` (TTL expiry), and completed batches trigger best-effort `DELETE /batches/{batchId}`.
+- **Lifecycle states:** `AutoLabelRun.status` (`active | paused | cancelled | complete | failed`) is tracked separately from `ner_sync_status` (`pending | running | done | failed`):
+  - **Pause (`active → paused`):** If `ner_batch_id` exists, calls `POST /batches/{id}/pause` directly (`503` if unreachable); otherwise skips upload when `submit` sees `paused` (or pauses immediately after upload if paused mid-flight). Poller and sweeper do not poll paused runs.
+  - **Resume (`paused → active`):** If `ner_batch_id` exists, calls `POST /batches/{id}/resume` and enqueues `sync`; if still `pending`, enqueues `submit`.
+  - **Cancel (`active | paused → cancelled`):** Calls best-effort `POST /batches/{id}/cancel` when a batch exists, marks unfinished Studio items `failed`, and sets `ner_sync_status = done` immediately so polling stops (if `submit` is actively mid-upload, `submit` observes `cancelled` on release and cancels the new batch).
 
 ## Deferred extensions (non-goals for v1)
 

@@ -9,8 +9,6 @@ import redis
 import src.requests.cache as cache_module
 from src.requests.cache import CacheEntry, RedisCache
 
-pytestmark = pytest.mark.integration
-
 REDIS_TEST_DATABASE = 13
 
 

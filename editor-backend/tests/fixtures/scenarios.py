@@ -461,9 +461,7 @@ async def xianxia_labels_scenario(
     assert created.item_count == len(scenario.autolabels)
     assert await process_promotion_job(testing_async_session_local, created.promotion_id)
     assert (
-        await query_promotion_failures(
-            async_test_db, scenario.users["owner"], created.promotion_id, limit=1, offset=0
-        )
+        await query_promotion_failures(async_test_db, scenario.users["owner"], created.promotion_id, limit=1, offset=0)
         == []
     )
     label_datas = test_db.execute(

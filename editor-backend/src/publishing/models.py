@@ -73,7 +73,9 @@ class PublishJob(Base):
         nullable=False,
     )
     target_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("publishing_targets.target_id", name="fk_publish_jobs_target_id_publishing_targets", ondelete="CASCADE"),
+        ForeignKey(
+            "publishing_targets.target_id", name="fk_publish_jobs_target_id_publishing_targets", ondelete="CASCADE"
+        ),
         nullable=False,
     )
     initiated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(

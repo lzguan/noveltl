@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_MASCOT_MODULE_URL, DEFAULT_SITE_NAME } from "./site";
 import { getSiteConfig } from "./site.server";
 
@@ -11,6 +11,12 @@ const ENV_KEYS = [
 ] as const;
 
 const originalEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
+
+beforeEach(() => {
+	for (const key of ENV_KEYS) {
+		delete process.env[key];
+	}
+});
 
 afterEach(() => {
 	for (const key of ENV_KEYS) {
@@ -25,9 +31,6 @@ afterEach(() => {
 
 describe("getSiteConfig", () => {
 	it("returns defaults when env vars are unset", () => {
-		for (const key of ENV_KEYS) {
-			delete process.env[key];
-		}
 		expect(getSiteConfig()).toEqual({
 			name: DEFAULT_SITE_NAME,
 			logoUrl: null,

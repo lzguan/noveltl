@@ -119,7 +119,10 @@ def test_target_test_and_save_crud_and_rotation(
 
     # Non-member cannot test or patch or delete.
     assert client.post(f"/publishing/targets/{target_id}/test", headers=_headers(bob)).status_code == 403
-    assert client.patch(f"/publishing/targets/{target_id}", json={"name": "Hack"}, headers=_headers(bob)).status_code == 403
+    assert (
+        client.patch(f"/publishing/targets/{target_id}", json={"name": "Hack"}, headers=_headers(bob)).status_code
+        == 403
+    )
     assert client.delete(f"/publishing/targets/{target_id}", headers=_headers(bob)).status_code == 403
 
     # Rotate API key: bad new key fails 502 without changing stored key.
@@ -212,7 +215,10 @@ def test_target_sharing_and_last_owner_guard(
         ).status_code
         == 403
     )
-    assert client.patch(f"/publishing/targets/{target_id}", json={"name": "Nope"}, headers=_headers(bob)).status_code == 403
+    assert (
+        client.patch(f"/publishing/targets/{target_id}", json={"name": "Nope"}, headers=_headers(bob)).status_code
+        == 403
+    )
     assert client.delete(f"/publishing/targets/{target_id}", headers=_headers(bob)).status_code == 403
 
     # Promote Bob to owner -> now Alice can be demoted or removed.

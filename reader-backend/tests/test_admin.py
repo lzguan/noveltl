@@ -228,9 +228,7 @@ def test_admin_unconfigured_returns_503(
     assert partners_resp.headers.get("cache-control") == "no-store"
 
     monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", "   ")
-    assert (
-        client.post("/admin/login", json={"username": ADMIN_USERNAME, "password": ADMIN_PASSWORD}).status_code == 503
-    )
+    assert client.post("/admin/login", json={"username": ADMIN_USERNAME, "password": ADMIN_PASSWORD}).status_code == 503
 
 
 def test_admin_login_with_zero_admins_returns_401(

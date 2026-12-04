@@ -287,11 +287,7 @@ def test_start_publish_job_conflict_stale_autofail_and_queries(
     assert len(target_a_jobs) == 2
 
     # Enqueue failure marks job failed and returns 503.
-    test_db.execute(
-        update(PublishJob)
-        .where(PublishJob.job_id == uuid.UUID(job2["jobId"]))
-        .values(status="completed")
-    )
+    test_db.execute(update(PublishJob).where(PublishJob.job_id == uuid.UUID(job2["jobId"])).values(status="completed"))
     test_db.commit()
     recording_publish_dispatcher.enqueue_error = PublishEnqueueFailedException("redis unavailable")
     enqueue_fail = client.post(

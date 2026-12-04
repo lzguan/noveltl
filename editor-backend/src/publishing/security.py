@@ -49,14 +49,7 @@ def _is_blocked_ip(ip: IPAddress) -> bool:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         if _is_blocked_ip(ip.ipv4_mapped):
             return True
-    return (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified
 
 
 def _parse_ip(raw_host: str) -> IPAddress | None:
@@ -96,9 +89,7 @@ async def validate_target_url(raw_url: str) -> str:
         else:
             lookup_port = port if port is not None else (443 if scheme == "https" else 80)
             try:
-                addr_infos = await asyncio.to_thread(
-                    socket.getaddrinfo, host, lookup_port, type=socket.SOCK_STREAM
-                )
+                addr_infos = await asyncio.to_thread(socket.getaddrinfo, host, lookup_port, type=socket.SOCK_STREAM)
             except OSError as e:
                 raise InvalidTargetUrlException(f"Could not resolve target host: {host}") from e
             if not addr_infos:

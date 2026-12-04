@@ -117,7 +117,7 @@ Existing incorrectly stored labels are not repaired by these conversions.
   rare-CJK navigation into cached and newly loaded chapters. The E2E seed
   reflects existing tables before dropping them so leftover tables from other
   checkouts do not block the reset.
-- [Request manager](../../editor-frontend/src/edit/controller/__test__/requestmanager.test.ts) and [ID repository](../../editor-frontend/src/edit/controller/__test__/idRepository.test.ts).
+- [Request manager](../../editor-frontend/src/edit/controller/requestmanager.test.ts) and [ID repository](../../editor-frontend/src/edit/controller/idRepository.test.ts).
 - [Novel services](../../editor-backend/tests/novels/test_novels_service.py) and [permissions](../../editor-backend/tests/novels/test_novels_permissions.py).
 - [Label streams](../../editor-backend/tests/labels/test_label_stream.py).
 - [Cache contract](../../editor-backend/tests/requests/test_requests.py) and [real Redis](../../editor-backend/tests/requests/test_redis_cache_integration.py).

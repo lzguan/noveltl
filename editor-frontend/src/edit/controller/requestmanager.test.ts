@@ -2,13 +2,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Effect, Fiber, Scheduler } from "effect";
-import { buildRequestManager } from "../requestmanager";
-import { buildIdRepository } from "../idRepository";
-import { IdempotentCallable } from "../types/helperTypes";
-import { CacheConflictException, FatalException } from "../types/errors";
-import type { TriggerEvent } from "../types/controllerTypes";
-import type { RequestEvent, RequestKey, ReserveList } from "../types/requestTypes";
-import { CCServId } from "../types/idTypes";
+import { buildRequestManager } from "./requestmanager";
+import { buildIdRepository } from "./idRepository";
+import { IdempotentCallable } from "./types/helperTypes";
+import { CacheConflictException, FatalException } from "./types/errors";
+import type { TriggerEvent } from "./types/controllerTypes";
+import type { RequestEvent, RequestKey, ReserveList } from "./types/requestTypes";
+import { CCServId } from "./types/idTypes";
 import { getCachedResultCachedCachedIdGet } from "@/api/endpoints/default/default";
 
 vi.mock("@/api/endpoints/default/default", async (importOriginal) => {

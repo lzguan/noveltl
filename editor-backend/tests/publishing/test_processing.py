@@ -220,9 +220,7 @@ async def test_worker_outdated_mode_and_metadata_only_sync(
     test_db.add(meta_job)
     test_db.commit()
 
-    meta_finished = await process_publish_job(
-        testing_async_session_local, meta_job.job_id, reader_client=reader_client
-    )
+    meta_finished = await process_publish_job(testing_async_session_local, meta_job.job_id, reader_client=reader_client)
     assert meta_finished is not None
     assert meta_finished.status == "completed"
     assert meta_finished.total_chapters == 0

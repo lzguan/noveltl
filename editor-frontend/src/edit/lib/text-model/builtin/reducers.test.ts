@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { rgb } from "../builtin/colors";
+import { rgb } from "./colors";
 import {
 	makeBoldStyleReducer,
 	makeColorStyleAverageReducer,
@@ -12,7 +12,7 @@ import {
 	type ColorStyle,
 	type ProductStyle,
 	type UnderlineStyle,
-} from "../builtin/reducers";
+} from "./reducers";
 
 describe("builtin reducers", () => {
 	it("averages ColorStyle values channel-by-channel", () => {

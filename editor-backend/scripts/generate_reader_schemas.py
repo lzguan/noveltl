@@ -37,9 +37,7 @@ def _filter_ingest_spec(spec: dict[str, Any]) -> dict[str, Any]:
                 continue
             filtered_op = dict(operation)
             responses = operation.get("responses", {})
-            filtered_op["responses"] = {
-                code: body for code, body in responses.items() if str(code).startswith("2")
-            }
+            filtered_op["responses"] = {code: body for code, body in responses.items() if str(code).startswith("2")}
             filtered_item[method] = filtered_op
             _collect_refs(filtered_op, referenced)
         ingest_paths[path] = filtered_item
@@ -106,8 +104,13 @@ def main() -> None:
             check=True,
         )
 
-    subprocess.run(["uv", "--directory", str(BACKEND_DIR), "run", "--no-sync", "ruff", "check", "--fix", str(OUTPUT_PATH)], check=True)
-    subprocess.run(["uv", "--directory", str(BACKEND_DIR), "run", "--no-sync", "ruff", "format", str(OUTPUT_PATH)], check=True)
+    subprocess.run(
+        ["uv", "--directory", str(BACKEND_DIR), "run", "--no-sync", "ruff", "check", "--fix", str(OUTPUT_PATH)],
+        check=True,
+    )
+    subprocess.run(
+        ["uv", "--directory", str(BACKEND_DIR), "run", "--no-sync", "ruff", "format", str(OUTPUT_PATH)], check=True
+    )
     print(f"Generated {OUTPUT_PATH.relative_to(REPO_ROOT)}")
 
 

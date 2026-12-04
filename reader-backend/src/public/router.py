@@ -42,9 +42,7 @@ async def list_novels(
     novels = (await db.execute(stmt)).scalars().all()
 
     fingerprint = (
-        "|".join(f"{n.novel_id}:{n.toc_version}:{n.updated_at.isoformat()}" for n in novels)
-        if novels
-        else "empty"
+        "|".join(f"{n.novel_id}:{n.toc_version}:{n.updated_at.isoformat()}" for n in novels) if novels else "empty"
     )
     etag = make_etag(f"novels:{fingerprint}")
     if etag_matches(request.headers.get("if-none-match"), etag):
@@ -61,9 +59,7 @@ async def get_novel(
     response: Response,
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> PublicNovelSummary | Response:
-    novel = (
-        await db.execute(select(ReaderNovel).where(ReaderNovel.novel_id == novel_id))
-    ).scalar_one_or_none()
+    novel = (await db.execute(select(ReaderNovel).where(ReaderNovel.novel_id == novel_id))).scalar_one_or_none()
     if novel is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Novel not found")
 
@@ -86,9 +82,7 @@ async def list_novel_chapters(
     response: Response,
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> list[PublicChapterSummary] | Response:
-    novel = (
-        await db.execute(select(ReaderNovel).where(ReaderNovel.novel_id == novel_id))
-    ).scalar_one_or_none()
+    novel = (await db.execute(select(ReaderNovel).where(ReaderNovel.novel_id == novel_id))).scalar_one_or_none()
     if novel is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Novel not found")
 
@@ -134,9 +128,7 @@ async def get_novel_chapter(
     response: Response,
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> PublicChapterDetail | Response:
-    novel = (
-        await db.execute(select(ReaderNovel).where(ReaderNovel.novel_id == novel_id))
-    ).scalar_one_or_none()
+    novel = (await db.execute(select(ReaderNovel).where(ReaderNovel.novel_id == novel_id))).scalar_one_or_none()
     if novel is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Novel not found")
 

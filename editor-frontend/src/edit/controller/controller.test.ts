@@ -2,10 +2,10 @@
 
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import { buildController } from "../controller";
-import type { NovelData } from "../novelDataManager";
-import { CProvId } from "../types/idTypes";
-import type { NovelGetters, TriggerEvent } from "../types/controllerTypes";
+import { buildController } from "./controller";
+import type { NovelData } from "./novelDataManager";
+import { CProvId } from "./types/idTypes";
+import type { NovelGetters, TriggerEvent } from "./types/controllerTypes";
 
 const NOVEL_UUID = "00000000-0000-0000-0000-00000000000a";
 const CHAPTER_UUID = "00000000-0000-0000-0000-000000000001";

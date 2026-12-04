@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateRequestKey } from "../types/requestTypes";
+import { generateRequestKey } from "./requestTypes";
 
 describe("request key generation", () => {
 	afterEach(() => {

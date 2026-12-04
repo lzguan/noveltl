@@ -212,11 +212,10 @@ def test_ingest_partner_isolation_and_legacy_endpoints_removed(
 
     # Legacy PUT/DELETE endpoints are removed
     assert client.put("/ingest/novels/shared-ext", headers=headers_a, json={"title": "Old"}).status_code in {404, 405}
-    assert (
-        client.put("/ingest/novels/shared-ext/chapters", headers=headers_a, json={"chapters": []}).status_code
-        in {404, 405}
-    )
-    assert (
-        client.request("DELETE", "/ingest/novels/shared-ext/chapters", headers=headers_a, json={"chapterNums": [1]}).status_code
-        in {404, 405}
-    )
+    assert client.put("/ingest/novels/shared-ext/chapters", headers=headers_a, json={"chapters": []}).status_code in {
+        404,
+        405,
+    }
+    assert client.request(
+        "DELETE", "/ingest/novels/shared-ext/chapters", headers=headers_a, json={"chapterNums": [1]}
+    ).status_code in {404, 405}

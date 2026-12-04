@@ -2,12 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-	makeBasicSegmenter,
-	makeFullReducingSegmenter,
-	makeReducingSegmenter,
-} from "../core/segmenters";
-import type { StyledLabel } from "../core/types";
+import { makeBasicSegmenter, makeFullReducingSegmenter, makeReducingSegmenter } from "./segmenters";
+import type { StyledLabel } from "./types";
 
 type TestStyle = {
 	name: string;

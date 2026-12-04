@@ -656,9 +656,7 @@ def test_advanced_query_validation_access_and_error_cases(
             test_db,
             admin,
             data,
-            group_filters=[
-                GroupFilter(grouping_id=data.groupings["category"].grouping_id, values=[IntData(value=1)])
-            ],
+            group_filters=[GroupFilter(grouping_id=data.groupings["category"].grouping_id, values=[IntData(value=1)])],
         )
 
     with pytest.raises(GroupingNotFoundException, match="Grouping IDs not found"):

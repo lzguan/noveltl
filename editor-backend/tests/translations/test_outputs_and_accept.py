@@ -157,9 +157,7 @@ async def _seed_outputs_fixture(db: AsyncSession) -> OutputsFixture:
     ).one()
     batches = list(
         await db.scalars(
-            select(TranslationBatch)
-            .where(TranslationBatch.job_id == job_id)
-            .order_by(TranslationBatch.batch_num)
+            select(TranslationBatch).where(TranslationBatch.job_id == job_id).order_by(TranslationBatch.batch_num)
         )
     )
 
@@ -259,7 +257,9 @@ async def test_staged_count_and_outputs_preview_endpoints(
     assert detail["translatedText"] == "Translated chapter 1"
 
     # Unstaged chapter 4 and unknown UUID return 404.
-    assert client.get(f"/translation-jobs/{job_id}/outputs/{chapters[3].chapter_id}", headers=headers).status_code == 404
+    assert (
+        client.get(f"/translation-jobs/{job_id}/outputs/{chapters[3].chapter_id}", headers=headers).status_code == 404
+    )
     assert client.get(f"/translation-jobs/{job_id}/outputs/{uuid4()}", headers=headers).status_code == 404
 
 
@@ -361,9 +361,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
     }
 
     # Verify created chapter has copied title, chapter_is_public=False, version=1.
-    ch2 = test_db.scalar(
-        select(Chapter).where(Chapter.novel_id == target_a.novel_id, Chapter.chapter_num == 2)
-    )
+    ch2 = test_db.scalar(select(Chapter).where(Chapter.novel_id == target_a.novel_id, Chapter.chapter_num == 2))
     assert ch2 is not None
     assert ch2.chapter_title == "Source Title 2"
     assert ch2.chapter_is_public is False
@@ -374,9 +372,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
             .order_by(ChapterContent.chapter_content_version)
         )
     )
-    assert [(c.chapter_content_version, c.chapter_content_text) for c in ch2_contents] == [
-        (1, "Translated chapter 2")
-    ]
+    assert [(c.chapter_content_version, c.chapter_content_text) for c in ch2_contents] == [(1, "Translated chapter 2")]
 
     # 2) Batch 0 accept (chapters 1 & 2) with onExisting="skip": ch 1 created, ch 2 skipped.
     r2 = client.post(
@@ -418,9 +414,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
 
     test_db.expire_all()
     target_a_chapters = list(
-        test_db.scalars(
-            select(Chapter).where(Chapter.novel_id == target_a.novel_id).order_by(Chapter.chapter_num)
-        )
+        test_db.scalars(select(Chapter).where(Chapter.novel_id == target_a.novel_id).order_by(Chapter.chapter_num))
     )
     assert [c.chapter_num for c in target_a_chapters] == [1, 2, 3]
     versions_by_num = {
@@ -581,7 +575,10 @@ async def test_multistage_outputs_selection_and_accept(
     ]
 
     # Explicit ?stageId selects stage 1; unknown stage returns 404.
-    assert client.get(f"/translation-jobs/{job_id}/outputs", params={"stageId": str(uuid4())}, headers=headers).status_code == 404
+    assert (
+        client.get(f"/translation-jobs/{job_id}/outputs", params={"stageId": str(uuid4())}, headers=headers).status_code
+        == 404
+    )
     stage1_outputs = client.get(
         f"/translation-jobs/{job_id}/outputs", params={"stageId": str(stage_1.stage_id)}, headers=headers
     )

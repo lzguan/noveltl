@@ -345,9 +345,7 @@ async def process_promotion_job(
                 for missing in set(auto_label_ids) - set(valid) - outcomes.keys():
                     outcomes[missing] = (PromotionItemOutcome.FAILED, "The autolabel no longer exists.")
                 if valid:
-                    await _insert_items(
-                        db, label_group_id, valid, outcomes, skip_existing_labels=skip_existing_labels
-                    )
+                    await _insert_items(db, label_group_id, valid, outcomes, skip_existing_labels=skip_existing_labels)
                 await db.execute(
                     update(item),
                     [

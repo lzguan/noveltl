@@ -28,9 +28,7 @@ def _hash_body(body: str) -> str:
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-async def _get_partner_novel(
-    db: AsyncSession, partner: ReaderPartner, external_id: str
-) -> ReaderNovel | None:
+async def _get_partner_novel(db: AsyncSession, partner: ReaderPartner, external_id: str) -> ReaderNovel | None:
     stmt = select(ReaderNovel).where(
         ReaderNovel.partner_id == partner.partner_id,
         ReaderNovel.external_id == external_id,

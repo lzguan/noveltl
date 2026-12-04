@@ -76,9 +76,7 @@ async def admin_list_partners(
         .group_by(ReaderNovel.partner_id)
     )
     counts_by_partner = {
-        partner_id: count
-        for partner_id, count in (await db.execute(novel_counts_stmt)).all()
-        if partner_id is not None
+        partner_id: count for partner_id, count in (await db.execute(novel_counts_stmt)).all() if partner_id is not None
     }
 
     result: list[AdminPartnerSummary] = []
@@ -176,9 +174,7 @@ async def admin_revoke_key(
     _admin: Annotated[ReaderAdmin, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> Response:
-    key = (
-        await db.execute(select(ReaderPartnerKey).where(ReaderPartnerKey.key_id == key_id))
-    ).scalar_one_or_none()
+    key = (await db.execute(select(ReaderPartnerKey).where(ReaderPartnerKey.key_id == key_id))).scalar_one_or_none()
     if key is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Key not found")
 
@@ -248,11 +244,7 @@ async def admin_delete_novel(
     db: Annotated[AsyncSession, Depends(get_async_db)],
 ) -> Response:
     deleted_id = (
-        await db.execute(
-            delete(ReaderNovel)
-            .where(ReaderNovel.novel_id == novel_id)
-            .returning(ReaderNovel.novel_id)
-        )
+        await db.execute(delete(ReaderNovel).where(ReaderNovel.novel_id == novel_id).returning(ReaderNovel.novel_id))
     ).scalar_one_or_none()
     if deleted_id is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Novel not found")
@@ -364,9 +356,7 @@ async def admin_list_feedback(
     has_more = len(rows) > limit
     page_rows = rows[:limit]
     next_cursor = (
-        _encode_feedback_cursor(page_rows[-1].created_at, page_rows[-1].feedback_id)
-        if has_more and page_rows
-        else None
+        _encode_feedback_cursor(page_rows[-1].created_at, page_rows[-1].feedback_id) if has_more and page_rows else None
     )
 
     items = [

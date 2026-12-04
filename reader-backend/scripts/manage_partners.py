@@ -46,9 +46,7 @@ async def list_keys(db: AsyncSession, partner_id: uuid.UUID | None) -> list[Read
 
 
 async def revoke_key(db: AsyncSession, key_id: uuid.UUID) -> ReaderPartnerKey:
-    key = (
-        await db.execute(select(ReaderPartnerKey).where(ReaderPartnerKey.key_id == key_id))
-    ).scalar_one_or_none()
+    key = (await db.execute(select(ReaderPartnerKey).where(ReaderPartnerKey.key_id == key_id))).scalar_one_or_none()
     if key is None:
         raise ValueError(f"Key not found: {key_id}")
     if key.revoked_at is None:

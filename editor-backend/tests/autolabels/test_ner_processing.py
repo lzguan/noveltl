@@ -173,8 +173,7 @@ async def test_submit_and_scheduled_sync_completes_run_and_deletes_batch(
 
     # 1. Submit streams items, releases claim, and schedules initial delayed sync.
     assert (
-        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id)
-        == NerSyncStatus.RUNNING
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
     )
     assert dispatcher.synced == [(run_id, INITIAL_SYNC_DELAY)]
 
@@ -272,8 +271,7 @@ async def test_transient_outage_releases_claim_and_404_marks_failed(
 
     # Transient submit failure keeps run pending and releases claim for sweeper retry.
     assert (
-        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id)
-        == NerSyncStatus.PENDING
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id) == NerSyncStatus.PENDING
     )
     async_test_db.expire_all()
     stored = (await async_test_db.execute(select(AutoLabelRun).where(AutoLabelRun.run_id == run_id))).scalar_one()
@@ -284,8 +282,7 @@ async def test_transient_outage_releases_claim_and_404_marks_failed(
     # Once reachable, submit succeeds; transient sync outage releases claim and schedules retry delay.
     mode = "offline_sync"
     assert (
-        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id)
-        == NerSyncStatus.RUNNING
+        await submit_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING
     )
     assert (
         await sync_autolabel_run(testing_async_session_local, ner_client, dispatcher, run_id) == NerSyncStatus.RUNNING

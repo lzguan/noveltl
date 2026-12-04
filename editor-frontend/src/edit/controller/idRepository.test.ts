@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import { buildIdRepository } from "../idRepository";
-import { CServId, CCServId, LGServId, LDServId } from "../types/idTypes";
+import { buildIdRepository } from "./idRepository";
+import { CServId, CCServId, LGServId, LDServId } from "./types/idTypes";
 
 const UUID1 = "00000000-0000-0000-0000-000000000001";
 const UUID2 = "00000000-0000-0000-0000-000000000002";

@@ -70,9 +70,7 @@ def test_extract_key_prefix_never_leaks_full_key() -> None:
         "http://[::ffff:127.0.0.1]",
     ],
 )
-async def test_ssrf_guard_blocks_invalid_and_private_urls(
-    monkeypatch: pytest.MonkeyPatch, bad_url: str
-) -> None:
+async def test_ssrf_guard_blocks_invalid_and_private_urls(monkeypatch: pytest.MonkeyPatch, bad_url: str) -> None:
     monkeypatch.setattr(publishing_settings, "ALLOW_PRIVATE_PUBLISH_TARGETS", False)
     with pytest.raises(InvalidTargetUrlException):
         await validate_target_url(bad_url)

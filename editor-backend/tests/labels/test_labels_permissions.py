@@ -156,9 +156,7 @@ def test_label_data_mod_access_select(test_db: Session, label_access_scenario: D
         test_db.execute(label_data_mod_access_select(base, s.users["owner"], label_data_alias)).scalar_one_or_none()
         is not None
     )
-    assert (
-        test_db.execute(label_data_mod_access_select(base, outsider, label_data_alias)).scalar_one_or_none() is None
-    )
+    assert test_db.execute(label_data_mod_access_select(base, outsider, label_data_alias)).scalar_one_or_none() is None
 
 
 def test_label_data_mod_access_insert(test_db: Session, label_access_scenario: DatabaseScenario) -> None:
@@ -228,8 +226,10 @@ def test_label_mod_access_delete(test_db: Session, label_access_scenario: Databa
             s.users[user_key],
         )
         test_db.execute(stmt)
-        remaining = test_db.execute(
-            select(label_models.Label.label_id).where(label_models.Label.label_id.in_(label_ids))
-        ).scalars().all()
+        remaining = (
+            test_db.execute(select(label_models.Label.label_id).where(label_models.Label.label_id.in_(label_ids)))
+            .scalars()
+            .all()
+        )
         assert len(remaining) == (0 if expected_deleted else len(label_ids)), (user_key, group_key)
         test_db.rollback()

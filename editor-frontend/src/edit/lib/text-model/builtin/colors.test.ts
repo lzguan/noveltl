@@ -2,16 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-	averageColors,
-	blendColors,
-	blue,
-	fromHex,
-	green,
-	red,
-	rgb,
-	toHex,
-} from "../builtin/colors";
+import { averageColors, blendColors, blue, fromHex, green, red, rgb, toHex } from "./colors";
 
 describe("colors", () => {
 	it("packs and unpacks rgb channels", () => {

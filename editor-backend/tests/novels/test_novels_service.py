@@ -108,9 +108,7 @@ async def test_query_chapter_content_by_most_recent(
             await query_chapter_content_by_most_recent(async_test_db, actor, private_ch.chapter_id)
 
 
-async def test_insert_chapter_permissions(
-    async_test_db: AsyncSession, novel_access_scenario: DatabaseScenario
-) -> None:
+async def test_insert_chapter_permissions(async_test_db: AsyncSession, novel_access_scenario: DatabaseScenario) -> None:
     s = novel_access_scenario
     ov = s.novels["ov"]
 

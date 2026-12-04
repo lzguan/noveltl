@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { getUncoveredSubintervals, makeBasicSegmentManager } from "../core/segmentManager";
-import type { StyledLabel } from "../core/types";
+import { getUncoveredSubintervals, makeBasicSegmentManager } from "./segmentManager";
+import type { StyledLabel } from "./types";
 
 type TestStyle = {
 	name: string;

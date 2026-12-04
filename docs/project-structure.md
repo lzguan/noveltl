@@ -63,12 +63,12 @@ Broadly speaking, the backend is divided into services, where each service handl
 - Editing: Serve initial data required for user editing. Details for what this does can be found in the [editor docs](editor/)
 - Labels: Store and serve label data for chapters. Core functionality. Details can be found in [labeling docs](labels.md)
 - Novels: Store and serve novels/chapters. Details can be found in [novels docs](novels.md)
-- Languages: Store and serve supported languages. Very small service so no docs, refer to [source code](../backend/src/languages/) instead.
+- Languages: Store and serve supported languages. Very small service so no docs, refer to [source code](../editor-backend/src/languages/) instead.
 - Requests: Specialized service for caching "real-time" operations when editing chapters. Refer to [editor docs](editor/) for details.
 
-The source code for the backend is in [`backend/src`](../backend/src/). Related configuration is in [`backend/pyproject.toml`](../backend/pyproject.toml).
+The source code for the backend is in [`editor-backend/src`](../editor-backend/src/). Related configuration is in [`editor-backend/pyproject.toml`](../editor-backend/pyproject.toml).
 
-Any given service is found in `backend/src/service_name/`. A service typically consists of some subset of the following:
+Any given service is found in `editor-backend/src/service_name/`. A service typically consists of some subset of the following:
 - `router.py`: APIRouter object with routes attached
 - `service.py`: Business logic
 - `models.py`: SQLAlchemy models
@@ -78,16 +78,16 @@ Any given service is found in `backend/src/service_name/`. A service typically c
 - `dependencies.py`: FastAPI dependencies
 
 The exact files a certain service contains varies. At the top level, the backend contains the following files:
-- [`main.py`](../backend/src/main.py): Entry point. Includes all routers into one app object. To run, start the `backend` service in [`compose.yaml`](../compose.yaml) or run one of the following commands from [`backend/`](../backend/):
+- [`main.py`](../editor-backend/src/main.py): Entry point. Includes all routers into one app object. To run, start the `backend` service in [`compose.yaml`](../compose.yaml) or run one of the following commands from [`editor-backend/`](../editor-backend/):
     - `uv run --no-sync uvicorn src.main:app` (for more command line options see [here](https://uvicorn.dev/#command-line-options))
     - `uv run python -m src.main --no-sync` (starts the backend with the configured parameters)
     - Note that the backend requires a working connection to a redis instance or else it will crash on startup. The backend is currently configured to run within the compose network. You can change the configuration in the `.env` file. 
-- [`database.py`](../backend/src/database.py): Database connection.
-- [`models.py`](../backend/src/models.py): Base SQLAlchemy models.
-- [`config.py`](../backend/src/config.py): Global settings, including the database, Redis, auth, and logging configuration.
-- [`schemas.py`](../backend/src/schemas.py) Base Pydantic models.
+- [`database.py`](../editor-backend/src/database.py): Database connection.
+- [`models.py`](../editor-backend/src/models.py): Base SQLAlchemy models.
+- [`config.py`](../editor-backend/src/config.py): Global settings, including the database, Redis, auth, and logging configuration.
+- [`schemas.py`](../editor-backend/src/schemas.py) Base Pydantic models.
 
-The Redis connection used by the request cache lives in [`requests/redis_conn.py`](../backend/src/requests/redis_conn.py) rather than at the top level.
+The Redis connection used by the request cache lives in [`requests/redis_conn.py`](../editor-backend/src/requests/redis_conn.py) rather than at the top level.
 
 ## Workers and task queues
 
@@ -95,10 +95,10 @@ Background jobs run in separate worker processes rather than in the FastAPI proc
 
 | Worker | Celery app | Redis database | Dockerfile target |
 | --- | --- | --- | --- |
-| Autolabels | [`src/autolabels/inference/celery_app.py`](../backend/src/autolabels/inference/celery_app.py) | `AUTOLABELS_DATABASE` (default 1) | `autolabels-worker` |
-| Filters | [`src/filters/celery_app.py`](../backend/src/filters/celery_app.py) | `FILTERS_DATABASE` (default 0) | `filters-worker` |
+| Autolabels | [`src/autolabels/inference/celery_app.py`](../editor-backend/src/autolabels/inference/celery_app.py) | `AUTOLABELS_DATABASE` (default 1) | `autolabels-worker` |
+| Filters | [`src/filters/celery_app.py`](../editor-backend/src/filters/celery_app.py) | `FILTERS_DATABASE` (default 0) | `filters-worker` |
 
-The editor's request-idempotency cache is a third consumer of the same Redis instance, on `REQUESTS_DATABASE` (default 2). All three settings are defined in [`config.py`](../backend/src/config.py) and none of the Compose files override them, so the defaults apply in every environment. Keeping them distinct is what stops the two queues from consuming each other's tasks.
+The editor's request-idempotency cache is a third consumer of the same Redis instance, on `REQUESTS_DATABASE` (default 2). All three settings are defined in [`config.py`](../editor-backend/src/config.py) and none of the Compose files override them, so the defaults apply in every environment. Keeping them distinct is what stops the two queues from consuming each other's tasks.
 
 Both workers load a `celeryconfig` module with the same settings: the `prefork` pool, `worker_concurrency = 2`, and `worker_prefetch_multiplier = 1`. The low prefetch multiplier matters because both workloads are long-running relative to a typical web request, and fair dispatch is worth more here than throughput.
 
@@ -119,17 +119,17 @@ These pull published images. To build from local sources instead, layer in [`com
 docker compose -f compose.yaml -f compose.local.yaml --profile manual up -d --build filters-worker
 ```
 
-Or run one directly from [`backend/`](../backend/), outside Docker:
+Or run one directly from [`editor-backend/`](../editor-backend/), outside Docker:
 
 ```bash
 uv run --no-sync celery -A src.autolabels.inference.celery_app worker --loglevel=info
 uv run --no-sync celery -A src.filters.celery_app worker --loglevel=info
 ```
 
-Pushes to `master` publish four production images to GHCR: `noveltl-backend`, `noveltl-autolabels-worker`, `noveltl-filters-worker`, and `noveltl-frontend`. See [onboarding](onboarding.md#production-deployment) for deployment.
+Pushes to `master` publish four production images to GHCR: `noveltl-editor-backend`, `noveltl-autolabels-worker`, `noveltl-filters-worker`, and `noveltl-editor-frontend`. See [onboarding](onboarding.md#production-deployment) for deployment.
 
 ## Frontend structure
 
-The frontend is divided into a view side and an edit side. These can be found respectively in [frontend/src/view](../frontend/src/view/) and [frontend/src/edit](../frontend/src/edit/). The view side of the application should be purely for displaying novels for reading and should hence be kept as static as possible. Meanwhile, the edit side should be as dynamic as possible to reduce latency from user actions. Routes to different pages are centralized in [frontend/src/routes.ts](../frontend/src/routes.ts).
+The frontend is divided into a view side and an edit side. These can be found respectively in [editor-frontend/src/view](../editor-frontend/src/view/) and [editor-frontend/src/edit](../editor-frontend/src/edit/). The view side of the application should be purely for displaying novels for reading and should hence be kept as static as possible. Meanwhile, the edit side should be as dynamic as possible to reduce latency from user actions. Routes to different pages are centralized in [editor-frontend/src/routes.ts](../editor-frontend/src/routes.ts).
 
-The view side of the application is relatively straightforward and can be understood simply by reading the source code. The edit side consists of a navigation page primarily to switch between novels, as well as a [novel editor](../frontend/src/edit/pages/EditNovelPage.tsx). It uses a controller found in [frontend/src/edit/controller](../frontend/src/edit/controller/) to synchronize the backend and frontend state using (some homemade version of) [operational transformations](https://en.wikipedia.org/wiki/Operational_transformation). Rendering is handled by [CodeMirror](https://codemirror.net/), backed by a text/label model found in [frontend/src/edit/lib/text-model/](../frontend/src/edit/lib/text-model/). Real time collaboration is not supported (yet). All corresponding documentation can be found in the [editor docs](editor/).
+The view side of the application is relatively straightforward and can be understood simply by reading the source code. The edit side consists of a navigation page primarily to switch between novels, as well as a [novel editor](../editor-frontend/src/edit/pages/EditNovelPage.tsx). It uses a controller found in [editor-frontend/src/edit/controller](../editor-frontend/src/edit/controller/) to synchronize the backend and frontend state using (some homemade version of) [operational transformations](https://en.wikipedia.org/wiki/Operational_transformation). Rendering is handled by [CodeMirror](https://codemirror.net/), backed by a text/label model found in [editor-frontend/src/edit/lib/text-model/](../editor-frontend/src/edit/lib/text-model/). Real time collaboration is not supported (yet). All corresponding documentation can be found in the [editor docs](editor/).

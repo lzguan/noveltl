@@ -19,26 +19,26 @@ export default function globalSetup() {
 		return;
 	}
 
-	const dbUrl = process.env.E2E_DB_URL ?? process.env.STUDIO_TEST_DB_URL;
+	const dbUrl = process.env.E2E_DB_URL ?? process.env.EDITOR_TEST_DB_URL;
 	if (!dbUrl) {
-		requiredEnv("STUDIO_TEST_DB_URL");
+		requiredEnv("EDITOR_TEST_DB_URL");
 	}
 
 	execFileSync(
 		"uv",
-		["--directory", "backend", "run", "--no-sync", "python", "scripts/e2e_seed.py"],
+		["--directory", "editor-backend", "run", "--no-sync", "python", "scripts/e2e_seed.py"],
 		{
 			cwd: repoRoot,
 			env: {
 				...process.env,
-				STUDIO_DB_URL: dbUrl,
-				STUDIO_REDIS_HOST:
+				EDITOR_DB_URL: dbUrl,
+				EDITOR_REDIS_HOST:
 					process.env.E2E_REDIS_HOST ??
-					process.env.STUDIO_TEST_REDIS_HOST ??
-					"studio-test-redis",
-				STUDIO_REDIS_PORT:
-					process.env.E2E_REDIS_PORT ?? process.env.STUDIO_TEST_REDIS_PORT ?? "6379",
-				STUDIO_SECRET_KEY: process.env.STUDIO_SECRET_KEY ?? "e2e-secret",
+					process.env.EDITOR_TEST_REDIS_HOST ??
+					"editor-test-redis",
+				EDITOR_REDIS_PORT:
+					process.env.E2E_REDIS_PORT ?? process.env.EDITOR_TEST_REDIS_PORT ?? "6379",
+				EDITOR_SECRET_KEY: process.env.EDITOR_SECRET_KEY ?? "e2e-secret",
 				E2E_SEED_FILE: seedFile,
 			},
 			stdio: "inherit",

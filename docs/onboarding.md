@@ -60,7 +60,7 @@ Run database migrations:
 docker compose \
   --env-file .env.prod.local \
   -f compose.prod.yaml \
-  run --rm backend uv run --no-sync alembic upgrade head
+  run --rm editor-backend uv run --no-sync alembic upgrade head
 ```
 
 For a fresh database, seed the supported languages and create an administrator:
@@ -69,12 +69,12 @@ For a fresh database, seed the supported languages and create an administrator:
 docker compose \
   --env-file .env.prod.local \
   -f compose.prod.yaml \
-  run --rm backend uv run --no-sync python -m scripts.seed_languages
+  run --rm editor-backend uv run --no-sync python -m scripts.seed_languages
 
 docker compose \
   --env-file .env.prod.local \
   -f compose.prod.yaml \
-  run --rm backend uv run --no-sync python -m scripts.seed_admin
+  run --rm editor-backend uv run --no-sync python -m scripts.seed_admin
 ```
 
 Start the complete stack:
@@ -110,10 +110,10 @@ docker compose --env-file .env.prod.local -f compose.prod.yaml down --volumes
 Pushes to `master` publish the backend, worker, and frontend production images to GHCR. Each image is tagged with both `latest` and the full Git commit SHA:
 
 ```text
-ghcr.io/lzguan/noveltl-backend
+ghcr.io/lzguan/noveltl-editor-backend
 ghcr.io/lzguan/noveltl-autolabels-worker
 ghcr.io/lzguan/noveltl-filters-worker
-ghcr.io/lzguan/noveltl-frontend
+ghcr.io/lzguan/noveltl-editor-frontend
 ```
 
 The first publication of each package is private by default. Either change all four package visibilities to public in GitHub, or authenticate the server with a classic personal access token that has only the `read:packages` scope:
@@ -150,7 +150,7 @@ Apply migrations with the newly pulled backend image:
 sudo docker compose \
   --env-file .env.prod \
   -f compose.prod.yaml \
-  run --rm --no-deps backend uv run --no-sync alembic upgrade head
+  run --rm --no-deps editor-backend uv run --no-sync alembic upgrade head
 ```
 
 For a fresh database, seed the supported languages and create an administrator using the commands from [local production-stack testing](#local-production-stack-testing). Then start the complete stack without building on the server:

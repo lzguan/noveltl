@@ -164,9 +164,9 @@ and compatibility policy remain future design work.
 
 ## Code guide
 
-- [`data_types.py`](../../backend/src/filters/data_types.py): models,
+- [`data_types.py`](../../editor-backend/src/filters/data_types.py): models,
   discriminated unions, validation, and compatibility
-- [`test_data_types.py`](../../backend/tests/filters/test_data_types.py):
+- [`test_data_types.py`](../../editor-backend/tests/filters/test_data_types.py):
   serialization and validation examples
 - [functions.md](functions.md): how these types form function signatures
 - [Future type-system extensions](design/data-types.md): deliberately deferred

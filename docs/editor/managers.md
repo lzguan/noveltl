@@ -46,9 +46,9 @@ A hook is the data store for one slice of UI state. Each hook keeps two parallel
 
 Writes always go through the hook's setters, which update both the ref and the React state together. The hooks currently in use are:
 
-- **`useEditorState`** ([useEditorState.ts](../../frontend/src/edit/hooks/useEditorState.ts)) — the open chapter's `data` (either `{ loading: true }` or `{ segmentManager, chapterId, caret }`) plus the editor `mode` (`view` / `edit` / `label`). It exposes `setLoading`, `setCaret`, `setMode`, and the `dataRef`/`modeRef` getters. This is the hook that owns the `SegmentManager`.
-- **`useChapters`** ([useChapters.ts](../../frontend/src/edit/hooks/useChapters.ts)) — the novel's chapter list, open tabs, and active chapter. It exposes synchronized state/ref pairs and direct update functions; `chapterManager` owns tab lifecycle decisions.
-- **`useTrackedLabelGroups`** ([useTrackedLabelGroups.ts](../../frontend/src/edit/hooks/useTrackedLabelGroups.ts)) — per-label-group view state (`LabelGroupView`: display name, colour, `visible`, `active`, and a load `status`). Its setter skips writes that would not change anything, to avoid redundant re-renders.
+- **`useEditorState`** ([useEditorState.ts](../../editor-frontend/src/edit/hooks/useEditorState.ts)) — the open chapter's `data` (either `{ loading: true }` or `{ segmentManager, chapterId, caret }`) plus the editor `mode` (`view` / `edit` / `label`). It exposes `setLoading`, `setCaret`, `setMode`, and the `dataRef`/`modeRef` getters. This is the hook that owns the `SegmentManager`.
+- **`useChapters`** ([useChapters.ts](../../editor-frontend/src/edit/hooks/useChapters.ts)) — the novel's chapter list, open tabs, and active chapter. It exposes synchronized state/ref pairs and direct update functions; `chapterManager` owns tab lifecycle decisions.
+- **`useTrackedLabelGroups`** ([useTrackedLabelGroups.ts](../../editor-frontend/src/edit/hooks/useTrackedLabelGroups.ts)) — per-label-group view state (`LabelGroupView`: display name, colour, `visible`, `active`, and a load `status`). Its setter skips writes that would not change anything, to avoid redundant re-renders.
 
 Hooks deliberately contain no business logic. They are dumb stores; all decisions about *what* to store live in the managers.
 
@@ -59,30 +59,30 @@ A manager is a stateless factory. It is constructed with the dependencies it nee
 1. **User-event handlers** that panels call (e.g. `textOp`, `addChapter`, `toggleVisibility`). These translate a UI action into a `NovelUserEvent` and forward it via `controllerUserEvent`, usually after a quick guard (e.g. "only emit a text op in edit mode").
 2. A **`handleControllerEvent(getters, event)`** subscriber that is plugged into `controller.subscribe`. It switches on the `TriggerEvent` type, reads whatever it needs from the controller getters, and writes the result into its hook(s) (and/or the segment manager).
 
-> As described in [edit/README.md](../../frontend/src/edit/README.md), managers are intended to be stateless — all state lives in the hooks. The one small exception in the current code is `labelGroupManager`, which keeps a single local `activeLabelGroup` pointer; everything else it touches lives in a hook. This is an unintended side effect of AI coding and should be corrected at some point.
+> As described in [edit/README.md](../../editor-frontend/src/edit/README.md), managers are intended to be stateless — all state lives in the hooks. The one small exception in the current code is `labelGroupManager`, which keeps a single local `activeLabelGroup` pointer; everything else it touches lives in a hook. This is an unintended side effect of AI coding and should be corrected at some point.
 
-As a worked example, `editorManager` ([editorManager.ts](../../frontend/src/edit/managers/editorManager.ts)) owns the editor's text and labels. On the way out, its `textOp`/`labelOp` handlers are mode-gated and forward the corresponding user events to the controller. On the way in, its `handleControllerEvent` subscriber applies the controller's `textChanged`/`labelChanged` triggers to the segment manager, and on `chapterOpened` builds a fresh segment manager for the chapter. Every manager follows this same shape — one concern, some user-event handlers, and one subscriber.
+As a worked example, `editorManager` ([editorManager.ts](../../editor-frontend/src/edit/managers/editorManager.ts)) owns the editor's text and labels. On the way out, its `textOp`/`labelOp` handlers are mode-gated and forward the corresponding user events to the controller. On the way in, its `handleControllerEvent` subscriber applies the controller's `textChanged`/`labelChanged` triggers to the segment manager, and on `chapterOpened` builds a fresh segment manager for the chapter. Every manager follows this same shape — one concern, some user-event handlers, and one subscriber.
 
-The managers in the codebase today are `editorManager`, `labelGroupManager` ([labelGroupManager.ts](../../frontend/src/edit/managers/labelGroupManager.ts)), `chapterManager` ([chapterManager.ts](../../frontend/src/edit/managers/chapterManager.ts)), and `errorManager` ([errorManager.ts](../../frontend/src/edit/managers/errorManager.ts)) — covering the editor surface, label-group view state, chapter list/tab behavior, and error handling respectively. New concerns are expected to arrive as new managers of the same shape, so treat this as a snapshot rather than a fixed set.
+The managers in the codebase today are `editorManager`, `labelGroupManager` ([labelGroupManager.ts](../../editor-frontend/src/edit/managers/labelGroupManager.ts)), `chapterManager` ([chapterManager.ts](../../editor-frontend/src/edit/managers/chapterManager.ts)), and `errorManager` ([errorManager.ts](../../editor-frontend/src/edit/managers/errorManager.ts)) — covering the editor surface, label-group view state, chapter list/tab behavior, and error handling respectively. New concerns are expected to arrive as new managers of the same shape, so treat this as a snapshot rather than a fixed set.
 
 ### Translating controller data: `readers.ts`
 
-Managers do not feed controller domain objects straight into the segment manager — the shapes differ. [readers.ts](../../frontend/src/edit/managers/readers.ts) holds the pure translation helpers: `makeStyledLabel` turns a controller `ProvLabel` plus a group's view (colour, active, visible) into the styled label the segment manager expects, and `gatherLabelData` walks a chapter's getter slots and collects the styled labels for every tracked group. Keeping this translation in one place means the managers only deal with "add this styled label" rather than the rendering library's representation.
+Managers do not feed controller domain objects straight into the segment manager — the shapes differ. [readers.ts](../../editor-frontend/src/edit/managers/readers.ts) holds the pure translation helpers: `makeStyledLabel` turns a controller `ProvLabel` plus a group's view (colour, active, visible) into the styled label the segment manager expects, and `gatherLabelData` walks a chapter's getter slots and collects the styled labels for every tracked group. Keeping this translation in one place means the managers only deal with "add this styled label" rather than the rendering library's representation.
 
 ## The labeling contract
 
-Labeling is factored behind a small swappable seam, defined in [labeling/types.ts](../../frontend/src/edit/labeling/types.ts):
+Labeling is factored behind a small swappable seam, defined in [labeling/types.ts](../../editor-frontend/src/edit/labeling/types.ts):
 
 - A **`LabelSource`** is the read side: `labelsAt(pos)` resolves which labels a document offset refers to, and `addTargets()` lists the group(s) a new label could be added to.
 - A **`LabelSink`** is the write side: `add` / `remove` emit label operations. The default sink forwards to `editorManager.labelOp`, so a label add ultimately becomes a `labelOp` user event.
 
-The default source ([activeGroupLabelSource.ts](../../frontend/src/edit/labeling/activeGroupLabelSource.ts)) resolves only the *active* label group, hit-testing through the segment manager's `active` style flag so it needs no separate label-to-group index. Because the editor only depends on the `LabelSource`/`LabelSink` interfaces, this resolver can be swapped for a richer one (e.g. one that returns every overlapping group) without touching the editor, menu, or form.
+The default source ([activeGroupLabelSource.ts](../../editor-frontend/src/edit/labeling/activeGroupLabelSource.ts)) resolves only the *active* label group, hit-testing through the segment manager's `active` style flag so it needs no separate label-to-group index. Because the editor only depends on the `LabelSource`/`LabelSink` interfaces, this resolver can be swapped for a richer one (e.g. one that returns every overlapping group) without touching the editor, menu, or form.
 
 Text edits originate in the editor surface itself — today, CodeMirror (see the [Rendering](./rendering.md) chapter). Its update listener translates document changes into `TextOp`s and hands them to `editorManager.textOp`. As with the labeling contract, this chapter is concerned with *what* gets emitted; the editor and rendering mechanics belong to the Rendering chapter.
 
 ## Wiring it together: the page
 
-The edit-novel page ([EditNovelPage.tsx](../../frontend/src/edit/pages/EditNovelPage.tsx)) is mostly initialization. The lifecycle is:
+The edit-novel page ([EditNovelPage.tsx](../../editor-frontend/src/edit/pages/EditNovelPage.tsx)) is mostly initialization. The lifecycle is:
 
 1. **Fetch** the novel, chapters, and label groups through the generated API client.
 2. **Build the controller** from that data (`buildNovelController`).
@@ -97,7 +97,7 @@ The `controllerUserEvent` sender is a thin fire-and-forget adapter: it schedules
 
 ## The ownership contract
 
-[edit/README.md](./../../frontend/src/edit/README.md) imposes a key restriction:
+[edit/README.md](./../../editor-frontend/src/edit/README.md) imposes a key restriction:
 
 > For a given hook and a given controller trigger event, there can be at most one submanager that updates that hook upon receiving that controller event.
 

@@ -38,7 +38,7 @@
 		"CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
 	},
 
-	"postCreateCommand": "mkdir -p /home/vscode/.claude /home/vscode/.codex /home/vscode/.local/share/opencode /home/vscode/.pi/agent /home/vscode/.gemini && sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.codex /home/vscode/.local/share/opencode /home/vscode/.pi /home/vscode/.gemini && sudo chown -R vscode:vscode /home/vscode/.config/gh &&  sudo mkdir -p backend/.venv frontend/node_modules e2e/node_modules && sudo chown -R vscode:vscode backend/.venv frontend/node_modules e2e/node_modules && uv --directory backend sync --all-groups && pnpm --dir frontend install --prefer-offline --frozen-lockfile && pnpm --dir e2e install --prefer-offline --frozen-lockfile",
+	"postCreateCommand": "mkdir -p /home/vscode/.claude /home/vscode/.codex /home/vscode/.local/share/opencode /home/vscode/.pi/agent /home/vscode/.gemini && sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.codex /home/vscode/.local/share/opencode /home/vscode/.pi /home/vscode/.gemini && sudo chown -R vscode:vscode /home/vscode/.config/gh &&  sudo mkdir -p editor-backend/.venv editor-frontend/node_modules e2e/node_modules && sudo chown -R vscode:vscode editor-backend/.venv editor-frontend/node_modules e2e/node_modules && uv --directory editor-backend sync --all-groups && pnpm --dir editor-frontend install --prefer-offline --frozen-lockfile && pnpm --dir e2e install --prefer-offline --frozen-lockfile",
 
 	// Configure tool-specific properties.
 	"customizations": {
@@ -56,7 +56,7 @@
 				"github.vscode-github-actions"
 			],
 			"settings": {
-				"python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
+				"python.defaultInterpreterPath": "${workspaceFolder}/editor-backend/.venv/bin/python",
 				"css.lint.unknownAtRules": "ignore",
 				"scss.lint.unknownAtRules": "ignore",
 				"less.lint.unknownAtRules": "ignore",
@@ -77,9 +77,9 @@
 				},
 				"remote.autoForwardPorts": false,
 				"oxc.typeAware": true,
-				"oxc.configPath": "frontend/.oxlintrc.json",
-				"oxc.tsConfigPath": "frontend/tsconfig.json",
-				"oxc.path.tsgolint": "frontend/node_modules/.bin/tsgolint"
+				"oxc.configPath": "editor-frontend/.oxlintrc.json",
+				"oxc.tsConfigPath": "editor-frontend/tsconfig.json",
+				"oxc.path.tsgolint": "editor-frontend/node_modules/.bin/tsgolint"
 			}
 		}
 	}

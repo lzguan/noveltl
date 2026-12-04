@@ -7,7 +7,7 @@ chapter-content versions. It provides the structural data used by the reader,
 editor, labels service, and autolabel worker.
 
 This document focuses on the domain model. Exact endpoint and schema details
-live in [`backend/src/novels/`](../backend/src/novels/) and the generated
+live in [`editor-backend/src/novels/`](../editor-backend/src/novels/) and the generated
 OpenAPI schema.
 
 ## Data model
@@ -86,18 +86,18 @@ file formats can validate and normalize their input before database writes.
 
 For repeatable test fixtures, the repository also contains a versioned
 test-data format under
-[`backend/tests/test_data/schema/`](../backend/tests/test_data/schema/). That
+[`editor-backend/tests/test_data/schema/`](../editor-backend/tests/test_data/schema/). That
 format is test infrastructure rather than the public novels API.
 
 ## Code guide
 
-- [`backend/src/novels/models.py`](../backend/src/novels/models.py): database
+- [`editor-backend/src/novels/models.py`](../editor-backend/src/novels/models.py): database
   relationships and constraints
-- [`backend/src/novels/service.py`](../backend/src/novels/service.py): domain
+- [`editor-backend/src/novels/service.py`](../editor-backend/src/novels/service.py): domain
   queries, mutations, and content versioning
-- [`backend/src/novels/permissions.py`](../backend/src/novels/permissions.py):
+- [`editor-backend/src/novels/permissions.py`](../editor-backend/src/novels/permissions.py):
   visibility and contributor filters
-- [`backend/src/novels/imports.py`](../backend/src/novels/imports.py): bulk
+- [`editor-backend/src/novels/imports.py`](../editor-backend/src/novels/imports.py): bulk
   chapter upload parsing
-- [`backend/src/novels/router.py`](../backend/src/novels/router.py): HTTP
+- [`editor-backend/src/novels/router.py`](../editor-backend/src/novels/router.py): HTTP
   endpoints

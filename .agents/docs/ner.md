@@ -2,7 +2,7 @@
 
 Implemented on `master`: standalone `ner/` microservice (`ner-api`, `ner-worker`,
 Alembic migrations, tests, Compose, CI, GHCR publish targets) and full Studio
-backend/frontend integration (`backend/src/autolabels/ner/`,
+editor-backend/frontend integration (`editor-backend/src/autolabels/ner/`,
 [Autolabels UI](autolabels-ui.md)).
 
 ## Service split and topology
@@ -70,7 +70,7 @@ When `NER_API_KEY` is non-empty, all routes except `GET /health` require `Author
 
 ## Studio integration & run lifecycle
 
-Studio integrates via [backend/src/autolabels/ner/](../../backend/src/autolabels/ner/) (`catalog.py`, `client.py`, `processing.py`, `sweeper.py`, `tasks.py`) and dynamic `@rjsf/shadcn` forms in [AutoLabelParamsForm.tsx](../../frontend/src/autolabels/runs/AutoLabelParamsForm.tsx) (see [Autolabels UI](autolabels-ui.md)):
+Studio integrates via [editor-backend/src/autolabels/ner/](../../editor-backend/src/autolabels/ner/) (`catalog.py`, `client.py`, `processing.py`, `sweeper.py`, `tasks.py`) and dynamic `@rjsf/shadcn` forms in [AutoLabelParamsForm.tsx](../../editor-frontend/src/autolabels/runs/AutoLabelParamsForm.tsx) (see [Autolabels UI](autolabels-ui.md)):
 
 - **Dynamic models & validation:** `catalog.py` lazily caches `GET /models` with TTL + `ETag` revalidation, validates user params locally against Draft 2020-12 `paramsSchema`, and refreshes once on cache miss or parse error.
 - **Streaming submit & incremental ingest:** `processing.py` takes `async_sessionmaker[AsyncSession]` (short-lived sessions around NER HTTP calls), passes `auto_label_id` as `item.id` with a deterministic `Idempotency-Key`, persists `ner_batch_id` + `last_seq`, and ingests `/results?afterSeq=last_seq` via delayed Taskiq re-enqueues (`INITIAL_SYNC_DELAY = 2s`, `SYNC_POLL_DELAY = 5s`, `SYNC_ERROR_RETRY_DELAY = 15s`) plus a 1-minute cron sweeper (`ner/tasks.py`). Unfinished rows are marked failed on `404` (TTL expiry), and completed batches trigger best-effort `DELETE /batches/{batchId}`.

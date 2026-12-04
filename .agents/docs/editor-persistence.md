@@ -7,14 +7,14 @@ rendering and text-model documentation remains in the existing human docs.
 
 | Responsibility | Source |
 | --- | --- |
-| User events and manager composition | [controller.ts](../../frontend/src/edit/controller/controller.ts) |
-| Optimistic chapter state and request construction | [chapterDataManager.ts](../../frontend/src/edit/controller/chapterDataManager.ts) |
-| Provisional/server IDs and reservations | [idRepository.ts](../../frontend/src/edit/controller/idRepository.ts) |
-| Sending, polling, retry scheduling | [requestmanager.ts](../../frontend/src/edit/controller/requestmanager.ts) |
-| Request contracts and recovery helpers | [requestTypes.ts](../../frontend/src/edit/controller/types/requestTypes.ts) |
-| Version creation and label porting | [novels/service.py](../../backend/src/novels/service.py) |
-| Label operation streams | [labels/service.py](../../backend/src/labels/service.py) |
-| Request result caching | [decorators.py](../../backend/src/requests/decorators.py), [cache.py](../../backend/src/requests/cache.py) |
+| User events and manager composition | [controller.ts](../../editor-frontend/src/edit/controller/controller.ts) |
+| Optimistic chapter state and request construction | [chapterDataManager.ts](../../editor-frontend/src/edit/controller/chapterDataManager.ts) |
+| Provisional/server IDs and reservations | [idRepository.ts](../../editor-frontend/src/edit/controller/idRepository.ts) |
+| Sending, polling, retry scheduling | [requestmanager.ts](../../editor-frontend/src/edit/controller/requestmanager.ts) |
+| Request contracts and recovery helpers | [requestTypes.ts](../../editor-frontend/src/edit/controller/types/requestTypes.ts) |
+| Version creation and label porting | [novels/service.py](../../editor-backend/src/novels/service.py) |
+| Label operation streams | [labels/service.py](../../editor-backend/src/labels/service.py) |
+| Request result caching | [decorators.py](../../editor-backend/src/requests/decorators.py), [cache.py](../../editor-backend/src/requests/cache.py) |
 
 ## Revision identity matters
 
@@ -32,8 +32,8 @@ change of identities when updating client reservations and subsequent requests.
 Label-only streams operate against a label-data ID's content revision. They
 apply their operations in one transaction and roll back on failure. Keep range,
 overlap, permission, and concurrent-update errors distinct from transport errors.
-The SQL permission modifiers in [novels](../../backend/src/novels/permissions.py)
-and [labels](../../backend/src/labels/permissions.py) are authoritative; hiding a
+The SQL permission modifiers in [novels](../../editor-backend/src/novels/permissions.py)
+and [labels](../../editor-backend/src/labels/permissions.py) are authoritative; hiding a
 control in the UI does not implement access control.
 
 ## A timeout is an unknown result
@@ -85,8 +85,8 @@ server highlight, so an unchanged server ID cannot validate unsaved local text.
 
 API and stored positions use Unicode code points; controller state, local events,
 the text model, and CodeMirror use UTF-16 code units. Shared conversions live in
-[textPositions.ts](../../frontend/src/lib/textPositions.ts), with batched label
-conversion in [edit/utils/textPositions.ts](../../frontend/src/edit/utils/textPositions.ts).
+[textPositions.ts](../../editor-frontend/src/lib/textPositions.ts), with batched label
+conversion in [edit/utils/textPositions.ts](../../editor-frontend/src/edit/utils/textPositions.ts).
 
 - `chapterDataManager` converts eager/reloaded labels on entry. Text and label
   operations capture code-point positions when queued; local mutations/events
@@ -99,9 +99,9 @@ conversion in [edit/utils/textPositions.ts](../../frontend/src/edit/utils/textPo
   Navigation ranges remain code points through `gotoText`; `editorManager`
   converts them after the referenced chapter loads. Search range ends use the
   term's code-point length. Filter ranges share this navigation path.
-- [useAutoLabelPreview.ts](../../frontend/src/autolabels/preview/useAutoLabelPreview.ts)
+- [useAutoLabelPreview.ts](../../editor-frontend/src/autolabels/preview/useAutoLabelPreview.ts)
   converts preview labels against the matching, synced chapter text supplied via
-  [useOpenChapterContents.ts](../../frontend/src/edit/hooks/useOpenChapterContents.ts)
+  [useOpenChapterContents.ts](../../editor-frontend/src/edit/hooks/useOpenChapterContents.ts)
   (see [Autolabels UI](autolabels-ui.md)). Raw autolabel results remain in API units.
 - `isTextSynced()` compares local text with the last successfully saved snapshot
   and excludes queued/in-flight text work. Failed saves therefore cannot make
@@ -117,7 +117,7 @@ Existing incorrectly stored labels are not repaired by these conversions.
   rare-CJK navigation into cached and newly loaded chapters. The E2E seed
   reflects existing tables before dropping them so leftover tables from other
   checkouts do not block the reset.
-- [Request manager](../../frontend/src/edit/controller/__test__/requestmanager.test.ts) and [ID repository](../../frontend/src/edit/controller/__test__/idRepository.test.ts).
-- [Novel services](../../backend/tests/novels/test_novels_service.py) and [permissions](../../backend/tests/novels/test_novels_permissions.py).
-- [Label streams](../../backend/tests/labels/test_label_stream.py).
-- [Cache contract](../../backend/tests/requests/test_requests.py) and [real Redis](../../backend/tests/requests/test_redis_cache_integration.py).
+- [Request manager](../../editor-frontend/src/edit/controller/__test__/requestmanager.test.ts) and [ID repository](../../editor-frontend/src/edit/controller/__test__/idRepository.test.ts).
+- [Novel services](../../editor-backend/tests/novels/test_novels_service.py) and [permissions](../../editor-backend/tests/novels/test_novels_permissions.py).
+- [Label streams](../../editor-backend/tests/labels/test_label_stream.py).
+- [Cache contract](../../editor-backend/tests/requests/test_requests.py) and [real Redis](../../editor-backend/tests/requests/test_redis_cache_integration.py).

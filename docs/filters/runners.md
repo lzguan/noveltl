@@ -162,18 +162,18 @@ equivalent to full retryability.
 
 Backend integration is complete:
 
-- [`alembic/versions/d386545e4f4a_filters.py`](../../backend/alembic/versions/d386545e4f4a_filters.py)
+- [`alembic/versions/d386545e4f4a_filters.py`](../../editor-backend/alembic/versions/d386545e4f4a_filters.py)
   creates the tables;
-- [`filters/router.py`](../../backend/src/filters/router.py) exposes workflows
+- [`filters/router.py`](../../editor-backend/src/filters/router.py) exposes workflows
   and operations, and is registered in
-  [`main.py`](../../backend/src/main.py);
-- [`filters/service.py`](../../backend/src/filters/service.py) creates and
+  [`main.py`](../../editor-backend/src/main.py);
+- [`filters/service.py`](../../editor-backend/src/filters/service.py) creates and
   connects pipeline stages;
-- [`filters/dispatch/celery.py`](../../backend/src/filters/dispatch/celery.py)
+- [`filters/dispatch/celery.py`](../../editor-backend/src/filters/dispatch/celery.py)
   enqueues runner jobs, which
-  [`filters/worker/tasks.py`](../../backend/src/filters/worker/tasks.py)
+  [`filters/worker/tasks.py`](../../editor-backend/src/filters/worker/tasks.py)
   executes in the filters worker;
-- [`filters/permissions.py`](../../backend/src/filters/permissions.py) scopes
+- [`filters/permissions.py`](../../editor-backend/src/filters/permissions.py) scopes
   execution to users.
 
 One piece is still missing:
@@ -206,12 +206,12 @@ explicitly with `pytest -m integration`.
 
 ## Code guide
 
-- [`models.py`](../../backend/src/filters/models.py): persistence schema
-- [`runners/interfaces/runner.py`](../../backend/src/filters/runners/interfaces/runner.py):
+- [`models.py`](../../editor-backend/src/filters/models.py): persistence schema
+- [`runners/interfaces/runner.py`](../../editor-backend/src/filters/runners/interfaces/runner.py):
   runner protocol
-- [`runners/python/`](../../backend/src/filters/runners/python/): runner
+- [`runners/python/`](../../editor-backend/src/filters/runners/python/): runner
   implementations
-- [`test_python_runner_pipeline.py`](../../backend/tests/filters/test_python_runner_pipeline.py):
+- [`test_python_runner_pipeline.py`](../../editor-backend/tests/filters/test_python_runner_pipeline.py):
   complete pipeline example
 - [Future workflow product](design/workflows.md): review and application
   capabilities planned above this foundation

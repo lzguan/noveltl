@@ -108,12 +108,12 @@ def _format_until_slug(export_until: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Pull reader feedback NDJSON from reader-api and write locally or upload to S3."
+        description="Pull reader feedback NDJSON from reader-backend and write locally or upload to S3."
     )
     parser.add_argument(
         "--api-url",
         default=os.environ.get("READER_API_URL", ""),
-        help="Base URL of reader-api (or set READER_API_URL)",
+        help="Base URL of reader-backend (or set READER_API_URL)",
     )
     parser.add_argument(
         "--token",

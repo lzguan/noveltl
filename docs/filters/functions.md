@@ -184,14 +184,14 @@ There is not yet a semantic limit on total AST nodes or nesting depth.
 
 ## Code guide
 
-- [`functions.py`](../../backend/src/filters/functions.py): AST nodes and
+- [`functions.py`](../../editor-backend/src/filters/functions.py): AST nodes and
   signatures
-- [`dependencies.py`](../../backend/src/filters/dependencies.py): symbolic
+- [`dependencies.py`](../../editor-backend/src/filters/dependencies.py): symbolic
   dependency resolution
-- [`compilers/python.py`](../../backend/src/filters/compilers/python.py):
+- [`compilers/python.py`](../../editor-backend/src/filters/compilers/python.py):
   compiler implementation
-- [`context/python.py`](../../backend/src/filters/context/python.py): resource
+- [`context/python.py`](../../editor-backend/src/filters/context/python.py): resource
   loading and caches
-- [`test_functions.py`](../../backend/tests/filters/test_functions.py) and
-  [`test_python_compiler.py`](../../backend/tests/filters/test_python_compiler.py):
+- [`test_functions.py`](../../editor-backend/tests/filters/test_functions.py) and
+  [`test_python_compiler.py`](../../editor-backend/tests/filters/test_python_compiler.py):
   composition examples

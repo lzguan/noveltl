@@ -39,11 +39,11 @@ Before we dive into any implementation details, we must specify what exactly we 
 
 > The lifetime of a controller is tied to the time that the user spends editing a single **novel**. A controller is created when the user opens a novel in the editor and destroyed when they leave it.
 
-A single novel contains many chapters, so chapters are opened and closed *within* a controller's lifetime rather than being tied to it. The controller exposes `openChapter`/`closeChapter`/`addChapter` events for this. The top-level type is `NovelController` and it is built by `buildNovelController` (see [controller.ts](../../frontend/src/edit/controller/controller.ts)).
+A single novel contains many chapters, so chapters are opened and closed *within* a controller's lifetime rather than being tied to it. The controller exposes `openChapter`/`closeChapter`/`addChapter` events for this. The top-level type is `NovelController` and it is built by `buildNovelController` (see [controller.ts](../../editor-frontend/src/edit/controller/controller.ts)).
 
 Refer to [README.md](./README.md) for the requirements on the page.
 
-Categorically, for a given novel we track five categories of resource, or **kinds** (see `Kind` in [types/idTypes.ts](../../frontend/src/edit/controller/types/idTypes.ts)):
+Categorically, for a given novel we track five categories of resource, or **kinds** (see `Kind` in [types/idTypes.ts](../../editor-frontend/src/edit/controller/types/idTypes.ts)):
 
 - Chapters
 - Chapter content
@@ -51,7 +51,7 @@ Categorically, for a given novel we track five categories of resource, or **kind
 - Label datas
 - Labels
 
-Some of this data is exposed through getters. The novel-level getters live on a `NovelGetters` object, and the controller surfaces them as `controller.getters`. Chapter-level reads (text, label data for a group) live on a separate `ChapterGetters` object obtained through the novel getters once a chapter is open. The exact fields are elaborated on in subsequent chapters; see [types/controllerTypes.ts](../../frontend/src/edit/controller/types/controllerTypes.ts).
+Some of this data is exposed through getters. The novel-level getters live on a `NovelGetters` object, and the controller surfaces them as `controller.getters`. Chapter-level reads (text, label data for a group) live on a separate `ChapterGetters` object obtained through the novel getters once a chapter is open. The exact fields are elaborated on in subsequent chapters; see [types/controllerTypes.ts](../../editor-frontend/src/edit/controller/types/controllerTypes.ts).
 
 We furthermore need an interface through which to handle user events. The controller accepts a `NovelUserEvent` — a data-friendly translation of any user action that can affect stored data. The current variants include text ops, label ops, adding a label group, loading label data for a group, and the chapter-lifecycle events (`openChapter`, `closeChapter`, `addChapter`). Note that purely cosmetic interactions (hovering, clicking, switching focus/mode, toggling visibility) are **not** handled here — they live in the UI/manager layer described in the [Managers and Hooks](./managers.md) chapter. Events carry branded provisional IDs (e.g. a chapter ID) rather than raw strings, and most are scoped to a specific chapter.
 
@@ -72,7 +72,7 @@ subscribe(
 ): () => void
 ```
 
-The subscriber receives a fresh getters snapshot and the trigger event on every publish, and `subscribe` returns an unsubscribe function. An optional `priority` controls ordering (lower runs first); this lets some consumers react before others. The pub/sub machinery itself is a small standalone helper, [utils/pubsub.ts](../../frontend/src/edit/utils/pubsub.ts).
+The subscriber receives a fresh getters snapshot and the trigger event on every publish, and `subscribe` returns an unsubscribe function. An optional `priority` controls ordering (lower runs first); this lets some consumers react before others. The pub/sub machinery itself is a small standalone helper, [utils/pubsub.ts](../../editor-frontend/src/edit/utils/pubsub.ts).
 
 Finally, because the controller owns an asynchronous request loop, it exposes `start()` (begin processing; events before this are ignored) and `stop()` (drain pending requests, after which `handleUserEvent` is a no-op).
 
@@ -84,9 +84,9 @@ There are three main components, which the controller orchestrates.
     - to get around being temporarily unsynced with the backend on certain requests (e.g. creating a label group and not knowing the new id, or making text edits and not knowing the new chapter content id), the frontend works with **provisional IDs** and stores a mapping from provisional IDs to **server IDs**.
     - The ID repository also stores the (predicted) status of the backend for specific IDs. For example, when a label group is created on the frontend, a new provisional ID is generated and the corresponding server ID is marked null and `pending`. A request is queued, the ID moves to `creating`, and on a successful response it becomes `clean` with its server ID bound.
 2. Data manager:
-    - Stores an authoritative snapshot of all frontend data (using provisional IDs), validates operations, and creates requests to send to the backend on user events. Because the controller is novel-scoped, the data manager is split into a [`NovelDataManager`](../../frontend/src/edit/controller/novelDataManager.ts) (label groups, chapters, and the set of open chapters) and a per-chapter [`ChapterDataManager`](../../frontend/src/edit/controller/chapterDataManager.ts) (a chapter's text and its labels).
+    - Stores an authoritative snapshot of all frontend data (using provisional IDs), validates operations, and creates requests to send to the backend on user events. Because the controller is novel-scoped, the data manager is split into a [`NovelDataManager`](../../editor-frontend/src/edit/controller/novelDataManager.ts) (label groups, chapters, and the set of open chapters) and a per-chapter [`ChapterDataManager`](../../editor-frontend/src/edit/controller/chapterDataManager.ts) (a chapter's text and its labels).
 3. Request manager:
-    - Keeps queues of requests to be sent to the backend, schedules them, and propagates results back. See [requestmanager.ts](../../frontend/src/edit/controller/requestmanager.ts).
+    - Keeps queues of requests to be sent to the backend, schedules them, and propagates results back. See [requestmanager.ts](../../editor-frontend/src/edit/controller/requestmanager.ts).
 
 The controller bridges the data manager and the request manager, and publishes trigger events through the pub/sub. The data manager and request manager both have access to the ID repository.
 
@@ -139,7 +139,7 @@ The notions of in-flight and grounded are not enough to describe the full scope 
 | `detaching` | in-flight | The frontend is detaching its tracking of this resource from the server object. The server object continues to exist, but the client will no longer reference it. Used when reloading a label group (old labels replaced with fresh data) or during failure cleanup of partially-created resources. | A label group is reloaded; old labels are detached before new ones are fetched |
 | `killing` | in-flight | A provisional ID that never had a server counterpart is being discarded. Like `detaching` but for IDs still in `pending` state. Used in failure cleanup. | A label group creation request failed; the provisional ID is being cleaned up without ever having a server ID |
 
-Having more granular states has the added side effect of grounded states only being able to transition to specific in-flight states and vice versa. To reduce the complexity of these transitions, we add the restriction that each in-flight state has exactly one ground state that can transition into it and one ground state it transitions to. For a given in-flight state, we call the ground state that transitions into it the **entry state** and the ground state it transitions out to the **exit state**. These are computed by `entryStatus` and `exitStatus` in [types/idTypes.ts](../../frontend/src/edit/controller/types/idTypes.ts).
+Having more granular states has the added side effect of grounded states only being able to transition to specific in-flight states and vice versa. To reduce the complexity of these transitions, we add the restriction that each in-flight state has exactly one ground state that can transition into it and one ground state it transitions to. For a given in-flight state, we call the ground state that transitions into it the **entry state** and the ground state it transitions out to the **exit state**. These are computed by `entryStatus` and `exitStatus` in [types/idTypes.ts](../../editor-frontend/src/edit/controller/types/idTypes.ts).
 
 It is important to keep the entry state unique for a given state to ensure that we can roll back to the entry state in case of failure: on success an in-flight state transitions to its exit state, and on failure it transitions back to its entry state.
 
@@ -184,7 +184,7 @@ In this way, we can think of transitioning to an in-flight state as reserving or
 
 Semantically, `isReserveable(kind, id, desiredState)` is `true` when the entry state of `desiredState` is the current state of `id`; `reserveIdObjState` then moves `id` into `desiredState`. The one notable exception is the locked state: if `id` is already `locked` and another request reserves `locked`, `isReserveable` is `true`, `reserveIdObjState` increments an internal lock counter, and the ID only transitions back to `clean` once all locks are released (the count reaches 0).
 
-To see the entire ID repository interface, see [idRepository.ts](../../frontend/src/edit/controller/idRepository.ts) and the [types/](../../frontend/src/edit/controller/types/) directory (in particular `idTypes.ts`). The implementation is fairly straightforward once the interface is defined.
+To see the entire ID repository interface, see [idRepository.ts](../../editor-frontend/src/edit/controller/idRepository.ts) and the [types/](../../editor-frontend/src/edit/controller/types/) directory (in particular `idTypes.ts`). The implementation is fairly straightforward once the interface is defined.
 
 ## Data manager and Request manager
 
@@ -201,9 +201,9 @@ To understand the interface the data manager must expose, consider what happens 
 
 It is a good time to be precise about a request. In an ideal world any asynchronous callback would be a request, and the request manager could simply schedule a list of callbacks one by one. The problem is dispatch order: if requests A and B both touch the same resource and A was enqueued first, A must complete (or fail) before B runs; but if A and B touch disjoint resources, they can be dispatched together. Without extra information the request manager can't tell these cases apart.
 
-To solve this, the data manager communicates which resources a request wants to reserve. A **reservation** is a triple of a `kind`, a provisional `id`, and a `desiredState` (an in-flight status). Reservations are grouped by kind into a **`ReserveList`** — a record with one bucket per kind. See [types/requestTypes.ts](../../frontend/src/edit/controller/types/requestTypes.ts).
+To solve this, the data manager communicates which resources a request wants to reserve. A **reservation** is a triple of a `kind`, a provisional `id`, and a `desiredState` (an in-flight status). Reservations are grouped by kind into a **`ReserveList`** — a record with one bucket per kind. See [types/requestTypes.ts](../../editor-frontend/src/edit/controller/types/requestTypes.ts).
 
-Because a reserve list is sometimes computed lazily (and must not be recomputed with differing results), it is wrapped in an **`IdempotentCallable`**: a branded zero-argument function whose result is cached on first call. You invoke it directly (`reserveList()`); every invocation returns the same value. See `IdempotentCallable` in [types/helperTypes.ts](../../frontend/src/edit/controller/types/helperTypes.ts).
+Because a reserve list is sometimes computed lazily (and must not be recomputed with differing results), it is wrapped in an **`IdempotentCallable`**: a branded zero-argument function whose result is cached on first call. You invoke it directly (`reserveList()`); every invocation returns the same value. See `IdempotentCallable` in [types/helperTypes.ts](../../editor-frontend/src/edit/controller/types/helperTypes.ts).
 
 A **reservation request** packages everything the scheduler needs:
 
@@ -211,7 +211,7 @@ A **reservation request** packages everything the scheduler needs:
 - `skip`: a predicate; if it returns `true` the request is discarded without being sent (this matters for error handling — see below).
 - `wait`: returns `true` when the request must wait (its dependencies are not yet reservable) and `false` when it may proceed.
 
-There is no longer a separate "static" vs "lazy" distinction — there is a single `ReservationRequest` type. For the overwhelmingly common case where the reserve list is fixed and `wait` simply means "are all of these reservable?", the helper `makeReservationRequest(idRepo, reserveList, skip?)` in [types/helperTypes.ts](../../frontend/src/edit/controller/types/helperTypes.ts) builds one for you.
+There is no longer a separate "static" vs "lazy" distinction — there is a single `ReservationRequest` type. For the overwhelmingly common case where the reserve list is fixed and `wait` simply means "are all of these reservable?", the helper `makeReservationRequest(idRepo, reserveList, skip?)` in [types/helperTypes.ts](../../editor-frontend/src/edit/controller/types/helperTypes.ts) builds one for you.
 
 The request manager maintains a FIFO queue of requests. When it is ready to send a batch, it walks the front of the queue and, for each request, decides one of three actions:
 
@@ -231,7 +231,7 @@ Why multiple requests? Consider creating a new label group. In theory that is on
 
 ### RequestEvent interface
 
-The full request type is the **request event** (`RequestEvent` in [types/requestTypes.ts](../../frontend/src/edit/controller/types/requestTypes.ts)). Rather than one opaque callback, each request event splits its backend interaction into three phases (a `Sendable`):
+The full request type is the **request event** (`RequestEvent` in [types/requestTypes.ts](../../editor-frontend/src/edit/controller/types/requestTypes.ts)). Rather than one opaque callback, each request event splits its backend interaction into three phases (a `Sendable`):
 
 - `preSend` — synchronous bookkeeping just before dispatch.
 - `send(requestKey)` — issues the single API call and returns its raw response. `requestKey` is the idempotency key the backend uses to identify the request.
@@ -260,7 +260,7 @@ Two further errors are produced exclusively by the request manager, never by `se
 - `TimeoutException` — every outgoing request is capped at 10 seconds; exceeding the deadline rejects.
 - `NoCacheEntryException` — produced when polling for a cached result and the server reports no such entry, meaning the original request was likely lost in transit.
 
-A `PendingException` is also used internally to represent a cached request the server has not finished processing yet. The error types live in [types/errors.ts](../../frontend/src/edit/controller/types/errors.ts).
+A `PendingException` is also used internally to represent a cached request the server has not finished processing yet. The error types live in [types/errors.ts](../../editor-frontend/src/edit/controller/types/errors.ts).
 
 #### Notifying consumers of completion
 
@@ -283,7 +283,7 @@ The data manager uses a consistent set of reservation patterns:
 
 ### Request manager event loop
 
-The request manager is the consumer of request events. It maintains three queues (see [requestmanager.ts](../../frontend/src/edit/controller/requestmanager.ts)):
+The request manager is the consumer of request events. It maintains three queues (see [requestmanager.ts](../../editor-frontend/src/edit/controller/requestmanager.ts)):
 
 - **request queue** — requests that have not yet been sent.
 - **status queries** — cached requests that were sent but timed out (or are pending); the manager polls the server for their cached result rather than resending.

@@ -143,28 +143,28 @@ and applying decisions back to NovelTL are future work.
 
 ## Code guide
 
-- [`data_types.py`](../../backend/src/filters/data_types.py): schema and value
+- [`data_types.py`](../../editor-backend/src/filters/data_types.py): schema and value
   models
-- [`functions.py`](../../backend/src/filters/functions.py): function AST and
+- [`functions.py`](../../editor-backend/src/filters/functions.py): function AST and
   signatures
-- [`dependencies.py`](../../backend/src/filters/dependencies.py): external
+- [`dependencies.py`](../../editor-backend/src/filters/dependencies.py): external
   resource dependency resolution
-- [`compilers/python.py`](../../backend/src/filters/compilers/python.py):
+- [`compilers/python.py`](../../editor-backend/src/filters/compilers/python.py):
   Python compiler
-- [`context/python.py`](../../backend/src/filters/context/python.py): batched
+- [`context/python.py`](../../editor-backend/src/filters/context/python.py): batched
   NovelTL resource loading
-- [`models.py`](../../backend/src/filters/models.py): persistence models
-- [`runners/python/`](../../backend/src/filters/runners/python/): current
+- [`models.py`](../../editor-backend/src/filters/models.py): persistence models
+- [`runners/python/`](../../editor-backend/src/filters/runners/python/): current
   runners
-- [`backend/tests/filters/`](../../backend/tests/filters/): unit and pipeline
+- [`editor-backend/tests/filters/`](../../editor-backend/tests/filters/): unit and pipeline
   tests
-- [`frontend/src/edit/panels/filters/FiltersPanel.tsx`](../../frontend/src/edit/panels/filters/FiltersPanel.tsx):
+- [`editor-frontend/src/edit/panels/filters/FiltersPanel.tsx`](../../editor-frontend/src/edit/panels/filters/FiltersPanel.tsx):
   editor integration and frontend subpanel navigation
-- [`frontend/src/filters/panels/`](../../frontend/src/filters/panels/): workflow
+- [`editor-frontend/src/filters/panels/`](../../editor-frontend/src/filters/panels/): workflow
   viewer, function library, and runner panels
-- [`frontend/src/filters/hooks/`](../../frontend/src/filters/hooks/): frontend
+- [`editor-frontend/src/filters/hooks/`](../../editor-frontend/src/filters/hooks/): frontend
   query, form, selection, and asynchronous state
-- [`frontend/src/filters/components/`](../../frontend/src/filters/components/):
+- [`editor-frontend/src/filters/components/`](../../editor-frontend/src/filters/components/):
   filter-specific display and form components
 - [API endpoint design](endpoints.md): draft public routes, pagination, and
   permission behavior

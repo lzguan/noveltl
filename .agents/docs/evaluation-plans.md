@@ -39,8 +39,8 @@ deleted. Chapter-translation behavior is in
 4. Memory-agent evaluators on the same framework.
 5. Evaluate the calibration loop below.
 
-Cleanup note: [backend/src/datasets](../../backend/src/datasets) was moved out
-of `backend/test_support/` for the now-deleted `agent-evals/`; only backend
+Cleanup note: [editor-backend/src/datasets](../../editor-backend/src/datasets) was moved out
+of `editor-backend/test_support/` for the now-deleted `agent-evals/`; only backend
 tests and scripts import it, so it can move back under `test_support/` when
 convenient.
 

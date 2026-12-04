@@ -15,7 +15,7 @@ To use this project, make sure you have docker installed.
 git clone https://github.com/lzguan/noveltl.git
 ```
 
-2. Copy `.env.example`, `.env.reader.example`, `.env.studio.example`, `.env.ner.example` to `.env`, `.env.reader`, `.env.studio`, `.env.ner` respectively.
+2. Copy `.env.example`, `.env.reader.example`, `.env.editor.example`, `.env.ner.example` to `.env`, `.env.reader`, `.env.editor`, `.env.ner` respectively.
 
 3. Follow the instructions within each `.env` file to fill out the corresponding values.
 
@@ -27,12 +27,12 @@ docker compose up -d
 5. Run the following commands:
 
 ```bash
-docker compose exec backend uv run --no-sync alembic upgrade head
-docker compose exec -it backend uv run --no-sync python -m scripts.seed_admin
-docker compose exec backend uv run --no-sync python -m scripts.seed_languages
+docker compose exec editor-backend uv run --no-sync alembic upgrade head
+docker compose exec -it editor-backend uv run --no-sync python -m scripts.seed_admin
+docker compose exec editor-backend uv run --no-sync python -m scripts.seed_languages
 
-docker compose exec reader-api uv run --no-sync alembic upgrade head
-docker compose exec -it reader-api uv run --no-sync python scripts/manage_admins.py create-admin --username admin
+docker compose exec reader-backend uv run --no-sync alembic upgrade head
+docker compose exec -it reader-backend uv run --no-sync python scripts/manage_admins.py create-admin --username admin
 
 docker compose exec ner-api uv run --no-sync alembic upgrade head
 ```

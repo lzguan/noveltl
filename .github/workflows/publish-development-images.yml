@@ -42,22 +42,22 @@ jobs:
           - image: noveltl-devcontainer
             context: .
             file: ./.devcontainer/Dockerfile
-          - image: noveltl-frontend-dev
-            context: ./frontend
-            file: ./frontend/Dockerfile
+          - image: noveltl-editor-frontend-dev
+            context: ./editor-frontend
+            file: ./editor-frontend/Dockerfile
             target: base
-          - image: noveltl-backend-dev
-            context: ./backend
-            file: ./backend/Dockerfile
-            target: backend
-          - image: noveltl-reader-dev
-            context: ./reader
-            file: ./reader/Dockerfile
+          - image: noveltl-editor-backend-dev
+            context: ./editor-backend
+            file: ./editor-backend/Dockerfile
+            target: editor-backend
+          - image: noveltl-reader-frontend-dev
+            context: ./reader-frontend
+            file: ./reader-frontend/Dockerfile
             target: base
-          - image: noveltl-reader-api-dev
-            context: ./reader-api
-            file: ./reader-api/Dockerfile
-            target: reader-api
+          - image: noveltl-reader-backend-dev
+            context: ./reader-backend
+            file: ./reader-backend/Dockerfile
+            target: reader-backend
 
     steps:
       - name: Checkout repository

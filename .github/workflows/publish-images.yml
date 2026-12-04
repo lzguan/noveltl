@@ -42,14 +42,14 @@ jobs:
           import subprocess
 
           IMAGES = [
-              {"image": "noveltl-backend", "context": "./backend", "file": "./backend/Dockerfile", "target": "backend", "paths": ["backend/"]},
-              {"image": "noveltl-filters-worker", "context": "./backend", "file": "./backend/Dockerfile", "target": "filters-worker", "paths": ["backend/"]},
-              {"image": "noveltl-jobs-worker", "context": "./backend", "file": "./backend/Dockerfile", "target": "jobs-worker", "paths": ["backend/"]},
-              {"image": "noveltl-memory-agent-worker", "context": "./backend", "file": "./backend/Dockerfile", "target": "memory-agent-worker", "paths": ["backend/"]},
-              {"image": "noveltl-translations-worker", "context": "./backend", "file": "./backend/Dockerfile", "target": "translations-worker", "paths": ["backend/"]},
-              {"image": "noveltl-frontend", "context": "./frontend", "file": "./frontend/Dockerfile", "target": "production", "paths": ["frontend/"]},
-              {"image": "noveltl-reader", "context": "./reader", "file": "./reader/Dockerfile", "target": "production", "paths": ["reader/"]},
-              {"image": "noveltl-reader-api", "context": "./reader-api", "file": "./reader-api/Dockerfile", "target": "reader-api", "paths": ["reader-api/"]},
+              {"image": "noveltl-editor-backend", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "editor-backend", "paths": ["editor-backend/"]},
+              {"image": "noveltl-filters-worker", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "filters-worker", "paths": ["editor-backend/"]},
+              {"image": "noveltl-jobs-worker", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "jobs-worker", "paths": ["editor-backend/"]},
+              {"image": "noveltl-memory-agent-worker", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "memory-agent-worker", "paths": ["editor-backend/"]},
+              {"image": "noveltl-translations-worker", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "translations-worker", "paths": ["editor-backend/"]},
+              {"image": "noveltl-editor-frontend", "context": "./editor-frontend", "file": "./editor-frontend/Dockerfile", "target": "production", "paths": ["editor-frontend/"]},
+              {"image": "noveltl-reader-frontend", "context": "./reader-frontend", "file": "./reader-frontend/Dockerfile", "target": "production", "paths": ["reader-frontend/"]},
+              {"image": "noveltl-reader-backend", "context": "./reader-backend", "file": "./reader-backend/Dockerfile", "target": "reader-backend", "paths": ["reader-backend/"]},
               {"image": "noveltl-ner-api", "context": "./ner", "file": "./ner/Dockerfile", "target": "ner-api", "paths": ["ner/"]},
               {"image": "noveltl-ner-worker", "context": "./ner", "file": "./ner/Dockerfile", "target": "ner-worker", "paths": ["ner/"]},
           ]

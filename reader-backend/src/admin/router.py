@@ -293,13 +293,17 @@ def _encode_feedback_cursor(created_at: datetime, feedback_id: uuid.UUID) -> str
     return base64.urlsafe_b64encode(raw).decode("ascii")
 
 
+def _normalize_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
 def _decode_feedback_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
     try:
         decoded = base64.urlsafe_b64decode(cursor.encode("ascii")).decode()
         ts_part, id_part = decoded.split("|", 1)
-        parsed_ts = datetime.fromisoformat(ts_part)
-        if parsed_ts.tzinfo is None:
-            parsed_ts = parsed_ts.replace(tzinfo=UTC)
+        parsed_ts = _normalize_utc(datetime.fromisoformat(ts_part))
         parsed_id = uuid.UUID(id_part)
         return parsed_ts, parsed_id
     except Exception as exc:
@@ -307,12 +311,6 @@ def _decode_feedback_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Invalid pagination cursor",
         ) from exc
-
-
-def _normalize_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value
 
 
 @router.get(
@@ -439,8 +437,5 @@ async def admin_export_feedback(
     return StreamingResponse(
         _ndjson_stream(),
         media_type="application/x-ndjson",
-        headers={
-            "X-Export-Until": effective_until.isoformat(),
-            "Cache-Control": "no-store",
-        },
+        headers={"X-Export-Until": effective_until.isoformat()},
     )

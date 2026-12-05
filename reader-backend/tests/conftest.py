@@ -17,7 +17,7 @@ from src.database import get_async_db
 from src.main import app
 from src.models import Base, ReaderAdmin, ReaderPartner, ReaderPartnerKey
 
-READER_API_ROOT = Path(__file__).resolve().parent.parent
+READER_BACKEND_ROOT = Path(__file__).resolve().parent.parent
 FALLBACK_TEST_DB_NAME = "reader_test"
 
 
@@ -59,9 +59,9 @@ def database_schema(reader_test_url: str) -> Generator[None]:
             conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
             conn.commit()
 
-        alembic_cfg = Config(str(READER_API_ROOT / "alembic.ini"))
-        alembic_cfg.set_main_option("script_location", str(READER_API_ROOT / "alembic"))
-        alembic_cfg.set_main_option("sqlalchemy.url", reader_test_url)
+        alembic_cfg = Config(str(READER_BACKEND_ROOT / "alembic.ini"))
+        alembic_cfg.set_main_option("script_location", str(READER_BACKEND_ROOT / "alembic"))
+        alembic_cfg.set_main_option("sqlalchemy.url", reader_test_url.replace("%", "%%"))
         command.upgrade(alembic_cfg, "head")
         command.check(alembic_cfg)
         yield
@@ -99,14 +99,6 @@ def async_session_factory(
         )
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     return async_sessionmaker(async_engine_fixture, autoflush=False, expire_on_commit=False)
-
-
-@pytest.fixture
-async def db_session(
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> AsyncGenerator[AsyncSession]:
-    async with async_session_factory() as session:
-        yield session
 
 
 @pytest.fixture

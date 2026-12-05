@@ -52,7 +52,7 @@ describe("isSameOriginRequest", () => {
 		});
 		expect(isSameOriginRequest(direct)).toBe(true);
 
-		const proxied = new Request("http://reader:3000/admin/dashboard", {
+		const proxied = new Request("http://reader-frontend:3000/admin/dashboard", {
 			method: "POST",
 			headers: {
 				Origin: "https://read.example.com",
@@ -76,7 +76,7 @@ describe("isSameOriginRequest", () => {
 		});
 		expect(isSameOriginRequest(nullOrigin)).toBe(false);
 
-		const downgraded = new Request("http://reader:3000/admin/dashboard", {
+		const downgraded = new Request("http://reader-frontend:3000/admin/dashboard", {
 			method: "POST",
 			headers: {
 				Origin: "http://read.example.com",

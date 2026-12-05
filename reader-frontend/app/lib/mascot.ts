@@ -5,21 +5,14 @@ export type MascotBaseState = "idle" | "clicked";
 export type MascotMotion =
 	| "idle-still"
 	| "idle-sleep"
-	| "sword-fly"
 	| "perk-up"
 	| "listening-float"
-	| "arrogant-glare"
 	| "react-love"
 	| "react-funny"
 	| "react-shocked"
 	| "react-sad"
 	| "react-confused"
-	| "react-slap"
-	| "dodge-sidestep"
-	| "pole-bonk"
-	| "tumble-off"
-	| "fly-back-in"
-	| "hidden";
+	| "react-slap";
 
 export type MascotEffect =
 	| "none"
@@ -27,16 +20,11 @@ export type MascotEffect =
 	| "perk-bang"
 	| "hearts"
 	| "sweatdrop"
-	| "slap-impact"
-	| "sword-wind"
-	| "pole-slam"
-	| "falling-stars"
-	| "aura";
+	| "slap-impact";
 
 export type MascotFrame = {
 	pose: string;
 	motion: MascotMotion;
-	bubble?: string | null;
 	effect?: MascotEffect;
 	seq?: number;
 };
@@ -45,15 +33,11 @@ export type MascotDirectorContext = {
 	pastEmojis: readonly FeedbackEmoji[];
 	signal: AbortSignal;
 	show: (frame: Omit<MascotFrame, "seq">, durationMs?: number) => Promise<void>;
-	sleep: (ms: number) => Promise<void>;
-	setEndState: (state: MascotBaseState) => void;
 };
 
 export type MascotConfig = {
 	id: string;
-	name?: string;
 	prompt?: string;
-	size?: "md" | "lg";
 	sprites: Record<string, string>;
 	idleFrame: MascotFrame;
 	clickedFrame: MascotFrame;
@@ -62,16 +46,12 @@ export type MascotConfig = {
 	onNoteSent?: (ctx: MascotDirectorContext) => Promise<void>;
 };
 
-export type GetMascotContext = {
+type GetMascotContext = {
 	chapterKey: string;
 	search: string;
 };
 
-export type GetMascotFn = (
-	ctx: GetMascotContext,
-) => MascotConfig | null | undefined | Promise<MascotConfig | null | undefined>;
-
-export type MascotModule = {
+type MascotModule = {
 	getMascot?: unknown;
 };
 
@@ -88,7 +68,7 @@ function isSpriteMap(value: unknown): value is Record<string, string> {
 	return Object.values(value).every((entry) => typeof entry === "string");
 }
 
-export function isValidMascotConfig(value: unknown): value is MascotConfig {
+function isValidMascotConfig(value: unknown): value is MascotConfig {
 	return (
 		isRecord(value) &&
 		typeof value.id === "string" &&
@@ -98,13 +78,6 @@ export function isValidMascotConfig(value: unknown): value is MascotConfig {
 		isMascotFrameLike(value.clickedFrame) &&
 		typeof value.onEmoji === "function"
 	);
-}
-
-function normalizeMascotConfig(raw: MascotConfig): MascotConfig {
-	return {
-		...raw,
-		prompt: raw.prompt ?? "Feedback",
-	};
 }
 
 const moduleCache = new Map<string, Promise<MascotModule>>();
@@ -132,7 +105,7 @@ export async function loadExternalMascot(
 		if (!isValidMascotConfig(result)) {
 			return null;
 		}
-		return normalizeMascotConfig(result);
+		return { ...result, prompt: result.prompt ?? "Feedback" };
 	} catch {
 		moduleCache.delete(moduleUrl);
 		return null;

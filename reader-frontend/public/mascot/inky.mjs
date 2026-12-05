@@ -6,6 +6,10 @@ function svgDataUrl(faceMarkup, blink = true) {
 	return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+const HAPPY_SPRITE = svgDataUrl(
+	'<g class="e"><path d="M16.5 27.5C17.6 25.4 20.4 25.4 21.5 27.5" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round"/><path d="M26.5 27.5C27.6 25.4 30.4 25.4 31.5 27.5" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round"/></g><path d="M20 32.5C21.8 35 26.2 35 28 32.5" stroke="#FAF8F5" stroke-width="2" stroke-linecap="round"/>',
+);
+
 const INKY_SPRITES = {
 	idle: svgDataUrl(
 		'<g class="e"><circle cx="19" cy="27.5" r="2.4" fill="#FAF8F5"/><circle cx="29" cy="27.5" r="2.4" fill="#FAF8F5"/></g><path d="M20.5 33C22 35 26 35 27.5 33" stroke="#FAF8F5" stroke-width="2" stroke-linecap="round"/>',
@@ -13,12 +17,8 @@ const INKY_SPRITES = {
 	listening: svgDataUrl(
 		'<g class="e"><circle cx="19" cy="27.5" r="2.4" fill="#FAF8F5"/><circle cx="29" cy="27.5" r="2.4" fill="#FAF8F5"/></g><circle cx="24" cy="33.5" r="2" fill="#FAF8F5"/>',
 	),
-	happy: svgDataUrl(
-		'<g class="e"><path d="M16.5 27.5C17.6 25.4 20.4 25.4 21.5 27.5" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round"/><path d="M26.5 27.5C27.6 25.4 30.4 25.4 31.5 27.5" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round"/></g><path d="M20 32.5C21.8 35 26.2 35 28 32.5" stroke="#FAF8F5" stroke-width="2" stroke-linecap="round"/>',
-	),
-	love: svgDataUrl(
-		'<g class="e"><path d="M16.5 27.5C17.6 25.4 20.4 25.4 21.5 27.5" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round"/><path d="M26.5 27.5C27.6 25.4 30.4 25.4 31.5 27.5" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round"/></g><path d="M20 32.5C21.8 35 26.2 35 28 32.5" stroke="#FAF8F5" stroke-width="2" stroke-linecap="round"/>',
-	),
+	happy: HAPPY_SPRITE,
+	love: HAPPY_SPRITE,
 	funny: svgDataUrl(
 		'<g class="e"><path d="M16.5 26L21 27.5L16.5 29" stroke="#FAF8F5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M31.5 26L27 27.5L31.5 29" stroke="#FAF8F5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M19.5 32.5Q24 37 28.5 32.5Z" fill="#FAF8F5"/>',
 	),

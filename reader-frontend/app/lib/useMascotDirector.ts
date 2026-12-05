@@ -74,8 +74,6 @@ export function useMascotDirector(
 		busyRef.current = true;
 		setBusy(true);
 
-		let endState: MascotBaseState = defaultEndState;
-
 		const ctx: MascotDirectorContext = {
 			pastEmojis,
 			signal: controller.signal,
@@ -88,18 +86,12 @@ export function useMascotDirector(
 					await waitWithSignal(durationMs, controller.signal);
 				}
 			},
-			sleep(ms) {
-				return waitWithSignal(ms, controller.signal);
-			},
-			setEndState(state) {
-				endState = state;
-			},
 		};
 
 		void script(ctx)
 			.then(() => {
 				if (controller.signal.aborted) return;
-				const settled = baseFrameFor(activeMascot, endState);
+				const settled = baseFrameFor(activeMascot, defaultEndState);
 				if (settled) {
 					setFrame(nextFrame(settled));
 				}

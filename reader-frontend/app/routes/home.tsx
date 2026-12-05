@@ -35,7 +35,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 export const shouldRevalidate = revalidateUnlessSettings;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-	return [{ title: `Library · ${loaderData?.siteName ?? DEFAULT_SITE_NAME}` }];
+	return [{ title: `Home · ${loaderData?.siteName ?? DEFAULT_SITE_NAME}` }];
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
@@ -44,9 +44,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 		<>
 			<SiteHeader />
 			<main className="mx-auto max-w-3xl px-4 py-6">
-				<h1 className="mb-4 text-xl font-semibold">Library</h1>
+				<h1 className="mb-4 text-xl font-semibold">Home</h1>
 				{novels.length === 0 ? (
-					<p className="text-muted">No novels are available to read yet.</p>
+					<p className="text-muted">No novels available.</p>
 				) : (
 					<ul className="divide-y divide-line border-y border-line">
 						{novels.map((novel) => (

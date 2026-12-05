@@ -363,7 +363,7 @@ export default function ChapterPage({ loaderData }: Route.ComponentProps) {
 					onClick={feedbackMode ? handleArticleClick : undefined}
 				>
 					{paragraphs.length === 0 ? (
-						<p className="text-muted">This chapter has no text yet.</p>
+						<p className="text-muted">No text available.</p>
 					) : (
 						paragraphs.map((paragraph, index) => (
 							<p key={index} data-paragraph-index={index}>

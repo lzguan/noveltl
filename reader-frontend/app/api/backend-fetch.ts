@@ -1,5 +1,5 @@
 const DEFAULT_BACKEND_URL = "http://reader-backend:8001";
-const TIMEOUT_MS = 10_000;
+export const BACKEND_TIMEOUT_MS = 10_000;
 
 export class BackendError extends Error {
 	readonly status: number;
@@ -18,7 +18,7 @@ export class BackendUnavailableError extends Error {
 	}
 }
 
-function backendBaseUrl(): string {
+export function backendBaseUrl(): string {
 	const configured = process.env.READER_BACKEND_URL?.trim();
 	return (configured || DEFAULT_BACKEND_URL).replace(/\/+$/, "");
 }
@@ -30,7 +30,7 @@ export async function backendFetch<T>(path: string, options: RequestInit): Promi
 		res = await fetch(url, {
 			...options,
 			headers: { Accept: "application/json", ...options.headers },
-			signal: options.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+			signal: options.signal ?? AbortSignal.timeout(BACKEND_TIMEOUT_MS),
 		});
 	} catch (error) {
 		throw new BackendUnavailableError(`Backend request failed: ${path}`, { cause: error });

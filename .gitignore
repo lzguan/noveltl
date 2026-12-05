@@ -33,3 +33,4 @@ docs/memory/agent-evals/logs/*.jsonl
 agent-evals/
 opencode.json
 /reader-frontend/brand/
+/deploy/reader/backups/

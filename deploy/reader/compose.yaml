@@ -1,0 +1,111 @@
+services:
+  reader-db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${READER_DB_USER:?READER_DB_USER is required}"
+      POSTGRES_PASSWORD: "${READER_DB_PASSWORD:?READER_DB_PASSWORD is required}"
+      POSTGRES_DB: "${READER_DB_NAME:-reader}"
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - reader_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  reader-migrate:
+    image: ghcr.io/lzguan/noveltl-reader-backend:${READER_IMAGE_TAG:-latest}
+    restart: "no"
+    depends_on:
+      reader-db:
+        condition: service_healthy
+    environment:
+      READER_DB_URL: "${READER_DB_URL:?READER_DB_URL is required}"
+    command: ["uv", "run", "--no-sync", "alembic", "upgrade", "head"]
+
+  reader-backend:
+    image: ghcr.io/lzguan/noveltl-reader-backend:${READER_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      reader-db:
+        condition: service_healthy
+      reader-migrate:
+        condition: service_completed_successfully
+    environment:
+      READER_DB_URL: "${READER_DB_URL:?READER_DB_URL is required}"
+      READER_PUBLIC_BASE_URL: "${READER_PUBLIC_BASE_URL:?READER_PUBLIC_BASE_URL is required}"
+      READER_INSTANCE_NAME: "${READER_INSTANCE_NAME:-NovelTL Reader}"
+      READER_ADMIN_SECRET: "${READER_ADMIN_SECRET:-}"
+      READER_ADMIN_TOKEN_TTL_SECONDS: "${READER_ADMIN_TOKEN_TTL_SECONDS:-86400}"
+      READER_FEEDBACK_HASH_SALT: "${READER_FEEDBACK_HASH_SALT:-}"
+      READER_ENABLE_DOCS: "false"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  reader-frontend:
+    image: ghcr.io/lzguan/noveltl-reader-frontend:${READER_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      reader-backend:
+        condition: service_healthy
+    environment:
+      READER_BACKEND_URL: http://reader-backend:8001
+      PORT: "3000"
+      READER_INSTANCE_NAME: "${READER_INSTANCE_NAME:-NovelTL Reader}"
+      READER_SITE_NAME: "${READER_SITE_NAME:-}"
+      READER_SITE_LOGO_URL: "${READER_SITE_LOGO_URL:-}"
+      READER_SITE_FAVICON_URL: "${READER_SITE_FAVICON_URL:-}"
+      READER_MASCOT_MODULE_URL: "${READER_MASCOT_MODULE_URL:-}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      reader-backend:
+        condition: service_healthy
+      reader-frontend:
+        condition: service_healthy
+    environment:
+      READER_DOMAIN: "${READER_DOMAIN:?READER_DOMAIN is required}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  reader_db_data:
+  caddy_data:
+  caddy_config:

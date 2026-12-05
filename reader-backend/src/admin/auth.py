@@ -136,15 +136,16 @@ def verify_admin_token(token: str) -> AdminTokenClaims | None:
         return None
     payload_b64, sig_b64 = parts
 
+    try:
+        payload_b64_bytes = payload_b64.encode("ascii")
+        actual_sig = _b64url_decode(sig_b64)
+    except UnicodeEncodeError, ValueError:
+        return None
     expected_sig = hmac.new(
         secret.encode("utf-8"),
-        payload_b64.encode("ascii"),
+        payload_b64_bytes,
         hashlib.sha256,
     ).digest()
-    try:
-        actual_sig = _b64url_decode(sig_b64)
-    except ValueError:
-        return None
     if not hmac.compare_digest(actual_sig, expected_sig):
         return None
 

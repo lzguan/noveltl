@@ -68,11 +68,11 @@ export default function NovelPage({ loaderData }: Route.ComponentProps) {
 				) : null}
 
 				<h2 className="mt-8 mb-2 text-lg font-semibold">
-					Contents{" "}
+					Chapters{" "}
 					<span className="text-sm font-normal text-muted">({chapters.length})</span>
 				</h2>
 				{chapters.length === 0 ? (
-					<p className="text-muted">No chapters are available yet.</p>
+					<p className="text-muted">No chapters available.</p>
 				) : (
 					<ol className="grid border-t border-line sm:grid-cols-2 sm:gap-x-6">
 						{chapters.map((chapter) => (

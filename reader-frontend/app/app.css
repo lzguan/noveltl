@@ -74,7 +74,7 @@ body {
 	background-color: var(--rd-hover-ink);
 }
 
-@keyframes inky-float {
+@keyframes mascot-float {
 	0%,
 	100% {
 		transform: translateY(0);
@@ -84,22 +84,7 @@ body {
 	}
 }
 
-@keyframes inky-glow {
-	0% {
-		filter: drop-shadow(0 0 0 transparent);
-		transform: scale(1);
-	}
-	40% {
-		filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rd-link-ink) 70%, transparent));
-		transform: scale(1.1);
-	}
-	100% {
-		filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rd-link-ink) 28%, transparent));
-		transform: scale(1);
-	}
-}
-
-@keyframes inky-circle-pop {
+@keyframes feedback-circle-pop {
 	0% {
 		opacity: 0;
 		transform: translateX(-8px) scale(0.6);
@@ -110,7 +95,7 @@ body {
 	}
 }
 
-@keyframes inky-pop-up {
+@keyframes feedback-pop-up {
 	0% {
 		opacity: 0;
 		transform: translateY(16px) scale(0.92);
@@ -121,7 +106,32 @@ body {
 	}
 }
 
-@keyframes inky-react-love {
+@keyframes mascot-breathe {
+	0%,
+	100% {
+		transform: translateY(0) scaleY(1);
+	}
+	50% {
+		transform: translateY(1px) scale(1.02, 0.97);
+	}
+}
+
+@keyframes mascot-perk-up {
+	0% {
+		transform: translateY(2px) scale(0.95);
+	}
+	45% {
+		transform: translateY(-5px) rotate(-4deg) scale(1.06);
+	}
+	75% {
+		transform: translateY(1px) rotate(2deg) scale(0.98);
+	}
+	100% {
+		transform: translateY(0) rotate(0deg) scale(1);
+	}
+}
+
+@keyframes mascot-react-love {
 	0%,
 	100% {
 		transform: scale(1);
@@ -137,7 +147,7 @@ body {
 	}
 }
 
-@keyframes inky-react-funny {
+@keyframes mascot-react-funny {
 	0%,
 	100% {
 		transform: rotate(0deg);
@@ -156,7 +166,7 @@ body {
 	}
 }
 
-@keyframes inky-react-shocked {
+@keyframes mascot-react-shocked {
 	0% {
 		transform: scale(1);
 	}
@@ -171,7 +181,7 @@ body {
 	}
 }
 
-@keyframes inky-react-sad {
+@keyframes mascot-react-sad {
 	0% {
 		transform: translateY(0) scale(1);
 	}
@@ -183,7 +193,7 @@ body {
 	}
 }
 
-@keyframes inky-react-confused {
+@keyframes mascot-react-confused {
 	0%,
 	100% {
 		transform: rotate(0deg);
@@ -193,21 +203,6 @@ body {
 	}
 	70% {
 		transform: rotate(-6deg);
-	}
-}
-
-@keyframes mascot-perk-up {
-	0% {
-		transform: translateY(2px) scale(0.95);
-	}
-	45% {
-		transform: translateY(-5px) rotate(-4deg) scale(1.06);
-	}
-	75% {
-		transform: translateY(1px) rotate(2deg) scale(0.98);
-	}
-	100% {
-		transform: translateY(0) rotate(0deg) scale(1);
 	}
 }
 
@@ -233,358 +228,6 @@ body {
 	100% {
 		transform: translateX(0) rotate(0deg) scale(1);
 		filter: drop-shadow(0 0 0 transparent);
-	}
-}
-
-.mascot-idle {
-	opacity: 0.88;
-	transition:
-		opacity 160ms ease,
-		transform 160ms ease;
-}
-
-.group:hover .mascot-idle,
-.group:focus-visible .mascot-idle {
-	opacity: 1;
-	transform: translateY(-1px);
-}
-
-.mascot-motion-sleep {
-	animation: mascot-breathe 3.6s ease-in-out infinite;
-}
-
-.mascot-motion-sword-fly {
-	animation: mascot-sword-fly 2.4s ease-in-out infinite;
-}
-
-.mascot-motion-arrogant {
-	animation:
-		mascot-arrogant-glare 420ms cubic-bezier(0.22, 1, 0.36, 1),
-		mascot-sword-fly 2.4s ease-in-out 420ms infinite;
-}
-
-.mascot-motion-dodge {
-	animation: mascot-dodge-sidestep 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.mascot-motion-pole-bonk {
-	animation: mascot-pole-bonk 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.mascot-motion-tumble {
-	animation: mascot-tumble-off 820ms ease-in forwards;
-}
-
-.mascot-motion-fly-in {
-	animation:
-		mascot-fly-back-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both,
-		mascot-sword-fly 2.4s ease-in-out 520ms infinite;
-}
-
-.mascot-motion-hidden {
-	opacity: 0;
-}
-
-.mascot-part-flutter {
-	transform-box: fill-box;
-	transform-origin: left center;
-	animation: mascot-flutter 1.1s ease-in-out infinite;
-}
-
-.mascot-sword-glow {
-	filter: drop-shadow(0 2px 5px rgba(56, 189, 248, 0.55));
-}
-
-.mascot-sword-detached {
-	transform-box: fill-box;
-	transform-origin: center;
-	animation: mascot-sword-spin 780ms ease-out forwards;
-}
-
-.mascot-bubble {
-	animation: mascot-bubble-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.mascot-bubble::after {
-	content: "";
-	position: absolute;
-	top: 100%;
-	left: 1.25rem;
-	width: 0.45rem;
-	height: 0.45rem;
-	background: var(--rd-page);
-	border-right: 1px solid color-mix(in srgb, var(--rd-ink) 25%, transparent);
-	border-bottom: 1px solid color-mix(in srgb, var(--rd-ink) 25%, transparent);
-	transform: translateY(-50%) rotate(45deg);
-}
-
-.mascot-overlay {
-	position: absolute;
-	pointer-events: none;
-	z-index: 20;
-}
-
-.mascot-effect-zzz {
-	top: -6px;
-	right: -4px;
-	font-weight: 700;
-	color: var(--rd-muted);
-	line-height: 1;
-}
-
-.mascot-z {
-	position: absolute;
-	font-size: 10px;
-	animation: mascot-zzz-rise 2.4s ease-in-out infinite;
-}
-
-.mascot-z-1 {
-	top: 4px;
-	right: 6px;
-}
-
-.mascot-z-2 {
-	top: -2px;
-	right: -2px;
-	font-size: 12px;
-	animation-delay: 1.1s;
-}
-
-.mascot-effect-bang {
-	top: -10px;
-	right: 2px;
-	font-size: 15px;
-	font-weight: 800;
-	color: #f59e0b;
-	text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
-	animation: mascot-bang-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.mascot-effect-hearts {
-	inset: 0;
-	color: #ec4899;
-}
-
-.mascot-heart {
-	position: absolute;
-	font-size: 11px;
-	animation: mascot-heart-float 900ms ease-out forwards;
-}
-
-.mascot-heart-1 {
-	top: 2px;
-	left: 4px;
-}
-
-.mascot-heart-2 {
-	top: -2px;
-	right: 4px;
-	font-size: 13px;
-	animation-delay: 140ms;
-}
-
-.mascot-effect-sweat {
-	top: 0;
-	right: -2px;
-	width: 13px;
-	height: 16px;
-	animation: mascot-sweat-drop 750ms ease-in-out infinite;
-}
-
-.mascot-effect-slap {
-	top: -6px;
-	right: -8px;
-	width: 26px;
-	height: 26px;
-	animation: mascot-impact-burst 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.mascot-effect-wind {
-	bottom: -4px;
-	right: -12px;
-	width: 52px;
-	height: 22px;
-	color: #38bdf8;
-	z-index: 5;
-	animation: mascot-wind-rush 900ms linear infinite;
-}
-
-.mascot-effect-pole {
-	top: 4px;
-	left: -10px;
-	width: 82px;
-	height: 34px;
-	animation: mascot-pole-slide 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.mascot-effect-stars {
-	inset: -6px;
-	color: #facc15;
-	text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
-}
-
-.mascot-star {
-	position: absolute;
-	font-size: 11px;
-	animation: mascot-star-twinkle 700ms ease-in-out infinite;
-}
-
-.mascot-star-1 {
-	top: 2px;
-	left: 6px;
-}
-
-.mascot-star-2 {
-	top: -2px;
-	right: 8px;
-	animation-delay: 200ms;
-}
-
-.mascot-star-3 {
-	bottom: 6px;
-	right: 2px;
-	animation-delay: 400ms;
-}
-
-.mascot-effect-aura {
-	inset: -4px;
-	z-index: 5;
-	border-radius: 9999px;
-	background: radial-gradient(
-		circle,
-		rgba(250, 204, 21, 0.34) 0%,
-		rgba(56, 189, 248, 0.16) 52%,
-		transparent 74%
-	);
-	animation: mascot-aura-pulse 1.1s ease-in-out infinite;
-}
-
-@keyframes mascot-breathe {
-	0%,
-	100% {
-		transform: translateY(0) scaleY(1);
-	}
-	50% {
-		transform: translateY(1px) scale(1.02, 0.97);
-	}
-}
-
-@keyframes mascot-sword-fly {
-	0%,
-	100% {
-		transform: translate(0, 0) rotate(-1deg);
-	}
-	50% {
-		transform: translate(-2px, -4px) rotate(1.5deg);
-	}
-}
-
-@keyframes mascot-arrogant-glare {
-	0% {
-		transform: translateY(0) scale(1);
-	}
-	40% {
-		transform: translateY(-4px) scale(1.06) rotate(3deg);
-	}
-	100% {
-		transform: translateY(-1px) scale(1.02) rotate(0deg);
-	}
-}
-
-@keyframes mascot-dodge-sidestep {
-	0% {
-		transform: translateX(0) skewX(0deg);
-	}
-	25% {
-		transform: translateX(15px) translateY(-4px) skewX(11deg) rotate(8deg);
-	}
-	70% {
-		transform: translateX(11px) translateY(-2px) skewX(5deg) rotate(4deg);
-	}
-	100% {
-		transform: translateX(3px) translateY(0) skewX(0deg);
-	}
-}
-
-@keyframes mascot-pole-bonk {
-	0% {
-		transform: translateX(0) rotate(0deg) scale(1);
-	}
-	16% {
-		transform: translateX(-6px) translateY(2px) scale(0.9, 1.12) rotate(18deg);
-		filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85));
-	}
-	40% {
-		transform: translateX(8px) translateY(1px) scale(1.06, 0.94) rotate(24deg);
-	}
-	65% {
-		transform: translateX(3px) rotate(12deg);
-	}
-	100% {
-		transform: translateX(5px) rotate(16deg);
-		filter: none;
-	}
-}
-
-@keyframes mascot-tumble-off {
-	0% {
-		opacity: 1;
-		transform: translate(0, 0) rotate(0deg);
-	}
-	35% {
-		opacity: 1;
-		transform: translate(6px, -6px) rotate(28deg);
-	}
-	100% {
-		opacity: 0;
-		transform: translate(14px, 34px) rotate(145deg) scale(0.82);
-	}
-}
-
-@keyframes mascot-fly-back-in {
-	0% {
-		opacity: 0;
-		transform: translateX(36px) translateY(8px) scale(0.9);
-	}
-	70% {
-		opacity: 1;
-		transform: translateX(-4px) translateY(-2px) scale(1.03);
-	}
-	100% {
-		opacity: 1;
-		transform: translateX(0) translateY(0) scale(1);
-	}
-}
-
-@keyframes mascot-flutter {
-	0%,
-	100% {
-		transform: rotate(0deg);
-	}
-	50% {
-		transform: rotate(-7deg) translateY(-1px);
-	}
-}
-
-@keyframes mascot-sword-spin {
-	0% {
-		opacity: 1;
-		transform: translate(0, 0) rotate(0deg);
-	}
-	100% {
-		opacity: 0;
-		transform: translate(-22px, -16px) rotate(-55deg);
-	}
-}
-
-@keyframes mascot-bubble-pop {
-	0% {
-		opacity: 0;
-		transform: translateY(4px) scale(0.92);
-	}
-	100% {
-		opacity: 1;
-		transform: translateY(0) scale(1);
 	}
 }
 
@@ -656,155 +299,177 @@ body {
 	}
 }
 
-@keyframes mascot-wind-rush {
-	0% {
-		opacity: 0;
-		transform: translate(-10px, -4px);
-	}
-	35% {
-		opacity: 0.7;
-	}
-	100% {
-		opacity: 0;
-		transform: translate(14px, 5px);
-	}
+.mascot-idle {
+	opacity: 0.88;
+	transition:
+		opacity 160ms ease,
+		transform 160ms ease;
 }
 
-@keyframes mascot-pole-slide {
-	0% {
-		opacity: 0;
-		transform: translateX(-18px);
-	}
-	100% {
-		opacity: 1;
-		transform: translateX(0);
-	}
+.group:hover .mascot-idle,
+.group:focus-visible .mascot-idle {
+	opacity: 1;
+	transform: translateY(-1px);
 }
 
-@keyframes mascot-star-twinkle {
-	0%,
-	100% {
-		opacity: 0.35;
-		transform: scale(0.8) rotate(0deg);
-	}
-	50% {
-		opacity: 1;
-		transform: scale(1.15) rotate(20deg);
-	}
-}
-
-@keyframes mascot-aura-pulse {
-	0%,
-	100% {
-		opacity: 0.6;
-		transform: scale(0.95);
-	}
-	50% {
-		opacity: 1;
-		transform: scale(1.08);
-	}
+.mascot-motion-sleep {
+	animation: mascot-breathe 3.6s ease-in-out infinite;
 }
 
 .mascot-listening {
 	animation:
 		mascot-perk-up 340ms cubic-bezier(0.22, 1, 0.36, 1),
-		inky-float 3.2s ease-in-out 340ms infinite;
+		mascot-float 3.2s ease-in-out 340ms infinite;
+}
+
+.mascot-float {
+	animation: mascot-float 3.2s ease-in-out infinite;
+}
+
+.mascot-react-love {
+	animation:
+		mascot-react-love 520ms ease-out,
+		mascot-float 3.2s ease-in-out 520ms infinite;
+}
+
+.mascot-react-funny {
+	animation:
+		mascot-react-funny 520ms ease-in-out,
+		mascot-float 3.2s ease-in-out 520ms infinite;
+}
+
+.mascot-react-shocked {
+	animation:
+		mascot-react-shocked 460ms ease-out,
+		mascot-float 3.2s ease-in-out 460ms infinite;
+}
+
+.mascot-react-sad {
+	animation:
+		mascot-react-sad 600ms ease-in-out,
+		mascot-float 3.2s ease-in-out 600ms infinite;
+}
+
+.mascot-react-confused {
+	animation:
+		mascot-react-confused 560ms ease-in-out,
+		mascot-float 3.2s ease-in-out 560ms infinite;
 }
 
 .mascot-react-slap {
 	animation:
 		mascot-react-slap 540ms cubic-bezier(0.22, 1, 0.36, 1),
-		inky-float 3.2s ease-in-out 540ms infinite;
+		mascot-float 3.2s ease-in-out 540ms infinite;
 }
 
-.inky-mascot {
-	animation: inky-float 3.2s ease-in-out infinite;
+.mascot-overlay {
+	position: absolute;
+	pointer-events: none;
+	z-index: 20;
 }
 
-.inky-mascot-happy {
-	animation:
-		inky-react-love 480ms ease-out,
-		inky-float 3.2s ease-in-out 480ms infinite;
+.mascot-effect-zzz {
+	top: -6px;
+	right: -4px;
+	font-weight: 700;
+	color: var(--rd-muted-ink);
+	line-height: 1;
 }
 
-.inky-react-love {
-	animation:
-		inky-react-love 520ms ease-out,
-		inky-float 3.2s ease-in-out 520ms infinite;
+.mascot-z {
+	position: absolute;
+	font-size: 10px;
+	animation: mascot-zzz-rise 2.4s ease-in-out infinite;
 }
 
-.inky-react-funny {
-	animation:
-		inky-react-funny 520ms ease-in-out,
-		inky-float 3.2s ease-in-out 520ms infinite;
+.mascot-z-1 {
+	top: 4px;
+	right: 6px;
 }
 
-.inky-react-shocked {
-	animation:
-		inky-react-shocked 460ms ease-out,
-		inky-float 3.2s ease-in-out 460ms infinite;
+.mascot-z-2 {
+	top: -2px;
+	right: -2px;
+	font-size: 12px;
+	animation-delay: 1.1s;
 }
 
-.inky-react-sad {
-	animation:
-		inky-react-sad 600ms ease-in-out,
-		inky-float 3.2s ease-in-out 600ms infinite;
+.mascot-effect-bang {
+	top: -10px;
+	right: 2px;
+	font-size: 15px;
+	font-weight: 800;
+	color: #f59e0b;
+	text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+	animation: mascot-bang-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.inky-react-confused {
-	animation:
-		inky-react-confused 560ms ease-in-out,
-		inky-float 3.2s ease-in-out 560ms infinite;
+.mascot-effect-hearts {
+	inset: 0;
+	color: #ec4899;
 }
 
-.inky-mascot-glow {
-	animation: inky-glow 450ms ease-out both;
+.mascot-heart {
+	position: absolute;
+	font-size: 11px;
+	animation: mascot-heart-float 900ms ease-out forwards;
 }
 
-.inky-option-circle {
-	animation: inky-circle-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.mascot-heart-1 {
+	top: 2px;
+	left: 4px;
 }
 
-.inky-pop-up {
-	animation: inky-pop-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.mascot-heart-2 {
+	top: -2px;
+	right: 4px;
+	font-size: 13px;
+	animation-delay: 140ms;
+}
+
+.mascot-effect-sweat {
+	top: 0;
+	right: -2px;
+	width: 13px;
+	height: 16px;
+	animation: mascot-sweat-drop 750ms ease-in-out infinite;
+}
+
+.mascot-effect-slap {
+	top: -6px;
+	right: -8px;
+	width: 26px;
+	height: 26px;
+	animation: mascot-impact-burst 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.feedback-option-circle {
+	animation: feedback-circle-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.feedback-pop-up {
+	animation: feedback-pop-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.mascot-idle,
-	.mascot-listening,
-	.mascot-react-slap,
 	.mascot-motion-sleep,
-	.mascot-motion-sword-fly,
-	.mascot-motion-arrogant,
-	.mascot-motion-dodge,
-	.mascot-motion-pole-bonk,
-	.mascot-motion-tumble,
-	.mascot-motion-fly-in,
-	.mascot-part-flutter,
-	.mascot-sword-detached,
-	.mascot-bubble,
+	.mascot-listening,
+	.mascot-float,
+	.mascot-react-love,
+	.mascot-react-funny,
+	.mascot-react-shocked,
+	.mascot-react-sad,
+	.mascot-react-confused,
+	.mascot-react-slap,
 	.mascot-z,
 	.mascot-effect-bang,
 	.mascot-heart,
 	.mascot-effect-sweat,
 	.mascot-effect-slap,
-	.mascot-effect-wind,
-	.mascot-effect-pole,
-	.mascot-star,
-	.mascot-effect-aura,
-	.inky-mascot,
-	.inky-mascot-happy,
-	.inky-react-love,
-	.inky-react-funny,
-	.inky-react-shocked,
-	.inky-react-sad,
-	.inky-react-confused,
-	.inky-mascot-glow,
-	.inky-option-circle,
-	.inky-pop-up {
+	.feedback-option-circle,
+	.feedback-pop-up {
 		animation: none;
-	}
-	.chapter-text--feedback-mode p {
 		transition: none;
 	}
 }

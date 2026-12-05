@@ -9,7 +9,6 @@ class ReaderSettings(BaseSettings):
         default="postgresql+psycopg://reader:reader@reader-db:5432/reader",
         min_length=1,
     )
-    READER_TEST_DB_URL: str = Field(default="")
     READER_PUBLIC_BASE_URL: str = Field(default="http://localhost:5174", min_length=1)
     READER_INSTANCE_NAME: str = Field(default="NovelTL Reader", min_length=1)
     READER_ADMIN_SECRET: str = Field(default="")

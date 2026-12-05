@@ -23,6 +23,99 @@ export type FeedbackActionData =
 			error: string;
 	  };
 
+function useQuickReactions(contentHash: string, director: ReturnType<typeof useMascotDirector>) {
+	const fetcher = useFetcher<FeedbackActionData>();
+	const [lastSubmittedEmoji, setLastSubmittedEmoji] = useState<FeedbackEmoji | null>(null);
+
+	const succeeded = fetcher.data?.ok === true;
+	const error = fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
+	const disabled = director.busy || fetcher.state !== "idle";
+
+	function handleClick(event: MouseEvent<HTMLButtonElement>, emoji: FeedbackEmoji) {
+		event.preventDefault();
+		if (disabled || !director.triggerEmoji(emoji) || emoji === lastSubmittedEmoji) {
+			return;
+		}
+		setLastSubmittedEmoji(emoji);
+		fetcher.submit({ kind: "reaction", emoji, contentHash, js: "1" }, { method: "post" });
+	}
+
+	return { lastSubmittedEmoji, succeeded, error, disabled, handleClick };
+}
+
+type QuickReactionBarProps = {
+	contentHash: string;
+	reactions: ReturnType<typeof useQuickReactions>;
+	showNote: boolean;
+	noteButtonLabel: string;
+	onToggleNote: () => void;
+	showThanksFallback?: boolean;
+};
+
+function QuickReactionBar({
+	contentHash,
+	reactions,
+	showNote,
+	noteButtonLabel,
+	onToggleNote,
+	showThanksFallback = false,
+}: QuickReactionBarProps) {
+	return (
+		<form
+			method="post"
+			className="flex flex-wrap items-center gap-1.5"
+			aria-label="Quick reactions"
+		>
+			<input type="hidden" name="kind" value="reaction" />
+			<input type="hidden" name="contentHash" value={contentHash} />
+			{FEEDBACK_EMOJI_OPTIONS.map((option, index) => {
+				const isSelected = reactions.lastSubmittedEmoji === option.value;
+				return (
+					<button
+						key={option.value}
+						type="submit"
+						name="emoji"
+						value={option.value}
+						title={option.label}
+						aria-label={option.label}
+						aria-pressed={isSelected}
+						disabled={reactions.disabled}
+						onClick={(event) => reactions.handleClick(event, option.value)}
+						style={{ animationDelay: `${index * 30}ms` }}
+						className={`feedback-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-sm transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${
+							isSelected ? "border-ink bg-hover" : "border-line bg-page"
+						}`}
+					>
+						<span aria-hidden="true">{option.icon}</span>
+					</button>
+				);
+			})}
+
+			<button
+				type="button"
+				title={noteButtonLabel}
+				aria-label={noteButtonLabel}
+				aria-expanded={showNote}
+				onClick={onToggleNote}
+				style={{
+					animationDelay: `${FEEDBACK_EMOJI_OPTIONS.length * 30}ms`,
+				}}
+				className={`feedback-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs transition hover:bg-hover ${
+					showNote ? "border-ink bg-ink text-page" : "border-line bg-page text-ink"
+				}`}
+			>
+				<span aria-hidden="true">✎</span>
+			</button>
+
+			{reactions.succeeded || showThanksFallback ? (
+				<span role="status" className="ml-1 text-xs text-muted">
+					Thanks!
+				</span>
+			) : null}
+		</form>
+	);
+}
+
 type ChapterFeedbackWidgetProps = {
 	contentHash: string;
 	feedbackStatus: "thanks" | "error" | null;
@@ -34,16 +127,16 @@ export function ChapterFeedbackWidget({
 	feedbackStatus,
 	mascot = null,
 }: ChapterFeedbackWidgetProps) {
-	const reactionFetcher = useFetcher<FeedbackActionData>();
 	const detailedFetcher = useFetcher<FeedbackActionData>();
 	const detailedFormRef = useRef<HTMLFormElement>(null);
 	const [open, setOpen] = useState(feedbackStatus !== null);
 	const [showNote, setShowNote] = useState(false);
-	const [lastSubmittedEmoji, setLastSubmittedEmoji] = useState<FeedbackEmoji | null>(null);
 	const director = useMascotDirector(mascot, feedbackStatus !== null ? "clicked" : "idle");
+	const reactions = useQuickReactions(contentHash, director);
 
-	const reactionSucceeded = reactionFetcher.data?.ok === true;
 	const detailedSucceeded = detailedFetcher.data?.ok === true;
+	const detailedError =
+		detailedFetcher.data && !detailedFetcher.data.ok ? detailedFetcher.data.error : null;
 
 	useEffect(() => {
 		if (detailedFetcher.state === "idle" && detailedFetcher.data?.ok) {
@@ -62,29 +155,6 @@ export function ChapterFeedbackWidget({
 		director.open();
 	}
 
-	function handleReactionClick(event: MouseEvent<HTMLButtonElement>, emoji: FeedbackEmoji) {
-		event.preventDefault();
-		if (director.busy || reactionFetcher.state !== "idle") {
-			return;
-		}
-		if (!director.triggerEmoji(emoji)) {
-			return;
-		}
-		if (emoji === lastSubmittedEmoji) {
-			return;
-		}
-		setLastSubmittedEmoji(emoji);
-		reactionFetcher.submit(
-			{
-				kind: "reaction",
-				emoji,
-				contentHash,
-				js: "1",
-			},
-			{ method: "post" },
-		);
-	}
-
 	function handleDetailedSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const formData = new FormData(event.currentTarget);
@@ -92,12 +162,6 @@ export function ChapterFeedbackWidget({
 		director.triggerNoteSent();
 		detailedFetcher.submit(formData, { method: "post" });
 	}
-
-	const reactionError =
-		reactionFetcher.data && !reactionFetcher.data.ok ? reactionFetcher.data.error : null;
-	const detailedError =
-		detailedFetcher.data && !detailedFetcher.data.ok ? detailedFetcher.data.error : null;
-	const emojisDisabled = director.busy || reactionFetcher.state !== "idle";
 
 	return (
 		<section id="chapter-feedback" aria-label="Chapter feedback" className="mt-8">
@@ -118,60 +182,14 @@ export function ChapterFeedbackWidget({
 				</button>
 
 				{open ? (
-					<form
-						method="post"
-						className="flex flex-wrap items-center gap-1.5"
-						aria-label="Quick reactions"
-					>
-						<input type="hidden" name="kind" value="reaction" />
-						<input type="hidden" name="contentHash" value={contentHash} />
-						{FEEDBACK_EMOJI_OPTIONS.map((option, index) => {
-							const isSelected = lastSubmittedEmoji === option.value;
-							return (
-								<button
-									key={option.value}
-									type="submit"
-									name="emoji"
-									value={option.value}
-									title={option.label}
-									aria-label={option.label}
-									aria-pressed={isSelected}
-									disabled={emojisDisabled}
-									onClick={(event) => handleReactionClick(event, option.value)}
-									style={{ animationDelay: `${index * 30}ms` }}
-									className={`inky-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-sm transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${
-										isSelected ? "border-ink bg-hover" : "border-line bg-page"
-									}`}
-								>
-									<span aria-hidden="true">{option.icon}</span>
-								</button>
-							);
-						})}
-
-						<button
-							type="button"
-							title="More feedback"
-							aria-label="More feedback"
-							aria-expanded={showNote}
-							onClick={() => setShowNote((current) => !current)}
-							style={{
-								animationDelay: `${FEEDBACK_EMOJI_OPTIONS.length * 30}ms`,
-							}}
-							className={`inky-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs transition hover:bg-hover ${
-								showNote
-									? "border-ink bg-ink text-page"
-									: "border-line bg-page text-ink"
-							}`}
-						>
-							<span aria-hidden="true">✎</span>
-						</button>
-
-						{reactionSucceeded || feedbackStatus === "thanks" ? (
-							<span role="status" className="ml-1 text-xs text-muted">
-								Thanks!
-							</span>
-						) : null}
-					</form>
+					<QuickReactionBar
+						contentHash={contentHash}
+						reactions={reactions}
+						showNote={showNote}
+						noteButtonLabel="More feedback"
+						onToggleNote={() => setShowNote((current) => !current)}
+						showThanksFallback={feedbackStatus === "thanks"}
+					/>
 				) : null}
 			</div>
 
@@ -180,9 +198,9 @@ export function ChapterFeedbackWidget({
 					Couldn&apos;t save feedback.
 				</p>
 			) : null}
-			{reactionError ? (
+			{open && reactions.error ? (
 				<p role="alert" className="mt-2 text-xs text-ink">
-					{reactionError}
+					{reactions.error}
 				</p>
 			) : null}
 
@@ -255,7 +273,7 @@ export function FeedbackModeDock({ onExit, mascot = null }: FeedbackModeDockProp
 	return (
 		<div
 			role="status"
-			className="inky-pop-up fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-line bg-page/95 py-1.5 pr-2.5 pl-2 shadow-md backdrop-blur"
+			className="feedback-pop-up fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-line bg-page/95 py-1.5 pr-2.5 pl-2 shadow-md backdrop-blur"
 		>
 			<FeedbackMascot frame={mascot?.clickedFrame ?? null} size="sm" config={mascot} />
 			<span className="text-xs text-ink">Tap a word</span>
@@ -284,20 +302,15 @@ export function AnchoredFeedbackSheet({
 	onClose,
 	mascot = null,
 }: AnchoredFeedbackSheetProps) {
-	const reactionFetcher = useFetcher<FeedbackActionData>();
 	const sheetFetcher = useFetcher<FeedbackActionData>();
 	const [showNote, setShowNote] = useState(false);
-	const [lastSubmittedEmoji, setLastSubmittedEmoji] = useState<FeedbackEmoji | null>(null);
 	const [category, setCategory] = useState<FeedbackIssueCategory>("typo");
 	const [message, setMessage] = useState("");
 	const director = useMascotDirector(mascot, "clicked");
+	const reactions = useQuickReactions(contentHash, director);
 
-	const reactionSucceeded = reactionFetcher.data?.ok === true;
 	const submitted = sheetFetcher.data?.ok === true;
-	const reactionError =
-		reactionFetcher.data && !reactionFetcher.data.ok ? reactionFetcher.data.error : null;
 	const error = sheetFetcher.data && !sheetFetcher.data.ok ? sheetFetcher.data.error : null;
-	const emojisDisabled = director.busy || reactionFetcher.state !== "idle";
 
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
@@ -308,29 +321,6 @@ export function AnchoredFeedbackSheet({
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [onClose]);
-
-	function handleReactionClick(event: MouseEvent<HTMLButtonElement>, emoji: FeedbackEmoji) {
-		event.preventDefault();
-		if (director.busy || reactionFetcher.state !== "idle") {
-			return;
-		}
-		if (!director.triggerEmoji(emoji)) {
-			return;
-		}
-		if (emoji === lastSubmittedEmoji) {
-			return;
-		}
-		setLastSubmittedEmoji(emoji);
-		reactionFetcher.submit(
-			{
-				kind: "reaction",
-				emoji,
-				contentHash,
-				js: "1",
-			},
-			{ method: "post" },
-		);
-	}
 
 	function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -345,7 +335,7 @@ export function AnchoredFeedbackSheet({
 			role="dialog"
 			aria-modal="false"
 			aria-label="Chapter feedback"
-			className="inky-pop-up fixed bottom-4 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2"
+			className="feedback-pop-up fixed bottom-4 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2"
 		>
 			{showNote ? (
 				<div className="mb-2 rounded-xl border border-line bg-page/95 p-3 shadow-lg backdrop-blur">
@@ -465,66 +455,18 @@ export function AnchoredFeedbackSheet({
 
 				<div className="flex flex-wrap items-center gap-2">
 					<FeedbackMascot frame={director.frame} size="md" config={mascot} />
-
-					<form
-						method="post"
-						className="flex flex-wrap items-center gap-1.5"
-						aria-label="Quick reactions"
-					>
-						<input type="hidden" name="kind" value="reaction" />
-						<input type="hidden" name="contentHash" value={contentHash} />
-						{FEEDBACK_EMOJI_OPTIONS.map((option, index) => {
-							const isSelected = lastSubmittedEmoji === option.value;
-							return (
-								<button
-									key={option.value}
-									type="submit"
-									name="emoji"
-									value={option.value}
-									title={option.label}
-									aria-label={option.label}
-									aria-pressed={isSelected}
-									disabled={emojisDisabled}
-									onClick={(event) => handleReactionClick(event, option.value)}
-									style={{ animationDelay: `${index * 30}ms` }}
-									className={`inky-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-sm transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${
-										isSelected ? "border-ink bg-hover" : "border-line bg-page"
-									}`}
-								>
-									<span aria-hidden="true">{option.icon}</span>
-								</button>
-							);
-						})}
-
-						<button
-							type="button"
-							title="Write a note"
-							aria-label="Write a note"
-							aria-expanded={showNote}
-							onClick={() => setShowNote((current) => !current)}
-							style={{
-								animationDelay: `${FEEDBACK_EMOJI_OPTIONS.length * 30}ms`,
-							}}
-							className={`inky-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs transition hover:bg-hover ${
-								showNote
-									? "border-ink bg-ink text-page"
-									: "border-line bg-page text-ink"
-							}`}
-						>
-							<span aria-hidden="true">✎</span>
-						</button>
-
-						{reactionSucceeded ? (
-							<span role="status" className="ml-1 text-xs text-muted">
-								Thanks!
-							</span>
-						) : null}
-					</form>
+					<QuickReactionBar
+						contentHash={contentHash}
+						reactions={reactions}
+						showNote={showNote}
+						noteButtonLabel="Write a note"
+						onToggleNote={() => setShowNote((current) => !current)}
+					/>
 				</div>
 
-				{reactionError ? (
+				{reactions.error ? (
 					<p role="alert" className="mt-1.5 text-xs text-ink">
-						{reactionError}
+						{reactions.error}
 					</p>
 				) : null}
 			</div>

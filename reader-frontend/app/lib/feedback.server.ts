@@ -1,3 +1,4 @@
+import { BACKEND_TIMEOUT_MS, backendBaseUrl } from "../api/backend-fetch";
 import {
 	type FeedbackAnchor,
 	type FeedbackEmoji,
@@ -5,9 +6,6 @@ import {
 	isFeedbackEmoji,
 	isFeedbackIssueCategory,
 } from "./feedbackAnchor";
-
-const DEFAULT_BACKEND_URL = "http://reader-backend:8001";
-const TIMEOUT_MS = 10_000;
 
 export type FeedbackSubmission =
 	| {
@@ -44,11 +42,6 @@ export class FeedbackApiError extends Error {
 		this.status = status;
 		this.detail = detail;
 	}
-}
-
-function backendBaseUrl(): string {
-	const configured = process.env.READER_BACKEND_URL?.trim();
-	return (configured || DEFAULT_BACKEND_URL).replace(/\/+$/, "");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -213,7 +206,7 @@ export async function submitChapterFeedback(
 				method: "POST",
 				headers,
 				body: JSON.stringify(body),
-				signal: AbortSignal.timeout(TIMEOUT_MS),
+				signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
 			},
 		);
 	} catch {

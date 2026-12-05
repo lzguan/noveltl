@@ -1,5 +1,4 @@
-const DEFAULT_BACKEND_URL = "http://reader-backend:8001";
-const TIMEOUT_MS = 10_000;
+import { BACKEND_TIMEOUT_MS, backendBaseUrl } from "../api/backend-fetch";
 
 export const ADMIN_TOKEN_COOKIE = "reader_admin_token";
 
@@ -89,11 +88,6 @@ export class AdminApiError extends Error {
 		this.status = status;
 		this.detail = detail;
 	}
-}
-
-function backendBaseUrl(): string {
-	const configured = process.env.READER_BACKEND_URL?.trim();
-	return (configured || DEFAULT_BACKEND_URL).replace(/\/+$/, "");
 }
 
 function isProduction(): boolean {
@@ -276,7 +270,7 @@ async function extractErrorDetail(res: Response): Promise<string> {
 			return payload.detail;
 		}
 	} catch {
-		// Fall through to status text.
+		// Fall through to generic status message.
 	}
 	return `Reader API returned ${res.status}`;
 }
@@ -301,7 +295,7 @@ async function adminRequest(
 			method: options.method,
 			headers,
 			body: serializedBody,
-			signal: AbortSignal.timeout(TIMEOUT_MS),
+			signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
 		});
 	} catch {
 		throw new AdminApiError(503, "Reader API is unavailable.");

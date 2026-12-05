@@ -40,8 +40,6 @@ describe("sample inky mascot module", () => {
 			async show(frame) {
 				frames.push(frame);
 			},
-			async sleep() {},
-			setEndState() {},
 		};
 		await mascot?.onEmoji(ctx, "slap");
 		expect(frames).toEqual([{ pose: "slap", motion: "react-slap", effect: "slap-impact" }]);

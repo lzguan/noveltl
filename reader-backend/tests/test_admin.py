@@ -195,6 +195,7 @@ def test_admin_token_verification_and_expiry(
     assert claims.token_version == 2
     assert verify_admin_token(f"{token}tampered") is None
     assert verify_admin_token("malformed") is None
+    assert verify_admin_token("café.sig") is None
 
     # Different secret invalidates token
     monkeypatch.setattr(reader_settings, "READER_ADMIN_SECRET", "different-secret")

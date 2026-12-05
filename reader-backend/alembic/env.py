@@ -14,7 +14,7 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 if config.get_main_option("sqlalchemy.url") in (None, "", "replace_this_in_env.py"):
-    config.set_main_option("sqlalchemy.url", reader_settings.READER_DB_URL)
+    config.set_main_option("sqlalchemy.url", reader_settings.READER_DB_URL.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:

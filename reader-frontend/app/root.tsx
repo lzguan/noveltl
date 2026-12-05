@@ -78,8 +78,8 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 			title = "Not found";
 			message = "This page does not exist, or it is not available to read.";
 		} else if (error.status === 503 || error.status === 502) {
-			title = "Library unavailable";
-			message = "The library server could not be reached. Please try again in a moment.";
+			title = "Service unavailable";
+			message = "The server could not be reached. Please try again in a moment.";
 		}
 	} else if (import.meta.env.DEV && error instanceof Error) {
 		message = error.message;
@@ -91,7 +91,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 			<h1 className="mb-3 text-2xl font-semibold">{title}</h1>
 			<p className="mb-6 text-muted">{message}</p>
 			<Link to="/" className="underline">
-				Back to the library
+				Back to home
 			</Link>
 		</main>
 	);

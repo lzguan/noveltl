@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -159,20 +159,16 @@ class FeedbackAnchor(Model):
     paragraph_index: int = Field(ge=0)
     start_offset: int = Field(ge=0)
     end_offset: int = Field(gt=0)
-    quote: str = Field(min_length=1, max_length=300)
-
-    @field_validator("quote", mode="before")
-    @classmethod
-    def strip_quote(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip()
-        return value
+    quote: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
     @model_validator(mode="after")
     def validate_offsets(self) -> FeedbackAnchor:
         if self.end_offset <= self.start_offset:
             raise ValueError("endOffset must be greater than startOffset")
         return self
+
+
+FeedbackMessage = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 class FeedbackReactionCreateRequest(Model):
@@ -184,30 +180,16 @@ class FeedbackReactionCreateRequest(Model):
 class FeedbackIssueCreateRequest(Model):
     kind: Literal["issue"]
     category: FeedbackIssueCategory
-    message: str = Field(min_length=1, max_length=2000)
+    message: FeedbackMessage
     anchor: FeedbackAnchor | None = None
     content_hash: str | None = Field(default=None, max_length=128)
-
-    @field_validator("message", mode="before")
-    @classmethod
-    def strip_message(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip()
-        return value
 
 
 class FeedbackCommentCreateRequest(Model):
     kind: Literal["comment"]
-    message: str = Field(min_length=1, max_length=2000)
+    message: FeedbackMessage
     anchor: FeedbackAnchor | None = None
     content_hash: str | None = Field(default=None, max_length=128)
-
-    @field_validator("message", mode="before")
-    @classmethod
-    def strip_message(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip()
-        return value
 
 
 FeedbackCreateRequest = Annotated[

@@ -121,7 +121,6 @@ services:
     volumes:
       - ./editor-backend:/home/newuser/editor-backend
       - /home/newuser/editor-backend/.venv
-      - ./docs/memory/agent-evals/logs:/home/newuser/editor-backend/logs
 
   translations-worker:
     image: ghcr.io/lzguan/noveltl-translations-worker:latest

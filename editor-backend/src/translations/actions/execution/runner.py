@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import timedelta
 from typing import Literal
@@ -12,6 +13,7 @@ from src.translations.tasks.claims import claim_task, fail_claim, finish_claim
 from src.translations.types import TranslationTaskStatus
 
 type StepOutcome = Literal["unclaimed", "advanced", "pending"]
+logger = logging.getLogger(__name__)
 
 
 async def run_claimed_step(
@@ -48,6 +50,7 @@ async def run_claimed_step(
             )
             await session.commit()
     except Exception as error:
+        logger.exception("Translation step failed task_id=%s during=%s", task_id, during.value)
         async with session_factory.begin() as session:
             await fail_claim(session, task_id, token, during=during, error=str(error))
         raise

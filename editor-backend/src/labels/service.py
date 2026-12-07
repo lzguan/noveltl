@@ -2,7 +2,6 @@
 Service functions for labels.
 """
 
-import logging
 import uuid
 from collections.abc import Sequence
 
@@ -30,8 +29,6 @@ from src.labels.permissions import (
 from src.labels.utils import apply_operation
 from src.novels import models as novel_models
 from src.novels.exceptions import NovelNotFoundException
-
-logger = logging.getLogger(__name__)
 
 
 async def query_label_groups(db: AsyncSession, current_user: User, novel_id: uuid.UUID) -> Sequence[models.LabelGroup]:

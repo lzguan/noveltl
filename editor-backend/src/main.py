@@ -3,16 +3,21 @@ This is the main endpoint for the application.
 """
 
 import logging
+import time
+from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.auth.router import router as auth_router
 from src.autolabels.router import router as autolabel_router
-from src.config import app_settings, log_settings
+from src.config import app_settings
 from src.editing.router import router as editing_router
 from src.filters.router import router as filter_router
 from src.labels.router import router as label_router
 from src.languages.router import router as language_router
+from src.logging_config import configure_logging
 from src.memory.agent.router import router as memory_agent_router
 from src.memory.plugins.conventions.router import router as conventions_router
 from src.memory.plugins.glossary.router import router as glossary_memory_router
@@ -23,22 +28,9 @@ from src.publishing.router import router as publishing_router
 from src.requests.router import router as requests_router
 from src.translations.router import router as translations_router
 
-logger = logging.getLogger("src")
-if log_settings.LOG_LEVEL == "DEBUG":
-    logger.setLevel(logging.DEBUG)
-elif log_settings.LOG_LEVEL == "INFO":
-    logger.setLevel(logging.INFO)
-elif log_settings.LOG_LEVEL == "WARNING":
-    logger.setLevel(logging.WARNING)
-elif log_settings.LOG_LEVEL == "ERROR":
-    logger.setLevel(logging.ERROR)
-
-formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-
-ch = logging.StreamHandler()
-ch.setLevel(logging.DEBUG)
-ch.setFormatter(formatter)
-logger.addHandler(ch)
+configure_logging()
+logger = logging.getLogger(__name__)
+SLOW_REQUEST_THRESHOLD_SECONDS = 2.0
 
 
 def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
@@ -47,6 +39,40 @@ def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
         redoc_url="/redoc" if enable_docs else None,
         openapi_url="/openapi.json" if enable_docs else None,
     )
+
+    @application.exception_handler(StarletteHTTPException)
+    async def log_server_http_exception(request: Request, exc: Exception) -> Response:
+        assert isinstance(exc, StarletteHTTPException)
+        if exc.status_code >= 500:
+            cause = exc.__cause__
+            exc_info = (type(cause), cause, cause.__traceback__) if cause is not None else None
+            logger.error(
+                "HTTP %s %s %s: %s",
+                exc.status_code,
+                request.method,
+                request.url.path,
+                exc.detail,
+                exc_info=exc_info,
+            )
+        return await http_exception_handler(request, exc)
+
+    @application.middleware("http")
+    async def log_slow_requests(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        started_at = time.monotonic()
+        response = await call_next(request)
+        elapsed = time.monotonic() - started_at
+        if elapsed >= SLOW_REQUEST_THRESHOLD_SECONDS:
+            logger.warning(
+                "Slow request method=%s path=%s status=%s elapsed=%.2fs",
+                request.method,
+                request.url.path,
+                response.status_code,
+                elapsed,
+            )
+        return response
 
     @application.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:

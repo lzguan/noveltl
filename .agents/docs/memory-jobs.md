@@ -1,13 +1,13 @@
 # Memory-job implementation
 
-Code checked 2026-12-03.
+Code checked 2026-12-07.
 
 ## Source map
 
 | Responsibility | Source |
 | --- | --- |
 | Stored parameter versions and internal stage configs | [config.py](../../editor-backend/src/memory/agent/config.py) |
-| Agent provider & result-log settings (`InceptionSettings`, `MemoryAgentLogSettings`) | [settings.py](../../editor-backend/src/memory/agent/settings.py) |
+| Agent provider settings (`InceptionSettings`) | [settings.py](../../editor-backend/src/memory/agent/settings.py) |
 | Job/task rows & typed workspace/shadow schema | [models.py](../../editor-backend/src/memory/models.py), [shadow_models.py](../../editor-backend/src/memory/shadow_models.py) |
 | Publication, cleanup, read overlay, staging | [workspaces.py](../../editor-backend/src/memory/workspaces.py), [overlay.py](../../editor-backend/src/memory/overlay.py), [staging.py](../../editor-backend/src/memory/staging.py) |
 | Tool/workspace transaction helpers | [transactions.py](../../editor-backend/src/memory/agent/transactions.py) |
@@ -59,8 +59,17 @@ run_memory_job()                           # taskiq entry (async)
 ```
 
 `run_memory_task() → run_one_task() → run_tasks()` uses `claim_task()` instead
-of `claim_next_task()`. Worker entry points log completed and skipped (`result
-is None`) stages via [log_results.py](../../editor-backend/src/memory/agent/dispatch/log_results.py).
+of `claim_next_task()`. Worker processes configure stdout logging in a
+`TaskiqEvents.WORKER_STARTUP` hook on `make_jobs_broker()`
+([jobs/broker.py](../../editor-backend/src/jobs/broker.py),
+[logging_config.py](../../editor-backend/src/logging_config.py)) because Python 3.14+'s
+`forkserver` start method does not inherit the parent's `basicConfig()`.
+[tasks/tasks.py](../../editor-backend/src/memory/agent/tasks/tasks.py) logs job
+claim and per-task start/retry/failure lines;
+[log_results.py](../../editor-backend/src/memory/agent/dispatch/log_results.py)
+logs compact per-task `INFO` summaries (and `output` + `usage` at `DEBUG`, with
+no JSONL file sink or full `messages` dump) plus per-job totals via
+`MemoryJobLogger` in `run_memory_job()`.
 
 - **Session ownership:** Every outer lifecycle phase (claim, workspace creation,
   agent run, publication, commit verification, cleanup, failure marking, lease

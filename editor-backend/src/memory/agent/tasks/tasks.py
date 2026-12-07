@@ -265,11 +265,19 @@ async def _run_single_task(
         db.add(workspace)
         await db.flush()
         workspace_id = workspace.workspace_id
+    stage = stages[task.stage_num]
+    logger.info(
+        "Memory task started job_id=%s ch=%s stage=%s:%s model=%s",
+        task.memory_job_id,
+        cnum,
+        task.stage_num,
+        stage.stage_name,
+        stage.model_name,
+    )
     context = MemAccessContext(memory_group_id, task.chapter_id, ccid, workspace_id)
     try:
         async with session_factory() as db:
             deps = MemAgentDeps(db, context)
-            stage = stages[task.stage_num]
             # Every tool in a run shares deps.db, which cannot serve concurrent operations.
             with ToolManager.parallel_execution_mode("sequential"):
                 match stage:
@@ -371,6 +379,7 @@ async def run_tasks(
         async with session_factory() as db:
             job = await claim_job(db, memory_job_id, claim_token, claim_duration)
             if job is None:
+                logger.info("Memory job not claimed (already claimed or no pending tasks) job_id=%s", memory_job_id)
                 return
             owns_claim = True
             memory_group_id = job.memory_group_id
@@ -385,6 +394,13 @@ async def run_tasks(
             )
             if lang_name is None:
                 raise RuntimeError(f"Memory group {memory_group_id} has no configured language")
+
+        logger.info(
+            "Memory job claimed job_id=%s memory_group_id=%s stages=%s",
+            memory_job_id,
+            memory_group_id,
+            [stage.stage_name for stage in stages.values()],
+        )
 
         async for completed_task in arun_tasks(
             session_factory,

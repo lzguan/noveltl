@@ -35,14 +35,14 @@ async def get_optional_user(
         payload: dict[str, Any] = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username = payload.get("sub")
         if username is None:
-            logger.debug(f"Token payload does not contain 'sub' field. Payload: {payload}")
+            logger.debug("Token payload does not contain 'sub' field")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Could not validate credentials",
                 headers={"WWW-Authenticate": "Bearer"},
             )
     except InvalidTokenError as e:
-        logger.debug(f"Invalid token: {str(e)}")
+        logger.debug("Invalid token: %s", e)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",

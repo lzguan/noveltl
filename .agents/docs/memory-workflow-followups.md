@@ -50,14 +50,13 @@ agent-written rows. Deferred by the user (2026-11-07).
 
 ## Failure logging and workspace cleanup
 
-Failed tasks get one `logger.exception` line in `arun_tasks`; the JSONL result
-sink in [log_results.py](../../editor-backend/src/memory/agent/dispatch/log_results.py)
-records only completed and skipped tasks. A `memoryAgent.failed` event would
-have two shapes: the full `AgentRunResult` when publication fails after a
-finished run, and a partial transcript from `capture_run_messages` when
-`agent.run` raises. Orphan workspaces (crash, failed cleanup, failed commit
-verification) have no reaper; a periodic delete of workspaces whose task is not
-processing would do. Both deferred until before production (2026-11-12).
+Failed tasks get one `logger.exception` line in `arun_tasks`;
+[log_results.py](../../editor-backend/src/memory/agent/dispatch/log_results.py)
+logs compact stdout summaries for completed and skipped tasks (with `output` +
+`usage` at `DEBUG`, no JSONL trace sink). Orphan workspaces (crash, failed
+cleanup, failed commit verification) have no reaper; a periodic delete of
+workspaces whose task is not processing would do. Deferred until before
+production (2026-11-12).
 
 ## Publication merge policy
 

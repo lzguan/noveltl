@@ -4,6 +4,7 @@ Router endpoints for auth.
 Todo: Come up with a proper api.
 """
 
+import logging
 import uuid
 from datetime import timedelta
 from typing import Annotated
@@ -22,6 +23,7 @@ from src.database import get_async_db
 from src.exceptions import DataTooLongException, InsufficientPermissionsException
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.post(
@@ -44,10 +46,12 @@ async def login_for_access_token(
     try:
         user = await authenticate_user(db, form_data.username, form_data.password)
     except UserNotFoundException as e:
+        logger.warning("Login failed username=%s reason=user_not_found", form_data.username)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found.", headers={"WWW-Authenticate": "Bearer"}
         ) from e
     except UserAuthenticationFailedException as e:
+        logger.warning("Login failed username=%s reason=invalid_password", form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Password does not match.",
@@ -87,6 +91,7 @@ async def register_user(
         ) from e
     except DataTooLongException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Some field too long.") from e
+    logger.info("User registered user_id=%s username=%s", new_user.user_id, new_user.user_name)
     return new_user
 
 
@@ -117,6 +122,7 @@ async def create_user(
         ) from e
     except DataTooLongException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Some field too long.") from e
+    logger.info("User registered user_id=%s username=%s", new_user.user_id, new_user.user_name)
     return new_user
 
 

@@ -1,3 +1,5 @@
+import logging
+import time
 import uuid
 from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime, timedelta
@@ -25,6 +27,7 @@ TaskiqSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
 )
 
 type _StepTask = AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]
+logger = logging.getLogger(__name__)
 
 
 class TaskiqActionCallbacks(ActionCallbacks):
@@ -108,6 +111,7 @@ class TaskiqActionCallbacks(ActionCallbacks):
         idx = len(self._intermediate)
 
         async def run_step(x: uuid.UUID) -> None:
+            started_at = time.monotonic()
             outcome = await run_claimed_step(
                 TaskiqSessionLocal,
                 x,
@@ -118,14 +122,31 @@ class TaskiqActionCallbacks(ActionCallbacks):
                 duration=duration,
                 interval_seconds=interval_seconds,
             )
+            elapsed = time.monotonic() - started_at
             if outcome == "unclaimed":
+                logger.debug("Translation step unclaimed step=%s task_id=%s", name, x)
                 return
             if outcome == "pending":
+                logger.debug(
+                    "Translation step pending step=%s task_id=%s retry_in=%ss elapsed=%.1fs",
+                    name,
+                    x,
+                    interval_seconds,
+                    elapsed,
+                )
                 await dispatch(x, delay=timedelta(seconds=interval_seconds))
-            elif idx + 1 < len(self._intermediate):
-                await self._intermediate[idx + 1].kiq(str(x))
             else:
-                await self.exitpoint(x)
+                logger.info(
+                    "Translation step completed step=%s task_id=%s status=%s elapsed=%.1fs",
+                    name,
+                    x,
+                    finish.value,
+                    elapsed,
+                )
+                if idx + 1 < len(self._intermediate):
+                    await self._intermediate[idx + 1].kiq(str(x))
+                else:
+                    await self.exitpoint(x)
 
         # Messages carry the task ID as a string; the payload must be JSON.
         @self.broker.task(task_name=name)
@@ -170,6 +191,12 @@ class TaskiqActionCallbacks(ActionCallbacks):
         if ready is None:
             return
         next_task_id, next_action = ready
+        logger.info(
+            "Translation stage handoff completed_task_id=%s next_task_id=%s next_action=%s",
+            x,
+            next_task_id,
+            next_action,
+        )
         # A failed dispatch leaves the task READY so exitpoint can be retried.
         next_callbacks = self._callbacks_dict[TypeAdapter(ActionName).validate_python(next_action)]
         await next_callbacks.entrypoint(next_task_id)

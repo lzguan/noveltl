@@ -1,5 +1,6 @@
 """Prune persisted candidates through provider-neutral batch inference."""
 
+import logging
 from collections.abc import AsyncIterator
 
 from src.files.access import fetch_file, get_file
@@ -41,6 +42,7 @@ from src.translations.task_names import (
 from src.translations.types import TranslationTaskStatus as State
 
 _LEASE_SECONDS = 300
+logger = logging.getLogger(__name__)
 
 
 async def _stage(context: ActionTaskContext) -> tuple[TranslationStage, PruneMemoriesConfig]:
@@ -105,6 +107,12 @@ async def submit(context: ActionTaskContext) -> None:
     if not job_id:
         raise ValueError("Batch client returned an empty job ID")
     context.task.provider_batch_id = job_id
+    logger.info(
+        "Prune memories batch submitted task_id=%s model=%s provider_batch_id=%s",
+        context.task.task_id,
+        config.model,
+        job_id,
+    )
 
 
 async def poll(context: ActionTaskContext) -> bool:
@@ -119,6 +127,12 @@ async def poll(context: ActionTaskContext) -> bool:
             if not output_id:
                 raise ValueError("Batch client returned an empty output ID")
             context.task.provider_output_id = output_id
+            logger.info(
+                "Prune memories batch ready task_id=%s provider_batch_id=%s provider_output_id=%s",
+                context.task.task_id,
+                context.task.provider_batch_id,
+                output_id,
+            )
             return True
         case BatchJobFailed(error=error):
             raise RuntimeError(f"Provider batch failed: {error}")

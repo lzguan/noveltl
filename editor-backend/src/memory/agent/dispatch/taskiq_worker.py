@@ -1,5 +1,6 @@
 """Worker-side task registration; imports the agent implementation and its SDK."""
 
+import time
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -33,6 +34,7 @@ async def run_memory_job(memory_job_id: str) -> None:
 @broker.task(task_name=RUN_MEMORY_TASK)
 async def run_memory_task(memory_job_id: str, chapter_id: str, stage_num: int = 0) -> None:
     """Taskiq entry point for processing one pending chapter task."""
+    started_at = time.monotonic()
     completed_task = await run_one_task(WorkerSessionLocal, UUID(memory_job_id), UUID(chapter_id), stage_num)
     if completed_task is not None:
-        log_agent_result(completed_task)
+        log_agent_result(completed_task, elapsed_seconds=time.monotonic() - started_at)

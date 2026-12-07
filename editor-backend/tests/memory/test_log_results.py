@@ -43,11 +43,10 @@ async def test_log_agent_result_info_is_compact_and_skips_messages(caplog: pytes
         workspace_id=uuid.uuid4(),
         stage_num=0,
         stage_name="record_memories",
-        elapsed_seconds=12.34,
     )
 
     with caplog.at_level(logging.INFO, logger="src.memory.agent.dispatch.log_results"):
-        log_agent_result(task)
+        log_agent_result(task, elapsed_seconds=12.34)
 
     assert len(caplog.records) == 1
     message = caplog.records[0].getMessage()
@@ -74,11 +73,10 @@ async def test_log_agent_result_debug_includes_output_and_usage_only(caplog: pyt
         workspace_id=uuid.uuid4(),
         stage_num=0,
         stage_name="record_memories",
-        elapsed_seconds=4.5,
     )
 
     with caplog.at_level(logging.DEBUG, logger="src.memory.agent.dispatch.log_results"):
-        log_agent_result(task)
+        log_agent_result(task, elapsed_seconds=4.5)
 
     assert [record.levelno for record in caplog.records] == [logging.INFO, logging.DEBUG]
     debug_msg = caplog.records[1].getMessage()
@@ -100,11 +98,10 @@ def test_log_agent_result_skipped_logs_reason(caplog: pytest.LogCaptureFixture) 
         workspace_id=uuid.uuid4(),
         stage_num=2,
         stage_name="translate_terms",
-        elapsed_seconds=0.2,
     )
 
     with caplog.at_level(logging.INFO, logger="src.memory.agent.dispatch.log_results"):
-        log_agent_result(task)
+        log_agent_result(task, elapsed_seconds=0.2)
 
     assert len(caplog.records) == 1
     message = caplog.records[0].getMessage()
@@ -131,7 +128,6 @@ async def test_memory_job_logger_accumulates_totals(caplog: pytest.LogCaptureFix
                 workspace_id=uuid.uuid4(),
                 stage_num=0,
                 stage_name="record_memories",
-                elapsed_seconds=5.0,
             )
         )
         job_log.record(
@@ -145,7 +141,6 @@ async def test_memory_job_logger_accumulates_totals(caplog: pytest.LogCaptureFix
                 workspace_id=uuid.uuid4(),
                 stage_num=1,
                 stage_name="translate_terms",
-                elapsed_seconds=0.1,
             )
         )
         job_log.finish()

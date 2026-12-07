@@ -43,17 +43,18 @@ def _debug_payload(completed_task: CompletedMemoryTask) -> dict[str, object]:
     }
 
 
-def log_agent_result(completed_task: CompletedMemoryTask) -> None:
+def log_agent_result(completed_task: CompletedMemoryTask, *, elapsed_seconds: float | None = None) -> None:
+    elapsed_part = f" elapsed={elapsed_seconds:.1f}s" if elapsed_seconds is not None else ""
     result = completed_task.result
     if result is None:
         reason = _SKIP_REASONS.get(completed_task.stage_name, "No work needed")
         logger.info(
-            "Memory task skipped job_id=%s ch=%s stage=%s:%s elapsed=%.1fs reason=%s",
+            "Memory task skipped job_id=%s ch=%s stage=%s:%s%s reason=%s",
             completed_task.memory_job_id,
             completed_task.chapter_num,
             completed_task.stage_num,
             completed_task.stage_name,
-            completed_task.elapsed_seconds,
+            elapsed_part,
             reason,
         )
         return
@@ -62,12 +63,12 @@ def log_agent_result(completed_task: CompletedMemoryTask) -> None:
     cache_pct = (100.0 * usage.cache_read_tokens / usage.input_tokens) if usage.input_tokens else 0.0
     cost_label = f"${usage.cost:.4f}" if usage.cost is not None else "n/a"
     logger.info(
-        "Memory task completed job_id=%s ch=%s stage=%s:%s elapsed=%.1fs reqs=%s tools=%s in=%s cached=%s(%.0f%%) out=%s cost=%s",
+        "Memory task completed job_id=%s ch=%s stage=%s:%s%s reqs=%s tools=%s in=%s cached=%s(%.0f%%) out=%s cost=%s",
         completed_task.memory_job_id,
         completed_task.chapter_num,
         completed_task.stage_num,
         completed_task.stage_name,
-        completed_task.elapsed_seconds,
+        elapsed_part,
         usage.requests,
         usage.tool_calls,
         usage.input_tokens,
@@ -91,6 +92,7 @@ class MemoryJobLogger:
     def __init__(self, memory_job_id: UUID | str) -> None:
         self._memory_job_id = memory_job_id
         self._started_at = time.monotonic()
+        self._task_started_at = self._started_at
         self._completed = 0
         self._skipped = 0
         self._input_tokens = 0
@@ -99,7 +101,10 @@ class MemoryJobLogger:
         self._cost: Decimal | None = None
 
     def record(self, completed_task: CompletedMemoryTask) -> None:
-        log_agent_result(completed_task)
+        now = time.monotonic()
+        elapsed = now - self._task_started_at
+        self._task_started_at = now
+        log_agent_result(completed_task, elapsed_seconds=elapsed)
         if completed_task.result is None:
             self._skipped += 1
             return

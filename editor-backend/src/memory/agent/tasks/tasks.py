@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import time
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import aclosing
@@ -154,7 +153,6 @@ class CompletedMemoryTask:
     workspace_id: uuid.UUID
     stage_num: int = 0
     stage_name: StageName = "record_memories"
-    elapsed_seconds: float = 0.0
 
 
 async def aiterate_tasks(
@@ -268,7 +266,6 @@ async def _run_single_task(
         await db.flush()
         workspace_id = workspace.workspace_id
     stage = stages[task.stage_num]
-    started_at = time.monotonic()
     logger.info(
         "Memory task started job_id=%s ch=%s stage=%s:%s model=%s",
         task.memory_job_id,
@@ -301,7 +298,6 @@ async def _run_single_task(
             stage_num=task.stage_num,
             stage_name=stage.stage_name,
             workspace_id=workspace_id,
-            elapsed_seconds=time.monotonic() - started_at,
         )
     except BaseException:
         await _cleanup_workspace(session_factory, workspace_id)

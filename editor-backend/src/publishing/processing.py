@@ -1,4 +1,5 @@
 import logging
+import time
 import uuid
 from dataclasses import dataclass
 
@@ -105,6 +106,9 @@ async def process_publish_job(
         synced_chapters = job.synced_chapters
         reader_novel_id = job.reader_novel_id
         public_url = job.public_url
+
+    started_at = time.monotonic()
+    logger.info("Publish job started job_id=%s novel_id=%s mode=%s", job_id, novel_id, mode)
 
     client = reader_client or ReaderClient()
     effective_chunk_size = chunk_size if chunk_size is not None else publishing_settings.PUBLISH_CHUNK_SIZE
@@ -216,6 +220,13 @@ async def process_publish_job(
                             updated_at=func.now(),
                         )
                     )
+                logger.debug(
+                    "Publish job synced chunk job_id=%s synced=%s/%s cursor=%s",
+                    job_id,
+                    synced_chapters,
+                    total_chapters,
+                    cursor_chapter_num,
+                )
 
         async with session_factory.begin() as db:
             completed_job = (
@@ -233,6 +244,14 @@ async def process_publish_job(
                     .returning(PublishJob)
                 )
             ).scalar_one()
+        logger.info(
+            "Publish job completed job_id=%s novel_id=%s synced=%s/%s elapsed=%.1fs",
+            job_id,
+            novel_id,
+            synced_chapters,
+            total_chapters,
+            time.monotonic() - started_at,
+        )
         return completed_job
     except Exception as error:
         logger.exception("Publish job failed job_id=%s", job_id)

@@ -25,6 +25,7 @@ import {
 } from "./types/errors";
 import { UnknownError } from "effect/Cause";
 import { forEachKind, isAllReserveable } from "./types/helperTypes";
+import type { Fiber } from "effect/Fiber";
 
 const logger = createLogger("RequestManager");
 const REQUEST_LOOP_INTERVAL_MS = 500;
@@ -39,6 +40,8 @@ type ScheduledStatusQuery = {
 
 const statusPollDelay = (pendingPolls: number): number =>
 	STATUS_POLL_DELAYS_MS[pendingPolls] ?? MAX_STATUS_POLL_DELAY_MS;
+
+type StateT = "ok" | "stopping" | "stopped";
 
 /**
  * Below is a brief outline of the behaviour of the request manager.
@@ -106,13 +109,13 @@ export const buildRequestManager = (
 		const sendMut = yield* Semaphore.make(1);
 		const debounceLatch = yield* Latch.make(true);
 
-		let shuttingDown: boolean = false;
+		let state: StateT = "ok";
 
 		const isQueueEmpty = () =>
 			requestQueue.length === 0 && statusQueries.length === 0 && retryRequests.length === 0;
 
 		const enqueueRequest = (request: RequestEvent) => {
-			if (shuttingDown) return;
+			if (state === "stopping" || state === "stopped") return;
 			console.log("enqueueRequest", request.variant);
 			requestQueue.push({ ...request, requestKey: generateRequestKey() });
 		};
@@ -443,33 +446,28 @@ export const buildRequestManager = (
 			});
 
 		const sendLoop = () =>
-			Effect.forever(
-				Effect.gen(function* () {
-					const total = requestQueue.length + statusQueries.length + retryRequests.length;
-					if (total > 0) {
-						console.log(
-							"sendLoop: queue=%d status=%d retry=%d",
-							requestQueue.length,
-							statusQueries.length,
-							retryRequests.length,
-						);
-					}
-					yield* sendMut
-						.withPermits(1)(send())
-						.pipe(
-							Effect.catch(() => Effect.sleep("1 second")),
-							Effect.andThen(() => Effect.sleep(REQUEST_LOOP_INTERVAL_MS)),
-						);
-				}),
-			);
+			Effect.gen(function* () {
+				const total = requestQueue.length + statusQueries.length + retryRequests.length;
+				if (total > 0) {
+					console.log(
+						"sendLoop: queue=%d status=%d retry=%d",
+						requestQueue.length,
+						statusQueries.length,
+						retryRequests.length,
+					);
+				}
+				yield* sendMut
+					.withPermits(1)(send())
+					.pipe(
+						Effect.catch(() => Effect.sleep("1 second")),
+						Effect.andThen(() => Effect.sleep(REQUEST_LOOP_INTERVAL_MS)),
+					);
+			}).pipe(Effect.repeat({ until: () => state !== "ok" }));
 
-		const start = (): Effect.Effect<void, UnknownError> => {
-			console.log("requestManager.start forking sendLoop");
-			return Effect.forkChild(sendLoop()).pipe(
+		const start = (): Effect.Effect<Fiber<void, never>, UnknownError> =>
+			Effect.forkChild(sendLoop()).pipe(
 				Effect.mapError((err) => new UnknownError(String(err))),
-				Effect.andThen(() => Effect.succeed(void 0)),
 			);
-		};
 
 		const debounce = () =>
 			Effect.gen(function* () {
@@ -483,7 +481,10 @@ export const buildRequestManager = (
 
 		const waitFlush = (): Effect.Effect<void, UnknownError> =>
 			Effect.gen(function* () {
-				shuttingDown = true;
+				if (state === "stopped") {
+					return;
+				}
+				state = "stopping";
 				while (!isQueueEmpty()) {
 					const madeProgress = yield* sendMut
 						.withPermits(1)(send())
@@ -492,6 +493,12 @@ export const buildRequestManager = (
 						yield* Effect.sleep(REQUEST_LOOP_INTERVAL_MS);
 					}
 				}
+				state = "stopped";
+			});
+
+		const forceStop = (): Effect.Effect<void, UnknownError> =>
+			Effect.sync(() => {
+				state = "stopped";
 			});
 
 		return {
@@ -500,5 +507,6 @@ export const buildRequestManager = (
 			debounce,
 			start,
 			waitFlush,
+			forceStop,
 		};
 	});

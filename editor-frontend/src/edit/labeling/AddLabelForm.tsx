@@ -58,7 +58,7 @@ export function AddLabelForm({
 				<div className="flex flex-col gap-1">
 					<Label className="text-xs text-muted-foreground">Label group</Label>
 					<Select
-						value={targetId ?? undefined}
+						value={targetId ?? ""}
 						onValueChange={(value) => {
 							const match = targets.find((t) => t.labelGroupId === value);
 							if (match) setTargetId(match.labelGroupId);

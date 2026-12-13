@@ -8,6 +8,7 @@ import type {
 	NotFoundException,
 } from "./errors";
 import type { UnknownError } from "effect/Cause";
+import type { Fiber } from "effect/Fiber";
 
 /**
  * Type indicating what a request event is used for. Mainly used for logging and debugging.
@@ -196,9 +197,13 @@ export type RequestManager = {
 	/**
 	 * Send requests until the queue is empty.
 	 */
-	start: () => Effect.Effect<void, UnknownError>;
+	start: () => Effect.Effect<Fiber<void, never>, UnknownError>;
 	/**
 	 * Lock and wait until all requests are finished. Effectively shuts down the request manager.
 	 */
 	waitFlush: () => Effect.Effect<void, UnknownError>; // await flush queue
+	/**
+	 * Forcefully stop the request manager. All pending requests will be dropped and no further requests will be processed. Use with caution, as this may leave the backend in an inconsistent state.
+	 */
+	forceStop: () => Effect.Effect<void, UnknownError>;
 };

@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import type {
 	NovelController,
 	NovelGetters,
@@ -178,7 +178,7 @@ export const buildController = (
 		const start = (): Effect.Effect<void, UnknownError> => {
 			running = true;
 			return Effect.gen(function* () {
-				yield* requestManager.start();
+				const fiber = yield* requestManager.start();
 				yield* Effect.repeat(
 					Effect.gen(function* () {
 						yield* dispatch(novelDM.flush()).pipe(
@@ -193,6 +193,7 @@ export const buildController = (
 											running = false;
 										}),
 									),
+									Effect.andThen(requestManager.forceStop()),
 								),
 							),
 						);
@@ -200,22 +201,25 @@ export const buildController = (
 					}),
 					{ until: () => !running },
 				);
+
+				yield* Fiber.await(fiber);
 			});
 		};
 
-		const stop = (): Effect.Effect<void> => {
-			running = false;
+		const stop = (): Effect.Effect<void> =>
+			Effect.gen(function* () {
+				running = false;
 
-			return requestManager.waitFlush().pipe(
-				Effect.catch((err) => {
-					return raiseTriggerEvent(novelDM.getters, {
-						eventType: "errorOccured",
-						from: "dataManager",
-						error: err,
-					});
-				}),
-			);
-		};
+				yield* requestManager.waitFlush().pipe(
+					Effect.catch((err) => {
+						return raiseTriggerEvent(novelDM.getters, {
+							eventType: "errorOccured",
+							from: "dataManager",
+							error: err,
+						});
+					}),
+				);
+			});
 
 		return {
 			handleUserEvent,

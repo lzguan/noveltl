@@ -15,6 +15,14 @@ export function useChapters() {
 		useSyncState<CProvId | null>(null);
 	const closingChapterIdsRef = useRef(new Set<CProvId>());
 
+	const resetChapters = useCallback(
+		(chapters: ProvChapter[]) => {
+			chapterListRef.current = [...chapters].sort((a, b) => a.chapterNum - b.chapterNum);
+			commitChapterList();
+		},
+		[chapterListRef, commitChapterList],
+	);
+
 	const addChapter = useCallback(
 		(chapter: ProvChapter) => {
 			const idx = chapterListRef.current.findIndex((c) => chapter.chapterNum <= c.chapterNum);
@@ -130,5 +138,6 @@ export function useChapters() {
 		activeChapterIdRef,
 		updateActive,
 		closingChapterIdsRef,
+		resetChapters,
 	};
 }

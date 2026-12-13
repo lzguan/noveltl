@@ -82,7 +82,7 @@ function NovelMetadataFields({
 						<Select
 							disabled={isDisabled || loadingLanguages || languagesError}
 							onValueChange={field.onChange}
-							value={field.value || undefined}
+							value={field.value}
 						>
 							<SelectTrigger
 								id="create-novel-language"

@@ -26,8 +26,10 @@ function useAuth() {
 		let ignore = false;
 		readUserMeUsersMeGet()
 			.then((res) => {
-				if (!ignore && res.data) {
+				if (!ignore && res.status === 200) {
 					setUser(res.data);
+				} else if (res.status === 401) {
+					setUser(null);
 				}
 			})
 			.catch((err) => {

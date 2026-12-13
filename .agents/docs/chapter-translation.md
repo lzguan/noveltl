@@ -168,6 +168,17 @@ session factory and contain no dispatch.
   resumes the right step. Cancellation revokes claims and marks all unfinished
   scoped tasks, including future stages.
 
+## Known limitations and follow-ups
+
+### Source typo resilience in term and memory matching
+
+- **Current behavior:** Both `TermsInput` loading ([inputs.py](../../editor-backend/src/translations/actions/common/inputs.py)) and `filter_memories` mention filtering (`_term_mentioned` in [filter_memories.py](../../editor-backend/src/translations/actions/filter_memories.py)) run in Python once per batch and use exact substring matching (`term in chapter_text`, plus bracket-mark stripping in `_term_mentioned`). [translate.py](../../editor-backend/src/translations/actions/translate.py) also instructs the model to use supplied term translations *"for exact source forms"*.
+- **Observed failure mode:** Chapters with author/IME homophone variants or OCR glyph errors miss exact matching when the canonical form does not appear elsewhere in the chapter (observed on local `hermit` / `关于隐者的无尽传说` ch 537: `柯赛特` appeared 4× with zero canonical `珂赛特`, dropping the canonical translation and glossary memories so the translator invented `Kosei`; OCR variants `舌妮薇尔`/`直妮薇尔` for `古妮薇尔` only survived because `古妮薇尔` also appeared correctly, while OCR `照狱` leaked into a mentorship memory).
+- **Proposed follow-up directions (unimplemented):**
+  1. **Shared Chinese-aware fuzzy matcher in Python:** Exact match first; for unmatched terms ($L \ge 2$), build a per-chapter character-position inverted index and use pigeonhole candidate filtering (skip terms with $\ge 2$ missing characters; check only windows anchored on the 2 rarest term characters) scored by weighted Hamming distance with `cost(a, b) = min(phonetic_dist(a, b), visual_dist(a, b))` (using `min` so pure IME homophones and pure OCR lookalikes both score low without penalizing each other; e.g. `pypinyin` + a static `形近字` confusion table). Pure Python is sufficient at ~1k terms × ~3k chars per chapter.
+  2. **Continuity/memory term union:** Also include canonical term translations for glossary terms referenced in the chapter's selected memories / continuity handoff summary, covering multi-character or all-character typos for recurring scene characters.
+  3. **Prompt adjustment:** Relax the `"for exact source forms"` wording in [translate.py](../../editor-backend/src/translations/actions/translate.py) so the model applies supplied canonical translations to obvious OCR/character typos of those terms.
+
 Tests: [control](../../editor-backend/tests/translations/test_controls.py),
 [claim](../../editor-backend/tests/translations/test_claims.py),
 [validation](../../editor-backend/tests/translations/test_validation.py),

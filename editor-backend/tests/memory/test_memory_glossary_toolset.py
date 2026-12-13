@@ -31,10 +31,6 @@ from src.memory.agent.toolsets.glossary.facts import (
     glossary_facts_read_toolset,
     new_fact_memory,
 )
-from src.memory.agent.toolsets.glossary.gender import (
-    glossary_gender_read_toolset,
-    new_gender_memory,
-)
 from src.memory.agent.toolsets.glossary.gender_advanced_facts import (
     gender_state,
     glossary_gender_advanced_facts_read_toolset,
@@ -244,7 +240,6 @@ async def test_term_write_persists_categories_without_leaking_markers_into_conte
         ["Alpha", "Beta"],
         "friendship",
     )
-    await new_gender_memory(ctx, "[gender] Alpha is a woman.", ["Alpha"])
 
     assert create_memory.call_args_list[0].args[5] == "Alpha is human."
     assert create_memory.call_args_list[0].args[7] == "species"
@@ -252,8 +247,6 @@ async def test_term_write_persists_categories_without_leaking_markers_into_conte
     assert create_memory.call_args_list[1].args[7] is None
     assert create_memory.call_args_list[2].args[5] == "Alpha is friends with Beta."
     assert create_memory.call_args_list[2].args[7] == "friendship"
-    assert create_memory.call_args_list[3].args[5] == "Alpha is a woman."
-    assert create_memory.call_args_list[3].args[7] == "gender"
 
 
 def test_retrieval_tool_result_serializes_agent_models_with_snake_case() -> None:
@@ -511,7 +504,6 @@ def test_callable_memory_toolsets_require_sequential_execution() -> None:
         "conventions_read": conventions_read_toolset,
         "translations_read": translations_read_toolset,
         "glossary_facts_read": glossary_facts_read_toolset,
-        "glossary_gender_read": glossary_gender_read_toolset,
         "glossary_gender_advanced_facts_read": glossary_gender_advanced_facts_read_toolset,
         "glossary_gender_advanced_relations_read": glossary_gender_advanced_relations_read_toolset,
     }

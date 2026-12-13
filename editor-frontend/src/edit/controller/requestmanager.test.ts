@@ -20,8 +20,6 @@ vi.mock("@/api/endpoints/default/default", async (importOriginal) => {
 });
 
 const emptyReserveList: ReserveList = {
-	autoLabel: [],
-	autoLabelRun: [],
 	chapter: [],
 	chapterContent: [],
 	label: [],
@@ -147,8 +145,6 @@ describe("buildRequestManager", () => {
 			}),
 		);
 		const reserveList: ReserveList = {
-			autoLabel: [],
-			autoLabelRun: [],
 			chapter: [],
 			chapterContent: [{ id: ccId, kind: "chapterContent", desiredState: "locked" }],
 			label: [],

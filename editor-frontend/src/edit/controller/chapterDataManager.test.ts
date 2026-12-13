@@ -229,12 +229,6 @@ function makeReloadResponse(
 
 const reserveAll = (idRepo: IDRepository, reserveList: ReserveList) =>
 	Effect.gen(function* () {
-		for (const reservation of reserveList.autoLabel) {
-			yield* idRepo.reserveIdObjState(reservation);
-		}
-		for (const reservation of reserveList.autoLabelRun) {
-			yield* idRepo.reserveIdObjState(reservation);
-		}
 		for (const reservation of reserveList.chapter) {
 			yield* idRepo.reserveIdObjState(reservation);
 		}
@@ -254,12 +248,6 @@ const reserveAll = (idRepo: IDRepository, reserveList: ReserveList) =>
 
 const releaseAllOnSuccess = (idRepo: IDRepository, reserveList: ReserveList) =>
 	Effect.gen(function* () {
-		for (const reservation of reserveList.autoLabel) {
-			yield* idRepo.releaseIdObjStateOnSuccess(reservation);
-		}
-		for (const reservation of reserveList.autoLabelRun) {
-			yield* idRepo.releaseIdObjStateOnSuccess(reservation);
-		}
 		for (const reservation of reserveList.chapter) {
 			yield* idRepo.releaseIdObjStateOnSuccess(reservation);
 		}

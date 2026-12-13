@@ -21,8 +21,6 @@ import {
 	LGServId,
 	LDServId,
 	LServId,
-	AServId,
-	ALRServId,
 	ServTypes,
 	isTerminal,
 	identifiableKinds,
@@ -72,8 +70,6 @@ export function buildIdRepository(): IDRepository {
 		labelData: new Map<ProvTypes["labelData"], ServIdStatus<"labelData">>(),
 		chapterContent: new Map<ProvTypes["chapterContent"], ServIdStatus<"chapterContent">>(),
 		chapter: new Map<ProvTypes["chapter"], ServIdStatus<"chapter">>(),
-		autoLabel: new Map<ProvTypes["autoLabel"], ServIdStatus<"autoLabel">>(),
-		autoLabelRun: new Map<ProvTypes["autoLabelRun"], ServIdStatus<"autoLabelRun">>(),
 		label: new Map<ProvTypes["label"], ServIdStatus<"label">>(),
 	};
 
@@ -84,9 +80,7 @@ export function buildIdRepository(): IDRepository {
 		labelData: new Map<ServTypes["labelData"], ProvTypes["labelData"]>(),
 		chapterContent: new Map<ServTypes["chapterContent"], ProvTypes["chapterContent"]>(),
 		chapter: new Map<ServTypes["chapter"], ProvTypes["chapter"]>(),
-		autoLabel: new Map<ServTypes["autoLabel"], ProvTypes["autoLabel"]>(),
 		label: new Map<ServTypes["label"], ProvTypes["label"]>(),
-		autoLabelRun: new Map<ServTypes["autoLabelRun"], ProvTypes["autoLabelRun"]>(),
 	};
 
 	function newId(kind: "chapter"): ProvTypes["chapter"];
@@ -94,8 +88,6 @@ export function buildIdRepository(): IDRepository {
 	function newId(kind: "labelGroup"): ProvTypes["labelGroup"];
 	function newId(kind: "labelData"): ProvTypes["labelData"];
 	function newId(kind: "label"): ProvTypes["label"];
-	function newId(kind: "autoLabel"): ProvTypes["autoLabel"];
-	function newId(kind: "autoLabelRun"): ProvTypes["autoLabelRun"];
 
 	function newId(kind: Kind): ProvTypes[Kind] {
 		const provId = ProvId(`provisional-${counterRef++}`);
@@ -130,12 +122,6 @@ export function buildIdRepository(): IDRepository {
 	function newIdAndBindId(
 		params: Omit<ProvServKind<"labelData">, "provId">,
 	): Effect.Effect<ProvTypes["labelData"], ResourceConflictException>;
-	function newIdAndBindId(
-		params: Omit<ProvServKind<"autoLabel">, "provId">,
-	): Effect.Effect<ProvTypes["autoLabel"], ResourceConflictException>;
-	function newIdAndBindId(
-		params: Omit<ProvServKind<"autoLabelRun">, "provId">,
-	): Effect.Effect<ProvTypes["autoLabelRun"], ResourceConflictException>;
 	function newIdAndBindId(
 		params: Omit<ProvServKind<"label">, "provId">,
 	): Effect.Effect<ProvTypes["label"], ResourceConflictException>;
@@ -202,12 +188,6 @@ export function buildIdRepository(): IDRepository {
 	function getServerId(
 		params: Omit<ProvServKind<"labelData">, "servId">,
 	): Effect.Effect<LDServId | null, NotFoundException>;
-	function getServerId(
-		params: Omit<ProvServKind<"autoLabel">, "servId">,
-	): Effect.Effect<AServId | null, NotFoundException>;
-	function getServerId(
-		params: Omit<ProvServKind<"autoLabelRun">, "servId">,
-	): Effect.Effect<ALRServId | null, NotFoundException>;
 	function getServerId(
 		params: Omit<ProvServKind<"label">, "servId">,
 	): Effect.Effect<LServId | null, NotFoundException>;
@@ -518,12 +498,6 @@ export function buildIdRepository(): IDRepository {
 	function queryProvId(
 		params: Omit<ProvServKind<"chapter">, "provId">,
 	): Effect.Effect<ProvTypes["chapter"] | null>;
-	function queryProvId(
-		params: Omit<ProvServKind<"autoLabel">, "provId">,
-	): Effect.Effect<ProvTypes["autoLabel"] | null>;
-	function queryProvId(
-		params: Omit<ProvServKind<"autoLabelRun">, "provId">,
-	): Effect.Effect<ProvTypes["autoLabelRun"] | null>;
 	function queryProvId(
 		params: Omit<ProvServKind<"label">, "provId">,
 	): Effect.Effect<ProvTypes["label"] | null>;

@@ -317,8 +317,6 @@ export const buildChapterDataManager = (
 									},
 								],
 								label: buildLabelReservations(opsSnapshot),
-								autoLabel: [],
-								autoLabelRun: [],
 								chapter: [],
 								labelGroup: [],
 							};
@@ -477,8 +475,6 @@ export const buildChapterDataManager = (
 									desiredState: "updating",
 								},
 							],
-							autoLabel: [],
-							autoLabelRun: [],
 							chapter: [],
 							labelGroup: [],
 							label: [],
@@ -665,8 +661,6 @@ export const buildChapterDataManager = (
 						return [event];
 					}
 					const refreshReserveList = (): ReserveList => ({
-						autoLabel: [],
-						autoLabelRun: [],
 						chapter: [],
 						chapterContent: [],
 						labelGroup: loadedLabelData.map(({ labelGroupProvId }) => ({
@@ -1434,8 +1428,6 @@ export const buildChapterDataManager = (
 				const oldLabelDataIsBound =
 					oldLabelDataServId._tag === "Success" && oldLabelDataServId.value !== null;
 				const cleanupReserveListValue: ReserveList = {
-					autoLabel: [],
-					autoLabelRun: [],
 					chapter: [],
 					chapterContent: [],
 					labelGroup: [],
@@ -1472,8 +1464,6 @@ export const buildChapterDataManager = (
 
 				const reloadReserveList: () => ReserveList = () => {
 					return {
-						autoLabel: [],
-						autoLabelRun: [],
 						chapter: [],
 						chapterContent: [],
 						labelGroup: [

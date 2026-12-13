@@ -25,7 +25,13 @@ const INITIAL_QUERY: GlossaryTermQuery = {
 export function useGlossaryTerms(
 	memoryGroupId: string,
 	chapterId: string | null,
-	initialShowAllTerms = false,
+	{
+		initialShowAllTerms = false,
+		includeTranslations = true,
+	}: {
+		initialShowAllTerms?: boolean;
+		includeTranslations?: boolean;
+	} = {},
 ) {
 	const initialQuery = { ...INITIAL_QUERY, showAllTerms: initialShowAllTerms };
 	const [query, setQuery] = useState<GlossaryTermQuery>(initialQuery);
@@ -88,6 +94,7 @@ export function useGlossaryTerms(
 						hasPrevious: data.hasPrevious,
 					};
 					setTerms({ status: "ready", data });
+					if (!includeTranslations) return;
 					if (data.items.length === 0) {
 						setTranslations({ status: "ready", data: new Map() });
 						return;
@@ -132,7 +139,7 @@ export function useGlossaryTerms(
 					if (activeRequest.current === controller) activeRequest.current = null;
 				});
 		},
-		[chapterId, memoryGroupId],
+		[chapterId, includeTranslations, memoryGroupId],
 	);
 
 	const loadTerms = useCallback(() => runQuery(query), [query, runQuery]);

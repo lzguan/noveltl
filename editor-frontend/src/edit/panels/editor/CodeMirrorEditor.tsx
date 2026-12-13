@@ -383,14 +383,6 @@ export function CodeMirrorEditor({
 									end: form.range.to,
 									word: form.word,
 								};
-								console.log(
-									"[addLabel] target=%s range=[%d,%d) word=%s",
-									target,
-									op.start,
-									op.end,
-									op.word,
-									meta,
-								);
 								labeling.sink.add(target, op, meta);
 								setForm(null);
 							}}

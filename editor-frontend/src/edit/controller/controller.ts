@@ -64,7 +64,6 @@ export const buildController = (
 		const handleUserEvent = (event: NovelUserEvent): Effect.Effect<void> =>
 			Effect.gen(function* () {
 				if (!running) return Effect.succeed(undefined);
-				console.log("handleUserEvent", event.eventType, new Date().toISOString());
 
 				switch (event.eventType) {
 					case "textOp": {

@@ -28,7 +28,9 @@ export function GlossaryBrowser({
 	view: "glossary" | "translations";
 }) {
 	const translationsView = view === "translations";
-	const glossary = useGlossaryTerms(memoryGroupId, chapterId, translationsView);
+	const glossary = useGlossaryTerms(memoryGroupId, chapterId, {
+		initialShowAllTerms: translationsView,
+	});
 	const [openTermId, setOpenTermId] = useState<string | null>(null);
 	const [createTermOpen, setCreateTermOpen] = useState(false);
 	const [memorySeedTerm, setMemorySeedTerm] = useState<GlossaryTermSummary | null>(null);

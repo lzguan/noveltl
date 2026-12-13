@@ -52,7 +52,12 @@ export function CreateMemoryGroupDialog({
 		const controller = new AbortController();
 		void readAllLanguagesLanguagesGet({ signal: controller.signal })
 			.then((response) => {
-				if (!controller.signal.aborted) setLanguages(response.data);
+				if (controller.signal.aborted) return;
+				if (response.status === 200) {
+					setLanguages(response.data);
+				} else {
+					setLanguagesError(apiErrorMessage(response.data, "Could not load languages."));
+				}
 			})
 			.catch((error: unknown) => {
 				if (!controller.signal.aborted) setLanguagesError(requestErrorMessage(error));

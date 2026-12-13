@@ -116,7 +116,6 @@ export const buildRequestManager = (
 
 		const enqueueRequest = (request: RequestEvent) => {
 			if (state === "stopping" || state === "stopped") return;
-			console.log("enqueueRequest", request.variant);
 			requestQueue.push({ ...request, requestKey: generateRequestKey() });
 		};
 
@@ -172,10 +171,6 @@ export const buildRequestManager = (
 		const send = () =>
 			Effect.gen(function* () {
 				let madeProgress = false;
-				const qLen = requestQueue.length + statusQueries.length + retryRequests.length;
-				if (qLen > 0) {
-					console.log("send() starting, queue=%d", requestQueue.length);
-				}
 				const fromQueueRequests: KeyedRequestEvent[] = [];
 
 				const limitExceeded: KeyedRequestEvent[] = [];
@@ -228,11 +223,6 @@ export const buildRequestManager = (
 				}
 				while (requestQueue.length > 0) {
 					const action = yield* reserveAction(requestQueue[0]);
-					console.log(
-						"reserveAction: variant=%s action=%s",
-						requestQueue[0].variant,
-						action,
-					);
 					if (action === "wait") {
 						break;
 					}
@@ -280,17 +270,11 @@ export const buildRequestManager = (
 
 				const fromQueueEffect = Effect.partition(
 					fromQueueRequests,
-					(requestEvent) => {
-						console.log(
-							"firing request",
-							requestEvent.variant,
-							requestEvent.requestKey,
-						);
-						return sem
+					(requestEvent) =>
+						sem
 							.withPermits(1)(requestEvent.send(requestEvent.requestKey))
 							.pipe(Effect.timeout("10 seconds"))
-							.pipe(handleReturn(requestEvent));
-					},
+							.pipe(handleReturn(requestEvent)),
 					{ concurrency: "unbounded" },
 				);
 				const statusQueriesEffect = Effect.partition(
@@ -323,24 +307,6 @@ export const buildRequestManager = (
 				] = yield* Effect.all([fromQueueEffect, statusQueriesEffect, retryRequestsEffect], {
 					concurrency: "unbounded",
 				});
-				const totalResults =
-					fromQueueResultPass.length +
-					fromQueueResultFail.length +
-					statusQueryResultPass.length +
-					statusQueryResultFail.length +
-					retryResultPass.length +
-					retryResultFail.length;
-				if (totalResults > 0) {
-					console.log(
-						"send() results: fromQueue pass=%d fail=%d statusQuery pass=%d fail=%d retry pass=%d fail=%d",
-						fromQueueResultPass.length,
-						fromQueueResultFail.length,
-						statusQueryResultPass.length,
-						statusQueryResultFail.length,
-						retryResultPass.length,
-						retryResultFail.length,
-					);
-				}
 
 				const fatalFailedRequests: { error: AnyError; request: KeyedRequestEvent }[] = [];
 				const newStatusQueries: ScheduledStatusQuery[] = [];
@@ -447,15 +413,6 @@ export const buildRequestManager = (
 
 		const sendLoop = () =>
 			Effect.gen(function* () {
-				const total = requestQueue.length + statusQueries.length + retryRequests.length;
-				if (total > 0) {
-					console.log(
-						"sendLoop: queue=%d status=%d retry=%d",
-						requestQueue.length,
-						statusQueries.length,
-						retryRequests.length,
-					);
-				}
 				yield* sendMut
 					.withPermits(1)(send())
 					.pipe(

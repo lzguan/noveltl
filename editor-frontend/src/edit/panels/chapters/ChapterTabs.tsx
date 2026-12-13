@@ -37,7 +37,7 @@ export const ChapterTabs = memo(function ChapterTabs({
 				return (
 					<div
 						key={tab.chapterId}
-						className="group flex max-w-56 shrink-0 items-center border-r"
+						className="group flex w-48 shrink-0 items-center border-r"
 					>
 						<button
 							type="button"

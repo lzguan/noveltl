@@ -21,6 +21,7 @@ from src.auth.service import authenticate_user, insert_user, query_user_by_user_
 from src.auth.utils import create_access_token
 from src.database import get_async_db
 from src.exceptions import DataTooLongException, InsufficientPermissionsException
+from src.schemas import DetailHTTPErrorResponse
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ logger = logging.getLogger(__name__)
     "/token",
     response_model=Token,
     responses={
-        401: {"description": "Password does not match."},
+        401: {"model": DetailHTTPErrorResponse, "description": "Password does not match."},
     },
 )
 async def login_for_access_token(

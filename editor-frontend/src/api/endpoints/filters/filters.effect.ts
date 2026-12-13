@@ -15,6 +15,7 @@ import {
  * @summary Read Functions
  */
 export const readFunctionsFiltersFunctionsGetQueryLimitDefault = 50;
+export const readFunctionsFiltersFunctionsGetQueryLimitMin = 1;
 export const readFunctionsFiltersFunctionsGetQueryLimitMax = 100;
 
 
@@ -22,7 +23,7 @@ export const readFunctionsFiltersFunctionsGetQueryLimitMax = 100;
 export const ReadFunctionsFiltersFunctionsGetQueryParams = S.Struct({
   "search": S.optional(S.Union([S.String, S.Null])),
   "namespace": S.optional(S.Union([S.String, S.Null])),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readFunctionsFiltersFunctionsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readFunctionsFiltersFunctionsGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readFunctionsFiltersFunctionsGetQueryLimitMin), S.isLessThanOrEqualTo(readFunctionsFiltersFunctionsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readFunctionsFiltersFunctionsGetQueryLimitDefault))),
   "cursor": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
@@ -32,6 +33,10 @@ export const ReadFunctionsFiltersFunctionsGet200ResponseItem = S.Struct({
   "namespace": S.String
 })
 export const ReadFunctionsFiltersFunctionsGet200Response = S.Array(ReadFunctionsFiltersFunctionsGet200ResponseItem)
+
+export const ReadFunctionsFiltersFunctionsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadFunctionsFiltersFunctionsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -49,16 +54,18 @@ export const ReadFunctionsFiltersFunctionsGet422Response = S.Struct({
  * Save an immutable function definition in the shared registry.
  * @summary Create Filter Function
  */
+export const createFilterFunctionBodyFunctionNameMin = 1;
 export const createFilterFunctionBodyFunctionNameMax = 100;
 
+export const createFilterFunctionBodyNamespaceMin = 1;
 export const createFilterFunctionBodyNamespaceMax = 100;
 
 
 
 export const CreateFilterFunctionBody = S.Struct({
   "functionDefinition": S.Record(S.String, S.Unknown),
-  "functionName": S.String.check(S.isMinLength(1), S.isMaxLength(createFilterFunctionBodyFunctionNameMax)),
-  "namespace": S.String.check(S.isMinLength(1), S.isMaxLength(createFilterFunctionBodyNamespaceMax))
+  "functionName": S.String.check(S.isMinLength(createFilterFunctionBodyFunctionNameMin), S.isMaxLength(createFilterFunctionBodyFunctionNameMax)),
+  "namespace": S.String.check(S.isMinLength(createFilterFunctionBodyNamespaceMin), S.isMaxLength(createFilterFunctionBodyNamespaceMax))
 })
 
 export const CreateFilterFunction201Response = S.Struct({
@@ -69,6 +76,10 @@ export const CreateFilterFunction201Response = S.Struct({
   "namespace": S.String,
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const CreateFilterFunction401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CreateFilterFunction409Response = S.Struct({
   "detail": S.String
@@ -327,6 +338,10 @@ export const ValidateFilterFunction200Response = S.Struct({
 }).annotate({ description: 'The input and output schemas of a function.' })
 })
 
+export const ValidateFilterFunction401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ValidateFilterFunction422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -355,6 +370,10 @@ export const ReadFunctionFiltersFunctionsFunctionDefinitionIdGet200Response = S.
   "namespace": S.String,
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const ReadFunctionFiltersFunctionsFunctionDefinitionIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadFunctionFiltersFunctionsFunctionDefinitionIdGet404Response = S.Struct({
   "detail": S.String
@@ -397,6 +416,10 @@ export const ReadGroupingFiltersGroupingsGroupingIdGet200Response = S.Struct({
   "workflowId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const ReadGroupingFiltersGroupingsGroupingIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadGroupingFiltersGroupingsGroupingIdGet404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -422,6 +445,7 @@ export const ReadGroupingValuesFiltersGroupingsGroupingIdValuesGetParams = S.Str
 })
 
 export const readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryLimitDefault = 50;
+export const readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryLimitMin = 1;
 export const readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryLimitMax = 100;
 
 export const readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryOffsetDefault = 0;
@@ -431,7 +455,7 @@ export const readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryOffsetMin
 
 export const ReadGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryParams = S.Struct({
   "search": S.optional(S.Union([S.String, S.Null])),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryLimitMin), S.isLessThanOrEqualTo(readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryLimitDefault))),
   "offset": S.Number.check(S.isGreaterThanOrEqualTo(readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryOffsetMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readGroupingValuesFiltersGroupingsGroupingIdValuesGetQueryOffsetDefault)))
 })
 
@@ -461,6 +485,10 @@ export const ReadGroupingValuesFiltersGroupingsGroupingIdValuesGet200ResponseIte
 export const ReadGroupingValuesFiltersGroupingsGroupingIdValuesGet200Response = S.Array(ReadGroupingValuesFiltersGroupingsGroupingIdValuesGet200ResponseItem)
 
 export const ReadGroupingValuesFiltersGroupingsGroupingIdValuesGet400Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const ReadGroupingValuesFiltersGroupingsGroupingIdValuesGet401Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
@@ -500,11 +528,13 @@ export const readInstancesAdvancedFiltersInstancesQueryPostBodyFrameGroupFilters
 export const readInstancesAdvancedFiltersInstancesQueryPostBodyFrameGroupFiltersItemValuesItemThreeTypeDefault = 'bool';
 export const readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysMax = 3;
 
+export const readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysItemFieldNameMin = 1;
 export const readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysItemFieldNameMax = 128;
 
 
 export const readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysItemFieldNameRegExp = new RegExp('.*\\S.*');
 export const readInstancesAdvancedFiltersInstancesQueryPostBodyLimitDefault = 50;
+export const readInstancesAdvancedFiltersInstancesQueryPostBodyLimitMin = 1;
 export const readInstancesAdvancedFiltersInstancesQueryPostBodyLimitMax = 100;
 
 
@@ -530,11 +560,11 @@ export const ReadInstancesAdvancedFiltersInstancesQueryPostBody = S.Struct({
 })).check(S.isMaxLength(readInstancesAdvancedFiltersInstancesQueryPostBodyFrameGroupFiltersMax)),
   "sortKeys": S.optional(S.Array(S.Struct({
   "direction": S.Literals(['asc', 'desc']),
-  "fieldName": S.String.check(S.isMinLength(1), S.isMaxLength(readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysItemFieldNameMax), S.isPattern(readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysItemFieldNameRegExp))
+  "fieldName": S.String.check(S.isMinLength(readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysItemFieldNameMin), S.isMaxLength(readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysItemFieldNameMax), S.isPattern(readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysItemFieldNameRegExp))
 })).check(S.isMaxLength(readInstancesAdvancedFiltersInstancesQueryPostBodyFrameSortKeysMax))),
   "workflowId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readInstancesAdvancedFiltersInstancesQueryPostBodyLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readInstancesAdvancedFiltersInstancesQueryPostBodyLimitDefault)))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readInstancesAdvancedFiltersInstancesQueryPostBodyLimitMin), S.isLessThanOrEqualTo(readInstancesAdvancedFiltersInstancesQueryPostBodyLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readInstancesAdvancedFiltersInstancesQueryPostBodyLimitDefault)))
 })
 
 export const readInstancesAdvancedFiltersInstancesQueryPost200ResponseGroupValuesOneKindDefault = 'value';
@@ -622,6 +652,10 @@ export const ReadInstancesAdvancedFiltersInstancesQueryPost200ResponseItem = S.S
 export const ReadInstancesAdvancedFiltersInstancesQueryPost200Response = S.Array(ReadInstancesAdvancedFiltersInstancesQueryPost200ResponseItem)
 
 export const ReadInstancesAdvancedFiltersInstancesQueryPost400Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const ReadInstancesAdvancedFiltersInstancesQueryPost401Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
@@ -745,6 +779,10 @@ export const UpdateFilterInstance200Response = S.Struct({
 })
 
 export const UpdateFilterInstance400Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const UpdateFilterInstance401Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
@@ -875,6 +913,10 @@ export const RunPythonAnnotation400Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
+export const RunPythonAnnotation401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RunPythonAnnotation404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -994,6 +1036,10 @@ export const RunPythonFilter400Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
+export const RunPythonFilter401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RunPythonFilter404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1048,6 +1094,10 @@ export const RunPythonGroup202Response = S.Struct({
 })
 
 export const RunPythonGroup400Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const RunPythonGroup401Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
@@ -1165,6 +1215,10 @@ export const RunPythonLabelSource202Response = S.Struct({
 })
 })
 
+export const RunPythonLabelSource401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RunPythonLabelSource404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1280,6 +1334,10 @@ export const RunPythonMap400Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
+export const RunPythonMap401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RunPythonMap404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1309,6 +1367,7 @@ export const RunPythonMap503Response = S.Struct({
  * @summary Read Workflows
  */
 export const readWorkflowsFiltersWorkflowsGetQueryLimitDefault = 50;
+export const readWorkflowsFiltersWorkflowsGetQueryLimitMin = 1;
 export const readWorkflowsFiltersWorkflowsGetQueryLimitMax = 100;
 
 
@@ -1319,7 +1378,7 @@ export const ReadWorkflowsFiltersWorkflowsGetQueryParams = S.Struct({
   "useCase": S.optional(S.Union([S.Literals(['advanced', 'glossary']), S.Null])),
   "status": S.optional(S.Union([S.Literals(['new', 'pending', 'processing', 'complete', 'failed']), S.Null])),
   "search": S.optional(S.Union([S.String, S.Null])),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readWorkflowsFiltersWorkflowsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readWorkflowsFiltersWorkflowsGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readWorkflowsFiltersWorkflowsGetQueryLimitMin), S.isLessThanOrEqualTo(readWorkflowsFiltersWorkflowsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readWorkflowsFiltersWorkflowsGetQueryLimitDefault))),
   "cursor": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
@@ -1394,6 +1453,10 @@ export const ReadWorkflowsFiltersWorkflowsGet200ResponseItem = S.Struct({
   "workflowStatus": S.Literals(['new', 'pending', 'processing', 'complete', 'failed'])
 })
 export const ReadWorkflowsFiltersWorkflowsGet200Response = S.Array(ReadWorkflowsFiltersWorkflowsGet200ResponseItem)
+
+export const ReadWorkflowsFiltersWorkflowsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadWorkflowsFiltersWorkflowsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -1488,6 +1551,10 @@ export const ReadWorkflowFiltersWorkflowsWorkflowIdGet200Response = S.Struct({
   "workflowName": S.Union([S.String, S.Null]),
   "workflowStatus": S.Literals(['new', 'pending', 'processing', 'complete', 'failed'])
 })
+
+export const ReadWorkflowFiltersWorkflowsWorkflowIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadWorkflowFiltersWorkflowsWorkflowIdGet404Response = S.Struct({
   "detail": S.String
@@ -1595,6 +1662,10 @@ export const RenameFilterWorkflow200Response = S.Struct({
   "workflowStatus": S.Literals(['new', 'pending', 'processing', 'complete', 'failed'])
 })
 
+export const RenameFilterWorkflow401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RenameFilterWorkflow404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1620,13 +1691,14 @@ export const ReadWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetParams =
 })
 
 export const readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryLimitDefault = 50;
+export const readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryLimitMin = 1;
 export const readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryLimitMax = 100;
 
 
 
 export const ReadWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryParams = S.Struct({
   "status": S.optional(S.Union([S.Literals(['new', 'pending', 'processing', 'complete', 'failed']), S.Null])),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryLimitMin), S.isLessThanOrEqualTo(readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetQueryLimitDefault))),
   "cursor": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
@@ -1641,6 +1713,10 @@ export const ReadWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGet200Respo
   "workflowId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 export const ReadWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGet200Response = S.Array(ReadWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGet200ResponseItem)
+
+export const ReadWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGet404Response = S.Struct({
   "detail": S.String
@@ -1667,12 +1743,13 @@ export const ReadWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetParams =
 })
 
 export const readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryLimitDefault = 50;
+export const readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryLimitMin = 1;
 export const readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryLimitMax = 100;
 
 
 
 export const ReadWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryParams = S.Struct({
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryLimitMin), S.isLessThanOrEqualTo(readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetQueryLimitDefault))),
   "cursor": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
@@ -1738,6 +1815,10 @@ export const ReadWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGet200Respo
   "workflowId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 export const ReadWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGet200Response = S.Array(ReadWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGet200ResponseItem)
+
+export const ReadWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGet404Response = S.Struct({
   "detail": S.String

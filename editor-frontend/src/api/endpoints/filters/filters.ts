@@ -38,9 +38,40 @@ import type {
 
 import { customFetch } from '../../custom-fetch';
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type readFunctionsFiltersFunctionsGetResponse200 = {
   data: FunctionDefinitionMeta[]
   status: 200
+}
+
+export type readFunctionsFiltersFunctionsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readFunctionsFiltersFunctionsGetResponse422 = {
@@ -51,7 +82,7 @@ export type readFunctionsFiltersFunctionsGetResponse422 = {
 export type readFunctionsFiltersFunctionsGetResponseSuccess = (readFunctionsFiltersFunctionsGetResponse200) & {
   headers: Headers;
 };
-export type readFunctionsFiltersFunctionsGetResponseError = (readFunctionsFiltersFunctionsGetResponse422) & {
+export type readFunctionsFiltersFunctionsGetResponseError = (readFunctionsFiltersFunctionsGetResponse401 | readFunctionsFiltersFunctionsGetResponse422) & {
   headers: Headers;
 };
 
@@ -93,6 +124,11 @@ export type createFilterFunctionResponse201 = {
   status: 201
 }
 
+export type createFilterFunctionResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type createFilterFunctionResponse409 = {
   data: DetailHTTPErrorResponse
   status: 409
@@ -106,7 +142,7 @@ export type createFilterFunctionResponse422 = {
 export type createFilterFunctionResponseSuccess = (createFilterFunctionResponse201) & {
   headers: Headers;
 };
-export type createFilterFunctionResponseError = (createFilterFunctionResponse409 | createFilterFunctionResponse422) & {
+export type createFilterFunctionResponseError = (createFilterFunctionResponse401 | createFilterFunctionResponse409 | createFilterFunctionResponse422) & {
   headers: Headers;
 };
 
@@ -126,26 +162,10 @@ export const getCreateFilterFunctionUrl = () => {
  */
 export const createFilterFunction = async (createFunctionDefinitionRequest: CreateFunctionDefinitionRequest, options?: Parameters<typeof customFetch>[1]): Promise<createFilterFunctionResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createFilterFunctionResponse>(getCreateFilterFunctionUrl(),
+  return customFetch<createFilterFunctionResponse>(getCreateFilterFunctionUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createFunctionDefinitionRequest)
+    ...jsonRequestOptions('POST', createFunctionDefinitionRequest, options?.headers)
   }
 );}
 
@@ -153,6 +173,11 @@ return customFetch<createFilterFunctionResponse>(getCreateFilterFunctionUrl(),
 export type validateFilterFunctionResponse200 = {
   data: FunctionDefinitionValidationResponse
   status: 200
+}
+
+export type validateFilterFunctionResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type validateFilterFunctionResponse422 = {
@@ -163,7 +188,7 @@ export type validateFilterFunctionResponse422 = {
 export type validateFilterFunctionResponseSuccess = (validateFilterFunctionResponse200) & {
   headers: Headers;
 };
-export type validateFilterFunctionResponseError = (validateFilterFunctionResponse422) & {
+export type validateFilterFunctionResponseError = (validateFilterFunctionResponse401 | validateFilterFunctionResponse422) & {
   headers: Headers;
 };
 
@@ -183,26 +208,10 @@ export const getValidateFilterFunctionUrl = () => {
  */
 export const validateFilterFunction = async (validateFunctionDefinitionRequest: ValidateFunctionDefinitionRequest, options?: Parameters<typeof customFetch>[1]): Promise<validateFilterFunctionResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<validateFilterFunctionResponse>(getValidateFilterFunctionUrl(),
+  return customFetch<validateFilterFunctionResponse>(getValidateFilterFunctionUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(validateFunctionDefinitionRequest)
+    ...jsonRequestOptions('POST', validateFunctionDefinitionRequest, options?.headers)
   }
 );}
 
@@ -210,6 +219,11 @@ return customFetch<validateFilterFunctionResponse>(getValidateFilterFunctionUrl(
 export type readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse200 = {
   data: FunctionDefinitionResponse
   status: 200
+}
+
+export type readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse404 = {
@@ -225,7 +239,7 @@ export type readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse422 = {
 export type readFunctionFiltersFunctionsFunctionDefinitionIdGetResponseSuccess = (readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse200) & {
   headers: Headers;
 };
-export type readFunctionFiltersFunctionsFunctionDefinitionIdGetResponseError = (readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse404 | readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse422) & {
+export type readFunctionFiltersFunctionsFunctionDefinitionIdGetResponseError = (readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse401 | readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse404 | readFunctionFiltersFunctionsFunctionDefinitionIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -260,6 +274,11 @@ export type readGroupingFiltersGroupingsGroupingIdGetResponse200 = {
   status: 200
 }
 
+export type readGroupingFiltersGroupingsGroupingIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readGroupingFiltersGroupingsGroupingIdGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -273,7 +292,7 @@ export type readGroupingFiltersGroupingsGroupingIdGetResponse422 = {
 export type readGroupingFiltersGroupingsGroupingIdGetResponseSuccess = (readGroupingFiltersGroupingsGroupingIdGetResponse200) & {
   headers: Headers;
 };
-export type readGroupingFiltersGroupingsGroupingIdGetResponseError = (readGroupingFiltersGroupingsGroupingIdGetResponse404 | readGroupingFiltersGroupingsGroupingIdGetResponse422) & {
+export type readGroupingFiltersGroupingsGroupingIdGetResponseError = (readGroupingFiltersGroupingsGroupingIdGetResponse401 | readGroupingFiltersGroupingsGroupingIdGetResponse404 | readGroupingFiltersGroupingsGroupingIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -313,6 +332,11 @@ export type readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse400 = {
   status: 400
 }
 
+export type readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -331,7 +355,7 @@ export type readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse422 = {
 export type readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponseSuccess = (readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse200) & {
   headers: Headers;
 };
-export type readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponseError = (readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse400 | readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse404 | readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse409 | readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse422) & {
+export type readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponseError = (readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse400 | readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse401 | readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse404 | readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse409 | readGroupingValuesFiltersGroupingsGroupingIdValuesGetResponse422) & {
   headers: Headers;
 };
 
@@ -380,6 +404,11 @@ export type readInstancesAdvancedFiltersInstancesQueryPostResponse400 = {
   status: 400
 }
 
+export type readInstancesAdvancedFiltersInstancesQueryPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readInstancesAdvancedFiltersInstancesQueryPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -398,7 +427,7 @@ export type readInstancesAdvancedFiltersInstancesQueryPostResponse422 = {
 export type readInstancesAdvancedFiltersInstancesQueryPostResponseSuccess = (readInstancesAdvancedFiltersInstancesQueryPostResponse200) & {
   headers: Headers;
 };
-export type readInstancesAdvancedFiltersInstancesQueryPostResponseError = (readInstancesAdvancedFiltersInstancesQueryPostResponse400 | readInstancesAdvancedFiltersInstancesQueryPostResponse404 | readInstancesAdvancedFiltersInstancesQueryPostResponse409 | readInstancesAdvancedFiltersInstancesQueryPostResponse422) & {
+export type readInstancesAdvancedFiltersInstancesQueryPostResponseError = (readInstancesAdvancedFiltersInstancesQueryPostResponse400 | readInstancesAdvancedFiltersInstancesQueryPostResponse401 | readInstancesAdvancedFiltersInstancesQueryPostResponse404 | readInstancesAdvancedFiltersInstancesQueryPostResponse409 | readInstancesAdvancedFiltersInstancesQueryPostResponse422) & {
   headers: Headers;
 };
 
@@ -418,26 +447,10 @@ export const getReadInstancesAdvancedFiltersInstancesQueryPostUrl = () => {
  */
 export const readInstancesAdvancedFiltersInstancesQueryPost = async (instanceQuery: InstanceQuery, options?: Parameters<typeof customFetch>[1]): Promise<readInstancesAdvancedFiltersInstancesQueryPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<readInstancesAdvancedFiltersInstancesQueryPostResponse>(getReadInstancesAdvancedFiltersInstancesQueryPostUrl(),
+  return customFetch<readInstancesAdvancedFiltersInstancesQueryPostResponse>(getReadInstancesAdvancedFiltersInstancesQueryPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(instanceQuery)
+    ...jsonRequestOptions('POST', instanceQuery, options?.headers)
   }
 );}
 
@@ -450,6 +463,11 @@ export type updateFilterInstanceResponse200 = {
 export type updateFilterInstanceResponse400 = {
   data: DetailHTTPErrorResponse
   status: 400
+}
+
+export type updateFilterInstanceResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type updateFilterInstanceResponse404 = {
@@ -470,7 +488,7 @@ export type updateFilterInstanceResponse422 = {
 export type updateFilterInstanceResponseSuccess = (updateFilterInstanceResponse200) & {
   headers: Headers;
 };
-export type updateFilterInstanceResponseError = (updateFilterInstanceResponse400 | updateFilterInstanceResponse404 | updateFilterInstanceResponse409 | updateFilterInstanceResponse422) & {
+export type updateFilterInstanceResponseError = (updateFilterInstanceResponse400 | updateFilterInstanceResponse401 | updateFilterInstanceResponse404 | updateFilterInstanceResponse409 | updateFilterInstanceResponse422) & {
   headers: Headers;
 };
 
@@ -491,26 +509,10 @@ export const getUpdateFilterInstanceUrl = (instanceId: string,) => {
 export const updateFilterInstance = async (instanceId: string,
     updateInstanceRequest: UpdateInstanceRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateFilterInstanceResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateFilterInstanceResponse>(getUpdateFilterInstanceUrl(instanceId),
+  return customFetch<updateFilterInstanceResponse>(getUpdateFilterInstanceUrl(instanceId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateInstanceRequest)
+    ...jsonRequestOptions('PATCH', updateInstanceRequest, options?.headers)
   }
 );}
 
@@ -523,6 +525,11 @@ export type runPythonAnnotationResponse202 = {
 export type runPythonAnnotationResponse400 = {
   data: DetailHTTPErrorResponse
   status: 400
+}
+
+export type runPythonAnnotationResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type runPythonAnnotationResponse404 = {
@@ -548,7 +555,7 @@ export type runPythonAnnotationResponse503 = {
 export type runPythonAnnotationResponseSuccess = (runPythonAnnotationResponse202) & {
   headers: Headers;
 };
-export type runPythonAnnotationResponseError = (runPythonAnnotationResponse400 | runPythonAnnotationResponse404 | runPythonAnnotationResponse409 | runPythonAnnotationResponse422 | runPythonAnnotationResponse503) & {
+export type runPythonAnnotationResponseError = (runPythonAnnotationResponse400 | runPythonAnnotationResponse401 | runPythonAnnotationResponse404 | runPythonAnnotationResponse409 | runPythonAnnotationResponse422 | runPythonAnnotationResponse503) & {
   headers: Headers;
 };
 
@@ -568,26 +575,10 @@ export const getRunPythonAnnotationUrl = () => {
  */
 export const runPythonAnnotation = async (pythonAnnotationRequest: PythonAnnotationRequest, options?: Parameters<typeof customFetch>[1]): Promise<runPythonAnnotationResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<runPythonAnnotationResponse>(getRunPythonAnnotationUrl(),
+  return customFetch<runPythonAnnotationResponse>(getRunPythonAnnotationUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(pythonAnnotationRequest)
+    ...jsonRequestOptions('POST', pythonAnnotationRequest, options?.headers)
   }
 );}
 
@@ -600,6 +591,11 @@ export type runPythonFilterResponse202 = {
 export type runPythonFilterResponse400 = {
   data: DetailHTTPErrorResponse
   status: 400
+}
+
+export type runPythonFilterResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type runPythonFilterResponse404 = {
@@ -625,7 +621,7 @@ export type runPythonFilterResponse503 = {
 export type runPythonFilterResponseSuccess = (runPythonFilterResponse202) & {
   headers: Headers;
 };
-export type runPythonFilterResponseError = (runPythonFilterResponse400 | runPythonFilterResponse404 | runPythonFilterResponse409 | runPythonFilterResponse422 | runPythonFilterResponse503) & {
+export type runPythonFilterResponseError = (runPythonFilterResponse400 | runPythonFilterResponse401 | runPythonFilterResponse404 | runPythonFilterResponse409 | runPythonFilterResponse422 | runPythonFilterResponse503) & {
   headers: Headers;
 };
 
@@ -645,26 +641,10 @@ export const getRunPythonFilterUrl = () => {
  */
 export const runPythonFilter = async (pythonFilterRequest: PythonFilterRequest, options?: Parameters<typeof customFetch>[1]): Promise<runPythonFilterResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<runPythonFilterResponse>(getRunPythonFilterUrl(),
+  return customFetch<runPythonFilterResponse>(getRunPythonFilterUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(pythonFilterRequest)
+    ...jsonRequestOptions('POST', pythonFilterRequest, options?.headers)
   }
 );}
 
@@ -677,6 +657,11 @@ export type runPythonGroupResponse202 = {
 export type runPythonGroupResponse400 = {
   data: DetailHTTPErrorResponse
   status: 400
+}
+
+export type runPythonGroupResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type runPythonGroupResponse404 = {
@@ -702,7 +687,7 @@ export type runPythonGroupResponse503 = {
 export type runPythonGroupResponseSuccess = (runPythonGroupResponse202) & {
   headers: Headers;
 };
-export type runPythonGroupResponseError = (runPythonGroupResponse400 | runPythonGroupResponse404 | runPythonGroupResponse409 | runPythonGroupResponse422 | runPythonGroupResponse503) & {
+export type runPythonGroupResponseError = (runPythonGroupResponse400 | runPythonGroupResponse401 | runPythonGroupResponse404 | runPythonGroupResponse409 | runPythonGroupResponse422 | runPythonGroupResponse503) & {
   headers: Headers;
 };
 
@@ -722,26 +707,10 @@ export const getRunPythonGroupUrl = () => {
  */
 export const runPythonGroup = async (pythonGroupRequest: PythonGroupRequest, options?: Parameters<typeof customFetch>[1]): Promise<runPythonGroupResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<runPythonGroupResponse>(getRunPythonGroupUrl(),
+  return customFetch<runPythonGroupResponse>(getRunPythonGroupUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(pythonGroupRequest)
+    ...jsonRequestOptions('POST', pythonGroupRequest, options?.headers)
   }
 );}
 
@@ -749,6 +718,11 @@ return customFetch<runPythonGroupResponse>(getRunPythonGroupUrl(),
 export type runPythonLabelSourceResponse202 = {
   data: WorkflowOperationAccepted
   status: 202
+}
+
+export type runPythonLabelSourceResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type runPythonLabelSourceResponse404 = {
@@ -769,7 +743,7 @@ export type runPythonLabelSourceResponse503 = {
 export type runPythonLabelSourceResponseSuccess = (runPythonLabelSourceResponse202) & {
   headers: Headers;
 };
-export type runPythonLabelSourceResponseError = (runPythonLabelSourceResponse404 | runPythonLabelSourceResponse422 | runPythonLabelSourceResponse503) & {
+export type runPythonLabelSourceResponseError = (runPythonLabelSourceResponse401 | runPythonLabelSourceResponse404 | runPythonLabelSourceResponse422 | runPythonLabelSourceResponse503) & {
   headers: Headers;
 };
 
@@ -789,26 +763,10 @@ export const getRunPythonLabelSourceUrl = () => {
  */
 export const runPythonLabelSource = async (pythonLabelSourceRequest: PythonLabelSourceRequest, options?: Parameters<typeof customFetch>[1]): Promise<runPythonLabelSourceResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<runPythonLabelSourceResponse>(getRunPythonLabelSourceUrl(),
+  return customFetch<runPythonLabelSourceResponse>(getRunPythonLabelSourceUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(pythonLabelSourceRequest)
+    ...jsonRequestOptions('POST', pythonLabelSourceRequest, options?.headers)
   }
 );}
 
@@ -821,6 +779,11 @@ export type runPythonMapResponse202 = {
 export type runPythonMapResponse400 = {
   data: DetailHTTPErrorResponse
   status: 400
+}
+
+export type runPythonMapResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type runPythonMapResponse404 = {
@@ -846,7 +809,7 @@ export type runPythonMapResponse503 = {
 export type runPythonMapResponseSuccess = (runPythonMapResponse202) & {
   headers: Headers;
 };
-export type runPythonMapResponseError = (runPythonMapResponse400 | runPythonMapResponse404 | runPythonMapResponse409 | runPythonMapResponse422 | runPythonMapResponse503) & {
+export type runPythonMapResponseError = (runPythonMapResponse400 | runPythonMapResponse401 | runPythonMapResponse404 | runPythonMapResponse409 | runPythonMapResponse422 | runPythonMapResponse503) & {
   headers: Headers;
 };
 
@@ -866,26 +829,10 @@ export const getRunPythonMapUrl = () => {
  */
 export const runPythonMap = async (pythonMapRequest: PythonMapRequest, options?: Parameters<typeof customFetch>[1]): Promise<runPythonMapResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<runPythonMapResponse>(getRunPythonMapUrl(),
+  return customFetch<runPythonMapResponse>(getRunPythonMapUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(pythonMapRequest)
+    ...jsonRequestOptions('POST', pythonMapRequest, options?.headers)
   }
 );}
 
@@ -893,6 +840,11 @@ return customFetch<runPythonMapResponse>(getRunPythonMapUrl(),
 export type readWorkflowsFiltersWorkflowsGetResponse200 = {
   data: WorkflowSummary[]
   status: 200
+}
+
+export type readWorkflowsFiltersWorkflowsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readWorkflowsFiltersWorkflowsGetResponse422 = {
@@ -903,7 +855,7 @@ export type readWorkflowsFiltersWorkflowsGetResponse422 = {
 export type readWorkflowsFiltersWorkflowsGetResponseSuccess = (readWorkflowsFiltersWorkflowsGetResponse200) & {
   headers: Headers;
 };
-export type readWorkflowsFiltersWorkflowsGetResponseError = (readWorkflowsFiltersWorkflowsGetResponse422) & {
+export type readWorkflowsFiltersWorkflowsGetResponseError = (readWorkflowsFiltersWorkflowsGetResponse401 | readWorkflowsFiltersWorkflowsGetResponse422) & {
   headers: Headers;
 };
 
@@ -945,6 +897,11 @@ export type readWorkflowFiltersWorkflowsWorkflowIdGetResponse200 = {
   status: 200
 }
 
+export type readWorkflowFiltersWorkflowsWorkflowIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readWorkflowFiltersWorkflowsWorkflowIdGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -958,7 +915,7 @@ export type readWorkflowFiltersWorkflowsWorkflowIdGetResponse422 = {
 export type readWorkflowFiltersWorkflowsWorkflowIdGetResponseSuccess = (readWorkflowFiltersWorkflowsWorkflowIdGetResponse200) & {
   headers: Headers;
 };
-export type readWorkflowFiltersWorkflowsWorkflowIdGetResponseError = (readWorkflowFiltersWorkflowsWorkflowIdGetResponse404 | readWorkflowFiltersWorkflowsWorkflowIdGetResponse422) & {
+export type readWorkflowFiltersWorkflowsWorkflowIdGetResponseError = (readWorkflowFiltersWorkflowsWorkflowIdGetResponse401 | readWorkflowFiltersWorkflowsWorkflowIdGetResponse404 | readWorkflowFiltersWorkflowsWorkflowIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -993,6 +950,11 @@ export type renameFilterWorkflowResponse200 = {
   status: 200
 }
 
+export type renameFilterWorkflowResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type renameFilterWorkflowResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -1006,7 +968,7 @@ export type renameFilterWorkflowResponse422 = {
 export type renameFilterWorkflowResponseSuccess = (renameFilterWorkflowResponse200) & {
   headers: Headers;
 };
-export type renameFilterWorkflowResponseError = (renameFilterWorkflowResponse404 | renameFilterWorkflowResponse422) & {
+export type renameFilterWorkflowResponseError = (renameFilterWorkflowResponse401 | renameFilterWorkflowResponse404 | renameFilterWorkflowResponse422) & {
   headers: Headers;
 };
 
@@ -1027,26 +989,10 @@ export const getRenameFilterWorkflowUrl = (workflowId: string,) => {
 export const renameFilterWorkflow = async (workflowId: string,
     renameWorkflowRequest: RenameWorkflowRequest, options?: Parameters<typeof customFetch>[1]): Promise<renameFilterWorkflowResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<renameFilterWorkflowResponse>(getRenameFilterWorkflowUrl(workflowId),
+  return customFetch<renameFilterWorkflowResponse>(getRenameFilterWorkflowUrl(workflowId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(renameWorkflowRequest)
+    ...jsonRequestOptions('PATCH', renameWorkflowRequest, options?.headers)
   }
 );}
 
@@ -1054,6 +1000,11 @@ return customFetch<renameFilterWorkflowResponse>(getRenameFilterWorkflowUrl(work
 export type readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse200 = {
   data: GroupingSummary[]
   status: 200
+}
+
+export type readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse404 = {
@@ -1069,7 +1020,7 @@ export type readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse4
 export type readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponseSuccess = (readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse200) & {
   headers: Headers;
 };
-export type readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponseError = (readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse404 | readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse422) & {
+export type readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponseError = (readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse401 | readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse404 | readWorkflowGroupingsFiltersWorkflowsWorkflowIdGroupingsGetResponse422) & {
   headers: Headers;
 };
 
@@ -1113,6 +1064,11 @@ export type readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse2
   status: 200
 }
 
+export type readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -1131,7 +1087,7 @@ export type readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse4
 export type readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponseSuccess = (readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse200) & {
   headers: Headers;
 };
-export type readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponseError = (readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse404 | readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse409 | readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse422) & {
+export type readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponseError = (readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse401 | readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse404 | readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse409 | readWorkflowInstancesFiltersWorkflowsWorkflowIdInstancesGetResponse422) & {
   headers: Headers;
 };
 

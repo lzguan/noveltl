@@ -5,6 +5,7 @@ This is the main endpoint for the application.
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
@@ -26,6 +27,7 @@ from src.memory.router import router as memory_router
 from src.novels.router import router as novel_router
 from src.publishing.router import router as publishing_router
 from src.requests.router import router as requests_router
+from src.schemas import DetailHTTPErrorResponse
 from src.translations.router import router as translations_router
 
 configure_logging()
@@ -33,8 +35,43 @@ logger = logging.getLogger(__name__)
 SLOW_REQUEST_THRESHOLD_SECONDS = 2.0
 
 
+def _unauthorized_response() -> dict[str, Any]:
+    return {
+        "description": "Unauthorized",
+        "content": {
+            "application/json": {
+                "schema": {"$ref": "#/components/schemas/DetailHTTPErrorResponse"},
+            }
+        },
+    }
+
+
+class _EditorFastAPI(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        if self.openapi_schema is not None:
+            return self.openapi_schema
+        schema = super().openapi()
+        components = schema.setdefault("components", {})
+        schemas = components.setdefault("schemas", {})
+        schemas.setdefault(
+            "DetailHTTPErrorResponse",
+            DetailHTTPErrorResponse.model_json_schema(by_alias=True),
+        )
+        for path_item in schema.get("paths", {}).values():
+            if not isinstance(path_item, dict):
+                continue
+            for operation in path_item.values():
+                if not isinstance(operation, dict) or not operation.get("security"):
+                    continue
+                responses = operation.setdefault("responses", {})
+                if "401" not in responses:
+                    responses["401"] = _unauthorized_response()
+        self.openapi_schema = schema
+        return schema
+
+
 def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
-    application = FastAPI(
+    application = _EditorFastAPI(
         docs_url="/docs" if enable_docs else None,
         redoc_url="/redoc" if enable_docs else None,
         openapi_url="/openapi.json" if enable_docs else None,

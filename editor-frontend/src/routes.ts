@@ -24,11 +24,3 @@ export const routeTo = {
 		},
 	},
 };
-
-export const extractParams = {
-	edit: {
-		novel: (searchParams: URLSearchParams) => ({
-			chapterId: searchParams.get("chapter-id") || undefined,
-		}),
-	},
-};

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 
-export function identity<T>(value: T): T {
+function identity<T>(value: T): T {
 	return value;
 }
 

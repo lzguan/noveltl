@@ -33,7 +33,7 @@ export type SubscriberFn<GettersT, TriggerEventT> = (
  * Base controller interface. Events sent before start() are ignored.
  * Subscribers are keyed by reference — the returned unsubscribe function removes that exact reference.
  */
-export interface BaseController<GettersT, UserEventT, TriggerEventT> {
+interface BaseController<GettersT, UserEventT, TriggerEventT> {
 	handleUserEvent: (event: UserEventT) => Effect.Effect<void>;
 	getters: GettersT;
 	subscribe: (

@@ -32,7 +32,7 @@ function Metadata({ values }: { values: readonly [string, string | number][] }) 
 	);
 }
 
-export function TextSpanCell({
+function TextSpanCell({
 	value,
 	gotoText,
 }: {
@@ -88,7 +88,7 @@ export function TextSpanCell({
 	);
 }
 
-export function LabelCell({
+function LabelCell({
 	value,
 	gotoText,
 }: {

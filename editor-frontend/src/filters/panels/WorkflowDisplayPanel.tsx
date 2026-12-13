@@ -163,4 +163,3 @@ export function WorkflowDisplayPanel(
 }
 
 export type { ActiveGroupingState } from "../hooks/useWorkflowGroupings";
-export type { Loadable } from "../../lib/loadable";

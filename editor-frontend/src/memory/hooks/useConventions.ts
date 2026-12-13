@@ -4,7 +4,7 @@ import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { pageFromOffset, type Loadable, type Page } from "@/lib/loadable";
 import { useCallback, useRef, useState } from "react";
 
-export const CONVENTION_PAGE_SIZE = 20;
+const CONVENTION_PAGE_SIZE = 20;
 
 interface ConventionQuery {
 	category: ConventionCategory | null;

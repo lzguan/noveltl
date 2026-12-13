@@ -1,7 +1,7 @@
 import { Data } from "effect";
 import type { RequestKey } from "./requestTypes";
 import type { TimeoutError } from "effect/Cause";
-import type { CProvId, IdStatus, LGProvId, ProvId, ServId } from "./idTypes";
+import type { CProvId, IdStatus, ProvId, ServId } from "./idTypes";
 
 /**
  * Represents a cache conflict on the backend.
@@ -71,14 +71,6 @@ export class LoadingException extends Data.TaggedError("LoadingException")<{ id:
 
 export class ChapterLoadingException extends Data.TaggedError("ChapterLoadingException")<{
 	chapterId: CProvId;
-}> {}
-
-export class LabelGroupLoadingException extends Data.TaggedError("LabelGroupLoadingException")<{
-	labelGroupId: LGProvId;
-}> {}
-
-export class LabelDataLoadingException extends Data.TaggedError("LabelDataLoadingException")<{
-	labelGroupId: LGProvId;
 }> {}
 
 /**

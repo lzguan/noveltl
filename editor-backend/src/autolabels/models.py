@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -17,7 +17,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import UUID
 
 from src.autolabels.constants import (
@@ -27,11 +27,7 @@ from src.autolabels.constants import (
     NerSyncStatus,
     PromotionItemOutcome,
 )
-from src.models import Base
-
-if TYPE_CHECKING:
-    from ..auth.models import User
-    from ..novels.models import ChapterContent
+from src.model_base import Base
 
 
 class AutoLabelRun(Base):
@@ -52,11 +48,10 @@ class AutoLabelRun(Base):
 
     run_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
     novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("novels.novel_id", name="fk_auto_label_runs_novel_id_novels"), nullable=False
+        ForeignKey("novels.novel_id", name="fk_auto_label_runs_novel_id_novels", ondelete="CASCADE"), nullable=False
     )
-    triggered_by: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.user_id", name="fk_auto_label_runs_triggered_by_users"),
-        nullable=False,
+    triggered_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.user_id", name="fk_auto_label_runs_triggered_by_users", ondelete="SET NULL"), nullable=True
     )
     model_name: Mapped[str] = mapped_column(String(MAX_MODEL_NAME_LEN), nullable=False)
     model_params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
@@ -89,9 +84,6 @@ class AutoLabelRun(Base):
     )
     claim_token: Mapped[uuid.UUID | None] = mapped_column(UUID, nullable=True)
     claim_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-    triggered_by_user: Mapped[User] = relationship(back_populates="autolabel_runs")
-    autolabels_with_run: Mapped[list[AutoLabel]] = relationship(back_populates="run_of_autolabel")
 
     __table_args__ = (
         UniqueConstraint("claim_token", name="uq_auto_label_runs_claim_token"),
@@ -141,18 +133,17 @@ class AutoLabel(Base):
     auto_label_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     chapter_content_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("chapter_contents.chapter_content_id", name="fk_auto_labels_chapter_content_id_chapter_contents"),
+        ForeignKey(
+            "chapter_contents.chapter_content_id",
+            name="fk_auto_labels_chapter_content_id_chapter_contents",
+            ondelete="CASCADE",
+        ),
         nullable=False,
     )
     run_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("auto_label_runs.run_id", name="fk_auto_labels_run_id_auto_label_runs"),
+        ForeignKey("auto_label_runs.run_id", name="fk_auto_labels_run_id_auto_label_runs", ondelete="CASCADE"),
         nullable=False,
     )
-
-    chapter_content_of_auto_label: Mapped[ChapterContent] = relationship(
-        back_populates="auto_labels_with_chapter_content"
-    )
-    run_of_autolabel: Mapped[AutoLabelRun] = relationship(back_populates="autolabels_with_run")
 
     __table_args__ = (UniqueConstraint(chapter_content_id, run_id, name="uq_chapter_content_run_id"),)
 

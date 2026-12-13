@@ -60,14 +60,22 @@ class ScenarioBuilder:
         self.db = db
         self.password_hash = password_hash
         self.scenario = scenario or DatabaseScenario()
+        self._pending_type: type[object] | None = None
+
+    def _add(self, obj: object) -> None:
+        if self._pending_type is not None and self._pending_type is not type(obj):
+            self.db.flush()
+        self.db.add(obj)
+        self._pending_type = type(obj)
 
     def finish(self) -> DatabaseScenario:
         self.db.commit()
+        self._pending_type = None
         return self.scenario
 
     def language(self, key: str, name: str, code: str) -> Language:
         language = Language(language_name=name, language_code=code)
-        self.db.add(language)
+        self._add(language)
         self.scenario.languages[key] = language
         return language
 
@@ -84,13 +92,13 @@ class ScenarioBuilder:
             user_hashed_password=self.password_hash.hash(password),
             user_type=user_type,
         )
-        self.db.add(user)
+        self._add(user)
         self.scenario.users[key] = user
         return user
 
     def source_work(self, key: str, title: str) -> SourceWork:
         source_work = SourceWork(source_work_id=uuid4(), source_work_title=title)
-        self.db.add(source_work)
+        self._add(source_work)
         self.scenario.source_works[key] = source_work
         return source_work
 
@@ -116,7 +124,7 @@ class ScenarioBuilder:
             novel_visibility=visibility,
             source_work_id=self.scenario.source_works[source_work].source_work_id,
         )
-        self.db.add(novel)
+        self._add(novel)
         self.scenario.novels[key] = novel
         return novel
 
@@ -134,8 +142,9 @@ class ScenarioBuilder:
             novel.novel_title = title
         if visibility is not None:
             novel.novel_visibility = visibility
-        self.db.add(novel)
+        self._add(novel)
         self.db.flush()
+        self._pending_type = None
         materialized = materialize_novel_contents(self.db, dataset, novel)
         self.scenario.novels[key] = novel
         self.scenario.materialized_novels[key] = materialized
@@ -154,7 +163,7 @@ class ScenarioBuilder:
             user_id=self.scenario.users[user].user_id,
             contributor_role=role,
         )
-        self.db.add(contributor)
+        self._add(contributor)
         self.scenario.contributors[key] = contributor
         return contributor
 
@@ -174,7 +183,7 @@ class ScenarioBuilder:
             chapter_title=title,
             chapter_is_public=is_public,
         )
-        self.db.add(chapter)
+        self._add(chapter)
         self.scenario.chapters[key] = chapter
         return chapter
 
@@ -185,7 +194,7 @@ class ScenarioBuilder:
             chapter_content_version=version,
             chapter_content_text=text,
         )
-        self.db.add(content)
+        self._add(content)
         self.scenario.contents[key] = content
         return content
 
@@ -195,7 +204,7 @@ class ScenarioBuilder:
             label_group_name=name,
             novel_id=self.scenario.novels[novel].novel_id,
         )
-        self.db.add(group)
+        self._add(group)
         self.scenario.label_groups[key] = group
         return group
 
@@ -205,7 +214,7 @@ class ScenarioBuilder:
             label_group_id=self.scenario.label_groups[group].label_group_id,
             chapter_content_id=self.scenario.contents[content].chapter_content_id,
         )
-        self.db.add(label_data)
+        self._add(label_data)
         self.scenario.label_datas[key] = label_data
         return label_data
 
@@ -231,6 +240,6 @@ class ScenarioBuilder:
             label_score=score,
             label_dirty=dirty,
         )
-        self.db.add(label)
+        self._add(label)
         self.scenario.labels[key] = label
         return label

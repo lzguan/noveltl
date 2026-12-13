@@ -1,5 +1,10 @@
 import pytest
-from psycopg.errors import CheckViolation, ForeignKeyViolation, StringDataRightTruncation, UniqueViolation
+from psycopg.errors import (
+    CheckViolation,
+    RestrictViolation,
+    StringDataRightTruncation,
+    UniqueViolation,
+)
 from sqlalchemy import insert, select
 from sqlalchemy.exc import DataError, IntegrityError, NoResultFound
 from sqlalchemy.orm import Session
@@ -77,5 +82,5 @@ def test_cannot_delete_language_in_use(test_db: Session, sample_scenario: Databa
     test_db.delete(lang_in_use)
     with pytest.raises(IntegrityError) as e:
         test_db.commit()
-    assert isinstance(e.value.orig, ForeignKeyViolation)
+    assert isinstance(e.value.orig, RestrictViolation)
     test_db.rollback()

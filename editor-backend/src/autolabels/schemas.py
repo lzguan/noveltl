@@ -30,7 +30,7 @@ class AutoLabelRun(Model):
     model_config = ConfigDict(from_attributes=True)
     run_id: uuid.UUID
     novel_id: uuid.UUID
-    triggered_by: uuid.UUID
+    triggered_by: uuid.UUID | None
     model_name: str
     model_params: dict[str, Any]
     status: AutoLabelRunStatus

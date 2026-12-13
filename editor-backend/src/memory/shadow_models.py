@@ -48,7 +48,12 @@ class ShadowMemory(MemoryFields, ShadowRecord, Base):
     __table_args__ = (
         ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
         ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"], ondelete="CASCADE"),
-        ForeignKeyConstraint(["memory_observed_in"], ["chapter_contents.chapter_content_id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(
+            ["memory_observed_in"],
+            ["chapter_contents.chapter_content_id"],
+            name="shadow_memories_memory_observed_in_fkey",
+            ondelete="SET NULL",
+        ),
         PrimaryKeyConstraint("workspace_id", "memory_id"),
         CheckConstraint("memory_start_num < memory_end_num", name="ck_shadow_memories_start_end_num"),
         Index(

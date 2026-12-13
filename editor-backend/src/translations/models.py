@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import UUID
 
-from src.models import Base
+from src.model_base import Base
 from src.translations.types import TranslationTaskStatus
 
 

@@ -26,7 +26,6 @@ TaskiqSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
     _taskiq_engine, autoflush=False, expire_on_commit=False
 )
 
-type _StepTask = AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]
 logger = logging.getLogger(__name__)
 
 
@@ -39,7 +38,7 @@ class TaskiqActionCallbacks(ActionCallbacks):
     ) -> None:
         self.broker = broker
         self.schedule_source = schedule_source
-        self._intermediate: list[_StepTask] = []
+        self._intermediate: list[AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]] = []
         self._steps: list[ActionStep] = []
         self._callbacks_dict = callbacks_dict
 

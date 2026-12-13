@@ -4,7 +4,7 @@ from sqlalchemy import BigInteger, CheckConstraint, String, Text, UniqueConstrai
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import UUID
 
-from src.models import Base
+from src.model_base import Base
 
 
 class StoredFile(Base):

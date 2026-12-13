@@ -3,17 +3,12 @@ Database models related to users/user authentication
 """
 
 import uuid
-from typing import TYPE_CHECKING
 
 from sqlalchemy import Enum, String, UniqueConstraint, func, types
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from src.auth.constants import MAX_USER_NAME_LEN, UserType
-from src.models import Base
-
-if TYPE_CHECKING:
-    from src.autolabels.models import AutoLabelRun
-    from src.novels.models import NovelContributor
+from src.model_base import Base
 
 
 class User(Base):
@@ -36,10 +31,5 @@ class User(Base):
         Enum(UserType, native_enum=False, length=10, values_callable=lambda x: [str(e.value) for e in x]),
         nullable=False,
     )
-
-    novel_contributors_with_user: Mapped[list[NovelContributor]] = relationship(
-        back_populates="user_of_novel_contributor"
-    )
-    autolabel_runs: Mapped[list[AutoLabelRun]] = relationship(back_populates="triggered_by_user")
 
     __table_args__ = (UniqueConstraint("user_name", name="uq_user_name"),)

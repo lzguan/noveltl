@@ -21,7 +21,7 @@ type PythonResourceIds = dict[ResourceName, set[UUID]]
 @dataclass(frozen=True, slots=True)
 class PythonLabelResource:
     word: str
-    entity_group: str
+    entity_group: str | None
     score: float
     start: int
     end: int

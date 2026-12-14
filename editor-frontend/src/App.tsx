@@ -9,7 +9,9 @@ const EditNovelPage = lazy(() =>
 	import("./edit/pages/EditNovelPage").then((mod) => ({ default: mod.EditNovelPage })),
 );
 const EditDashboardPage = lazy(() =>
-	import("./edit/pages/EditDashboardPage").then((mod) => ({ default: mod.EditDashboardPage })),
+	import("./projects/pages/EditDashboardPage").then((mod) => ({
+		default: mod.EditDashboardPage,
+	})),
 );
 const SettingsPage = lazy(() =>
 	import("./settings/pages/SettingsPage").then((mod) => ({ default: mod.SettingsPage })),

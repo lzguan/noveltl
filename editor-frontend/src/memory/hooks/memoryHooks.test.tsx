@@ -114,7 +114,9 @@ describe("memory hooks", () => {
 		expect(result.current.groups).toEqual({ status: "idle" });
 		expect(readMemoryGroupsMemoryGroupsGet).not.toHaveBeenCalled();
 
-		act(() => result.current.loadGroups());
+		act(() => {
+			void result.current.loadGroups();
+		});
 		expect(result.current.groups).toEqual({ status: "loading" });
 		await waitFor(() => expect(result.current.groups.status).toBe("ready"));
 		expect(result.current.selectedGroupId).toBe(groupOne.memoryGroupId);

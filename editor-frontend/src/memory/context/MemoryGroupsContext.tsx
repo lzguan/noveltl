@@ -1,5 +1,6 @@
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { useMemoryGroups } from "@/memory/hooks/useMemoryGroups";
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
 const MemoryGroupsContext = createContext<ReturnType<typeof useMemoryGroups> | null>(null);
@@ -13,11 +14,7 @@ export function MemoryGroupsProvider({
 	children: ReactNode;
 }) {
 	const memoryGroups = useMemoryGroups(novelId);
-	const { loadGroups } = memoryGroups;
-
-	useEffect(() => {
-		loadGroups();
-	}, [loadGroups]);
+	useLoadEffect(memoryGroups.loadGroups);
 
 	return (
 		<MemoryGroupsContext.Provider value={memoryGroups}>{children}</MemoryGroupsContext.Provider>

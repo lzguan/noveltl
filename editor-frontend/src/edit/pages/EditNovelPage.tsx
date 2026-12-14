@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Effect } from "effect";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { UserMenu } from "@/components/navigation/AppShell";
 import { routeTo } from "@/routes";
 import {
@@ -56,13 +58,18 @@ function makeProvChapter(chapter: Chapter, chapterId: ProvChapter["chapterId"]):
 }
 
 export function EditNovelPage() {
+	const { novelId } = useParams<{ novelId: string }>();
+	if (!novelId) return null;
+	return <EditNovelPageContent key={novelId} novelId={novelId} />;
+}
+
+function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const [novel, setNovel] = useState<{ novel: Novel; role: Role } | null>(null);
 	const [novelVisibility, setNovelVisibility] = useState<Visibility | null>(null);
 	const [chapters, setChapters] = useState<Chapter[] | null>(null);
 	const [labelGroups, setLabelGroups] = useState<LabelGroup[] | null>(null);
 	const [error, setError] = useState<unknown>(null);
-
-	const { novelId } = useParams<{ novelId: string }>();
+	const initialLoadRequest = useLatestRequest();
 
 	const editorState = useEditorState();
 	const chapterState = useChapters();
@@ -140,16 +147,15 @@ export function EditNovelPage() {
 	]);
 
 	// Fetch data
-	useEffect(() => {
-		if (!novelId) return;
-		let ignore = false;
-		Promise.all([
-			readNovelWithContributorsNovelsNovelIdWithContributorsGet(novelId),
-			readChaptersByNovelChaptersGet({ novelId }),
-			readLabelGroupsLabelGroupsGet({ novelId }),
-		])
-			.then(([novelResp, chaptersResp, labelGroupsResp]) => {
-				if (ignore) return;
+	useLoadEffect(() =>
+		initialLoadRequest.run(async (signal) => {
+			try {
+				const [novelResp, chaptersResp, labelGroupsResp] = await Promise.all([
+					readNovelWithContributorsNovelsNovelIdWithContributorsGet(novelId, { signal }),
+					readChaptersByNovelChaptersGet({ novelId }, { signal }),
+					readLabelGroupsLabelGroupsGet({ novelId }, { signal }),
+				]);
+				if (signal.aborted) return;
 				if (novelResp.status !== 200)
 					throw new Error(`Failed to load novel: ${novelResp.status}`);
 				if (chaptersResp.status !== 200)
@@ -161,14 +167,11 @@ export function EditNovelPage() {
 				setChapters(chaptersResp.data);
 				setLabelGroups(labelGroupsResp.data);
 				setError(null);
-			})
-			.catch((err) => {
-				if (!ignore) setError(err);
-			});
-		return () => {
-			ignore = true;
-		};
-	}, [novelId]);
+			} catch (err) {
+				if (!signal.aborted) setError(err);
+			}
+		}),
+	);
 
 	// Build controller + managers + seed hooks
 	useEffect(() => {

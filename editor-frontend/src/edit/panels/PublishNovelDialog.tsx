@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
 	AlertCircleIcon,
@@ -14,7 +14,6 @@ import {
 import {
 	readNovelPublishJobNovelsNovelIdPublishJobsJobIdGet,
 	readNovelPublishStatusNovelsNovelIdPublishStatusGet,
-	readPublishingTargetsPublishingTargetsGet,
 	startNovelPublishNovelsNovelIdPublishPost,
 } from "@/api/endpoints/publishing/publishing";
 import {
@@ -49,7 +48,10 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { cn } from "@/lib/utils";
+import { usePublishingTargets } from "@/publishing/hooks/usePublishingTargets";
 import { AppRoutes } from "@/routes";
 
 const POLL_INTERVAL_MS = 1500;
@@ -162,48 +164,6 @@ function usePublishForm() {
 	};
 }
 
-type FetchResult<T> = { ok: true; data: T } | { ok: false; error: string };
-
-async function requestNovelPublishStatus(
-	novelId: string,
-	targetId: string,
-	signal: AbortSignal,
-): Promise<FetchResult<NovelPublishStatus>> {
-	try {
-		const resp = await readNovelPublishStatusNovelsNovelIdPublishStatusGet(
-			novelId,
-			{ targetId },
-			{ signal },
-		);
-		if (resp.status !== 200) {
-			return {
-				ok: false,
-				error: apiErrorMessage(resp.data, "Could not load publish status."),
-			};
-		}
-		return { ok: true, data: resp.data };
-	} catch (err: unknown) {
-		return { ok: false, error: requestErrorMessage(err) };
-	}
-}
-
-async function requestPublishingTargets(
-	signal: AbortSignal,
-): Promise<FetchResult<PublishingTargetRead[]>> {
-	try {
-		const resp = await readPublishingTargetsPublishingTargetsGet({ signal });
-		if (resp.status !== 200) {
-			return {
-				ok: false,
-				error: apiErrorMessage(resp.data, "Could not load publishing targets."),
-			};
-		}
-		return { ok: true, data: resp.data };
-	} catch (err: unknown) {
-		return { ok: false, error: requestErrorMessage(err) };
-	}
-}
-
 function PublishTargetPanel({
 	novelId,
 	target,
@@ -216,50 +176,53 @@ function PublishTargetPanel({
 	const [status, setStatus] = useState<NovelPublishStatus | null>(null);
 	const [statusError, setStatusError] = useState<string | null>(null);
 	const [statusLoading, setStatusLoading] = useState(true);
-	const statusControllerRef = useRef<AbortController | null>(null);
+	const statusRequest = useLatestRequest();
 
 	const [trackedJob, setTrackedJob] = useState<PublishJobRead | null>(null);
 	const [pollError, setPollError] = useState<string | null>(null);
 
 	const form = usePublishForm();
 
-	const applyStatusResult = useCallback((result: FetchResult<NovelPublishStatus>) => {
-		if (!result.ok) {
-			setStatusError(result.error);
-		} else {
-			setStatus(result.data);
-			setStatusError(null);
-			if (result.data.activeJob !== null) {
-				setTrackedJob(result.data.activeJob);
-			}
-		}
-		setStatusLoading(false);
-	}, []);
+	const loadStatus = useCallback(
+		() =>
+			statusRequest.run(async (signal, isLatest) => {
+				setStatusLoading(true);
+				try {
+					const resp = await readNovelPublishStatusNovelsNovelIdPublishStatusGet(
+						novelId,
+						{ targetId: target.targetId },
+						{ signal },
+					);
+					if (signal.aborted) return;
+					if (resp.status !== 200) {
+						setStatusError(
+							apiErrorMessage(resp.data, "Could not load publish status."),
+						);
+						return;
+					}
+					setStatus(resp.data);
+					setStatusError(null);
+					if (resp.data.activeJob !== null) {
+						setTrackedJob(resp.data.activeJob);
+					}
+				} catch (err: unknown) {
+					if (!signal.aborted) {
+						setStatusError(requestErrorMessage(err));
+					}
+				} finally {
+					if (isLatest()) {
+						setStatusLoading(false);
+					}
+				}
+			}),
+		[novelId, statusRequest, target.targetId],
+	);
+
+	useLoadEffect(loadStatus);
 
 	const refreshStatus = useCallback(() => {
-		statusControllerRef.current?.abort();
-		const controller = new AbortController();
-		statusControllerRef.current = controller;
-		setStatusLoading(true);
-		void requestNovelPublishStatus(novelId, target.targetId, controller.signal).then(
-			(result) => {
-				if (!controller.signal.aborted) applyStatusResult(result);
-			},
-		);
-	}, [applyStatusResult, novelId, target.targetId]);
-
-	useEffect(() => {
-		const controller = new AbortController();
-		statusControllerRef.current = controller;
-		void requestNovelPublishStatus(novelId, target.targetId, controller.signal).then(
-			(result) => {
-				if (!controller.signal.aborted) applyStatusResult(result);
-			},
-		);
-		return () => {
-			statusControllerRef.current?.abort();
-		};
-	}, [applyStatusResult, novelId, target.targetId]);
+		void loadStatus();
+	}, [loadStatus]);
 
 	const pollingJobId = isJobActive(trackedJob) ? (trackedJob?.jobId ?? null) : null;
 
@@ -638,42 +601,13 @@ export function PublishNovelDialog({
 	novelTitle: string;
 	onClose: () => void;
 }) {
-	const [targets, setTargets] = useState<PublishingTargetRead[]>([]);
-	const [targetsError, setTargetsError] = useState<string | null>(null);
-	const [loadingTargets, setLoadingTargets] = useState(true);
-	const targetsControllerRef = useRef<AbortController | null>(null);
+	const {
+		targets,
+		error: targetsError,
+		loading: loadingTargets,
+		retry: retryLoadTargets,
+	} = usePublishingTargets();
 	const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
-
-	const applyTargetsResult = useCallback((result: FetchResult<PublishingTargetRead[]>) => {
-		if (!result.ok) {
-			setTargetsError(result.error);
-		} else {
-			setTargets(result.data);
-			setTargetsError(null);
-		}
-		setLoadingTargets(false);
-	}, []);
-
-	const retryLoadTargets = useCallback(() => {
-		targetsControllerRef.current?.abort();
-		const controller = new AbortController();
-		targetsControllerRef.current = controller;
-		setLoadingTargets(true);
-		void requestPublishingTargets(controller.signal).then((result) => {
-			if (!controller.signal.aborted) applyTargetsResult(result);
-		});
-	}, [applyTargetsResult]);
-
-	useEffect(() => {
-		const controller = new AbortController();
-		targetsControllerRef.current = controller;
-		void requestPublishingTargets(controller.signal).then((result) => {
-			if (!controller.signal.aborted) applyTargetsResult(result);
-		});
-		return () => {
-			targetsControllerRef.current?.abort();
-		};
-	}, [applyTargetsResult]);
 
 	const activeTarget =
 		targets.find((target) => target.targetId === selectedTargetId) ?? targets[0] ?? null;

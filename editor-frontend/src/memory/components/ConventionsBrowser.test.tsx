@@ -8,8 +8,7 @@ import type { ConventionRead } from "@/api/models";
 import { ConventionsBrowser } from "./ConventionsBrowser";
 
 // Replace HTTP only; keep the browser, dialog, and pagination real.
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/api/endpoints/default/default")>()),
+vi.mock("@/api/endpoints/default/default", () => ({
 	readConventionsMemoryGroupsMemoryGroupIdConventionsGet: vi.fn(),
 	addConventionMemoryGroupsMemoryGroupIdConventionsPost: vi.fn(),
 }));

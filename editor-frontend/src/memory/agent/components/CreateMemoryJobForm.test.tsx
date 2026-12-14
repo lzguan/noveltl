@@ -7,14 +7,10 @@ import {
 import type { MemoryAgentConfig, MemoryAgentToolsetOption } from "@/api/models";
 import { CreateMemoryJobForm } from "./CreateMemoryJobForm";
 
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => {
-	const original = await importOriginal<typeof import("@/api/endpoints/default/default")>();
-	return {
-		...original,
-		addMemoryJobMemoryAgentJobsPost: vi.fn(),
-		readMemoryAgentConfigMemoryAgentConfigGet: vi.fn(),
-	};
-});
+vi.mock("@/api/endpoints/default/default", () => ({
+	addMemoryJobMemoryAgentJobsPost: vi.fn(),
+	readMemoryAgentConfigMemoryAgentConfigGet: vi.fn(),
+}));
 
 class ResizeObserverMock implements ResizeObserver {
 	disconnect() {}

@@ -8,14 +8,13 @@ import {
 import { NovelType, Visibility, type Novel } from "@/api/models";
 import { EditDashboardPage } from "./EditDashboardPage";
 
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => {
-	const original = await importOriginal<typeof import("@/api/endpoints/default/default")>();
-	return {
-		...original,
-		readAllLanguagesLanguagesGet: vi.fn(),
-		readNovelsMineNovelsMineGet: vi.fn(),
-	};
-});
+vi.mock("@/api/endpoints/default/default", () => ({
+	createChaptersByUploadChaptersUploadPost: vi.fn(),
+	createNovelNovelsPost: vi.fn(),
+	readAllLanguagesLanguagesGet: vi.fn(),
+	readNovelsMineNovelsMineGet: vi.fn(),
+	readSourceWorksSourceWorksGet: vi.fn(),
+}));
 
 const novel: Novel = {
 	languageCode: "ja",

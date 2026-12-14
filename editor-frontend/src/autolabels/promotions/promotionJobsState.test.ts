@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { LabelPromotionJob } from "@/api/models";
 import { applyPoll, EMPTY_STATE, MAX_TRACKED_PROMOTIONS } from "./promotionJobsState";
 

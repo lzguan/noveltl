@@ -4,13 +4,9 @@ import { createChaptersByUploadChaptersUploadPost } from "@/api/endpoints/defaul
 import { NovelType, Visibility, type Novel } from "@/api/models";
 import { UploadChaptersDialog } from "./UploadChaptersDialog";
 
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => {
-	const original = await importOriginal<typeof import("@/api/endpoints/default/default")>();
-	return {
-		...original,
-		createChaptersByUploadChaptersUploadPost: vi.fn(),
-	};
-});
+vi.mock("@/api/endpoints/default/default", () => ({
+	createChaptersByUploadChaptersUploadPost: vi.fn(),
+}));
 
 beforeAll(() => {
 	Object.defineProperties(HTMLElement.prototype, {

@@ -23,17 +23,13 @@ import {
 	type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse,
 } from "@/api/endpoints/default/default";
 
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@/api/endpoints/default/default")>();
-	return {
-		...actual,
-		createLabelGroupLabelGroupsPost: vi.fn(),
-		readEditChapterDataEditChapterDataChapterIdPost: vi.fn(),
-		updateChapterContentChaptersChapterIdContentPatch: vi.fn(),
-		updateLabelDataStreamLabelDatasLabelDataIdPatch: vi.fn(),
-		readEditChapterLabelDataEditChapterDataChapterIdLabelDataPost: vi.fn(),
-	};
-});
+vi.mock("@/api/endpoints/default/default", () => ({
+	createLabelGroupLabelGroupsPost: vi.fn(),
+	readEditChapterDataEditChapterDataChapterIdPost: vi.fn(),
+	updateChapterContentChaptersChapterIdContentPatch: vi.fn(),
+	updateLabelDataStreamLabelDatasLabelDataIdPatch: vi.fn(),
+	readEditChapterLabelDataEditChapterDataChapterIdLabelDataPost: vi.fn(),
+}));
 
 const UUID1 = "00000000-0000-0000-0000-000000000001";
 const UUID2 = "00000000-0000-0000-0000-000000000002";

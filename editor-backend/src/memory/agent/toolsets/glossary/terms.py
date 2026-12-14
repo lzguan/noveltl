@@ -66,7 +66,7 @@ async def add_term(ctx: RunContext[MemAgentDeps], term_name: str, term_kind: Ter
     except IntegrityError as exc:
         diagnostic = getattr(exc.orig, "diag", None)
         if getattr(diagnostic, "constraint_name", None) in {
-            "uq_glossaries_term_memory_group_id",
+            "uq_glossaries_memory_group_id_term",
             "uq_shadow_terms_workspace_group_term",
         }:
             raise ModelRetry(f"Glossary term {term_name!r} already exists. Do not add it again.") from exc

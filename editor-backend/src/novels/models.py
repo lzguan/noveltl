@@ -104,12 +104,12 @@ class Novel(Base):
     )
 
     source_work_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("source_works.source_work_id", name="novels_source_work_id_fkey", ondelete="CASCADE"),
+        ForeignKey("source_works.source_work_id", ondelete="CASCADE"),
         nullable=False,
     )
 
     language_code: Mapped[str] = mapped_column(
-        ForeignKey("languages.language_code", name="fk_novels_language_code_languages", ondelete="RESTRICT"),
+        ForeignKey("languages.language_code", ondelete="RESTRICT"),
         nullable=False,
     )
 
@@ -131,13 +131,9 @@ class NovelContributor(Base):
         Enum(Role, native_enum=False, length=10, values_callable=lambda x: [str(e.value) for e in x]), nullable=False
     )
 
-    novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("novels.novel_id", name="novel_contributors_novel_id_fkey", ondelete="CASCADE"), primary_key=True
-    )
+    novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id", ondelete="CASCADE"), primary_key=True)
 
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.user_id", name="novel_contributors_user_id_fkey", ondelete="CASCADE"), primary_key=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
 
 
 class Chapter(Base):
@@ -163,11 +159,9 @@ class Chapter(Base):
     chapter_title: Mapped[str] = mapped_column(String(MAX_CHAPTER_TITLE_LEN), nullable=False)
     chapter_is_public: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
-    novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("novels.novel_id", name="fk_chapters_novel_id_novels", ondelete="CASCADE"), nullable=False
-    )
+    novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id", ondelete="CASCADE"), nullable=False)
 
-    __table_args__ = (UniqueConstraint("chapter_num", "novel_id", name="chapter_per_novel"),)
+    __table_args__ = (UniqueConstraint("chapter_num", "novel_id"),)
 
 
 class ChapterContent(Base):
@@ -189,10 +183,8 @@ class ChapterContent(Base):
     chapter_content_version: Mapped[int] = mapped_column(Integer, nullable=False)
 
     chapter_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("chapters.chapter_id", name="fk_chapter_contents_chapter_id_chapters", ondelete="CASCADE"),
+        ForeignKey("chapters.chapter_id", ondelete="CASCADE"),
         nullable=False,
     )
 
-    __table_args__ = (
-        UniqueConstraint("chapter_id", "chapter_content_version", name="uq_chapter_content_version_per_chapter"),
-    )
+    __table_args__ = (UniqueConstraint("chapter_id", "chapter_content_version"),)

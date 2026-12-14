@@ -47,11 +47,9 @@ class AutoLabelRun(Base):
     __tablename__ = "auto_label_runs"
 
     run_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
-    novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("novels.novel_id", name="fk_auto_label_runs_novel_id_novels", ondelete="CASCADE"), nullable=False
-    )
+    novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id", ondelete="CASCADE"), nullable=False)
     triggered_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("users.user_id", name="fk_auto_label_runs_triggered_by_users", ondelete="SET NULL"), nullable=True
+        ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
     )
     model_name: Mapped[str] = mapped_column(String(MAX_MODEL_NAME_LEN), nullable=False)
     model_params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
@@ -86,7 +84,7 @@ class AutoLabelRun(Base):
     claim_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     __table_args__ = (
-        UniqueConstraint("claim_token", name="uq_auto_label_runs_claim_token"),
+        UniqueConstraint("claim_token"),
         CheckConstraint(
             "(claim_token IS NULL AND claim_expires_at IS NULL) OR "
             "(claim_token IS NOT NULL AND claim_expires_at IS NOT NULL)",
@@ -133,19 +131,15 @@ class AutoLabel(Base):
     auto_label_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     chapter_content_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "chapter_contents.chapter_content_id",
-            name="fk_auto_labels_chapter_content_id_chapter_contents",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("chapter_contents.chapter_content_id", ondelete="CASCADE"),
         nullable=False,
     )
     run_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("auto_label_runs.run_id", name="fk_auto_labels_run_id_auto_label_runs", ondelete="CASCADE"),
+        ForeignKey("auto_label_runs.run_id", ondelete="CASCADE"),
         nullable=False,
     )
 
-    __table_args__ = (UniqueConstraint(chapter_content_id, run_id, name="uq_chapter_content_run_id"),)
+    __table_args__ = (UniqueConstraint(chapter_content_id, run_id),)
 
 
 class LabelPromotionJob(Base):
@@ -167,19 +161,15 @@ class LabelPromotionJob(Base):
 
     promotion_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
     run_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("auto_label_runs.run_id", name="fk_label_promotion_jobs_run_id_auto_label_runs", ondelete="CASCADE"),
+        ForeignKey("auto_label_runs.run_id", ondelete="CASCADE"),
         nullable=False,
     )
     label_group_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "label_groups.label_group_id",
-            name="fk_label_promotion_jobs_label_group_id_label_groups",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("label_groups.label_group_id", ondelete="CASCADE"),
         nullable=False,
     )
     requested_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("users.user_id", name="fk_label_promotion_jobs_requested_by_users", ondelete="SET NULL"),
+        ForeignKey("users.user_id", ondelete="SET NULL"),
         nullable=True,
     )
     skip_existing_labels: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
@@ -232,19 +222,11 @@ class LabelPromotionJobItem(Base):
     __tablename__ = "label_promotion_job_items"
 
     promotion_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "label_promotion_jobs.promotion_id",
-            name="fk_label_promotion_job_items_promotion_id_label_promotion_jobs",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("label_promotion_jobs.promotion_id", ondelete="CASCADE"),
         primary_key=True,
     )
     auto_label_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "auto_labels.auto_label_id",
-            name="fk_label_promotion_job_items_auto_label_id_auto_labels",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("auto_labels.auto_label_id", ondelete="CASCADE"),
         primary_key=True,
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -261,7 +243,7 @@ class LabelPromotionJobItem(Base):
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
-        UniqueConstraint("promotion_id", "position", name="uq_label_promotion_job_items_promotion_position"),
+        UniqueConstraint("promotion_id", "position"),
         CheckConstraint(
             "message IS NULL OR outcome = 'failed'", name="ck_label_promotion_job_items_message_only_on_failure"
         ),

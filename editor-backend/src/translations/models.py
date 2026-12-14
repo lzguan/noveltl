@@ -41,8 +41,8 @@ class TranslationStage(Base):
     config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("job_id", "stage_num", name="uq_translation_stage_job_num"),
-        UniqueConstraint("stage_id", "job_id", name="uq_translation_stage_id_job_id"),
+        UniqueConstraint("job_id", "stage_num"),
+        UniqueConstraint("stage_id", "job_id"),
         CheckConstraint("stage_num >= 0", name="ck_translation_stage_num"),
     )
 
@@ -55,7 +55,7 @@ class TranslationBatch(Base):
     batch_num: Mapped[int] = mapped_column(Integer, nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("job_id", "batch_num", name="uq_translation_batch_job_num"),
+        UniqueConstraint("job_id", "batch_num"),
         CheckConstraint("batch_num >= 0", name="ck_translation_batch_num"),
     )
 
@@ -109,7 +109,7 @@ class TranslationTask(Base):
     claim_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
-        UniqueConstraint("stage_id", "batch_id", name="uq_translation_task_stage_batch"),
+        UniqueConstraint("stage_id", "batch_id"),
         CheckConstraint(
             "(claim_token IS NULL AND claim_expires_at IS NULL) OR "
             "(claim_token IS NOT NULL AND claim_expires_at IS NOT NULL)",
@@ -131,13 +131,11 @@ class TranslationChapterOutput(Base):
             ["stage_id", "job_id"],
             ["translation_stages.stage_id", "translation_stages.job_id"],
             ondelete="CASCADE",
-            name="fk_translation_chapter_outputs_stage_job",
         ),
         ForeignKeyConstraint(
             ["job_id", "chapter_id"],
             ["translation_job_chapters.job_id", "translation_job_chapters.chapter_id"],
             ondelete="CASCADE",
-            name="fk_translation_chapter_outputs_job_chapter",
         ),
     )
 
@@ -157,7 +155,6 @@ class TranslationChapterAccept(Base):
             ["stage_id", "source_chapter_id"],
             ["translation_chapter_outputs.stage_id", "translation_chapter_outputs.chapter_id"],
             ondelete="CASCADE",
-            name="fk_translation_chapter_accepts_output",
         ),
         Index("ix_translation_chapter_accepts_stage_source", "stage_id", "source_chapter_id"),
     )

@@ -28,6 +28,7 @@ def get_taskiq_session_local() -> async_sessionmaker[AsyncSession]:
     engine = create_async_engine(database_settings.DB_URL, pool_size=16, max_overflow=16)
     return async_sessionmaker(engine, autoflush=False, expire_on_commit=False)
 
+
 logger = logging.getLogger(__name__)
 
 

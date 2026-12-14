@@ -30,7 +30,6 @@ class MemoryWorkspace(Base):
         ForeignKeyConstraint(
             ["memory_job_id", "chapter_id", "stage_num"],
             ["memory_chapter_tasks.memory_job_id", "memory_chapter_tasks.chapter_id", "memory_chapter_tasks.stage_num"],
-            name="fk_memory_workspaces_task",
             ondelete="CASCADE",
         ),
         CheckConstraint("stage_num >= 0", name="ck_memory_workspaces_stage_nonnegative"),
@@ -48,12 +47,7 @@ class ShadowMemory(MemoryFields, ShadowRecord, Base):
     __table_args__ = (
         ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
         ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"], ondelete="CASCADE"),
-        ForeignKeyConstraint(
-            ["memory_observed_in"],
-            ["chapter_contents.chapter_content_id"],
-            name="shadow_memories_memory_observed_in_fkey",
-            ondelete="SET NULL",
-        ),
+        ForeignKeyConstraint(["memory_observed_in"], ["chapter_contents.chapter_content_id"], ondelete="SET NULL"),
         PrimaryKeyConstraint("workspace_id", "memory_id"),
         CheckConstraint("memory_start_num < memory_end_num", name="ck_shadow_memories_start_end_num"),
         Index(
@@ -72,12 +66,7 @@ class ShadowTerm(GlossaryTermFields, ShadowRecord, Base):
 
     __table_args__ = (
         ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
-        ForeignKeyConstraint(
-            ["recorded_on"],
-            ["chapter_contents.chapter_content_id"],
-            name="fk_shadow_terms_recorded_on_chapter_contents",
-            ondelete="SET NULL",
-        ),
+        ForeignKeyConstraint(["recorded_on"], ["chapter_contents.chapter_content_id"], ondelete="SET NULL"),
         ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"], ondelete="CASCADE"),
         PrimaryKeyConstraint("workspace_id", "term_id"),
         Index(
@@ -106,12 +95,7 @@ class ShadowTermTranslation(TermTranslationFields, ShadowRecord, Base):
 
     __table_args__ = (
         ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
-        ForeignKeyConstraint(
-            ["recorded_on"],
-            ["chapter_contents.chapter_content_id"],
-            name="fk_shadow_term_translations_recorded_on_chapter_contents",
-            ondelete="SET NULL",
-        ),
+        ForeignKeyConstraint(["recorded_on"], ["chapter_contents.chapter_content_id"], ondelete="SET NULL"),
         PrimaryKeyConstraint("workspace_id", "term_id"),
         CheckConstraint("char_length(btrim(translation)) > 0", name="ck_shadow_term_translations_nonblank"),
     )
@@ -122,12 +106,7 @@ class ShadowConvention(TranslationConventionFields, ShadowRecord, Base):
 
     __table_args__ = (
         ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
-        ForeignKeyConstraint(
-            ["recorded_on"],
-            ["chapter_contents.chapter_content_id"],
-            name="fk_shadow_conventions_recorded_on_chapter_contents",
-            ondelete="SET NULL",
-        ),
+        ForeignKeyConstraint(["recorded_on"], ["chapter_contents.chapter_content_id"], ondelete="SET NULL"),
         ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"], ondelete="CASCADE"),
         PrimaryKeyConstraint("workspace_id", "convention_id"),
         CheckConstraint("char_length(btrim(title)) > 0", name="ck_shadow_conventions_title_nonblank"),

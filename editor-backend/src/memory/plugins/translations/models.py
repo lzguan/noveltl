@@ -31,15 +31,8 @@ class TermTranslation(TermTranslationFields, Base):
 
     __table_args__ = (
         PrimaryKeyConstraint("term_id"),
-        ForeignKeyConstraint(
-            ["term_id"], ["glossaries.term_id"], name="fk_term_translations_term_id_glossaries", ondelete="CASCADE"
-        ),
-        ForeignKeyConstraint(
-            ["recorded_on"],
-            ["chapter_contents.chapter_content_id"],
-            name="fk_term_translations_recorded_on_chapter_contents",
-            ondelete="SET NULL",
-        ),
+        ForeignKeyConstraint(["term_id"], ["glossaries.term_id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["recorded_on"], ["chapter_contents.chapter_content_id"], ondelete="SET NULL"),
         CheckConstraint("char_length(btrim(translation)) > 0", name="ck_term_translations_nonblank"),
         Index("ix_term_translations_recorded_on", "recorded_on"),
     )

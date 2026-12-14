@@ -25,5 +25,5 @@ class Language(Base):
 
     __table_args__ = (
         CheckConstraint("char_length(language_code) = 2", name="chk_language_code_length"),
-        UniqueConstraint("language_name", name="language_name_unique"),
+        UniqueConstraint("language_name"),
     )

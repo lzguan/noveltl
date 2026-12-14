@@ -39,9 +39,7 @@ class LabelGroup(Base):
     label_group_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
     label_group_name: Mapped[str] = mapped_column(String(MAX_LABEL_GROUP_NAME_LEN))
 
-    novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("novels.novel_id", name="fk_label_groups_novel_id_novels", ondelete="CASCADE"), nullable=False
-    )
+    novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id", ondelete="CASCADE"), nullable=False)
 
 
 class LabelData(Base):
@@ -63,22 +61,16 @@ class LabelData(Base):
     label_data_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
 
     label_group_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "label_groups.label_group_id", name="fk_label_datas_label_group_id_label_groups", ondelete="CASCADE"
-        ),
+        ForeignKey("label_groups.label_group_id", ondelete="CASCADE"),
         nullable=False,
     )
 
     chapter_content_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "chapter_contents.chapter_content_id",
-            name="fk_label_datas_chapter_content_id_chapter_contents",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("chapter_contents.chapter_content_id", ondelete="CASCADE"),
         nullable=False,
     )
 
-    __table_args__ = (UniqueConstraint("label_group_id", "chapter_content_id", name="one_label_group_per_chapter"),)
+    __table_args__ = (UniqueConstraint("label_group_id", "chapter_content_id"),)
 
 
 class Label(Base):
@@ -115,7 +107,7 @@ class Label(Base):
     label_dirty: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     label_data_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("label_datas.label_data_id", name="fk_labels_label_data_id_label_datas", ondelete="CASCADE"),
+        ForeignKey("label_datas.label_data_id", ondelete="CASCADE"),
         nullable=False,
     )
     version: Mapped[int] = mapped_column(Integer, server_default=text("1"), nullable=False)  # use as lock

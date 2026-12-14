@@ -32,4 +32,4 @@ class User(Base):
         nullable=False,
     )
 
-    __table_args__ = (UniqueConstraint("user_name", name="uq_user_name"),)
+    __table_args__ = (UniqueConstraint("user_name"),)

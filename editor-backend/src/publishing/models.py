@@ -21,11 +21,7 @@ class PublishingTarget(Base):
     encrypted_api_key: Mapped[str] = mapped_column(Text, nullable=False)
     key_prefix: Mapped[str] = mapped_column(Text, nullable=False)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey(
-            "users.user_id",
-            name="fk_publishing_targets_created_by_user_id_users",
-            ondelete="SET NULL",
-        ),
+        ForeignKey("users.user_id", ondelete="SET NULL"),
         nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -38,19 +34,11 @@ class UserPublishingTarget(Base):
     __tablename__ = "user_publishing_targets"
 
     target_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "publishing_targets.target_id",
-            name="fk_user_publishing_targets_target_id_publishing_targets",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("publishing_targets.target_id", ondelete="CASCADE"),
         primary_key=True,
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "users.user_id",
-            name="fk_user_publishing_targets_user_id_users",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("users.user_id", ondelete="CASCADE"),
         primary_key=True,
     )
     role: Mapped[str] = mapped_column(Text, nullable=False)
@@ -69,21 +57,15 @@ class PublishJob(Base):
         UUID, primary_key=True, default=uuid.uuid4, server_default=func.gen_random_uuid()
     )
     novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("novels.novel_id", name="fk_publish_jobs_novel_id_novels", ondelete="CASCADE"),
+        ForeignKey("novels.novel_id", ondelete="CASCADE"),
         nullable=False,
     )
     target_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "publishing_targets.target_id", name="fk_publish_jobs_target_id_publishing_targets", ondelete="CASCADE"
-        ),
+        ForeignKey("publishing_targets.target_id", ondelete="CASCADE"),
         nullable=False,
     )
     initiated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey(
-            "users.user_id",
-            name="fk_publish_jobs_initiated_by_user_id_users",
-            ondelete="SET NULL",
-        ),
+        ForeignKey("users.user_id", ondelete="SET NULL"),
         nullable=True,
     )
     status: Mapped[str] = mapped_column(Text, nullable=False, default="pending", server_default=sa.text("'pending'"))

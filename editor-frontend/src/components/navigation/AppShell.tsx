@@ -15,6 +15,13 @@ import {
 import { AppRoutes, routeTo } from "@/routes";
 import { ChevronDownIcon, LogInIcon, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react";
 
+function clearStoredAuth() {
+	window.localStorage.removeItem("access_token");
+	window.localStorage.removeItem("token_type");
+	window.sessionStorage.removeItem("access_token");
+	window.sessionStorage.removeItem("token_type");
+}
+
 function useAuth() {
 	const [user, setUser] = useState<User | null>(null);
 
@@ -26,9 +33,11 @@ function useAuth() {
 		let ignore = false;
 		readUserMeUsersMeGet()
 			.then((res) => {
-				if (!ignore && res.status === 200) {
+				if (ignore) return;
+				if (res.status === 200) {
 					setUser(res.data);
 				} else if (res.status === 401) {
+					clearStoredAuth();
 					setUser(null);
 				}
 			})
@@ -42,10 +51,7 @@ function useAuth() {
 	}, []);
 
 	function logout() {
-		window.localStorage.removeItem("access_token");
-		window.localStorage.removeItem("token_type");
-		window.sessionStorage.removeItem("access_token");
-		window.sessionStorage.removeItem("token_type");
+		clearStoredAuth();
 		setUser(null);
 	}
 

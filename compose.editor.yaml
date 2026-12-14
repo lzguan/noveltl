@@ -24,16 +24,12 @@ services:
       POSTGRES_DB: "${EDITOR_TEST_DB_NAME}"
       POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
-    profiles:
-      - test
 
   editor-redis:
     image: redis
 
   editor-test-redis:
     image: redis
-    profiles:
-      - test
 
   garage:
     image: dxflrs/garage:v2.6.0

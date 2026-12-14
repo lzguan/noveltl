@@ -3,9 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { useGlossaryTerms } from "@/memory/hooks/useGlossaryTerms";
 import { XIcon } from "lucide-react";
-import { useEffect } from "react";
 import { PageNavigation } from "./PageNavigation";
 
 export function GlossaryTermPicker({
@@ -24,11 +24,7 @@ export function GlossaryTermPicker({
 		includeTranslations: false,
 	});
 
-	useEffect(() => {
-		// Load the initial page on mount; search and pagination issue their requests directly.
-		picker.loadTerms();
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	useLoadEffect(picker.loadTerms);
 
 	return (
 		<div className="flex flex-col gap-2">

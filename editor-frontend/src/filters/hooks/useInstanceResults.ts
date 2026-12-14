@@ -3,9 +3,10 @@ import {
 	updateFilterInstance,
 } from "@/api/endpoints/filters/filters";
 import type { Frame, InstanceQueryResult, MDataType } from "@/api/models";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { apiErrorMessage, requestErrorMessage } from "../../lib/apiErrors";
 import type { Loadable, Page } from "../../lib/loadable";
+import { useLatestRequest } from "../../lib/hooks/useLatestRequest";
 import { errorMessage, requestError, WORKFLOW_VIEWER_PAGE_SIZE } from "./workflowViewerUtils";
 
 interface ResultPagination {
@@ -20,30 +21,25 @@ export function useInstanceResults() {
 	>({ status: "idle" });
 	const [results, setResults] = useState<Loadable<Page<InstanceQueryResult>>>({ status: "idle" });
 	const [pagination, setPagination] = useState<ResultPagination | null>(null);
-	const activeRequest = useRef<AbortController | null>(null);
+	const request = useLatestRequest();
 
 	const resetInstanceResults = useCallback(() => {
-		activeRequest.current?.abort();
-		activeRequest.current = null;
+		request.abort();
 		setQueryStatus({ status: "idle" });
 		setResults({ status: "idle" });
 		setPagination(null);
-	}, []);
-
-	useEffect(() => resetInstanceResults, [resetInstanceResults]);
+	}, [request]);
 
 	function runQuery(frame: Frame, cursor: string | null, nextPagination: ResultPagination) {
-		activeRequest.current?.abort();
-		const controller = new AbortController();
-		activeRequest.current = controller;
-		setQueryStatus({ status: "submitting" });
-		setResults({ status: "loading" });
-		void readInstancesAdvancedFiltersInstancesQueryPost(
-			{ frame, cursor, limit: WORKFLOW_VIEWER_PAGE_SIZE },
-			{ signal: controller.signal },
-		)
-			.then((response) => {
-				if (controller.signal.aborted) return;
+		void request.run(async (signal) => {
+			setQueryStatus({ status: "submitting" });
+			setResults({ status: "loading" });
+			try {
+				const response = await readInstancesAdvancedFiltersInstancesQueryPost(
+					{ frame, cursor, limit: WORKFLOW_VIEWER_PAGE_SIZE },
+					{ signal },
+				);
+				if (signal.aborted) return;
 				if (response.status !== 200) {
 					const message = requestError("Querying instances", response.status);
 					setQueryStatus({ status: "error", message });
@@ -67,13 +63,13 @@ export function useInstanceResults() {
 						hasNext: response.data.length === WORKFLOW_VIEWER_PAGE_SIZE,
 					},
 				});
-			})
-			.catch((error: unknown) => {
-				if (controller.signal.aborted) return;
+			} catch (error: unknown) {
+				if (signal.aborted) return;
 				const message = errorMessage(error);
 				setQueryStatus({ status: "error", message });
 				setResults({ status: "error", message });
-			});
+			}
+		});
 	}
 
 	function applyFrame(frame: Frame) {

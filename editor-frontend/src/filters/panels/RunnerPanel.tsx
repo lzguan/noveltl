@@ -5,7 +5,7 @@ import { AnnotationRunnerForm } from "../components/runnerForms/AnnotationRunner
 import { GroupRunnerForm } from "../components/runnerForms/GroupRunnerForm";
 import { LabelSourceRunnerForm } from "../components/runnerForms/LabelSourceRunnerForm";
 import { MapRunnerForm } from "../components/runnerForms/MapRunnerForm";
-import { useState } from "react";
+import { Activity, useState } from "react";
 
 function isRunnerOperation(
 	value: string,
@@ -19,7 +19,7 @@ function isRunnerOperation(
 	);
 }
 
-export function RunnerPanel({ novelId, enabled }: { novelId: string; enabled: boolean }) {
+export function RunnerPanel({ novelId }: { novelId: string }) {
 	const [activeRunnerOperation, setActiveRunnerOperation] = useState<
 		"labelSource" | "annotation" | "map" | "filter" | "group"
 	>("labelSource");
@@ -65,36 +65,21 @@ export function RunnerPanel({ novelId, enabled }: { novelId: string; enabled: bo
 				</CardContent>
 			</Card>
 
-			<div hidden={activeRunnerOperation !== "labelSource"}>
-				<LabelSourceRunnerForm
-					novelId={novelId}
-					enabled={enabled && activeRunnerOperation === "labelSource"}
-				/>
-			</div>
-			<div hidden={activeRunnerOperation !== "annotation"}>
-				<AnnotationRunnerForm
-					novelId={novelId}
-					enabled={enabled && activeRunnerOperation === "annotation"}
-				/>
-			</div>
-			<div hidden={activeRunnerOperation !== "map"}>
-				<MapRunnerForm
-					novelId={novelId}
-					enabled={enabled && activeRunnerOperation === "map"}
-				/>
-			</div>
-			<div hidden={activeRunnerOperation !== "filter"}>
-				<FilterRunnerForm
-					novelId={novelId}
-					enabled={enabled && activeRunnerOperation === "filter"}
-				/>
-			</div>
-			<div hidden={activeRunnerOperation !== "group"}>
-				<GroupRunnerForm
-					novelId={novelId}
-					enabled={enabled && activeRunnerOperation === "group"}
-				/>
-			</div>
+			<Activity mode={activeRunnerOperation === "labelSource" ? "visible" : "hidden"}>
+				<LabelSourceRunnerForm novelId={novelId} />
+			</Activity>
+			<Activity mode={activeRunnerOperation === "annotation" ? "visible" : "hidden"}>
+				<AnnotationRunnerForm novelId={novelId} />
+			</Activity>
+			<Activity mode={activeRunnerOperation === "map" ? "visible" : "hidden"}>
+				<MapRunnerForm novelId={novelId} />
+			</Activity>
+			<Activity mode={activeRunnerOperation === "filter" ? "visible" : "hidden"}>
+				<FilterRunnerForm novelId={novelId} />
+			</Activity>
+			<Activity mode={activeRunnerOperation === "group" ? "visible" : "hidden"}>
+				<GroupRunnerForm novelId={novelId} />
+			</Activity>
 		</section>
 	);
 }

@@ -5,8 +5,8 @@ import { LabelGroupSelector } from "./RunnerSelectors";
 import { OutputWorkflowNameField } from "./OutputWorkflowNameField";
 import { RunnerFormShell } from "./RunnerFormShell";
 
-export function LabelSourceRunnerForm({ novelId, enabled }: { novelId: string; enabled: boolean }) {
-	const props = useLabelSourceRunnerForm(novelId, enabled);
+export function LabelSourceRunnerForm({ novelId }: { novelId: string }) {
+	const props = useLabelSourceRunnerForm(novelId);
 	const submitting = props.formStatus.status === "submitting";
 
 	async function submitLabelSourceRunner() {

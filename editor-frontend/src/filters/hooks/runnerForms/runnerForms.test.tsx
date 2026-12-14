@@ -67,9 +67,7 @@ describe("runner form hooks", () => {
 
 	it("searches completed novel workflows and saved functions after a debounce", async () => {
 		vi.useFakeTimers();
-		const { result } = renderHook(() =>
-			useWorkflowFunctionRunnerForm("novel-1", true, "workflow"),
-		);
+		const { result } = renderHook(() => useWorkflowFunctionRunnerForm("novel-1", "workflow"));
 		act(() => {
 			result.current.workflows.setSearchKeyword("labels");
 			result.current.functions.setSearchKeyword("lock");
@@ -88,7 +86,7 @@ describe("runner form hooks", () => {
 	});
 
 	it("updates and resets the label-source form state", async () => {
-		const { result } = renderHook(() => useLabelSourceRunnerForm("novel-1", true));
+		const { result } = renderHook(() => useLabelSourceRunnerForm("novel-1"));
 		await waitFor(() => expect(result.current.labelGroups.status).toBe("ready"));
 
 		act(() => {
@@ -111,9 +109,9 @@ describe("runner form hooks", () => {
 
 	it("keeps independent runner drafts and applies form-specific success targets", () => {
 		const { result } = renderHook(() => ({
-			map: useWorkflowFunctionRunnerForm("novel-1", true, "workflow"),
-			filter: useWorkflowFunctionRunnerForm("novel-1", false, "workflow"),
-			group: useWorkflowFunctionRunnerForm("novel-1", false, "grouping"),
+			map: useWorkflowFunctionRunnerForm("novel-1", "workflow"),
+			filter: useWorkflowFunctionRunnerForm("novel-1", "workflow"),
+			group: useWorkflowFunctionRunnerForm("novel-1", "grouping"),
 		}));
 
 		act(() => {
@@ -142,7 +140,7 @@ describe("runner form hooks", () => {
 	});
 
 	it("updates annotation fields with derived ids and resets the draft", () => {
-		const { result } = renderHook(() => useAnnotationRunnerForm("novel-1", true));
+		const { result } = renderHook(() => useAnnotationRunnerForm("novel-1"));
 		act(() => {
 			result.current.selectWorkflow(workflow);
 			const firstId = result.current.fields[0].id;

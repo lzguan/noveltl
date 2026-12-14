@@ -5,6 +5,7 @@ import {
 import type { MemoryJobSummary } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import type { Loadable } from "@/lib/loadable";
+import { useLatestRequest, useLatestRequestMap } from "@/lib/hooks/useLatestRequest";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const JOB_POLL_INTERVAL_MS = 2_500;
@@ -18,110 +19,111 @@ export function useMemoryJobs(memoryGroupId: string) {
 	const [refreshError, setRefreshError] = useState<string | null>(null);
 	const [watchingDispatch, setWatchingDispatch] = useState(false);
 	const dispatchWatchUntil = useRef(0);
-	const activeListRequest = useRef<AbortController | null>(null);
-	const activeJobRequests = useRef(new Map<string, AbortController>());
+	const listRequest = useLatestRequest();
+	const jobRequests = useLatestRequestMap<string>();
 
 	const runListQuery = useCallback(
-		async (preserveData: boolean) => {
-			activeListRequest.current?.abort();
-			for (const controller of activeJobRequests.current.values()) controller.abort();
-			activeJobRequests.current.clear();
+		(preserveData: boolean) => {
+			jobRequests.abortAll();
 
-			const controller = new AbortController();
-			activeListRequest.current = controller;
-			const keepCurrentData = preserveData && jobs.status === "ready";
-			if (keepCurrentData) setRefreshing(true);
-			else setJobs({ status: "loading" });
-			setRefreshError(null);
+			return listRequest.run(async (signal, isLatest) => {
+				const keepCurrentData = preserveData && jobs.status === "ready";
+				if (keepCurrentData) setRefreshing(true);
+				else setJobs({ status: "loading" });
+				setRefreshError(null);
 
-			try {
-				const response = await readMemoryJobSummariesMemoryAgentJobSummariesGet(
-					{ memoryGroupId },
-					{ signal: controller.signal },
-				);
-				if (controller.signal.aborted) return null;
-				if (response.status !== 200) {
-					const message = apiErrorMessage(
-						response.data,
-						"Could not load memory-agent jobs.",
+				try {
+					const response = await readMemoryJobSummariesMemoryAgentJobSummariesGet(
+						{ memoryGroupId },
+						{ signal },
 					);
+					if (signal.aborted) return null;
+					if (response.status !== 200) {
+						const message = apiErrorMessage(
+							response.data,
+							"Could not load memory-agent jobs.",
+						);
+						if (keepCurrentData) setRefreshError(message);
+						else setJobs({ status: "error", message });
+						return null;
+					}
+
+					setJobs({ status: "ready", data: response.data.summaries });
+					return response.data.summaries;
+				} catch (error) {
+					if (signal.aborted) return null;
+					const message = requestErrorMessage(error);
 					if (keepCurrentData) setRefreshError(message);
 					else setJobs({ status: "error", message });
 					return null;
+				} finally {
+					if (isLatest()) {
+						setRefreshing(false);
+					}
 				}
-
-				setJobs({ status: "ready", data: response.data.summaries });
-				return response.data.summaries;
-			} catch (error) {
-				if (controller.signal.aborted) return null;
-				const message = requestErrorMessage(error);
-				if (keepCurrentData) setRefreshError(message);
-				else setJobs({ status: "error", message });
-				return null;
-			} finally {
-				if (activeListRequest.current === controller) {
-					activeListRequest.current = null;
-					setRefreshing(false);
-				}
-			}
+			});
 		},
-		[jobs.status, memoryGroupId],
+		[jobRequests, jobs.status, listRequest, memoryGroupId],
 	);
 
 	const loadJobs = useCallback(() => runListQuery(false), [runListQuery]);
 	const reloadJobs = useCallback(() => runListQuery(true), [runListQuery]);
 
-	const reloadJob = useCallback(async (memoryJobId: string) => {
-		activeJobRequests.current.get(memoryJobId)?.abort();
-		const controller = new AbortController();
-		activeJobRequests.current.set(memoryJobId, controller);
-		setRefreshingJobIds((current) => new Set(current).add(memoryJobId));
-		setRefreshError(null);
+	const reloadJob = useCallback(
+		(memoryJobId: string) =>
+			jobRequests.run(memoryJobId, async (signal, isLatest) => {
+				setRefreshingJobIds((current) => new Set(current).add(memoryJobId));
+				setRefreshError(null);
 
-		try {
-			const response = await readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet(
-				memoryJobId,
-				{ signal: controller.signal },
-			);
-			if (controller.signal.aborted) return false;
-			if (response.status !== 200) {
-				setRefreshError(
-					apiErrorMessage(response.data, "Could not refresh the memory-agent job."),
-				);
-				return false;
-			}
+				try {
+					const response =
+						await readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet(
+							memoryJobId,
+							{ signal },
+						);
+					if (signal.aborted) return false;
+					if (response.status !== 200) {
+						setRefreshError(
+							apiErrorMessage(
+								response.data,
+								"Could not refresh the memory-agent job.",
+							),
+						);
+						return false;
+					}
 
-			setJobs((current) => {
-				if (current.status !== "ready") return current;
-				const found = current.data.some(
-					(summary) => summary.job.memoryJobId === memoryJobId,
-				);
-				return {
-					status: "ready",
-					data: found
-						? current.data.map((summary) =>
-								summary.job.memoryJobId === memoryJobId
-									? response.data.summary
-									: summary,
-							)
-						: [response.data.summary, ...current.data],
-				};
-			});
-			return true;
-		} catch (error) {
-			if (!controller.signal.aborted) setRefreshError(requestErrorMessage(error));
-			return false;
-		} finally {
-			if (activeJobRequests.current.get(memoryJobId) === controller) {
-				activeJobRequests.current.delete(memoryJobId);
-				setRefreshingJobIds((current) => {
-					const next = new Set(current);
-					next.delete(memoryJobId);
-					return next;
-				});
-			}
-		}
-	}, []);
+					setJobs((current) => {
+						if (current.status !== "ready") return current;
+						const found = current.data.some(
+							(summary) => summary.job.memoryJobId === memoryJobId,
+						);
+						return {
+							status: "ready",
+							data: found
+								? current.data.map((summary) =>
+										summary.job.memoryJobId === memoryJobId
+											? response.data.summary
+											: summary,
+									)
+								: [response.data.summary, ...current.data],
+						};
+					});
+					return true;
+				} catch (error) {
+					if (!signal.aborted) setRefreshError(requestErrorMessage(error));
+					return false;
+				} finally {
+					if (isLatest()) {
+						setRefreshingJobIds((current) => {
+							const next = new Set(current);
+							next.delete(memoryJobId);
+							return next;
+						});
+					}
+				}
+			}),
+		[jobRequests],
+	);
 
 	const removeJob = useCallback((memoryJobId: string) => {
 		setJobs((current) =>
@@ -160,12 +162,6 @@ export function useMemoryJobs(memoryGroupId: string) {
 		return () => window.clearTimeout(timeout);
 	}, [hasActiveJob, refreshing, reloadJobs, watchingDispatch]);
 
-	const cancelRequests = useCallback(() => {
-		activeListRequest.current?.abort();
-		for (const controller of activeJobRequests.current.values()) controller.abort();
-		activeJobRequests.current.clear();
-	}, []);
-
 	return {
 		jobs,
 		refreshing,
@@ -178,6 +174,5 @@ export function useMemoryJobs(memoryGroupId: string) {
 		removeJob,
 		watchDispatch,
 		isClaimed,
-		cancelRequests,
 	};
 }

@@ -2,6 +2,7 @@ import { readConventionsMemoryGroupsMemoryGroupIdConventionsGet } from "@/api/en
 import type { ConventionCategory, ConventionRead } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { pageFromOffset, type Loadable, type Page } from "@/lib/loadable";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useCallback, useRef, useState } from "react";
 
 const CONVENTION_PAGE_SIZE = 20;
@@ -19,31 +20,29 @@ export function useConventions(memoryGroupId: string) {
 	const [conventions, setConventions] = useState<Loadable<Page<ConventionRead>>>({
 		status: "idle",
 	});
-	const activeRequest = useRef<AbortController | null>(null);
+	const request = useLatestRequest();
 	const latestQueryRef = useRef<ConventionQuery>(INITIAL_QUERY);
 	const lastPageRef = useRef<{ itemsLength: number; hasPrevious: boolean } | null>(null);
 
 	const runQuery = useCallback(
-		(nextQuery: ConventionQuery) => {
-			activeRequest.current?.abort();
+		(nextQuery: ConventionQuery): Promise<void> => {
 			latestQueryRef.current = nextQuery;
 			setQuery(nextQuery);
 
-			const controller = new AbortController();
-			activeRequest.current = controller;
-			setConventions({ status: "loading" });
+			return request.run(async (signal) => {
+				setConventions({ status: "loading" });
 
-			void readConventionsMemoryGroupsMemoryGroupIdConventionsGet(
-				memoryGroupId,
-				{
-					skip: nextQuery.skip,
-					limit: CONVENTION_PAGE_SIZE,
-					category: nextQuery.category ?? undefined,
-				},
-				{ signal: controller.signal },
-			)
-				.then((response) => {
-					if (controller.signal.aborted) return;
+				try {
+					const response = await readConventionsMemoryGroupsMemoryGroupIdConventionsGet(
+						memoryGroupId,
+						{
+							skip: nextQuery.skip,
+							limit: CONVENTION_PAGE_SIZE,
+							category: nextQuery.category ?? undefined,
+						},
+						{ signal },
+					);
+					if (signal.aborted) return;
 					if (response.status !== 200) {
 						setConventions({
 							status: "error",
@@ -61,36 +60,37 @@ export function useConventions(memoryGroupId: string) {
 						hasPrevious: data.hasPrevious,
 					};
 					setConventions({ status: "ready", data });
-				})
-				.catch((error: unknown) => {
-					if (!controller.signal.aborted) {
+				} catch (error: unknown) {
+					if (!signal.aborted) {
 						setConventions({ status: "error", message: requestErrorMessage(error) });
 					}
-				})
-				.finally(() => {
-					if (activeRequest.current === controller) activeRequest.current = null;
-				});
+				}
+			});
 		},
-		[memoryGroupId],
+		[memoryGroupId, request],
 	);
 
 	const loadConventions = useCallback(() => runQuery(query), [query, runQuery]);
 
+	const reloadConventions = useCallback(() => {
+		void runQuery(query);
+	}, [query, runQuery]);
+
 	const setCategory = useCallback(
 		(category: ConventionCategory | null) => {
-			runQuery({ ...query, category, skip: 0 });
+			void runQuery({ ...query, category, skip: 0 });
 		},
 		[query, runQuery],
 	);
 
 	const loadPreviousPage = useCallback(() => {
 		if (conventions.status !== "ready" || !conventions.data.hasPrevious) return;
-		runQuery({ ...query, skip: Math.max(0, query.skip - CONVENTION_PAGE_SIZE) });
+		void runQuery({ ...query, skip: Math.max(0, query.skip - CONVENTION_PAGE_SIZE) });
 	}, [conventions, query, runQuery]);
 
 	const loadNextPage = useCallback(() => {
 		if (conventions.status !== "ready" || !conventions.data.hasNext) return;
-		runQuery({ ...query, skip: query.skip + CONVENTION_PAGE_SIZE });
+		void runQuery({ ...query, skip: query.skip + CONVENTION_PAGE_SIZE });
 	}, [conventions, query, runQuery]);
 
 	const reloadConventionsAfterDelete = useCallback(() => {
@@ -100,14 +100,14 @@ export function useConventions(memoryGroupId: string) {
 			lastPage !== null && lastPage.itemsLength === 1 && lastPage.hasPrevious
 				? Math.max(0, latestQuery.skip - CONVENTION_PAGE_SIZE)
 				: latestQuery.skip;
-		runQuery({ ...latestQuery, skip: nextSkip });
+		void runQuery({ ...latestQuery, skip: nextSkip });
 	}, [runQuery]);
 
 	return {
 		category: query.category,
 		conventions,
 		loadConventions,
-		reloadConventions: loadConventions,
+		reloadConventions,
 		reloadConventionsAfterDelete,
 		setCategory,
 		loadPreviousPage,

@@ -492,8 +492,7 @@ function LoadedCreateMemoryJobForm({
 													</Select>
 												)}
 											/>
-											<p className="text-xs text-muted-foreground">
-																							</p>
+											<p className="text-xs text-muted-foreground"></p>
 										</Field>
 									</div>
 								)}
@@ -552,8 +551,7 @@ function LoadedCreateMemoryJobForm({
 													</Select>
 												)}
 											/>
-											<p className="text-xs text-muted-foreground">
-											</p>
+											<p className="text-xs text-muted-foreground"></p>
 										</Field>
 										<Field orientation="horizontal">
 											<Controller

@@ -350,7 +350,7 @@ export function EditNovelPage() {
 			{
 				value: "auto-labels",
 				label: "Auto Labels",
-				keepMounted: true,
+				mountMode: "always",
 				content: (
 					<AutoLabelPanel
 						key={novelServerId}
@@ -371,7 +371,7 @@ export function EditNovelPage() {
 			{
 				value: "filters",
 				label: "Filters",
-				keepMounted: true,
+				mountMode: "activity",
 				content: (
 					<FiltersPanel key={novelServerId} novelId={novelServerId} gotoText={gotoText} />
 				),
@@ -379,7 +379,7 @@ export function EditNovelPage() {
 			{
 				value: "memories",
 				label: "Memories",
-				keepMounted: true,
+				mountMode: "activity",
 				content: (
 					<MemoryPanel
 						key={novelServerId}
@@ -393,12 +393,13 @@ export function EditNovelPage() {
 			{
 				value: "memory-agent",
 				label: "Agent Jobs",
+				mountMode: "activity",
 				content: <MemoryAgentPanel novelId={novelServerId} />,
 			},
 			{
 				value: "translations",
 				label: "Translations",
-				keepMounted: true,
+				mountMode: "activity",
 				content: (
 					<TranslationsPanel
 						key={novelServerId}

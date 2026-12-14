@@ -2,23 +2,22 @@ import { readMemoryGroupsMemoryGroupsGet } from "@/api/endpoints/default/default
 import type { MemoryGroup } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import type { Loadable } from "@/lib/loadable";
-import { useCallback, useRef, useState } from "react";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useCallback, useState } from "react";
 
 /** Owns lazy loading, selection, and insertion for a novel's memory groups. */
 export function useMemoryGroups(novelId: string) {
 	const [groups, setGroups] = useState<Loadable<readonly MemoryGroup[]>>({ status: "idle" });
 	const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
-	const activeRequest = useRef<AbortController | null>(null);
+	const request = useLatestRequest();
 
 	const loadGroups = useCallback(() => {
-		activeRequest.current?.abort();
-		const controller = new AbortController();
-		activeRequest.current = controller;
-		setGroups({ status: "loading" });
+		void request.run(async (signal) => {
+			setGroups({ status: "loading" });
 
-		void readMemoryGroupsMemoryGroupsGet({ novelId }, { signal: controller.signal })
-			.then((response) => {
-				if (controller.signal.aborted) return;
+			try {
+				const response = await readMemoryGroupsMemoryGroupsGet({ novelId }, { signal });
+				if (signal.aborted) return;
 				if (response.status !== 200) {
 					setGroups({
 						status: "error",
@@ -34,16 +33,13 @@ export function useMemoryGroups(novelId: string) {
 						? current
 						: (response.data[0]?.memoryGroupId ?? null),
 				);
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted) {
+			} catch (error: unknown) {
+				if (!signal.aborted) {
 					setGroups({ status: "error", message: requestErrorMessage(error) });
 				}
-			})
-			.finally(() => {
-				if (activeRequest.current === controller) activeRequest.current = null;
-			});
-	}, [novelId]);
+			}
+		});
+	}, [novelId, request]);
 
 	const selectGroup = useCallback((memoryGroupId: string) => {
 		setSelectedGroupId(memoryGroupId);

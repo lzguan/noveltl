@@ -14,7 +14,7 @@ export interface AsyncSearchState<T> {
 
 export function useAsyncSearch<T>(
 	fetchResults: AsyncSearchFetcher<T>,
-	enabled: boolean,
+	enabled = true,
 ): AsyncSearchState<T> {
 	const [keyword, setKeyword] = useState("");
 	const normalizedKeyword = keyword.trim();
@@ -24,8 +24,12 @@ export function useAsyncSearch<T>(
 		result: { status: "ready"; data: readonly T[] } | { status: "error"; message: string };
 	} | null>(null);
 
+	const isCompleted =
+		completedSearch?.fetchResults === fetchResults &&
+		completedSearch.keyword === normalizedKeyword;
+
 	useEffect(() => {
-		if (!enabled) return;
+		if (!enabled || isCompleted) return;
 
 		const controller = new AbortController();
 		const timeout = window.setTimeout(() => {
@@ -54,12 +58,11 @@ export function useAsyncSearch<T>(
 			window.clearTimeout(timeout);
 			controller.abort();
 		};
-	}, [enabled, fetchResults, normalizedKeyword]);
+	}, [enabled, fetchResults, isCompleted, normalizedKeyword]);
 
 	const results: Loadable<readonly T[]> = !enabled
 		? { status: "idle" }
-		: completedSearch?.fetchResults === fetchResults &&
-			  completedSearch.keyword === normalizedKeyword
+		: isCompleted
 			? completedSearch.result
 			: { status: "loading" };
 

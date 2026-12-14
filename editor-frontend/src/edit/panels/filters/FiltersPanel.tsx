@@ -33,7 +33,7 @@ export function FiltersPanel({
 				<FunctionDefinitionPanel />
 			</TabsContent>
 			<TabsContent value="runners" className="min-h-0 overflow-y-auto p-2">
-				<RunnerPanel novelId={novelId} enabled={activeSubpanel === "runners"} />
+				<RunnerPanel novelId={novelId} />
 			</TabsContent>
 		</Tabs>
 	);

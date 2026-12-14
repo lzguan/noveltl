@@ -4,9 +4,11 @@ import {
 	readWorkflowsFiltersWorkflowsGet,
 } from "@/api/endpoints/filters/filters";
 import type { FunctionDefinitionMeta, LabelGroup, WorkflowSummary } from "@/api/models";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { apiErrorMessage, requestErrorMessage } from "../../../lib/apiErrors";
 import type { Loadable } from "../../../lib/loadable";
+import { useLatestRequest } from "../../../lib/hooks/useLatestRequest";
+import { useLoadEffect } from "../../../lib/hooks/useLoadEffect";
 
 export async function fetchCompletedWorkflowOptions(
 	novelId: string,
@@ -37,21 +39,18 @@ export async function fetchFunctionDefinitionOptions(
 	return response.data;
 }
 
-export function useLabelGroupOptions(novelId: string, enabled: boolean) {
+export function useLabelGroupOptions(novelId: string) {
 	const [labelGroups, setLabelGroups] = useState<Loadable<readonly LabelGroup[]>>({
 		status: "idle",
 	});
+	const request = useLatestRequest();
 
-	useEffect(() => {
-		if (!enabled) return;
-
-		const controller = new AbortController();
-		// This state transition intentionally coincides with starting the request.
-		// eslint-disable-next-line react-hooks/set-state-in-effect
-		setLabelGroups({ status: "loading" });
-		void readLabelGroupsLabelGroupsGet({ novelId }, { signal: controller.signal })
-			.then((response) => {
-				if (controller.signal.aborted) return;
+	useLoadEffect(() =>
+		request.run(async (signal) => {
+			setLabelGroups({ status: "loading" });
+			try {
+				const response = await readLabelGroupsLabelGroupsGet({ novelId }, { signal });
+				if (signal.aborted) return;
 				if (response.status === 200) {
 					setLabelGroups({ status: "ready", data: response.data });
 				} else {
@@ -60,14 +59,12 @@ export function useLabelGroupOptions(novelId: string, enabled: boolean) {
 						message: apiErrorMessage(response.data, "Could not load label groups."),
 					});
 				}
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted)
+			} catch (error: unknown) {
+				if (!signal.aborted)
 					setLabelGroups({ status: "error", message: requestErrorMessage(error) });
-			});
-
-		return () => controller.abort();
-	}, [enabled, novelId]);
+			}
+		}),
+	);
 
 	return labelGroups;
 }

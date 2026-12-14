@@ -2,8 +2,8 @@ import type { LabelGroup } from "@/api/models";
 import { useState } from "react";
 import { useLabelGroupOptions } from "./useRunnerOptions";
 
-export function useLabelSourceRunnerForm(novelId: string, enabled: boolean) {
-	const labelGroups = useLabelGroupOptions(novelId, enabled);
+export function useLabelSourceRunnerForm(novelId: string) {
+	const labelGroups = useLabelGroupOptions(novelId);
 	const [labelGroupKeyword, setLabelGroupKeyword] = useState("");
 	const [selectedLabelGroup, setSelectedLabelGroup] = useState<LabelGroup | null>(null);
 	const [outputWorkflowName, setOutputWorkflowNameState] = useState("");

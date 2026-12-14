@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from "react";
+import { Activity, memo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RightPanelTabActiveContext } from "./rightPanelTabActive";
@@ -16,7 +16,7 @@ export type RightPanelTab = Readonly<{
 	value: string;
 	label: ReactNode;
 	content: ReactNode;
-	keepMounted?: boolean;
+	mountMode: "unmount" | "activity" | "always";
 }>;
 
 export const RightPanel = memo(function RightPanel({
@@ -93,19 +93,29 @@ export const RightPanel = memo(function RightPanel({
 						</TabsTrigger>
 					))}
 				</TabsList>
-				{tabs.map((tab) => (
-					<TabsContent
-						key={tab.value}
-						value={tab.value}
-						forceMount={tab.keepMounted ? true : undefined}
-						hidden={activeTab !== tab.value}
-						className="min-h-0 flex-1 overflow-hidden p-0"
-					>
-						<RightPanelTabActiveContext value={activeTab === tab.value}>
+				{tabs.map((tab) => {
+					const active = activeTab === tab.value;
+					const content = (
+						<RightPanelTabActiveContext value={active}>
 							{tab.content}
 						</RightPanelTabActiveContext>
-					</TabsContent>
-				))}
+					);
+					return (
+						<TabsContent
+							key={tab.value}
+							value={tab.value}
+							forceMount={tab.mountMode !== "unmount" ? true : undefined}
+							hidden={!active}
+							className="min-h-0 flex-1 overflow-hidden p-0"
+						>
+							{tab.mountMode === "activity" ? (
+								<Activity mode={active ? "visible" : "hidden"}>{content}</Activity>
+							) : (
+								content
+							)}
+						</TabsContent>
+					);
+				})}
 			</Tabs>
 		</div>
 	);

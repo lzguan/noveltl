@@ -8,7 +8,7 @@ import { MemoryBrowser } from "@/memory/components/MemoryBrowser";
 import { MemoryGroupSelector } from "@/memory/components/MemoryGroupSelector";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMemoryGroupsContext } from "@/memory/context/MemoryGroupsContext";
-import { useState } from "react";
+import { Activity, useState } from "react";
 
 const MEMORY_VIEWS = [
 	{ value: "memories", label: "All" },
@@ -124,28 +124,30 @@ export function MemoryPanel({
 									hidden={view !== option.value}
 									className="flex min-h-0 flex-1 flex-col"
 								>
-									{option.value === "memories" ? (
-										<MemoryBrowser
-											key={browserKey}
-											memoryGroupId={selectedGroupId}
-											chapterId={chapterId}
-											chapterNum={chapterNum}
-										/>
-									) : option.value === "conventions" ? (
-										<ConventionsBrowser
-											key={selectedGroupId}
-											memoryGroupId={selectedGroupId}
-										/>
-									) : (
-										<GlossaryBrowser
-											key={browserKey}
-											memoryGroupId={selectedGroupId}
-											chapterId={chapterId}
-											chapterNum={chapterNum}
-											chapterContentId={chapterContentId}
-											view={option.value}
-										/>
-									)}
+									<Activity mode={view === option.value ? "visible" : "hidden"}>
+										{option.value === "memories" ? (
+											<MemoryBrowser
+												key={browserKey}
+												memoryGroupId={selectedGroupId}
+												chapterId={chapterId}
+												chapterNum={chapterNum}
+											/>
+										) : option.value === "conventions" ? (
+											<ConventionsBrowser
+												key={selectedGroupId}
+												memoryGroupId={selectedGroupId}
+											/>
+										) : (
+											<GlossaryBrowser
+												key={browserKey}
+												memoryGroupId={selectedGroupId}
+												chapterId={chapterId}
+												chapterNum={chapterNum}
+												chapterContentId={chapterContentId}
+												view={option.value}
+											/>
+										)}
+									</Activity>
 								</TabsContent>
 							),
 						)}

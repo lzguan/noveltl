@@ -5,8 +5,8 @@ import { OutputWorkflowNameField } from "./OutputWorkflowNameField";
 import { RunnerFormShell } from "./RunnerFormShell";
 import { WorkflowFunctionFields } from "./WorkflowFunctionFields";
 
-export function MapRunnerForm({ novelId, enabled }: { novelId: string; enabled: boolean }) {
-	const props = useWorkflowFunctionRunnerForm(novelId, enabled, "workflow");
+export function MapRunnerForm({ novelId }: { novelId: string }) {
+	const props = useWorkflowFunctionRunnerForm(novelId, "workflow");
 	const submitting = props.formStatus.status === "submitting";
 
 	async function submitMapRunner() {

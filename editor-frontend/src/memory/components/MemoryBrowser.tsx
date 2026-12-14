@@ -12,9 +12,9 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { useMemoryBrowser } from "@/memory/hooks/useMemoryBrowser";
 import { RefreshCwIcon } from "lucide-react";
-import { useEffect } from "react";
 import { MemoryRow } from "./MemoryRow";
 import { PageNavigation } from "./PageNavigation";
 
@@ -35,12 +35,7 @@ export function MemoryBrowser({
 }) {
 	const browser = useMemoryBrowser(memoryGroupId, chapterId);
 
-	useEffect(() => {
-		// Mounting this keyed browser establishes a new group/chapter query context.
-		// Filter and pagination changes issue their requests directly from events.
-		browser.loadMemories();
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	useLoadEffect(browser.loadMemories);
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">

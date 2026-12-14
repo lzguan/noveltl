@@ -5,7 +5,8 @@ import {
 import type { GlossaryTermSummary, TermTranslationRead } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { pageFromOffset, type Loadable, type Page } from "@/lib/loadable";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useCallback, useRef, useState } from "react";
 
 export const GLOSSARY_TERM_PAGE_SIZE = 20;
 
@@ -39,41 +40,38 @@ export function useGlossaryTerms(
 	const [translations, setTranslations] = useState<
 		Loadable<ReadonlyMap<string, TermTranslationRead>>
 	>({ status: "idle" });
-	const activeRequest = useRef<AbortController | null>(null);
+	const request = useLatestRequest();
 	const latestQueryRef = useRef<GlossaryTermQuery>(initialQuery);
 	const lastPageRef = useRef<{ itemsLength: number; hasPrevious: boolean } | null>(null);
 
-	useEffect(() => () => activeRequest.current?.abort(), []);
-
 	const runQuery = useCallback(
-		(nextQuery: GlossaryTermQuery) => {
-			activeRequest.current?.abort();
+		(nextQuery: GlossaryTermQuery): Promise<void> => {
 			latestQueryRef.current = nextQuery;
 			setQuery(nextQuery);
 			setTranslations({ status: "idle" });
 
 			if (!nextQuery.showAllTerms && chapterId === null) {
-				activeRequest.current = null;
+				request.abort();
 				setTerms({ status: "idle" });
-				return;
+				return Promise.resolve();
 			}
 
-			const controller = new AbortController();
-			activeRequest.current = controller;
-			setTerms({ status: "loading" });
+			return request.run(async (signal) => {
+				setTerms({ status: "loading" });
 
-			void readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet(
-				memoryGroupId,
-				{
-					skip: nextQuery.skip,
-					limit: GLOSSARY_TERM_PAGE_SIZE,
-					chapterId: nextQuery.showAllTerms ? undefined : chapterId,
-					search: nextQuery.search === "" ? undefined : nextQuery.search,
-				},
-				{ signal: controller.signal },
-			)
-				.then(async (response) => {
-					if (controller.signal.aborted) return;
+				try {
+					const response =
+						await readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet(
+							memoryGroupId,
+							{
+								skip: nextQuery.skip,
+								limit: GLOSSARY_TERM_PAGE_SIZE,
+								chapterId: nextQuery.showAllTerms ? undefined : chapterId,
+								search: nextQuery.search === "" ? undefined : nextQuery.search,
+							},
+							{ signal },
+						);
+					if (signal.aborted) return;
 					if (response.status !== 200) {
 						setTerms({
 							status: "error",
@@ -105,9 +103,9 @@ export function useGlossaryTerms(
 							await readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet(
 								memoryGroupId,
 								{ termIds: data.items.map((term) => term.termId) },
-								{ signal: controller.signal },
+								{ signal },
 							);
-						if (controller.signal.aborted) return;
+						if (signal.aborted) return;
 						if (translated.status !== 200) {
 							setTranslations({
 								status: "error",
@@ -123,49 +121,50 @@ export function useGlossaryTerms(
 							data: new Map(translated.data.map((item) => [item.termId, item])),
 						});
 					} catch (error) {
-						if (!controller.signal.aborted)
+						if (!signal.aborted)
 							setTranslations({
 								status: "error",
 								message: requestErrorMessage(error),
 							});
 					}
-				})
-				.catch((error: unknown) => {
-					if (!controller.signal.aborted) {
+				} catch (error: unknown) {
+					if (!signal.aborted) {
 						setTerms({ status: "error", message: requestErrorMessage(error) });
 					}
-				})
-				.finally(() => {
-					if (activeRequest.current === controller) activeRequest.current = null;
-				});
+				}
+			});
 		},
-		[chapterId, includeTranslations, memoryGroupId],
+		[chapterId, includeTranslations, memoryGroupId, request],
 	);
 
 	const loadTerms = useCallback(() => runQuery(query), [query, runQuery]);
 
+	const reloadTerms = useCallback(() => {
+		void runQuery(query);
+	}, [query, runQuery]);
+
 	const setShowAllTerms = useCallback(
 		(showAllTerms: boolean) => {
-			runQuery({ ...query, showAllTerms, skip: 0 });
+			void runQuery({ ...query, showAllTerms, skip: 0 });
 		},
 		[query, runQuery],
 	);
 
 	const setSearch = useCallback(
 		(search: string) => {
-			runQuery({ ...query, search, skip: 0 });
+			void runQuery({ ...query, search, skip: 0 });
 		},
 		[query, runQuery],
 	);
 
 	const loadPreviousPage = useCallback(() => {
 		if (terms.status !== "ready" || !terms.data.hasPrevious) return;
-		runQuery({ ...query, skip: Math.max(0, query.skip - GLOSSARY_TERM_PAGE_SIZE) });
+		void runQuery({ ...query, skip: Math.max(0, query.skip - GLOSSARY_TERM_PAGE_SIZE) });
 	}, [query, runQuery, terms]);
 
 	const loadNextPage = useCallback(() => {
 		if (terms.status !== "ready" || !terms.data.hasNext) return;
-		runQuery({ ...query, skip: query.skip + GLOSSARY_TERM_PAGE_SIZE });
+		void runQuery({ ...query, skip: query.skip + GLOSSARY_TERM_PAGE_SIZE });
 	}, [query, runQuery, terms]);
 
 	const reloadTermsAfterDelete = useCallback(() => {
@@ -175,7 +174,7 @@ export function useGlossaryTerms(
 			lastPage !== null && lastPage.itemsLength === 1 && lastPage.hasPrevious
 				? Math.max(0, latestQuery.skip - GLOSSARY_TERM_PAGE_SIZE)
 				: latestQuery.skip;
-		runQuery({ ...latestQuery, skip: nextSkip });
+		void runQuery({ ...latestQuery, skip: nextSkip });
 	}, [runQuery]);
 
 	const translationSaved = useCallback((translation: TermTranslationRead) => {
@@ -206,7 +205,7 @@ export function useGlossaryTerms(
 		translationSaved,
 		translationDeleted,
 		loadTerms,
-		reloadTerms: loadTerms,
+		reloadTerms,
 		reloadTermsAfterDelete,
 		setShowAllTerms,
 		setSearch,

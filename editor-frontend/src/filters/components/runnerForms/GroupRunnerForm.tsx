@@ -4,8 +4,8 @@ import { useWorkflowFunctionRunnerForm } from "../../hooks/runnerForms/useWorkfl
 import { RunnerFormShell } from "./RunnerFormShell";
 import { WorkflowFunctionFields } from "./WorkflowFunctionFields";
 
-export function GroupRunnerForm({ novelId, enabled }: { novelId: string; enabled: boolean }) {
-	const props = useWorkflowFunctionRunnerForm(novelId, enabled, "grouping");
+export function GroupRunnerForm({ novelId }: { novelId: string }) {
+	const props = useWorkflowFunctionRunnerForm(novelId, "grouping");
 	const submitting = props.formStatus.status === "submitting";
 
 	async function submitGroupRunner() {

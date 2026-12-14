@@ -56,7 +56,7 @@ async def new_appearance_memory(
     mark = APPEARANCE_MARKS[field]
     return await common.create_memory(
         ctx,
-        common.strip_marker(content, mark),
+        content,
         [term_name],
         MemoryType.FACT,
         scope,
@@ -79,7 +79,7 @@ async def supersede_appearance_memory(
     return await common.supersede_memory(
         ctx,
         memory_id,
-        common.strip_marker(content, mark),
+        content,
         MemoryType.FACT,
         scope,
         mark,

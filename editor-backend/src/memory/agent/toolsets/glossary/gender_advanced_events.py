@@ -129,7 +129,7 @@ async def new_gender_event_memory(
     mark = GENDER_EVENT_MARKS[event_kind]
     return await common.create_memory(
         ctx,
-        common.strip_marker(content, mark),
+        content,
         term_names,
         MemoryType.EVENT,
         scope,
@@ -168,7 +168,7 @@ def create_glossary_gender_advanced_events_write_toolset(
                     Creator.AGENT,
                     MemoryType.EVENT,
                     [subject_term_name],
-                    common.strip_marker(content, mark),
+                    content,
                     Scope.PERSIST,
                     mark,
                 )
@@ -263,7 +263,7 @@ def create_glossary_gender_advanced_events_write_toolset(
         return await common.supersede_memory(
             ctx,
             memory_id,
-            common.strip_marker(content, mark),
+            content,
             MemoryType.EVENT,
             Scope.PERSIST,
             mark,
@@ -284,7 +284,7 @@ def create_glossary_gender_advanced_events_write_toolset(
         return await common.supersede_memory(
             ctx,
             memory_id,
-            common.strip_marker(content, mark),
+            content,
             MemoryType.EVENT,
             scope,
             mark,

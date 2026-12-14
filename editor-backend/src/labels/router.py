@@ -18,7 +18,6 @@ from src.labels.exceptions import (
     LabelNotExistsInvalidOperationException,
     LabelNotFoundException,
     LabelOutOfBoundsInvalidOperationException,
-    LabelWordMismatchInvalidOperationException,
 )
 from src.labels.schemas import (
     CreateLabelData,
@@ -287,11 +286,6 @@ async def update_label_data_stream(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Label data {label_data_id} or its underlying revision text not found.",
-        ) from e
-    except LabelWordMismatchInvalidOperationException as e:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Word mismatch detected: {str(e) or 'Label word does not match text.'}",
         ) from e
     except LabelExclusionViolationInvalidOperationException as e:
         raise HTTPException(

@@ -91,7 +91,7 @@ async def new_gender_perception_memory(
     _validate_participants(observer_term_name, subject_term_name)
     return await common.create_memory(
         ctx,
-        common.strip_marker(content, GENDER_PERCEPTION_MARK),
+        content,
         [observer_term_name, subject_term_name],
         MemoryType.RELATION,
         scope,
@@ -114,7 +114,7 @@ async def supersede_gender_perception_memory(
     return await common.supersede_memory(
         ctx,
         memory_id,
-        common.strip_marker(content, GENDER_PERCEPTION_MARK),
+        content,
         MemoryType.RELATION,
         scope,
         GENDER_PERCEPTION_MARK,
@@ -133,15 +133,6 @@ async def expire_gender_perception_memory(ctx: RunContext[MemAgentDeps], memory_
         marks=[GENDER_PERCEPTION_MARK],
     )
 
-
-glossary_gender_advanced_relations_read_toolset = FunctionToolset(
-    tools=[gender_perception_memories],
-    instructions=[
-        common.GLOSSARY_READ_SUPPORT_INSTRUCTIONS,
-        GLOSSARY_ADVANCED_GENDER_RELATION_READ_INSTRUCTIONS,
-    ],
-    sequential=True,
-)
 
 glossary_gender_advanced_relations_write_toolset = FunctionToolset(
     tools=[

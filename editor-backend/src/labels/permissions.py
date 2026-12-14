@@ -106,38 +106,6 @@ def label_data_mod_access_select[T: Select[*tuple[Any, ...]]](
     return q.where(exists(q_exists_chapter_content)).where(exists(q_exists_label_group))
 
 
-def label_data_mod_access_update[T: Update](q: T, current_user: User, aliased_type: type[LabelData] = LabelData) -> T:
-    """
-    Takes an update statement for label datas and returns an update statement that restricts permissions on q.
-    """
-    cc_alias = aliased(novel_models.ChapterContent)
-    lg_alias = aliased(LabelGroup)
-
-    q_exists_chapter_content = (
-        select(cc_alias.chapter_content_id)
-        .where(cc_alias.chapter_content_id == aliased_type.chapter_content_id)
-        .correlate(aliased_type)
-    )
-    q_exists_chapter_content = chapter_content_mod_access_select(
-        q_exists_chapter_content,
-        current_user,
-        cc_alias,
-        edit_only=True,
-    )
-    q_exists_label_group = (
-        select(lg_alias.label_group_id)
-        .where(lg_alias.label_group_id == aliased_type.label_group_id)
-        .correlate(aliased_type)
-    )
-    q_exists_label_group = label_group_mod_access_select(
-        q_exists_label_group,
-        current_user,
-        lg_alias,
-        edit_only=True,
-    )
-    return q.where(exists(q_exists_chapter_content)).where(exists(q_exists_label_group))
-
-
 def label_data_mod_access_insert[T: Select[*tuple[Any, ...]]](q: T, current_user: User, label_group_id: uuid.UUID) -> T:
     """
     Takes a select statement used for an insert from select statement for label datas and returns a select statement for a label data that restricts permissions on q.

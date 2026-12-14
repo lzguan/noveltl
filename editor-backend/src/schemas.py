@@ -2,9 +2,9 @@
 Top level schemas for the codebase. These are used across multiple modules, and should not import from any module other than standard library and pydantic to avoid circular imports.
 """
 
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 
@@ -19,22 +19,6 @@ class Model(BaseModel):
 class Page[T](Model):
     count: int = Field(ge=0)
     rows: list[T]
-
-
-class SkipDefaultModel(Model):
-    @model_validator(mode="before")
-    @classmethod
-    def validate_skip_defaults(cls, data: Any, info: ValidationInfo) -> Any:
-        if info.context and info.context.get("skip_default_values"):
-            if not isinstance(data, dict):
-                raise ValueError("Data is not a dict.")
-            fields_with_defaults = {k for k, v in cls.model_fields.items() if not v.is_required()}
-            keys_set = {k for k, _ in data.items()}
-            missing = fields_with_defaults - keys_set
-            if len(missing) > 0:
-                raise ValueError(f"Fields not set: {missing}")
-
-        return data
 
 
 class OperationStatus(Model):

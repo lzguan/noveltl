@@ -76,7 +76,7 @@ async def authenticate_user(db: AsyncSession, user_name: str, password: str) -> 
     return db_user
 
 
-async def insert_user(db: AsyncSession, current_user: schemas.User | None, request: schemas.CreateUser) -> models.User:
+async def insert_user(db: AsyncSession, current_user: models.User | None, request: schemas.CreateUser) -> models.User:
     """
     Inserts a new user into the database, under the assumption that the current_user is doing the insertion.
 
@@ -118,7 +118,7 @@ async def insert_user(db: AsyncSession, current_user: schemas.User | None, reque
     return new_user
 
 
-async def remove_user(db: AsyncSession, current_user: schemas.User, user_id: uuid.UUID) -> schemas.DeleteUserStatus:
+async def remove_user(db: AsyncSession, current_user: models.User, user_id: uuid.UUID) -> schemas.DeleteUserStatus:
     """
     Removes a user with user_id from the database. The user performing the remove is current_user.
 

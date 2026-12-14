@@ -477,10 +477,6 @@ async def insert_auto_labels(
     return schemas.CreateAutoLabelsResponse(run=run_schema, autolabels=autolabel_schemas)
 
 
-def regenerate_auto_labels():
-    pass
-
-
 _ACTIVE = (AutoLabelProgress.PENDING, AutoLabelProgress.PROCESSING)
 
 

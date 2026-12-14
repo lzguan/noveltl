@@ -2,7 +2,7 @@
 Exceptions for novels and chapters
 """
 
-from src.exceptions import DeleteFailedException, FieldInvalidException, NotFoundException, TooManyFoundException
+from src.exceptions import DeleteFailedException, FieldInvalidException, NotFoundException
 
 
 class NovelNotFoundException(NotFoundException):
@@ -14,10 +14,6 @@ class ChapterNotFoundException(NotFoundException):
 
 
 class ChapterContentNotFoundException(NotFoundException):
-    pass
-
-
-class NovelTooManyFoundException(TooManyFoundException):
     pass
 
 

@@ -836,15 +836,12 @@ async def modify_chapter_content(
         await db.rollback()
         raise
 
-    qq = select(label_models.LabelData.label_data_id).where(
+    qq = select(label_models.LabelData.label_data_id, label_models.LabelData.label_group_id).where(
         label_models.LabelData.chapter_content_id == chapter_content.chapter_content_id
     )
-    all_label_data_ids = (await db.execute(qq)).scalars().all()
+    label_group_by_data_id = {ldid: lgid for ldid, lgid in (await db.execute(qq)).all()}
     # port label datas
-    label_data_map: dict[uuid.UUID, list[label_schemas.Label]] = defaultdict(list)
-
-    for ldid in all_label_data_ids:
-        label_data_map[ldid] = []
+    label_data_map: dict[uuid.UUID, list[label_schemas.Label]] = {ldid: [] for ldid in label_group_by_data_id}
 
     label_data_id_map: dict[uuid.UUID, uuid.UUID] = {}
 
@@ -852,10 +849,7 @@ async def modify_chapter_content(
         label_data_map[label.label_data_id].append(label)
 
     for label_data_id, labels in label_data_map.items():
-        label_data_q = select(label_models.LabelData.label_group_id).where(
-            label_models.LabelData.label_data_id == label_data_id
-        )
-        label_group_id = (await db.execute(label_data_q)).scalar_one()
+        label_group_id = label_group_by_data_id[label_data_id]
         stmt = (
             insert(label_models.LabelData)
             .values(label_group_id=label_group_id, chapter_content_id=new_chapter_content_id)

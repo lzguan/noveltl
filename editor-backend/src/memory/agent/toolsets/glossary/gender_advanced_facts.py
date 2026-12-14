@@ -14,36 +14,7 @@ from src.memory.plugins.glossary.marks import (
     GENDER_FACT_MARKS,
     GenderFactAspect,
 )
-from src.memory.plugins.glossary.schemas import AgentGlossaryMemory
-from src.memory.schemas import AgentModel
 from src.memory.types import MemoryType, Scope
-
-
-class AdvancedGenderState(AgentModel):
-    """Active, independently maintained gender state for one person."""
-
-    body: list[AgentGlossaryMemory[str]] = Field(
-        description="Active memories about the person's current physical sex or gendered body state."
-    )
-    identity: list[AgentGlossaryMemory[str]] = Field(
-        description="Active memories about the person's own established gender identity."
-    )
-    presentation: list[AgentGlossaryMemory[str]] = Field(
-        description="Active memories about how the person intentionally presents as themself."
-    )
-    change_rule: list[AgentGlossaryMemory[str]] = Field(
-        description="Active durable rules governing the person's gender-related changes."
-    )
-
-
-GLOSSARY_ADVANCED_GENDER_FACT_READ_INSTRUCTIONS = """
-Use `gender_state` only for one exact recurring person after forming a concrete
-gender-state candidate or when another enabled toolset requires the person's
-existing gender state. It returns body, identity, presentation, and change
-rules separately. An empty aspect has no recorded state. More than one result
-for body, identity, or presentation indicates conflicting data; do not add
-another memory to that aspect. Multiple independent change rules may coexist.
-""".strip()
 
 GLOSSARY_ADVANCED_GENDER_FACT_WRITE_INSTRUCTIONS = """
 FACT DEFINITION: A gender fact is a concise durable state or rule that remains
@@ -132,30 +103,6 @@ def _mark(aspect: GenderFactAspect) -> str:
 
 
 @tool_transaction
-async def gender_state(
-    ctx: RunContext[MemAgentDeps],
-    term_name: Annotated[str, Field(min_length=1)],
-) -> AdvancedGenderState:
-    """Retrieve active gender states and change rules for one exact person term."""
-    page = await access.inspect_terms(
-        ctx.deps.db,
-        ctx.deps.mem_access_context,
-        [term_name],
-        [MemoryType.FACT],
-        0,
-        20,
-        marks=list(GENDER_FACT_MARKS.values()),
-    )
-    agent_page = common.to_agent_memory_page(ctx, page)
-    return AdvancedGenderState(
-        body=[row for row in agent_page.rows if row.memory.mark == GENDER_FACT_MARKS["body"]],
-        identity=[row for row in agent_page.rows if row.memory.mark == GENDER_FACT_MARKS["identity"]],
-        presentation=[row for row in agent_page.rows if row.memory.mark == GENDER_FACT_MARKS["presentation"]],
-        change_rule=[row for row in agent_page.rows if row.memory.mark == GENDER_FACT_MARKS["change_rule"]],
-    )
-
-
-@tool_transaction
 async def new_gender_fact_memory(
     ctx: RunContext[MemAgentDeps],
     term_name: Annotated[str, Field(min_length=1)],
@@ -182,7 +129,7 @@ async def new_gender_fact_memory(
             )
     return await common.create_memory(
         ctx,
-        common.strip_marker(content, mark),
+        content,
         [term_name],
         MemoryType.FACT,
         scope,
@@ -205,7 +152,7 @@ async def supersede_gender_fact_memory(
     return await common.supersede_memory(
         ctx,
         memory_id,
-        common.strip_marker(content, mark),
+        content,
         MemoryType.FACT,
         scope,
         mark,
@@ -224,12 +171,6 @@ async def expire_gender_fact_memory(ctx: RunContext[MemAgentDeps], memory_id: st
         marks=list(GENDER_FACT_MARKS.values()),
     )
 
-
-glossary_gender_advanced_facts_read_toolset = FunctionToolset(
-    tools=[gender_state],
-    instructions=[common.GLOSSARY_READ_SUPPORT_INSTRUCTIONS, GLOSSARY_ADVANCED_GENDER_FACT_READ_INSTRUCTIONS],
-    sequential=True,
-)
 
 glossary_gender_advanced_facts_write_toolset = FunctionToolset(
     tools=[new_gender_fact_memory, supersede_gender_fact_memory, expire_gender_fact_memory],

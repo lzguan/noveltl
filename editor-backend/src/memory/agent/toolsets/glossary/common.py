@@ -49,14 +49,6 @@ async def term_memories(
     return to_agent_memory_page(ctx, page)
 
 
-def strip_marker(content: str, category: str) -> str:
-    """Remove legacy category prefixes from agent-supplied memory prose."""
-    marker = f"[{category}]"
-    while content.startswith(marker):
-        content = content.removeprefix(marker).lstrip()
-    return content
-
-
 async def create_memory(
     ctx: RunContext[MemAgentDeps],
     content: str,

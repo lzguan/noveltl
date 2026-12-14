@@ -35,6 +35,7 @@ class FakeTTLCacheAsyncRedis:
 
 
 pytest_plugins = [
+    "tests.fixtures.memory",
     "tests.fixtures.scenarios",
     "tests.fixtures.password_hash",
 ]

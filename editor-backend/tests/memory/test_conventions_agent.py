@@ -14,7 +14,6 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.languages.models import Language
 from src.memory.access import MemAccessContext
 from src.memory.agent.agents import conventions as conventions_agent
 from src.memory.agent.config import JobParamsV3, SummarizeConventionsStageConfig
@@ -30,48 +29,15 @@ from src.memory.plugins.glossary import access as glossary
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.plugins.term_search.access import TextOccurrences, count_text_occurrences
 from src.memory.types import Creator, JobStatus, ReviewStatus
-from src.novels.constants import NovelType, Visibility
-from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
+from src.novels.models import Novel
+from tests.fixtures.memory import seed_memory_novel
 
 MODEL = "deepseek:deepseek-v4-flash-low"
 CHAPTER_TEXTS = {1: ["种级出现。"], 2: ["旧版卵级", "卵级与种级，种级。"], 3: ["蛹级在后面。"]}
 
 
 async def _setup(db: AsyncSession) -> tuple[Novel, MemoryGroup, dict[int, MemAccessContext]]:
-    language = Language(language_name="Chinese", language_code="zh")
-    source_work = SourceWork(source_work_title="Agent source")
-    db.add_all([language, source_work])
-    await db.flush()
-    novel = Novel(
-        novel_title="Agent novel",
-        novel_description=None,
-        novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
-        novel_type=NovelType.ORIGINAL,
-        source_work_id=source_work.source_work_id,
-        language_code=language.language_code,
-    )
-    db.add(novel)
-    await db.flush()
-    group = MemoryGroup(memory_group_name="Agent", novel_id=novel.novel_id, memory_language=language.language_code)
-    db.add(group)
-    await db.flush()
-    contexts: dict[int, MemAccessContext] = {}
-    for chapter_num, versions in CHAPTER_TEXTS.items():
-        chapter = Chapter(
-            chapter_num=chapter_num, chapter_title=f"Ch{chapter_num}", chapter_is_public=False, novel_id=novel.novel_id
-        )
-        db.add(chapter)
-        await db.flush()
-        for version, text in enumerate(versions, start=1):
-            content = ChapterContent(
-                chapter_id=chapter.chapter_id, chapter_content_version=version, chapter_content_text=text
-            )
-            db.add(content)
-            await db.flush()
-            contexts[chapter_num] = MemAccessContext(
-                group.memory_group_id, chapter.chapter_id, content.chapter_content_id
-            )
+    novel, group, contexts = await seed_memory_novel(db, CHAPTER_TEXTS, name="Agent")
     for term in ["种级", "卵级"]:
         await glossary.create_term(db, group.memory_group_id, term, TermKind.TITLE)
     await db.commit()

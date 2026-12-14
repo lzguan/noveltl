@@ -45,13 +45,12 @@ from src.memory.agent.toolsets.glossary.relations import (
 from src.memory.agent.toolsets.translations.tools import translations_read_toolset
 from src.memory.agent.types import OccurrenceRetentionConfig, ParsedToolsets, ToolsetConfig
 from src.memory.exceptions import GlossaryTermNotFoundException
-from src.memory.models import MemoryGroup
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemory, AgentGlossaryTerm
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.schemas import AgentMemory
-from src.memory.types import Creator, MemoryType, ReviewStatus
+from src.memory.types import MemoryType, ReviewStatus
 from src.schemas import Page
-from test_support.test_data.scenarios import DatabaseScenario
+from tests.fixtures.memory import MemoryAgentHarness
 
 
 def _run_context(db: AsyncSession) -> RunContext[MemAgentDeps]:
@@ -301,23 +300,10 @@ def test_retrieval_tool_result_serializes_agent_models_with_snake_case() -> None
 
 
 async def test_character_state_retrieval_reads_shared_fact_marks_with_pagination(
-    async_test_db: AsyncSession,
-    sample_scenario: DatabaseScenario,
+    memory_agent_harness: MemoryAgentHarness,
 ) -> None:
-    group = MemoryGroup(
-        memory_group_name="Fact retrieval",
-        novel_id=sample_scenario.novels["novel_1"].novel_id,
-        memory_language="en",
-    )
-    async_test_db.add(group)
-    await async_test_db.flush()
-    ctx = _run_context(async_test_db)
-    ctx.deps.mem_access_context = MemAccessContext(
-        memory_group_id=group.memory_group_id,
-        chapter_id=sample_scenario.chapters["chapter_1"].chapter_id,
-        chapter_content_id=sample_scenario.contents["chapter_1_v2"].chapter_content_id,
-    )
-    await glossary_common.access.create_term(async_test_db, group.memory_group_id, "Alpha")
+    ctx = memory_agent_harness.ctx
+    await memory_agent_harness.add_terms("Alpha")
     for mark, content in (
         ("ability", "Alpha can channel magic through marked gates."),
         ("limitation", "Alpha is vulnerable to silver magic."),
@@ -325,45 +311,17 @@ async def test_character_state_retrieval_reads_shared_fact_marks_with_pagination
         ("species", "Alpha is a magical human."),
         ("trait", "Alpha has a legacy magic trait."),
     ):
-        await glossary_common.access.create_memory(
-            async_test_db,
-            ctx.deps.mem_access_context,
-            Creator.AGENT,
-            MemoryType.FACT,
-            ["Alpha"],
-            content,
-            mark=mark,
-        )
-    await async_test_db.flush()
+        await memory_agent_harness.add_memory(["Alpha"], content, MemoryType.FACT, mark)
+    await memory_agent_harness.db.flush()
 
     # Shared reads find specialized state even though generic writers cannot own it.
     for mark in ("gender", "gender.body", "gender.identity", "gender.presentation", "gender.change_rule"):
-        await glossary_common.access.create_memory(
-            async_test_db,
-            ctx.deps.mem_access_context,
-            Creator.AGENT,
-            MemoryType.FACT,
-            ["Alpha"],
-            f"Alpha has recorded state for {mark}.",
-            mark=mark,
-        )
-    await glossary_common.access.create_memory(
-        async_test_db,
-        ctx.deps.mem_access_context,
-        Creator.AGENT,
-        MemoryType.EVENT,
-        ["Alpha"],
-        "Alpha changed during an event.",
-        mark="gender.event.transformation",
+        await memory_agent_harness.add_memory(["Alpha"], f"Alpha has recorded state for {mark}.", MemoryType.FACT, mark)
+    await memory_agent_harness.add_memory(
+        ["Alpha"], "Alpha changed during an event.", MemoryType.EVENT, "gender.event.transformation"
     )
-    await glossary_common.access.create_memory(
-        async_test_db,
-        ctx.deps.mem_access_context,
-        Creator.AGENT,
-        MemoryType.RELATION,
-        ["Alpha"],
-        "An observer perceives Alpha differently.",
-        mark="gender.perception",
+    await memory_agent_harness.add_memory(
+        ["Alpha"], "An observer perceives Alpha differently.", MemoryType.RELATION, "gender.perception"
     )
     shared = await character_state_memories(ctx, "Alpha")
     assert shared.count == 9

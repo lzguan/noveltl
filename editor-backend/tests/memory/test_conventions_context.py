@@ -1,7 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.languages.models import Language
 from src.memory.access import MemAccessContext
 from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.conventions import context as context_module
@@ -14,8 +13,7 @@ from src.memory.plugins.glossary.models import GlossaryTerm
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.plugins.translations.models import TermTranslation
 from src.memory.types import Creator, MemoryType, ReviewStatus
-from src.novels.constants import NovelType, Visibility
-from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
+from tests.fixtures.memory import seed_memory_novel
 
 # Chapter 2's latest version drops 旧名; chapter 4 is after the anchor (chapter 3).
 CHAPTER_TEXTS = {
@@ -27,40 +25,7 @@ CHAPTER_TEXTS = {
 
 
 async def _setup(db: AsyncSession) -> tuple[MemoryGroup, dict[int, MemAccessContext]]:
-    language = Language(language_name="Chinese", language_code="zh")
-    source_work = SourceWork(source_work_title="Context source")
-    db.add_all([language, source_work])
-    await db.flush()
-    novel = Novel(
-        novel_title="Context novel",
-        novel_description=None,
-        novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
-        novel_type=NovelType.ORIGINAL,
-        source_work_id=source_work.source_work_id,
-        language_code=language.language_code,
-    )
-    db.add(novel)
-    await db.flush()
-    group = MemoryGroup(memory_group_name="Context", novel_id=novel.novel_id, memory_language="zh")
-    db.add(group)
-    await db.flush()
-    contexts: dict[int, MemAccessContext] = {}
-    for chapter_num, versions in CHAPTER_TEXTS.items():
-        chapter = Chapter(
-            chapter_num=chapter_num, chapter_title=f"Ch{chapter_num}", chapter_is_public=False, novel_id=novel.novel_id
-        )
-        db.add(chapter)
-        await db.flush()
-        for version, text in enumerate(versions, start=1):
-            content = ChapterContent(
-                chapter_id=chapter.chapter_id, chapter_content_version=version, chapter_content_text=text
-            )
-            db.add(content)
-            await db.flush()
-            contexts[chapter_num] = MemAccessContext(
-                group.memory_group_id, chapter.chapter_id, content.chapter_content_id
-            )
+    _, group, contexts = await seed_memory_novel(db, CHAPTER_TEXTS, name="Context")
     for term, kind in [
         ("白玫", TermKind.PERSON),
         ("种级", TermKind.TITLE),

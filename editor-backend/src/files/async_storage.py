@@ -1,11 +1,19 @@
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from aiobotocore.session import get_session
 from botocore.config import Config
 
-from src.files.storage import _DEFAULT_CHUNK_SIZE, _DEFAULT_MULTIPART_PART_SIZE, UploadResult, _read_etag
+_DEFAULT_CHUNK_SIZE = 1024 * 1024
+_DEFAULT_MULTIPART_PART_SIZE = 8 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class UploadResult:
+    key: str
+    etag: str | None
 
 
 class AsyncObjectWriter(Protocol):
@@ -203,3 +211,8 @@ class AioS3ObjectStore:
             async with response["Body"] as body:
                 while chunk := await body.read(chunk_size):
                     yield chunk
+
+
+def _read_etag(response: dict[str, Any]) -> str | None:
+    etag = response.get("ETag")
+    return etag.strip('"') if isinstance(etag, str) else None

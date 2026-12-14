@@ -2,8 +2,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from src.datasets.errors import TestDataError
-from src.datasets.lockfile import check_lock, write_lock
+from test_support.datasets.errors import TestDataError
+from test_support.datasets.lockfile import check_lock, write_lock
 
 
 def main() -> None:

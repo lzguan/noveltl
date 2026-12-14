@@ -14,11 +14,11 @@ from src.autolabels.models import AutoLabelRun
 from src.autolabels.promotions.processing import process_promotion_job
 from src.autolabels.schemas import CreateLabelDataByAutoLabel
 from src.autolabels.service import create_promotion_job, query_promotion_failures
-from src.datasets import Catalog, NovelDataset, load_config
-from src.datasets.materializer import materialize_latest_autolabels
 from src.labels.models import Label, LabelData
 from src.novels.constants import Role, Visibility
 from test_support.autolabels import RecordingPromotionDispatcher
+from test_support.datasets import Catalog, NovelDataset, load_config
+from test_support.datasets.materializer import materialize_latest_autolabels
 from test_support.test_data.scenarios import DatabaseScenario, PasswordHash, ScenarioBuilder
 
 

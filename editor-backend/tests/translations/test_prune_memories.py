@@ -158,7 +158,8 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
     task.status = State.READY
     await async_test_db.commit()
     monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.TaskiqSessionLocal", testing_async_session_local
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
     )
     monkeypatch.setattr("src.translations.actions.prune_memories.get_async_object_store", lambda: store)
     client = PruningClient(response)

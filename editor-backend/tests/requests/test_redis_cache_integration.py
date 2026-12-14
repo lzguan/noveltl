@@ -4,7 +4,7 @@ import time
 import uuid
 
 import pytest
-import redis
+import redis.asyncio
 
 import src.requests.cache as cache_module
 from src.requests.cache import CacheEntry, RedisCache
@@ -16,10 +16,8 @@ REDIS_TEST_DATABASE = 13
 async def test_redis_cache_preserves_entries_conflicts_and_expiration(monkeypatch: pytest.MonkeyPatch) -> None:
     host = os.getenv("EDITOR_TEST_REDIS_HOST", "editor-test-redis")
     port = int(os.getenv("EDITOR_TEST_REDIS_PORT", "6379"))
-    sync_client = redis.Redis(host=host, port=port, db=REDIS_TEST_DATABASE, decode_responses=True)
     async_client = redis.asyncio.Redis(host=host, port=port, db=REDIS_TEST_DATABASE, decode_responses=True)
-    sync_client.flushdb()
-    monkeypatch.setattr(cache_module, "get_redis_for_ttl_cache_sync", lambda: sync_client)
+    await async_client.flushdb()
     monkeypatch.setattr(cache_module, "get_redis_for_ttl_cache_async", lambda: async_client)
     cache = RedisCache()
 
@@ -37,28 +35,19 @@ async def test_redis_cache_preserves_entries_conflicts_and_expiration(monkeypatc
     }
 
     try:
-        sync_key = uuid.uuid4()
-        assert cache.insert(sync_key, initial, expire=30) is True
-        assert cache.insert(sync_key, success, expire=30) is False
-        assert cache.get(sync_key) == initial
-
-        cache.set(sync_key, success, expire=1)
-        assert cache.get(sync_key) == success
-        assert sync_client.ttl(str(sync_key)) in {0, 1}
-
-        deadline = time.monotonic() + 2
-        while cache.get(sync_key) is not None and time.monotonic() < deadline:
-            await asyncio.sleep(0.05)
-        assert cache.get(sync_key) is None
-
         async_key = uuid.uuid4()
         assert await cache.ainsert(async_key, initial, expire=30) is True
         assert await cache.ainsert(async_key, success, expire=30) is False
         assert await cache.aget(async_key) == initial
 
-        await cache.aset(async_key, success, expire=30)
-        assert cache.get(async_key) == success
+        await cache.aset(async_key, success, expire=1)
+        assert await cache.aget(async_key) == success
+        assert await async_client.ttl(str(async_key)) in {0, 1}
+
+        deadline = time.monotonic() + 2
+        while await cache.aget(async_key) is not None and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        assert await cache.aget(async_key) is None
     finally:
-        sync_client.flushdb()
-        sync_client.close()
+        await async_client.flushdb()
         await async_client.aclose()

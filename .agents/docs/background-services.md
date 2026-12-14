@@ -61,9 +61,7 @@ using aiobotocore). Development Compose uses Garage as an S3-compatible store.
 [dependencies.py](../../editor-backend/src/files/dependencies.py) constructs the
 configured adapter from [files/config.py](../../editor-backend/src/files/config.py); it
 keeps one session and opens a client per operation so it works across event
-loops. The sync `S3ObjectStore` ([storage.py](../../editor-backend/src/files/storage.py))
-is still used by [export_db.py](../../editor-backend/scripts/export_db.py) and shares
-upload/ETag helpers with `async_storage.py`.
+loops.
 
 [upload_file](../../editor-backend/src/files/access.py) streams bytes into a new
 namespaced UUID key without holding a DB session and returns an `UploadedFile`

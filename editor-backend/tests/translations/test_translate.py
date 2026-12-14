@@ -111,7 +111,8 @@ def worker(
 ) -> MemoryObjectStore:
     store = MemoryObjectStore()
     monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.TaskiqSessionLocal", testing_async_session_local
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
     )
     monkeypatch.setattr("src.translations.actions.translate.get_async_object_store", lambda: store)
     monkeypatch.setattr("src.translations.actions.common.staging.get_async_object_store", lambda: store)

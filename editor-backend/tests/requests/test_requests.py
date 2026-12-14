@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import timedelta
 
@@ -10,7 +11,7 @@ from pydantic.alias_generators import to_camel
 from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.requests.cache import CacheEntry, redis_cache
-from src.requests.decorators import attl_cache, serialize_response_model, ttl_cache
+from src.requests.decorators import attl_cache, serialize_response_model
 from test_support.test_data.scenarios import DatabaseScenario
 
 
@@ -31,18 +32,6 @@ class AliasedResponse(BaseModel):
 class SpyCache:
     def __init__(self) -> None:
         self.store: dict[uuid.UUID, CacheEntry] = {}
-
-    def get(self, key: uuid.UUID) -> CacheEntry | None:
-        return self.store.get(key)
-
-    def set(self, key: uuid.UUID, value: CacheEntry, expire: int) -> None:
-        self.store[key] = value
-
-    def insert(self, key: uuid.UUID, value: CacheEntry, expire: int) -> bool:
-        if key in self.store:
-            return False
-        self.store[key] = value
-        return True
 
     async def aget(self, key: uuid.UUID) -> CacheEntry | None:
         return self.store.get(key)
@@ -71,7 +60,7 @@ class TestRequestsRouter:
             "response": {"value": 3},
             "error": None,
         }
-        redis_cache.set(cached_id, expected, expire=60)
+        asyncio.run(redis_cache.aset(cached_id, expected, expire=60))
 
         response = client.get(f"/cached/{cached_id}")
 
@@ -247,45 +236,6 @@ class TestRequestDecorators:
 
         assert serializer(AliasedResponse(snake_case_value=5)) == {"snakeCaseValue": 5}
 
-    def test_ttl_cache_records_success(self) -> None:
-        cache = SpyCache()
-        request_key = uuid.uuid4()
-
-        @ttl_cache(cache=cache, ttl=60, success_code=200, serialize_ret=lambda result: result.model_dump())
-        def create_value(value: int, request_key: uuid.UUID | None = None) -> SampleResponse:
-            return SampleResponse(value=value)
-
-        result = create_value(7, request_key=request_key)
-
-        assert result == SampleResponse(value=7)
-        assert cache.store[request_key] == {
-            "status": "success",
-            "status_code": 200,
-            "response": {"value": 7},
-            "error": None,
-        }
-
-    def test_ttl_cache_records_http_failure(self) -> None:
-        cache = SpyCache()
-        request_key = uuid.uuid4()
-
-        @ttl_cache(cache=cache, ttl=60, success_code=200, serialize_ret=lambda result: result.model_dump())
-        def fail(request_key: uuid.UUID | None = None) -> SampleResponse:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="boom",
-            )
-
-        with pytest.raises(HTTPException):
-            fail(request_key=request_key)
-
-        assert cache.store[request_key] == {
-            "status": "failure",
-            "status_code": status.HTTP_409_CONFLICT,
-            "response": None,
-            "error": {"detail": "boom", "cacheConflict": False},
-        }
-
     @pytest.mark.asyncio
     async def test_attl_cache_records_success(self) -> None:
         cache = SpyCache()
@@ -303,4 +253,26 @@ class TestRequestDecorators:
             "status_code": 200,
             "response": {"value": 11},
             "error": None,
+        }
+
+    @pytest.mark.asyncio
+    async def test_attl_cache_records_http_failure(self) -> None:
+        cache = SpyCache()
+        request_key = uuid.uuid4()
+
+        @attl_cache(cache=cache, ttl=60, success_code=200, serialize_ret=lambda result: result.model_dump())
+        async def fail(request_key: uuid.UUID | None = None) -> SampleResponse:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="boom",
+            )
+
+        with pytest.raises(HTTPException):
+            await fail(request_key=request_key)
+
+        assert cache.store[request_key] == {
+            "status": "failure",
+            "status_code": status.HTTP_409_CONFLICT,
+            "response": None,
+            "error": {"detail": "boom", "cacheConflict": False},
         }

@@ -72,7 +72,8 @@ def pipeline(
 ) -> tuple[MemoryObjectStore, EchoClient]:
     store, client = MemoryObjectStore(), EchoClient()
     monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.TaskiqSessionLocal", testing_async_session_local
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
     )
     for module in ("load_inputs", "prune_memories", "translate", "common.staging"):
         monkeypatch.setattr(f"src.translations.actions.{module}.get_async_object_store", lambda: store)

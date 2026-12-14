@@ -34,7 +34,8 @@ async def broker(
     testing_async_session_local: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
 ) -> AsyncGenerator[InMemoryBroker]:
     monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.TaskiqSessionLocal", testing_async_session_local
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
     )
     # Kicks run the task in place, so a chain completes before kiq returns.
     broker = InMemoryBroker(await_inplace=True)

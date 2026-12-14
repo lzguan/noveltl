@@ -1,4 +1,5 @@
 import argparse
+import asyncio
 import gzip
 import hashlib
 import json
@@ -8,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,9 +22,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from src.database import SessionLocal
-from src.files.dependencies import _store_options, get_object_store
+from src.files.async_storage import AsyncObjectStore
+from src.files.dependencies import _store_options, get_async_object_store
 from src.files.models import StoredFile
-from src.files.storage import ObjectStore
 from src.models import Base  # noqa: F401  registers every mapper
 from src.novels.models import Chapter
 from src.translations.jsonl import iter_jsonl_lines
@@ -52,8 +53,8 @@ def _git_version() -> str:
     return sha.stdout.strip() + ("-dirty" if dirty.stdout.strip() else "")
 
 
-def _read_records(object_store: ObjectStore, object_key: str) -> Iterator[dict[str, Any]]:
-    raw = b"".join(object_store.fetch(object_key))
+async def _read_records(object_store: AsyncObjectStore, object_key: str) -> AsyncIterator[dict[str, Any]]:
+    raw = b"".join([chunk async for chunk in object_store.fetch(object_key)])
     if raw[:2] == b"\x1f\x8b":
         raw = gzip.decompress(raw)
     for line in iter_jsonl_lines([raw]):
@@ -152,9 +153,9 @@ def filter_exportable_jobs(session: Session, job_ids: list[UUID]) -> list[UUID]:
     return exportable
 
 
-def dump_translation_jobs(
-    session: Session, object_store: ObjectStore, job_ids: list[UUID], *, since: datetime, until: datetime
-) -> Iterator[dict[str, Any]]:
+async def dump_translation_jobs(
+    session: Session, object_store: AsyncObjectStore, job_ids: list[UUID], *, since: datetime, until: datetime
+) -> AsyncIterator[dict[str, Any]]:
     """
     Dump translation jobs from the database as the JSONL records of one export run.
 
@@ -235,7 +236,7 @@ def dump_translation_jobs(
         for stage in stages:
             for task in tasks_by_stage[stage.stage_id]:
                 assert task.output_file_id is not None  # guaranteed by the finished-job filter
-                for record in _read_records(object_store, object_keys[task.output_file_id]):
+                async for record in _read_records(object_store, object_keys[task.output_file_id]):
                     chapter_id = UUID(record["chapter_id"])
                     if chapter_id not in seen_chapters:
                         seen_chapters.add(chapter_id)
@@ -265,11 +266,11 @@ def dump_translation_jobs(
                     }
 
 
-def write_jsonl_gz(records: Iterator[dict[str, Any]], handle: BinaryIO) -> int:
+async def write_jsonl_gz(records: AsyncIterator[dict[str, Any]], handle: BinaryIO) -> int:
     """Stream records as gzip-compressed JSON lines (fixed mtime, so equal records give equal bytes)."""
     count = 0
     with gzip.GzipFile(fileobj=handle, mode="wb", mtime=0) as archive:
-        for record in records:
+        async for record in records:
             archive.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode() + b"\n")
             count += 1
     return count
@@ -372,8 +373,10 @@ def main() -> None:
             return
         name = until.astimezone(UTC).strftime(NAME_FORMAT) + SUFFIX
         with tempfile.TemporaryFile() as spool:
-            count = write_jsonl_gz(
-                dump_translation_jobs(session, get_object_store(), job_ids, since=since, until=until), spool
+            count = asyncio.run(
+                write_jsonl_gz(
+                    dump_translation_jobs(session, get_async_object_store(), job_ids, since=since, until=until), spool
+                )
             )
             spool.seek(0)
             target = destination.write(name, spool)

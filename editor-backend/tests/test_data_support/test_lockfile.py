@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from src.datasets.errors import LockMismatchError
-from src.datasets.lockfile import check_lock, compute_lock, read_lock, write_lock
+from test_support.datasets.errors import LockMismatchError
+from test_support.datasets.lockfile import check_lock, compute_lock, read_lock, write_lock
 
 DATASET_ROOT = Path(__file__).parents[1] / "test_data" / "datasets" / "synthetic-smoke"
 LEGACY_DATASET_ROOT = DATASET_ROOT.parent / "legacy-corpora"

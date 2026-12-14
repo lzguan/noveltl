@@ -38,7 +38,8 @@
 		"CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
 	},
 
-	"postCreateCommand": "mkdir -p /home/vscode/.claude /home/vscode/.codex /home/vscode/.local/share/opencode /home/vscode/.pi/agent /home/vscode/.gemini && sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.codex /home/vscode/.local/share/opencode /home/vscode/.pi /home/vscode/.gemini && sudo chown -R vscode:vscode /home/vscode/.config/gh &&  sudo mkdir -p editor-backend/.venv editor-frontend/node_modules e2e/node_modules && sudo chown -R vscode:vscode editor-backend/.venv editor-frontend/node_modules e2e/node_modules && uv --directory editor-backend sync --all-groups && pnpm --dir editor-frontend install --prefer-offline --frozen-lockfile && pnpm --dir e2e install --prefer-offline --frozen-lockfile",
+	"initializeCommand": "bash scripts/init-env.sh",
+	"postCreateCommand": "bash .devcontainer/post-create.sh",
 
 	// Configure tool-specific properties.
 	"customizations": {

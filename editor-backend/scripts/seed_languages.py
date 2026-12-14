@@ -1,4 +1,4 @@
-from sqlalchemy import insert
+from sqlalchemy.dialects.postgresql import insert
 
 from src.database import SessionLocal
 from src.languages.models import Language
@@ -11,7 +11,7 @@ languages_to_seed = [
 ]
 
 with SessionLocal() as db:
-    stmt = insert(Language).values(languages_to_seed)
-    db.execute(stmt)
+    stmt = insert(Language).values(languages_to_seed).on_conflict_do_nothing().returning(Language.language_code)
+    added = db.scalars(stmt).all()
     db.commit()
-    print("Language seeding completed.")
+    print(f"Language seeding completed ({len(added)} added).")

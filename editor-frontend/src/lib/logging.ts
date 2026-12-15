@@ -44,7 +44,7 @@ function readStoredLogLevel(): LogLevel | null {
 	}
 }
 
-let currentLevel: LogLevel = readStoredLogLevel() ?? (import.meta.env.DEV ? "debug" : "warn");
+const currentLevel: LogLevel = readStoredLogLevel() ?? (import.meta.env.DEV ? "debug" : "warn");
 
 function shouldLog(level: Exclude<LogLevel, "silent">): boolean {
 	return LEVEL_VALUES[level] >= LEVEL_VALUES[currentLevel];
@@ -68,22 +68,6 @@ function write(
 	console[level](prefix, context);
 }
 
-export function setLogLevel(level: LogLevel): void {
-	currentLevel = level;
-	if (typeof window === "undefined") {
-		return;
-	}
-	try {
-		window.localStorage.setItem(LOG_LEVEL_KEY, level);
-	} catch {
-		return;
-	}
-}
-
-export function getLogLevel(): LogLevel {
-	return currentLevel;
-}
-
 export function createLogger(namespace: string): Logger {
 	return {
 		trace: (message, context) => write("trace", namespace, message, context),
@@ -94,5 +78,3 @@ export function createLogger(namespace: string): Logger {
 		child: (childNamespace) => createLogger(`${namespace}.${childNamespace}`),
 	};
 }
-
-export const logger = createLogger("noveltl");

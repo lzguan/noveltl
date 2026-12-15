@@ -28,12 +28,6 @@ class UUIDCache:
             self.str_to_uuid[str_uuid] = uuid
         return self.uuid_to_str[uuid]
 
-    def get_str(self, uuid: UUID) -> str:
-        """Get the string representation of a UUID."""
-        if uuid in self.uuid_to_str:
-            return self.uuid_to_str[uuid]
-        raise KeyError(f"UUID {uuid} not found in the cache.")
-
     def get_uuid(self, str_uuid: str) -> UUID:
         """Get the UUID corresponding to a string representation."""
         if str_uuid in self.str_to_uuid:

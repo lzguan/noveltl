@@ -105,7 +105,7 @@ export interface LabelDataIndex extends SlotIndex<
 	never
 > {}
 
-export const buildIndexInternals = <IDT extends ProvId, Meta, Data, IndexErrorT>(
+const buildIndexInternals = <IDT extends ProvId, Meta, Data, IndexErrorT>(
 	items: [IDT, Meta][],
 ): Effect.Effect<SlotIndexInternals<IDT, Meta, Data, IndexErrorT>, FatalException> =>
 	Effect.gen(function* () {

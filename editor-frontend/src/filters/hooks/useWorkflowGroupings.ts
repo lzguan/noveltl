@@ -1,6 +1,7 @@
 import { readGroupingValuesFiltersGroupingsGroupingIdValuesGet } from "@/api/endpoints/filters/filters";
 import type { GroupData, GroupingResponse, GroupValueCount } from "@/api/models";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
+import { useLatestRequestMap } from "../../lib/hooks/useLatestRequest";
 import type { Loadable, Page } from "../../lib/loadable";
 import { errorMessage, requestError, WORKFLOW_VIEWER_PAGE_SIZE } from "./workflowViewerUtils";
 
@@ -19,15 +20,12 @@ export function useWorkflowGroupings(availableGroupings: Loadable<readonly Group
 	const [activeGroupings, setActiveGroupings] = useState<ReadonlyMap<string, GroupingViewState>>(
 		new Map(),
 	);
-	const groupingRequests = useRef(new Map<string, AbortController>());
+	const groupingRequests = useLatestRequestMap<string>();
 
 	const resetGroupings = useCallback(() => {
-		for (const controller of groupingRequests.current.values()) controller.abort();
-		groupingRequests.current.clear();
+		groupingRequests.abortAll();
 		setActiveGroupings(new Map());
-	}, []);
-
-	useEffect(() => resetGroupings, [resetGroupings]);
+	}, [groupingRequests]);
 
 	function updateGrouping(
 		groupingId: string,
@@ -43,20 +41,18 @@ export function useWorkflowGroupings(availableGroupings: Loadable<readonly Group
 	}
 
 	function loadGroupingValues(grouping: GroupingResponse, searchText: string, offset: number) {
-		groupingRequests.current.get(grouping.groupingId)?.abort();
-		const controller = new AbortController();
-		groupingRequests.current.set(grouping.groupingId, controller);
-		void readGroupingValuesFiltersGroupingsGroupingIdValuesGet(
-			grouping.groupingId,
-			{
-				search: searchText || undefined,
-				limit: WORKFLOW_VIEWER_PAGE_SIZE,
-				offset,
-			},
-			{ signal: controller.signal },
-		)
-			.then((response) => {
-				if (controller.signal.aborted) return;
+		void groupingRequests.run(grouping.groupingId, async (signal) => {
+			try {
+				const response = await readGroupingValuesFiltersGroupingsGroupingIdValuesGet(
+					grouping.groupingId,
+					{
+						search: searchText || undefined,
+						limit: WORKFLOW_VIEWER_PAGE_SIZE,
+						offset,
+					},
+					{ signal },
+				);
+				if (signal.aborted) return;
 				if (response.status !== 200) {
 					updateGrouping(grouping.groupingId, (current) => ({
 						...current,
@@ -81,14 +77,14 @@ export function useWorkflowGroupings(availableGroupings: Loadable<readonly Group
 						},
 					},
 				}));
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted)
+			} catch (error: unknown) {
+				if (!signal.aborted)
 					updateGrouping(grouping.groupingId, (current) => ({
 						...current,
 						values: { status: "error", message: errorMessage(error) },
 					}));
-			});
+			}
+		});
 	}
 
 	function activateGrouping(groupingId: string) {
@@ -110,8 +106,7 @@ export function useWorkflowGroupings(availableGroupings: Loadable<readonly Group
 	}
 
 	function deactivateGrouping(groupingId: string) {
-		groupingRequests.current.get(groupingId)?.abort();
-		groupingRequests.current.delete(groupingId);
+		groupingRequests.abort(groupingId);
 		setActiveGroupings((current) => {
 			const next = new Map(current);
 			next.delete(groupingId);

@@ -10,13 +10,13 @@ from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.toolsets.glossary.appearance import APPEARANCE_MARKS
 from src.memory.agent.toolsets.glossary.cultivation import CULTIVATION_MARK
 from src.memory.agent.toolsets.glossary.facts import FACT_CATEGORIES
-from src.memory.agent.toolsets.glossary.gender import GENDER_MARK
 from src.memory.agent.toolsets.glossary.gender_advanced_facts import GENDER_FACT_MARKS
 from src.memory.agent.toolsets.glossary.gender_advanced_relations import (
     GLOSSARY_ADVANCED_GENDER_RELATION_READ_INSTRUCTIONS,
     gender_perception_memories,
 )
 from src.memory.agent.transactions import tool_transaction
+from src.memory.plugins.glossary.marks import GENDER_MARK
 from src.memory.plugins.glossary.schemas import AgentCharacterStatePage, AgentGlossaryMemoryPage
 from src.memory.types import MemoryType
 from src.schemas import Page

@@ -16,11 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.config import ACCESS_TOKEN_EXPIRE_MINUTES
 from src.auth.dependencies import get_current_user, get_optional_user
 from src.auth.exceptions import UserAuthenticationFailedException, UserNameDuplicateException, UserNotFoundException
+from src.auth.models import User as UserModel
 from src.auth.schemas import CreateUser, DeleteUserStatus, Token, User
 from src.auth.service import authenticate_user, insert_user, query_user_by_user_name, remove_user
 from src.auth.utils import create_access_token
 from src.database import get_async_db
 from src.exceptions import DataTooLongException, InsufficientPermissionsException
+from src.schemas import DetailHTTPErrorResponse
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -30,7 +32,7 @@ logger = logging.getLogger(__name__)
     "/token",
     response_model=Token,
     responses={
-        401: {"description": "Password does not match."},
+        401: {"model": DetailHTTPErrorResponse, "description": "Password does not match."},
     },
 )
 async def login_for_access_token(
@@ -66,7 +68,7 @@ async def login_for_access_token(
 async def register_user(
     request: CreateUser,
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)],
 ):
     """
     Endpoint for registering a new user. Client with registration request must not be logged in.
@@ -99,7 +101,7 @@ async def register_user(
 async def create_user(
     request: CreateUser,
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[UserModel, Depends(get_current_user)],
 ):
     """
     Creates a user with metadata request, provided that the current_user has sufficient permissions.
@@ -127,7 +129,7 @@ async def create_user(
 
 
 @router.get("/users/me", response_model=User)
-async def read_user_me(current_user: Annotated[User, Depends(get_current_user)]):
+async def read_user_me(current_user: Annotated[UserModel, Depends(get_current_user)]):
     """
     Return the current logged in user.
 
@@ -141,7 +143,7 @@ async def read_user_me(current_user: Annotated[User, Depends(get_current_user)])
 async def read_user(
     user_name: Annotated[str, Path(alias="userName")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[UserModel | None, Depends(get_optional_user)],
 ):
     """
     Get user by username.
@@ -161,7 +163,7 @@ async def read_user(
 
 @router.delete("/users/me", response_model=DeleteUserStatus)
 async def delete_user_me(
-    db: Annotated[AsyncSession, Depends(get_async_db)], current_user: Annotated[User, Depends(get_current_user)]
+    db: Annotated[AsyncSession, Depends(get_async_db)], current_user: Annotated[UserModel, Depends(get_current_user)]
 ):
     """
     Delete the user currently logged in.
@@ -182,7 +184,7 @@ async def delete_user_me(
 async def delete_user(
     user_id: Annotated[uuid.UUID, Path(alias="userId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[UserModel, Depends(get_current_user)],
 ):
     """
     Delete the user with user_id if the current user has sufficient permissions to perform this action. Throw an exception if the user currently logged in has insufficient permissions.

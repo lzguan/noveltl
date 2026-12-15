@@ -21,7 +21,7 @@ export type VisibilityMeta = {
 	icon: LucideIcon;
 };
 
-export const VISIBILITY_OPTIONS: readonly VisibilityMeta[] = [
+const VISIBILITY_OPTIONS: readonly VisibilityMeta[] = [
 	{
 		value: Visibility.NUMBER_0,
 		label: "Private",

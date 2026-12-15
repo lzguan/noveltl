@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { readAutolabelModelsAutoLabelModelsGet } from "@/api/endpoints/default/default";
 import type { NerCatalogAvailabilityReason, NerModelCatalogEntry } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 
 export type AutoLabelModelsState =
 	| { readonly status: "idle" }
@@ -12,51 +13,44 @@ export type AutoLabelModelsState =
 
 export function useAutoLabelModels() {
 	const [state, setState] = useState<AutoLabelModelsState>({ status: "idle" });
-	const abortRef = useRef<AbortController | null>(null);
+	const request = useLatestRequest();
 
-	useEffect(() => {
-		return () => {
-			abortRef.current?.abort();
-		};
-	}, []);
+	const load = useCallback(
+		() =>
+			request.run(async (signal) => {
+				setState({ status: "loading" });
 
-	const load = useCallback(async () => {
-		abortRef.current?.abort();
-		const abort = new AbortController();
-		abortRef.current = abort;
-		setState({ status: "loading" });
-
-		try {
-			const resp = await readAutolabelModelsAutoLabelModelsGet({
-				signal: abort.signal,
-			});
-			if (abort.signal.aborted) return;
-			if (resp.status !== 200) {
-				setState({
-					status: "error",
-					message: apiErrorMessage(resp.data, "Could not load autolabel models."),
-				});
-				return;
-			}
-			if (!resp.data.available) {
-				setState({
-					status: "unavailable",
-					reason: resp.data.reason ?? "unreachable",
-				});
-				return;
-			}
-			setState({
-				status: "ready",
-				models: resp.data.models ?? [],
-			});
-		} catch (error) {
-			if (abort.signal.aborted) return;
-			setState({
-				status: "error",
-				message: requestErrorMessage(error),
-			});
-		}
-	}, []);
+				try {
+					const resp = await readAutolabelModelsAutoLabelModelsGet({ signal });
+					if (signal.aborted) return;
+					if (resp.status !== 200) {
+						setState({
+							status: "error",
+							message: apiErrorMessage(resp.data, "Could not load autolabel models."),
+						});
+						return;
+					}
+					if (!resp.data.available) {
+						setState({
+							status: "unavailable",
+							reason: resp.data.reason ?? "unreachable",
+						});
+						return;
+					}
+					setState({
+						status: "ready",
+						models: resp.data.models ?? [],
+					});
+				} catch (error) {
+					if (signal.aborted) return;
+					setState({
+						status: "error",
+						message: requestErrorMessage(error),
+					});
+				}
+			}),
+		[request],
+	);
 
 	return { state, load };
 }

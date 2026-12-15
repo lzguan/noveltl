@@ -21,8 +21,6 @@ describe("isAllReserveable", () => {
 		);
 
 		const list: ReserveList = {
-			autoLabel: [],
-			autoLabelRun: [],
 			chapter: [{ id: chapterId, kind: "chapter", desiredState: "locked" }],
 			chapterContent: [],
 			label: [],
@@ -50,8 +48,6 @@ describe("isAllReserveable", () => {
 		);
 
 		const list: ReserveList = {
-			autoLabel: [],
-			autoLabelRun: [],
 			chapter: [{ id: chapterId, kind: "chapter", desiredState: "locked" }],
 			chapterContent: [],
 			label: [],
@@ -65,8 +61,6 @@ describe("isAllReserveable", () => {
 	it("returns true for empty reserve list", () => {
 		const idRepo = buildIdRepository();
 		const list: ReserveList = {
-			autoLabel: [],
-			autoLabelRun: [],
 			chapter: [],
 			chapterContent: [],
 			label: [],

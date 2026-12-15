@@ -26,5 +26,5 @@ export interface AutoLabelRun {
   novelId: string;
   runId: string;
   status: AutoLabelRunStatus;
-  triggeredBy: string;
+  triggeredBy: string | null;
 }

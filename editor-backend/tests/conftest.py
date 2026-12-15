@@ -10,28 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
-from src.datasets import Catalog, NovelDataset, load_catalog, load_novel
 from test_support.autolabels import RecordingPromotionDispatcher
+from test_support.datasets import Catalog, NovelDataset, load_catalog, load_novel
 from test_support.filters import RecordingRunnerDispatcher
 from test_support.memory import RecordingMemoryAgentDispatcher
 from test_support.publishing import RecordingPublishDispatcher
 
 SYNTHETIC_DATA_ROOT = Path(__file__).parent / "test_data" / "datasets" / "synthetic-smoke"
 LEGACY_DATA_ROOT = Path(__file__).parent / "test_data" / "datasets" / "legacy-corpora"
-
-
-class FakeTTLCacheSyncRedis:
-    def __init__(self, store: dict[str, str]) -> None:
-        self.store = store
-
-    def get(self, key: str) -> str | None:
-        return self.store.get(key)
-
-    def set(self, key: str, value: str, ex: int | None = None, nx: bool = False) -> bool | None:
-        if nx and key in self.store:
-            return None
-        self.store[key] = value
-        return True
 
 
 class FakeTTLCacheAsyncRedis:
@@ -49,6 +35,7 @@ class FakeTTLCacheAsyncRedis:
 
 
 pytest_plugins = [
+    "tests.fixtures.memory",
     "tests.fixtures.scenarios",
     "tests.fixtures.password_hash",
 ]
@@ -71,13 +58,11 @@ def ttl_cache_store() -> dict[str, str]:
 def fake_ttl_cache_redis(monkeypatch: pytest.MonkeyPatch, ttl_cache_store: dict[str, str]) -> dict[str, Any]:
     import src.requests.cache as cache_module
 
-    sync_redis = FakeTTLCacheSyncRedis(ttl_cache_store)
     async_redis = FakeTTLCacheAsyncRedis(ttl_cache_store)
 
-    monkeypatch.setattr(cache_module, "get_redis_for_ttl_cache_sync", lambda: sync_redis)
     monkeypatch.setattr(cache_module, "get_redis_for_ttl_cache_async", lambda: async_redis)
 
-    return {"sync": sync_redis, "async": async_redis, "store": ttl_cache_store}
+    return {"async": async_redis, "store": ttl_cache_store}
 
 
 @pytest.fixture(scope="session")

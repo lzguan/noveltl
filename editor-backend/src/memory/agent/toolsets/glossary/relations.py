@@ -111,7 +111,7 @@ async def new_relation_memory(
     """Create a categorized relation between exact glossary terms."""
     return await common.create_memory(
         ctx,
-        common.strip_marker(content, category),
+        content,
         term_names,
         MemoryType.RELATION,
         scope,
@@ -132,7 +132,7 @@ async def supersede_relation_memory(
     return await common.supersede_memory(
         ctx,
         memory_id,
-        common.strip_marker(content, category),
+        content,
         MemoryType.RELATION,
         scope,
         category,

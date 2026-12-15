@@ -28,20 +28,8 @@ class MemoryGroup(Base):
         types.UUID, primary_key=True, server_default=func.gen_random_uuid()
     )
     memory_group_name: Mapped[str] = mapped_column(types.String(100), nullable=False)
-    novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "novels.novel_id",
-            name="fk_memory_groups_novel_id_novels",
-        ),
-        nullable=False,
-    )
-    memory_language: Mapped[str] = mapped_column(
-        ForeignKey(
-            "languages.language_code",
-            name="fk_memory_groups_language_code_languages",
-        ),
-        nullable=False,
-    )
+    novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id"), nullable=False)
+    memory_language: Mapped[str] = mapped_column(ForeignKey("languages.language_code"), nullable=False)
 
     __table_args__ = (Index("ix_memory_groups_novel_id", "novel_id"),)
 
@@ -80,15 +68,8 @@ class Memory(MemoryFields, Base):
 
     __table_args__ = (
         PrimaryKeyConstraint("memory_id"),
-        ForeignKeyConstraint(
-            ["memory_group_id"], ["memory_groups.memory_group_id"], name="fk_memories_memory_group_id_memory_groups"
-        ),
-        ForeignKeyConstraint(
-            ["memory_observed_in"],
-            ["chapter_contents.chapter_content_id"],
-            name="fk_memories_memory_observed_in_chapter_contents",
-            ondelete="SET NULL",
-        ),
+        ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"]),
+        ForeignKeyConstraint(["memory_observed_in"], ["chapter_contents.chapter_content_id"], ondelete="SET NULL"),
         ForeignKeyConstraint(["supersedes_memory_id"], ["memories.memory_id"], ondelete="SET NULL"),
         CheckConstraint("memory_start_num < memory_end_num", name="ck_memories_start_end_num"),
         Index("ix_memories_memory_group_id_start_num", "memory_group_id", "memory_start_num"),
@@ -111,11 +92,7 @@ class MemoryJob(Base):
         types.UUID, primary_key=True, server_default=func.gen_random_uuid()
     )
     memory_group_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "memory_groups.memory_group_id",
-            name="fk_memory_jobs_memory_group_id_memory_groups",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("memory_groups.memory_group_id", ondelete="CASCADE"),
         nullable=False,
     )
     job_params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
@@ -135,19 +112,11 @@ class MemoryChapterTask(Base):
     __tablename__ = "memory_chapter_tasks"
 
     memory_job_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "memory_jobs.memory_job_id",
-            name="fk_memory_job_tasks_memory_job_id_memory_jobs",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("memory_jobs.memory_job_id", ondelete="CASCADE"),
         primary_key=True,
     )
     chapter_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "chapters.chapter_id",
-            name="fk_memory_job_tasks_chapter_id_chapters",
-            ondelete="CASCADE",
-        ),
+        ForeignKey("chapters.chapter_id", ondelete="CASCADE"),
         primary_key=True,
     )
     stage_num: Mapped[int] = mapped_column(types.Integer, primary_key=True)

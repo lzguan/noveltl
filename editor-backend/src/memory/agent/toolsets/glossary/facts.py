@@ -7,22 +7,7 @@ from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary import common
 from src.memory.agent.transactions import tool_transaction
 from src.memory.plugins.glossary.marks import FACT_CATEGORIES, FactCategory
-from src.memory.plugins.glossary.schemas import AgentGlossaryMemory
 from src.memory.types import MemoryType, Scope
-from src.schemas import Page
-
-GLOSSARY_FACT_READ_INSTRUCTIONS = """
-Retrieve facts only after forming one specific candidate. Query its exact
-primary term and the candidate's category. An `ability` or `limitation` query
-returns both categories together, so a prior classification difference does
-not hide a related claim. Inspect both kinds of result; do not repeat the same
-query under the other category. All other categories retrieve only themselves.
-Use `term_search` only for a literal,
-case-insensitive substring expected in the memory text. Filters apply before
-pagination and results are newest-first. Request another page only when the
-filtered count requires it. A term created in the current run has no fact
-history to retrieve.
-""".strip()
 
 GLOSSARY_FACT_WRITE_INSTRUCTIONS = """
 Maintain explicitly stated, continuity-critical attributes of individual
@@ -110,30 +95,6 @@ is not an independent ability.
 
 
 @tool_transaction
-async def fact_memories(
-    ctx: RunContext[MemAgentDeps],
-    term_name: Annotated[str, Field(min_length=1)],
-    category: FactCategory,
-    skip: Annotated[int, Field(ge=0)] = 0,
-    limit: Annotated[int, Field(ge=1, le=20)] = 5,
-    term_search: Annotated[str | None, Field(min_length=1)] = None,
-) -> Page[AgentGlossaryMemory[str]]:
-    """Retrieve active facts for one exact term; ability and limitation share a result set."""
-    marks = ["ability", "limitation"] if category in ("ability", "limitation") else [category]
-    page = await common.access.inspect_terms(
-        ctx.deps.db,
-        ctx.deps.mem_access_context,
-        [term_name],
-        [MemoryType.FACT],
-        skip,
-        limit,
-        marks=marks,
-        term_search=term_search,
-    )
-    return common.to_agent_memory_page(ctx, page)
-
-
-@tool_transaction
 async def new_fact_memory(
     ctx: RunContext[MemAgentDeps],
     content: str,
@@ -144,7 +105,7 @@ async def new_fact_memory(
     """Create a categorized fact for one primary glossary term."""
     return await common.create_memory(
         ctx,
-        common.strip_marker(content, category),
+        content,
         term_names,
         MemoryType.FACT,
         scope,
@@ -166,7 +127,7 @@ async def supersede_fact_memory(
     return await common.supersede_memory(
         ctx,
         memory_id,
-        common.strip_marker(content, category),
+        content,
         MemoryType.FACT,
         scope,
         category,
@@ -180,12 +141,6 @@ async def expire_fact_memory(ctx: RunContext[MemAgentDeps], memory_id: str) -> s
     """Expire an active fact that explicitly stopped being true."""
     return await common.expire_memory(ctx, memory_id, [MemoryType.FACT], marks=list(FACT_CATEGORIES))
 
-
-glossary_facts_read_toolset = FunctionToolset(
-    tools=[fact_memories],
-    instructions=[common.GLOSSARY_READ_SUPPORT_INSTRUCTIONS, GLOSSARY_FACT_READ_INSTRUCTIONS],
-    sequential=True,
-)
 
 glossary_facts_write_toolset = FunctionToolset(
     tools=[new_fact_memory, supersede_fact_memory, expire_fact_memory],

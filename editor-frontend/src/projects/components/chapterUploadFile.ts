@@ -95,4 +95,4 @@ function getChapterUploadErrorMessage(
 }
 
 export { getChapterUploadErrorMessage, parseChapterUploadV1 };
-export type { ChapterUploadParseResult, ChapterUploadSummary };
+export type { ChapterUploadSummary };

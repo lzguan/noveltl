@@ -24,6 +24,10 @@ export const ReadAutolabelModelsAutoLabelModelsGet200Response = S.Struct({
   "reason": S.optional(S.Union([S.Literals(['not_configured', 'unreachable']), S.Null]))
 })
 
+export const ReadAutolabelModelsAutoLabelModelsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 /**
  * List autolabel runs for a novel.
  *
@@ -46,9 +50,13 @@ export const ReadAutoLabelRunsAutoLabelRunsGet200ResponseItem = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
-  "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+  "triggeredBy": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])
 }).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
 export const ReadAutoLabelRunsAutoLabelRunsGet200Response = S.Array(ReadAutoLabelRunsAutoLabelRunsGet200ResponseItem)
+
+export const ReadAutoLabelRunsAutoLabelRunsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadAutoLabelRunsAutoLabelRunsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -93,6 +101,10 @@ export const ReadAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet200ResponseItem =
 })
 export const ReadAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet200Response = S.Array(ReadAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet200ResponseItem)
 
+export const ReadAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -119,8 +131,12 @@ export const CancelAutolabelRunAutoLabelRunsRunIdCancelPost200Response = S.Struc
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
-  "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+  "triggeredBy": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])
 }).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
+
+export const CancelAutolabelRunAutoLabelRunsRunIdCancelPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CancelAutolabelRunAutoLabelRunsRunIdCancelPost404Response = S.Struct({
   "detail": S.String
@@ -156,8 +172,12 @@ export const PauseAutolabelRunAutoLabelRunsRunIdPausePost200Response = S.Struct(
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
-  "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+  "triggeredBy": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])
 }).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
+
+export const PauseAutolabelRunAutoLabelRunsRunIdPausePost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const PauseAutolabelRunAutoLabelRunsRunIdPausePost404Response = S.Struct({
   "detail": S.String
@@ -197,8 +217,12 @@ export const ResumeAutolabelRunAutoLabelRunsRunIdResumePost200Response = S.Struc
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
-  "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+  "triggeredBy": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])
 }).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
+
+export const ResumeAutolabelRunAutoLabelRunsRunIdResumePost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ResumeAutolabelRunAutoLabelRunsRunIdResumePost404Response = S.Struct({
   "detail": S.String
@@ -235,6 +259,7 @@ export const CreateAutolabelsAutoLabelsPostQueryParams = S.Struct({
   "requestKey": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
+export const createAutolabelsAutoLabelsPostBodyModelNameMin = 1;
 export const createAutolabelsAutoLabelsPostBodyModelNameMax = 128;
 
 
@@ -243,7 +268,7 @@ export const CreateAutolabelsAutoLabelsPostBody = S.Struct({
   "chapterIds": S.optional(S.Union([S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))), S.Null])),
   "end": S.optional(S.Union([S.Number, S.Null])),
   "isPublic": S.optional(S.Union([S.Boolean, S.Null])),
-  "modelName": S.String.check(S.isMinLength(1), S.isMaxLength(createAutolabelsAutoLabelsPostBodyModelNameMax)),
+  "modelName": S.String.check(S.isMinLength(createAutolabelsAutoLabelsPostBodyModelNameMin), S.isMaxLength(createAutolabelsAutoLabelsPostBodyModelNameMax)),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "params": S.Record(S.String, S.Unknown),
   "start": S.optional(S.Union([S.Number, S.Null]))
@@ -268,11 +293,15 @@ export const CreateAutolabelsAutoLabelsPost200Response = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "status": S.Literals(['active', 'paused', 'cancelled', 'complete', 'failed']),
-  "triggeredBy": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+  "triggeredBy": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])
 }).annotate({ description: 'Pydantic schema for an autolabel run (batch).\n\nA run groups autolabels created together in a single request.\n\nAttributes:\n    run_id: UUID identifier for this run.\n    triggered_by: UUID of user who triggered the run, or None.\n    model_name: Name of the NER model used.\n    model_params: Parameters for the NER model.\n    created_at: When the run was created.' })
 }).annotate({ description: 'Pydantic schema for the response after creating autolabels.\n\nAttributes:\n    run: The autolabel run that was created.\n    autolabels: The list of autolabel entries created in this run.' })
 
 export const CreateAutolabelsAutoLabelsPost400Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const CreateAutolabelsAutoLabelsPost401Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
@@ -344,6 +373,10 @@ export const ReadAutolabelByIdAutoLabelsAutoLabelIdGet200Response = S.Struct({
   "runId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for a single auto-labeled data entry with its label data.\n\nAttributes:\n    auto_label_id: UUID identifier for this AutoLabel.\n    auto_label_data: List of labels produced by the NER model, or None if not yet complete.\n    auto_label_status: Labeling progress for this autolabel.\n    auto_label_message: Details on status (e.g. failure reason).\n    auto_label_last_job_id: Job id of last request to autogenerate.\n    chapter_content_id: UUID of chapter content this AutoLabel is for.\n    run_id: UUID of the AutoLabelRun this autolabel belongs to.' })
 
+export const ReadAutolabelByIdAutoLabelsAutoLabelIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadAutolabelByIdAutoLabelsAutoLabelIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -406,6 +439,10 @@ export const ReadChapterContentByIdChapterContentsChapterContentIdGet200Response
   "chapterContentVersion": S.Number
 }).annotate({ description: 'Pydantic schema for the text content of a chapter.\n\nAttributes:\n    chapter_content_text: The full text content of the chapter.\n    chapter_content_version: The version number of the text content, used for optimistic concurrency control when updating text.\n    chapter_content_id: The UUID of the text content, used for optimistic concurrency control when updating text.' })
 
+export const ReadChapterContentByIdChapterContentsChapterContentIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadChapterContentByIdChapterContentsChapterContentIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -429,12 +466,13 @@ export const SearchChapterContentTermChapterContentsChapterContentIdTermSearchGe
   "chapterContentId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const searchChapterContentTermChapterContentsChapterContentIdTermSearchGetQueryTermMin = 1;
 export const searchChapterContentTermChapterContentsChapterContentIdTermSearchGetQueryTermMax = 200;
 
 
 
 export const SearchChapterContentTermChapterContentsChapterContentIdTermSearchGetQueryParams = S.Struct({
-  "term": S.String.check(S.isMinLength(1), S.isMaxLength(searchChapterContentTermChapterContentsChapterContentIdTermSearchGetQueryTermMax)).annotate({ description: 'Exact text to find.' })
+  "term": S.String.check(S.isMinLength(searchChapterContentTermChapterContentsChapterContentIdTermSearchGetQueryTermMin), S.isMaxLength(searchChapterContentTermChapterContentsChapterContentIdTermSearchGetQueryTermMax)).annotate({ description: 'Exact text to find.' })
 })
 
 export const SearchChapterContentTermChapterContentsChapterContentIdTermSearchGet200Response = S.Struct({
@@ -445,6 +483,10 @@ export const SearchChapterContentTermChapterContentsChapterContentIdTermSearchGe
   "start": S.Number
 }).annotate({ description: 'Pydantic schema for one occurrence of a searched term with surrounding text.\n\nAttributes:\n    start: The start offset of the occurrence in the chapter text.\n    preview: Text around the occurrence, within its line.\n    preview_start: The offset of the preview in the chapter text; the occurrence begins at start - preview_start.' }))
 }).annotate({ description: 'Pydantic schema for a term search within one chapter content version.\n\nAttributes:\n    chapter_content_id: The UUID of the content version that was searched.\n    occurrences: Every occurrence of the term in that content, in order.' })
+
+export const SearchChapterContentTermChapterContentsChapterContentIdTermSearchGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const SearchChapterContentTermChapterContentsChapterContentIdTermSearchGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -479,6 +521,10 @@ export const ReadChaptersByNovelChaptersGet200ResponseItem = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for chapter metadata. Represents a single \"chapter\" entry, which groups all its revisions.\n\nAttributes:\n    chapter_id: UUID primary key identifier.\n    chapter_num: The chapter number.\n    novel_id: UUID foreign key to the novel this chapter belongs to.' })
 export const ReadChaptersByNovelChaptersGet200Response = S.Array(ReadChaptersByNovelChaptersGet200ResponseItem)
+
+export const ReadChaptersByNovelChaptersGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadChaptersByNovelChaptersGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -563,6 +609,10 @@ export const DeleteChapterChaptersChapterIdDelete200Response = S.Struct({
   "status": S.Literals(['success', 'fail'])
 }).annotate({ description: 'Pydantic model to signal return status of operation.\n\nAttributes:\n    status: One of \"success\", \"fail\".\n    detail: Details on operation.\n\nNotes:\n    Unless under exceptional circumstances, should not return fail and just raise an exception.' })
 
+export const DeleteChapterChaptersChapterIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const DeleteChapterChaptersChapterIdDelete422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -593,6 +643,10 @@ export const ReadChapterByIdChaptersChapterIdGet200Response = S.Struct({
   "chapterTitle": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for chapter metadata. Represents a single \"chapter\" entry, which groups all its revisions.\n\nAttributes:\n    chapter_id: UUID primary key identifier.\n    chapter_num: The chapter number.\n    novel_id: UUID foreign key to the novel this chapter belongs to.' })
+
+export const ReadChapterByIdChaptersChapterIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadChapterByIdChaptersChapterIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -631,6 +685,10 @@ export const UpdateChapterChaptersChapterIdPatch200Response = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for chapter metadata. Represents a single \"chapter\" entry, which groups all its revisions.\n\nAttributes:\n    chapter_id: UUID primary key identifier.\n    chapter_num: The chapter number.\n    novel_id: UUID foreign key to the novel this chapter belongs to.' })
 
+export const UpdateChapterChaptersChapterIdPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const UpdateChapterChaptersChapterIdPatch422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -659,6 +717,10 @@ export const ReadChapterContentChaptersChapterIdContentGet200Response = S.Struct
   "chapterContentText": S.String,
   "chapterContentVersion": S.Number
 }).annotate({ description: 'Pydantic schema for the text content of a chapter.\n\nAttributes:\n    chapter_content_text: The full text content of the chapter.\n    chapter_content_version: The version number of the text content, used for optimistic concurrency control when updating text.\n    chapter_content_id: The UUID of the text content, used for optimistic concurrency control when updating text.' })
+
+export const ReadChapterContentChaptersChapterIdContentGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadChapterContentChaptersChapterIdContentGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -751,6 +813,10 @@ export const ReadChapterContentStatusChaptersChapterIdContentStatusChapterConten
   "status": S.Literals(['success', 'fail'])
 }).annotate({ description: 'Pydantic model to signal return status of operation.\n\nAttributes:\n    status: One of \"success\", \"fail\".\n    detail: Details on operation.\n\nNotes:\n    Unless under exceptional circumstances, should not return fail and just raise an exception.' })
 
+export const ReadChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -777,6 +843,10 @@ export const ReadChapterContentVersionsChaptersChapterIdContentVersionsGet200Res
   "chapterContentVersion": S.Number
 }).annotate({ description: 'Metadata for a ChapterContent.\n\nAttributes:\n    chapter_content_version: The version number of the text content, used for optimistic concurrency control when updating text.\n    chapter_content_id: The UUID of the text content, used for optimistic concurrency control when updating text.' })
 export const ReadChapterContentVersionsChaptersChapterIdContentVersionsGet200Response = S.Array(ReadChapterContentVersionsChaptersChapterIdContentVersionsGet200ResponseItem)
+
+export const ReadChapterContentVersionsChaptersChapterIdContentVersionsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadChapterContentVersionsChaptersChapterIdContentVersionsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -809,6 +879,10 @@ export const ActionPublishChapterChaptersChapterIdPublishPost200Response = S.Str
   "chapterTitle": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for chapter metadata. Represents a single \"chapter\" entry, which groups all its revisions.\n\nAttributes:\n    chapter_id: UUID primary key identifier.\n    chapter_num: The chapter number.\n    novel_id: UUID foreign key to the novel this chapter belongs to.' })
+
+export const ActionPublishChapterChaptersChapterIdPublishPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ActionPublishChapterChaptersChapterIdPublishPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -911,6 +985,10 @@ export const ReadEditChapterDataEditChapterDataChapterIdPost200Response = S.Stru
 }).annotate({ description: 'Pydantic schema for a label group.\n\nAttributes:\n    label_group_id: UUID identifier for this label group.\n    label_group_name: Name of this label group.\n    novel_id: UUID of novel this label group belongs to.' }))
 }).annotate({ description: 'Pydantic schema for the data needed to edit a chapter.\n\nAttributes:\n    chapter_content: ChapterContent being edited.\n    no_label_data: List of LabelGroup objects that have no label data associated with them.' })
 
+export const ReadEditChapterDataEditChapterDataChapterIdPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadEditChapterDataEditChapterDataChapterIdPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -982,6 +1060,10 @@ export const ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPost200Res
 })
 export const ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPost200Response = S.Array(ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPost200ResponseItem)
 
+export const ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -1011,6 +1093,10 @@ export const ReadLabelDatasByGroupChaptersLabelDatasGet200ResponseItem = S.Struc
 }).annotate({ description: 'Pydantic schema for a list of labels in some text.\n\nAttributes:\n    label_data_id: UUID identifier for this LabelData.\n    label_group_id: UUID of label group this LabelData belongs to.\n    chapter_content_id: UUID of chapter content this LabelData is labelling.' })
 export const ReadLabelDatasByGroupChaptersLabelDatasGet200Response = S.Array(ReadLabelDatasByGroupChaptersLabelDatasGet200ResponseItem)
 
+export const ReadLabelDatasByGroupChaptersLabelDatasGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadLabelDatasByGroupChaptersLabelDatasGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -1039,6 +1125,10 @@ export const ReadLabelDataLabelDatasLabelDataIdGet200Response = S.Struct({
   "labelDataId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "labelGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for a list of labels in some text.\n\nAttributes:\n    label_data_id: UUID identifier for this LabelData.\n    label_group_id: UUID of label group this LabelData belongs to.\n    chapter_content_id: UUID of chapter content this LabelData is labelling.' })
+
+export const ReadLabelDataLabelDatasLabelDataIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadLabelDataLabelDatasLabelDataIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -1121,6 +1211,10 @@ export const UpdateLabelDataStreamLabelDatasLabelDataIdPatch400Response = S.Stru
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
+export const UpdateLabelDataStreamLabelDatasLabelDataIdPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const UpdateLabelDataStreamLabelDatasLabelDataIdPatch404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1177,6 +1271,10 @@ export const ReadLabelsByLabelDataLabelDatasLabelDataIdLabelsGet200ResponseItem 
 }).annotate({ description: 'Pydantic schema for a label that belongs to a LabelData.\nExtends LabelBase with a label_data_id foreign key and label_id pkey.' })
 export const ReadLabelsByLabelDataLabelDatasLabelDataIdLabelsGet200Response = S.Array(ReadLabelsByLabelDataLabelDatasLabelDataIdLabelsGet200ResponseItem)
 
+export const ReadLabelsByLabelDataLabelDatasLabelDataIdLabelsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadLabelsByLabelDataLabelDatasLabelDataIdLabelsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -1207,6 +1305,10 @@ export const ReadLabelGroupsLabelGroupsGet200ResponseItem = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for a label group.\n\nAttributes:\n    label_group_id: UUID identifier for this label group.\n    label_group_name: Name of this label group.\n    novel_id: UUID of novel this label group belongs to.' })
 export const ReadLabelGroupsLabelGroupsGet200Response = S.Array(ReadLabelGroupsLabelGroupsGet200ResponseItem)
+
+export const ReadLabelGroupsLabelGroupsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadLabelGroupsLabelGroupsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -1255,6 +1357,10 @@ export const CreateLabelGroupLabelGroupsPost400Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
+export const CreateLabelGroupLabelGroupsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const CreateLabelGroupLabelGroupsPost404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1299,6 +1405,10 @@ export const ReadLabelGroupLabelGroupsLabelGroupIdGet200Response = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for a label group.\n\nAttributes:\n    label_group_id: UUID identifier for this label group.\n    label_group_name: Name of this label group.\n    novel_id: UUID of novel this label group belongs to.' })
 
+export const ReadLabelGroupLabelGroupsLabelGroupIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadLabelGroupLabelGroupsLabelGroupIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -1341,6 +1451,10 @@ export const UpdateLabelGroupLabelGroupsLabelGroupIdPatch200Response = S.Struct(
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for a label group.\n\nAttributes:\n    label_group_id: UUID identifier for this label group.\n    label_group_name: Name of this label group.\n    novel_id: UUID of novel this label group belongs to.' })
 
+export const UpdateLabelGroupLabelGroupsLabelGroupIdPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const UpdateLabelGroupLabelGroupsLabelGroupIdPatch422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -1378,6 +1492,10 @@ export const CreateLabelDataLabelGroupsLabelGroupIdLabelDatasPost200Response = S
   "labelDataId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "labelGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for a list of labels in some text.\n\nAttributes:\n    label_data_id: UUID identifier for this LabelData.\n    label_group_id: UUID of label group this LabelData belongs to.\n    chapter_content_id: UUID of chapter content this LabelData is labelling.' })
+
+export const CreateLabelDataLabelGroupsLabelGroupIdLabelDatasPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CreateLabelDataLabelGroupsLabelGroupIdLabelDatasPost404Response = S.Struct({
   "detail": S.String
@@ -1425,6 +1543,10 @@ export const CreateLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPost202Re
   "promotionId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const CreateLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const CreateLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPost404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1454,6 +1576,7 @@ export const ReadLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetPara
 })
 
 export const readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryLimitDefault = 50;
+export const readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryLimitMin = 1;
 export const readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryLimitMax = 200;
 
 export const readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryOffsetDefault = 0;
@@ -1462,7 +1585,7 @@ export const readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQuer
 
 
 export const ReadLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryParams = S.Struct({
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryLimitMin), S.isLessThanOrEqualTo(readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryLimitDefault))),
   "offset": S.Number.check(S.isGreaterThanOrEqualTo(readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryOffsetMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetQueryOffsetDefault)))
 })
 
@@ -1472,6 +1595,10 @@ export const ReadLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGet200R
   "message": S.String
 })
 export const ReadLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGet200Response = S.Array(ReadLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGet200ResponseItem)
+
+export const ReadLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -1516,6 +1643,10 @@ export const ReadLabelLabelsLabelIdGet200Response = S.Struct({
   "labelStart": S.Number.check(S.isGreaterThanOrEqualTo(readLabelLabelsLabelIdGet200ResponseLabelStartMin)),
   "labelWord": S.String.check(S.isMaxLength(readLabelLabelsLabelIdGet200ResponseLabelWordMax))
 }).annotate({ description: 'Pydantic schema for a label that belongs to a LabelData.\nExtends LabelBase with a label_data_id foreign key and label_id pkey.' })
+
+export const ReadLabelLabelsLabelIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadLabelLabelsLabelIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -1578,6 +1709,10 @@ export const RemoveMemoryMemoriesMemoryIdDeleteParams = S.Struct({
   "memoryId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const RemoveMemoryMemoriesMemoryIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RemoveMemoryMemoriesMemoryIdDelete404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1614,6 +1749,10 @@ export const ReadMemoryMemoriesMemoryIdGet200Response = S.Struct({
   "supersedesMemoryId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]).annotate({ description: 'Identifier of the memory that this memory supersedes, or null when this memory is not a superseding memory.' })
 }).annotate({ description: 'Memory schema' })
 
+export const ReadMemoryMemoriesMemoryIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadMemoryMemoriesMemoryIdGet404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1637,13 +1776,15 @@ export const EditMemoryContentMemoriesMemoryIdContentPatchParams = S.Struct({
   "memoryId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const editMemoryContentMemoriesMemoryIdContentPatchBodyMarkOneMin = 1;
 
+export const editMemoryContentMemoriesMemoryIdContentPatchBodyMemoryContentMin = 1;
 
 
 
 export const EditMemoryContentMemoriesMemoryIdContentPatchBody = S.Struct({
-  "mark": S.Union([S.String.check(S.isMinLength(1)), S.Null]),
-  "memoryContent": S.String.check(S.isMinLength(1))
+  "mark": S.Union([S.String.check(S.isMinLength(editMemoryContentMemoriesMemoryIdContentPatchBodyMarkOneMin)), S.Null]),
+  "memoryContent": S.String.check(S.isMinLength(editMemoryContentMemoriesMemoryIdContentPatchBodyMemoryContentMin))
 })
 
 export const EditMemoryContentMemoriesMemoryIdContentPatch200Response = S.Struct({
@@ -1658,6 +1799,10 @@ export const EditMemoryContentMemoriesMemoryIdContentPatch200Response = S.Struct
   "pluginName": S.Literals(['glossary', 'continuity']).annotate({ description: 'Name of the plugin that owns the memory.' }),
   "supersedesMemoryId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]).annotate({ description: 'Identifier of the memory that this memory supersedes, or null when this memory is not a superseding memory.' })
 }).annotate({ description: 'Memory schema' })
+
+export const EditMemoryContentMemoriesMemoryIdContentPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const EditMemoryContentMemoriesMemoryIdContentPatch404Response = S.Struct({
   "detail": S.String
@@ -1699,6 +1844,10 @@ export const EditMemoryExpirationMemoriesMemoryIdExpirationPatch200Response = S.
   "supersedesMemoryId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]).annotate({ description: 'Identifier of the memory that this memory supersedes, or null when this memory is not a superseding memory.' })
 }).annotate({ description: 'Memory schema' })
 
+export const EditMemoryExpirationMemoriesMemoryIdExpirationPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const EditMemoryExpirationMemoriesMemoryIdExpirationPatch404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1738,6 +1887,10 @@ export const EditMemoryReviewStatusMemoriesMemoryIdReviewStatusPatch200Response 
   "pluginName": S.Literals(['glossary', 'continuity']).annotate({ description: 'Name of the plugin that owns the memory.' }),
   "supersedesMemoryId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]).annotate({ description: 'Identifier of the memory that this memory supersedes, or null when this memory is not a superseding memory.' })
 }).annotate({ description: 'Memory schema' })
+
+export const EditMemoryReviewStatusMemoriesMemoryIdReviewStatusPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const EditMemoryReviewStatusMemoriesMemoryIdReviewStatusPatch404Response = S.Struct({
   "detail": S.String
@@ -1787,6 +1940,7 @@ export const ReadMemoryJobSummariesMemoryAgentJobSummariesGetQueryParams = S.Str
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesMin = 1;
 
 export const readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemOneStageNameDefault = 'record_memories';
 export const readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
@@ -1825,7 +1979,7 @@ export const ReadMemoryJobSummariesMemoryAgentJobSummariesGet200Response = S.Str
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemThreeIncludeConventionsDefault))),
   "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(1)),
+})])).check(S.isMinLength(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesMin)),
   "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -1840,6 +1994,10 @@ export const ReadMemoryJobSummariesMemoryAgentJobSummariesGet200Response = S.Str
 })
 }))
 })
+
+export const ReadMemoryJobSummariesMemoryAgentJobSummariesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadMemoryJobSummariesMemoryAgentJobSummariesGet404Response = S.Struct({
   "detail": S.String
@@ -1864,6 +2022,7 @@ export const ReadMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetParams = S
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesMin = 1;
 
 export const readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemOneStageNameDefault = 'record_memories';
 export const readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
@@ -1902,7 +2061,7 @@ export const ReadMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200Respons
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemThreeIncludeConventionsDefault))),
   "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(1)),
+})])).check(S.isMinLength(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesMin)),
   "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -1917,6 +2076,10 @@ export const ReadMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200Respons
 })
 })
 })
+
+export const ReadMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet404Response = S.Struct({
   "detail": S.String
@@ -1941,6 +2104,7 @@ export const ReadMemoryJobsMemoryAgentJobsGetQueryParams = S.Struct({
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesMin = 1;
 
 export const readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemOneStageNameDefault = 'record_memories';
 export const readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
@@ -1966,7 +2130,7 @@ export const ReadMemoryJobsMemoryAgentJobsGet200ResponseItem = S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
   "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(1)),
+})])).check(S.isMinLength(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesMin)),
   "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -1974,6 +2138,10 @@ export const ReadMemoryJobsMemoryAgentJobsGet200ResponseItem = S.Struct({
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 export const ReadMemoryJobsMemoryAgentJobsGet200Response = S.Array(ReadMemoryJobsMemoryAgentJobsGet200ResponseItem)
+
+export const ReadMemoryJobsMemoryAgentJobsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadMemoryJobsMemoryAgentJobsGet404Response = S.Struct({
   "detail": S.String
@@ -2001,6 +2169,8 @@ export const addMemoryJobMemoryAgentJobsPostBodyParamsTwoSummarizeConventionsOne
 
 export const addMemoryJobMemoryAgentJobsPostBodyParamsTwoTranslateTermsOneIncludeConventionsDefault = false;
 export const addMemoryJobMemoryAgentJobsPostBodyParamsTwoVersionDefault = 2;
+export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesMin = 1;
+
 export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemOneStageNameDefault = 'record_memories';
 export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemTwoSinceChapterNumOneMin = 0;
 
@@ -2046,12 +2216,13 @@ export const AddMemoryJobMemoryAgentJobsPostBody = S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemThreeIncludeConventionsDefault))),
   "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(1)),
+})])).check(S.isMinLength(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesMin)),
   "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsThreeVersionDefault)))
 })]),
   "startChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyStartChapterNumOneMin)), S.Null]))
 })
 
+export const addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesMin = 1;
 
 export const addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemOneStageNameDefault = 'record_memories';
 export const addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
@@ -2077,13 +2248,17 @@ export const AddMemoryJobMemoryAgentJobsPost201Response = S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
   "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(1)),
+})])).check(S.isMinLength(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesMin)),
   "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const AddMemoryJobMemoryAgentJobsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const AddMemoryJobMemoryAgentJobsPost404Response = S.Struct({
   "detail": S.String
@@ -2107,6 +2282,10 @@ export const AddMemoryJobMemoryAgentJobsPost422Response = S.Struct({
 export const RemoveMemoryJobMemoryAgentJobsMemoryJobIdDeleteParams = S.Struct({
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
+
+export const RemoveMemoryJobMemoryAgentJobsMemoryJobIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const RemoveMemoryJobMemoryAgentJobsMemoryJobIdDelete404Response = S.Struct({
   "detail": S.String
@@ -2135,6 +2314,7 @@ export const ReadMemoryJobMemoryAgentJobsMemoryJobIdGetParams = S.Struct({
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesMin = 1;
 
 export const readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemOneStageNameDefault = 'record_memories';
 export const readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
@@ -2160,13 +2340,17 @@ export const ReadMemoryJobMemoryAgentJobsMemoryJobIdGet200Response = S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
   "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(1)),
+})])).check(S.isMinLength(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesMin)),
   "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const ReadMemoryJobMemoryAgentJobsMemoryJobIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadMemoryJobMemoryAgentJobsMemoryJobIdGet404Response = S.Struct({
   "detail": S.String
@@ -2191,6 +2375,7 @@ export const AbortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostParams = S.Struct(
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesMin = 1;
 
 export const abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemOneStageNameDefault = 'record_memories';
 export const abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
@@ -2216,13 +2401,17 @@ export const AbortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200Response = S.St
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
   "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(1)),
+})])).check(S.isMinLength(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesMin)),
   "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const AbortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const AbortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost404Response = S.Struct({
   "detail": S.String
@@ -2247,6 +2436,7 @@ export const StartMemoryJobMemoryAgentJobsMemoryJobIdStartPostParams = S.Struct(
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesMin = 1;
 
 export const startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemOneStageNameDefault = 'record_memories';
 export const startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
@@ -2272,13 +2462,17 @@ export const StartMemoryJobMemoryAgentJobsMemoryJobIdStartPost202Response = S.St
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
   "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(1)),
+})])).check(S.isMinLength(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesMin)),
   "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const StartMemoryJobMemoryAgentJobsMemoryJobIdStartPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const StartMemoryJobMemoryAgentJobsMemoryJobIdStartPost404Response = S.Struct({
   "detail": S.String
@@ -2315,13 +2509,14 @@ export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQuerySkipDefault =
 export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQuerySkipMin = 0;
 
 export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitDefault = 100;
+export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMin = 1;
 export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax = 100;
 
 
 
 export const ReadMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitDefault)))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMin), S.isLessThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitDefault)))
 })
 
 export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet200ResponseCountMin = 0;
@@ -2341,6 +2536,10 @@ export const ReadMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet200Response = S.St
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 }))
 })
+
+export const ReadMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet404Response = S.Struct({
   "detail": S.String
@@ -2371,6 +2570,10 @@ export const removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteQuery
 export const RemoveMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteQueryParams = S.Struct({
   "stageNum": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteQueryStageNumDefault)))
 })
+
+export const RemoveMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const RemoveMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDelete404Response = S.Struct({
   "detail": S.String
@@ -2417,6 +2620,10 @@ export const ReadMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGet200Respons
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 
+export const ReadMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGet404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -2457,6 +2664,10 @@ export const RetryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost202
   "taskStatus": S.Literals(['pending', 'processing', 'completed', 'failed']),
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const RetryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const RetryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost404Response = S.Struct({
   "detail": S.String
@@ -2507,6 +2718,10 @@ export const StartMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPost202
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 
+export const StartMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const StartMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPost404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -2546,6 +2761,10 @@ export const ReadMemoryGroupsMemoryGroupsGet200ResponseItem = S.Struct({
 }).annotate({ description: 'Memory group schema' })
 export const ReadMemoryGroupsMemoryGroupsGet200Response = S.Array(ReadMemoryGroupsMemoryGroupsGet200ResponseItem)
 
+export const ReadMemoryGroupsMemoryGroupsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadMemoryGroupsMemoryGroupsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -2561,6 +2780,7 @@ export const ReadMemoryGroupsMemoryGroupsGet422Response = S.Struct({
 /**
  * @summary Add Memory Group
  */
+export const addMemoryGroupMemoryGroupsPostBodyMemoryGroupNameMin = 1;
 export const addMemoryGroupMemoryGroupsPostBodyMemoryGroupNameMax = 100;
 
 export const addMemoryGroupMemoryGroupsPostBodyMemoryLanguageMin = 2;
@@ -2569,7 +2789,7 @@ export const addMemoryGroupMemoryGroupsPostBodyMemoryLanguageMax = 2;
 
 
 export const AddMemoryGroupMemoryGroupsPostBody = S.Struct({
-  "memoryGroupName": S.String.check(S.isMinLength(1), S.isMaxLength(addMemoryGroupMemoryGroupsPostBodyMemoryGroupNameMax)),
+  "memoryGroupName": S.String.check(S.isMinLength(addMemoryGroupMemoryGroupsPostBodyMemoryGroupNameMin), S.isMaxLength(addMemoryGroupMemoryGroupsPostBodyMemoryGroupNameMax)),
   "memoryLanguage": S.String.check(S.isMinLength(addMemoryGroupMemoryGroupsPostBodyMemoryLanguageMin), S.isMaxLength(addMemoryGroupMemoryGroupsPostBodyMemoryLanguageMax)),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
@@ -2580,6 +2800,10 @@ export const AddMemoryGroupMemoryGroupsPost200Response = S.Struct({
   "memoryLanguage": S.String.annotate({ description: 'Language in which memory content should be written.' }),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Identifier of the novel to which this memory group belongs.' })
 }).annotate({ description: 'Memory group schema' })
+
+export const AddMemoryGroupMemoryGroupsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const AddMemoryGroupMemoryGroupsPost404Response = S.Struct({
   "detail": S.String
@@ -2609,13 +2833,14 @@ export const readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemo
 export const readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQuerySkipMin = 0;
 
 export const readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryLimitDefault = 100;
+export const readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryLimitMin = 1;
 export const readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryLimitMax = 100;
 
 export const readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryCreatedExactlyAtChapterDefault = false;
 
 export const ReadMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryLimitMin), S.isLessThanOrEqualTo(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryLimitDefault))),
   "createdExactlyAtChapter": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetQueryCreatedExactlyAtChapterDefault))),
   "pluginNames": S.optional(S.Union([S.Array(S.Literals(['glossary', 'continuity'])), S.Null])),
   "memoryTypes": S.optional(S.Union([S.Array(S.Literals(['fact', 'event', 'def', 'rel', 'summary']).annotate({ description: 'The type of a memory.\n\nFACT: Memory about a specific fact or piece of information.\nEVENT: Memory about a specific event or occurrence.\nDEFINITION: Long-term memory about a specific definition or concept.\nRELATION: Long-term memory about a relationship between glossary terms.' })), S.Null]))
@@ -2640,6 +2865,10 @@ export const ReadMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemo
   "supersedesMemoryId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]).annotate({ description: 'Identifier of the memory that this memory supersedes, or null when this memory is not a superseding memory.' })
 }).annotate({ description: 'Memory schema' }))
 })
+
+export const ReadMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGet404Response = S.Struct({
   "detail": S.String
@@ -2668,13 +2897,14 @@ export const readConventionsMemoryGroupsMemoryGroupIdConventionsGetQuerySkipDefa
 export const readConventionsMemoryGroupsMemoryGroupIdConventionsGetQuerySkipMin = 0;
 
 export const readConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryLimitDefault = 100;
+export const readConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryLimitMin = 1;
 export const readConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryLimitMax = 100;
 
 
 
 export const ReadConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readConventionsMemoryGroupsMemoryGroupIdConventionsGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readConventionsMemoryGroupsMemoryGroupIdConventionsGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryLimitMin), S.isLessThanOrEqualTo(readConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readConventionsMemoryGroupsMemoryGroupIdConventionsGetQueryLimitDefault))),
   "category": S.optional(S.Union([S.Literals(['naming', 'style']).annotate({ description: 'Which translation step a convention guides.' }), S.Null])),
   "reviewStatuses": S.optional(S.Union([S.Array(S.Literals(['pending', 'approved', 'rejected'])), S.Null]))
 })
@@ -2699,6 +2929,10 @@ export const ReadConventionsMemoryGroupsMemoryGroupIdConventionsGet200Response =
 }))
 })
 
+export const ReadConventionsMemoryGroupsMemoryGroupIdConventionsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadConventionsMemoryGroupsMemoryGroupIdConventionsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -2718,17 +2952,20 @@ export const AddConventionMemoryGroupsMemoryGroupIdConventionsPostParams = S.Str
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyRationaleOneMin = 1;
 
+export const addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyRuleMin = 1;
 
+export const addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyTitleMin = 1;
 export const addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyTitleMax = 200;
 
 
 
 export const AddConventionMemoryGroupsMemoryGroupIdConventionsPostBody = S.Struct({
   "category": S.Literals(['naming', 'style']).annotate({ description: 'Which translation step a convention guides.' }),
-  "rationale": S.optional(S.Union([S.String.check(S.isMinLength(1)), S.Null])),
-  "rule": S.String.check(S.isMinLength(1)),
-  "title": S.String.check(S.isMinLength(1), S.isMaxLength(addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyTitleMax))
+  "rationale": S.optional(S.Union([S.String.check(S.isMinLength(addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyRationaleOneMin)), S.Null])),
+  "rule": S.String.check(S.isMinLength(addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyRuleMin)),
+  "title": S.String.check(S.isMinLength(addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyTitleMin), S.isMaxLength(addConventionMemoryGroupsMemoryGroupIdConventionsPostBodyTitleMax))
 }).annotate({ description: 'Full convention content, used for both creation and replacement.' })
 
 export const AddConventionMemoryGroupsMemoryGroupIdConventionsPost201Response = S.Struct({
@@ -2743,6 +2980,10 @@ export const AddConventionMemoryGroupsMemoryGroupIdConventionsPost201Response = 
   "title": S.String,
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const AddConventionMemoryGroupsMemoryGroupIdConventionsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const AddConventionMemoryGroupsMemoryGroupIdConventionsPost404Response = S.Struct({
   "detail": S.String
@@ -2768,6 +3009,10 @@ export const RemoveConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDel
   "conventionId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const RemoveConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RemoveConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDelete404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -2792,17 +3037,20 @@ export const PutConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutPar
   "conventionId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyRationaleOneMin = 1;
 
+export const putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyRuleMin = 1;
 
+export const putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyTitleMin = 1;
 export const putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyTitleMax = 200;
 
 
 
 export const PutConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBody = S.Struct({
   "category": S.Literals(['naming', 'style']).annotate({ description: 'Which translation step a convention guides.' }),
-  "rationale": S.optional(S.Union([S.String.check(S.isMinLength(1)), S.Null])),
-  "rule": S.String.check(S.isMinLength(1)),
-  "title": S.String.check(S.isMinLength(1), S.isMaxLength(putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyTitleMax))
+  "rationale": S.optional(S.Union([S.String.check(S.isMinLength(putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyRationaleOneMin)), S.Null])),
+  "rule": S.String.check(S.isMinLength(putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyRuleMin)),
+  "title": S.String.check(S.isMinLength(putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyTitleMin), S.isMaxLength(putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutBodyTitleMax))
 }).annotate({ description: 'Full convention content, used for both creation and replacement.' })
 
 export const PutConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPut200Response = S.Struct({
@@ -2817,6 +3065,10 @@ export const PutConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPut200
   "title": S.String,
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const PutConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPut401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const PutConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPut404Response = S.Struct({
   "detail": S.String
@@ -2859,6 +3111,10 @@ export const EditConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConve
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 
+export const EditConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const EditConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatch404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -2887,13 +3143,14 @@ export const readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChapt
 export const readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQuerySkipMin = 0;
 
 export const readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryLimitDefault = 100;
+export const readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryLimitMin = 1;
 export const readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryLimitMax = 100;
 
 export const readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryCreatedExactlyAtChapterDefault = false;
 
 export const ReadGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryLimitMin), S.isLessThanOrEqualTo(readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryLimitDefault))),
   "createdExactlyAtChapter": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetQueryCreatedExactlyAtChapterDefault))),
   "memoryTypes": S.optional(S.Union([S.Array(S.Literals(['fact', 'event', 'def', 'rel', 'summary']).annotate({ description: 'The type of a memory.\n\nFACT: Memory about a specific fact or piece of information.\nEVENT: Memory about a specific event or occurrence.\nDEFINITION: Long-term memory about a specific definition or concept.\nRELATION: Long-term memory about a relationship between glossary terms.' })), S.Null]))
 })
@@ -2926,6 +3183,10 @@ export const ReadGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChapt
 }).annotate({ description: 'A memory together with the glossary terms it describes.' }))
 })
 
+export const ReadGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGet404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -2953,13 +3214,14 @@ export const readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQue
 export const readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQuerySkipMin = 0;
 
 export const readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryLimitDefault = 100;
+export const readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryLimitMin = 1;
 export const readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryLimitMax = 100;
 
 
 
 export const ReadGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryLimitMin), S.isLessThanOrEqualTo(readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetQueryLimitDefault))),
   "memoryTypes": S.optional(S.Union([S.Array(S.Literals(['fact', 'event', 'def', 'rel', 'summary']).annotate({ description: 'The type of a memory.\n\nFACT: Memory about a specific fact or piece of information.\nEVENT: Memory about a specific event or occurrence.\nDEFINITION: Long-term memory about a specific definition or concept.\nRELATION: Long-term memory about a relationship between glossary terms.' })), S.Null]))
 })
 
@@ -2991,6 +3253,10 @@ export const ReadGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGet200
 }).annotate({ description: 'A memory together with the glossary terms it describes.' }))
 })
 
+export const ReadGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -3010,19 +3276,22 @@ export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostParam
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyMarkOneMin = 1;
 
+export const addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyMemoryContentMin = 1;
 
+export const addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyTermIdsMin = 1;
 
 
 
 export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBody = S.Struct({
   "chapterContentId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "mark": S.optional(S.Union([S.String.check(S.isMinLength(1)), S.Null])),
-  "memoryContent": S.String.check(S.isMinLength(1)),
+  "mark": S.optional(S.Union([S.String.check(S.isMinLength(addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyMarkOneMin)), S.Null])),
+  "memoryContent": S.String.check(S.isMinLength(addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyMemoryContentMin)),
   "memoryType": S.Literals(['fact', 'event', 'def', 'rel', 'summary']).annotate({ description: 'The type of a memory.\n\nFACT: Memory about a specific fact or piece of information.\nEVENT: Memory about a specific event or occurrence.\nDEFINITION: Long-term memory about a specific definition or concept.\nRELATION: Long-term memory about a relationship between glossary terms.' }),
   "scope": S.optional(S.Union([S.Literals(['local', 'recent', 'persist']).annotate({ description: 'The scope of a memory (i.e. how long it should be retained).\n\nLOCAL: Memory is only relevant to the current chapter.\nRECENT: Memory is relevant to the current chapter and a few subsequent chapters.\nPERSIST: Memory is relevant to all chapters and should be retained indefinitely until explicitly superseded or expired.' }), S.Null])),
-  "termIds": S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))).check(S.isMinLength(1))
+  "termIds": S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))).check(S.isMinLength(addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyTermIdsMin))
 })
 
 export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost200Response = S.Struct({
@@ -3047,6 +3316,10 @@ export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost200Re
 }).annotate({ description: 'A memory together with the glossary terms it describes.' })
 
 export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost400Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost401Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
@@ -3081,6 +3354,10 @@ export const ReadTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryId
   "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
 export const ReadTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGet200Response = S.Array(ReadTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGet200ResponseItem)
+
+export const ReadTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGet404Response = S.Struct({
   "detail": S.String
@@ -3118,6 +3395,10 @@ export const ReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemories
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
 export const ReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut200Response = S.Array(ReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut200ResponseItem)
 
+export const ReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -3145,13 +3426,14 @@ export const readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQuerySkip
 export const readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQuerySkipMin = 0;
 
 export const readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryLimitDefault = 100;
+export const readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryLimitMin = 1;
 export const readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryLimitMax = 100;
 
 
 
 export const ReadGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryLimitMin), S.isLessThanOrEqualTo(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetQueryLimitDefault))),
   "chapterId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
   "search": S.optional(S.Union([S.String, S.Null])),
   "reviewStatuses": S.optional(S.Union([S.Array(S.Literals(['pending', 'approved', 'rejected'])), S.Null]))
@@ -3173,6 +3455,10 @@ export const ReadGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet200Respon
   "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
 }).annotate({ description: 'A glossary term together with its associated-memory count in the requested scope.' }))
 })
+
+export const ReadGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet404Response = S.Struct({
   "detail": S.String
@@ -3197,12 +3483,13 @@ export const AddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostParams = S
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostBodyTermMin = 1;
 export const addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostBodyTermMax = 100;
 
 
 
 export const AddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostBody = S.Struct({
-  "term": S.String.check(S.isMinLength(1), S.isMaxLength(addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostBodyTermMax)),
+  "term": S.String.check(S.isMinLength(addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostBodyTermMin), S.isMaxLength(addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostBodyTermMax)),
   "termKind": S.optional(S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]))
 })
 
@@ -3212,6 +3499,10 @@ export const AddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPost200Respons
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
   "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
+
+export const AddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const AddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPost404Response = S.Struct({
   "detail": S.String
@@ -3241,6 +3532,10 @@ export const RemoveGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDelet
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const RemoveGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RemoveGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDelete404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -3265,12 +3560,13 @@ export const EditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchPa
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchBodyTermMin = 1;
 export const editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchBodyTermMax = 100;
 
 
 
 export const EditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchBody = S.Struct({
-  "term": S.String.check(S.isMinLength(1), S.isMaxLength(editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchBodyTermMax)),
+  "term": S.String.check(S.isMinLength(editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchBodyTermMin), S.isMaxLength(editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchBodyTermMax)),
   "termKind": S.optional(S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]))
 })
 
@@ -3280,6 +3576,10 @@ export const EditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatch20
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
   "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
+
+export const EditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const EditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatch404Response = S.Struct({
   "detail": S.String
@@ -3313,13 +3613,14 @@ export const readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemo
 export const readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQuerySkipMin = 0;
 
 export const readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryLimitDefault = 100;
+export const readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryLimitMin = 1;
 export const readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryLimitMax = 100;
 
 
 
 export const ReadMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryLimitMin), S.isLessThanOrEqualTo(readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetQueryLimitDefault))),
   "chapterId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
@@ -3350,6 +3651,10 @@ export const ReadMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemo
 }).annotate({ description: 'A glossary term represented as context for an agent.' })).annotate({ description: 'Glossary terms described by this memory; one memory may apply to multiple related terms.' })
 }).annotate({ description: 'A memory together with the glossary terms it describes.' }))
 })
+
+export const ReadMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet404Response = S.Struct({
   "detail": S.String
@@ -3386,6 +3691,10 @@ export const EditGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsT
   "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
 
+export const EditGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const EditGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatch404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -3413,13 +3722,14 @@ export const readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQuerySkipDefault = 
 export const readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQuerySkipMin = 0;
 
 export const readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryLimitDefault = 100;
+export const readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryLimitMin = 1;
 export const readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryLimitMax = 100;
 
 
 
 export const ReadMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryLimitDefault))),
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryLimitMin), S.isLessThanOrEqualTo(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetQueryLimitDefault))),
   "pluginNames": S.optional(S.Union([S.Array(S.Literals(['glossary', 'continuity'])), S.Null])),
   "memoryTypes": S.optional(S.Union([S.Array(S.Literals(['fact', 'event', 'def', 'rel', 'summary']).annotate({ description: 'The type of a memory.\n\nFACT: Memory about a specific fact or piece of information.\nEVENT: Memory about a specific event or occurrence.\nDEFINITION: Long-term memory about a specific definition or concept.\nRELATION: Long-term memory about a relationship between glossary terms.' })), S.Null]))
 })
@@ -3444,6 +3754,10 @@ export const ReadMemoriesMemoryGroupsMemoryGroupIdMemoriesGet200Response = S.Str
 }).annotate({ description: 'Memory schema' }))
 })
 
+export const ReadMemoriesMemoryGroupsMemoryGroupIdMemoriesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadMemoriesMemoryGroupsMemoryGroupIdMemoriesGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -3463,12 +3777,13 @@ export const ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetParams 
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetQueryTermIdsMin = 1;
 export const readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetQueryTermIdsMax = 100;
 
 
 
 export const ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetQueryParams = S.Struct({
-  "termIds": S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))).check(S.isMinLength(1), S.isMaxLength(readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetQueryTermIdsMax))
+  "termIds": S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))).check(S.isMinLength(readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetQueryTermIdsMin), S.isMaxLength(readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetQueryTermIdsMax))
 })
 
 export const ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet200ResponseItem = S.Struct({
@@ -3480,6 +3795,10 @@ export const ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet200Resp
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 export const ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet200Response = S.Array(ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet200ResponseItem)
+
+export const ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet404Response = S.Struct({
   "detail": S.String
@@ -3505,6 +3824,10 @@ export const RemoveTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDel
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const RemoveTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RemoveTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDelete404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -3529,11 +3852,12 @@ export const PutTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutPar
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutBodyTranslationMin = 1;
 
 
 
 export const PutTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutBody = S.Struct({
-  "translation": S.String.check(S.isMinLength(1))
+  "translation": S.String.check(S.isMinLength(putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutBodyTranslationMin))
 })
 
 export const PutTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut200Response = S.Struct({
@@ -3544,6 +3868,10 @@ export const PutTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut200
   "translation": S.String,
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const PutTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const PutTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut404Response = S.Struct({
   "detail": S.String
@@ -3582,6 +3910,10 @@ export const EditTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslation
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 
+export const EditTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const EditTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatch404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -3617,6 +3949,10 @@ export const ReadNovelsNovelsGet200ResponseItem = S.Struct({
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 export const ReadNovelsNovelsGet200Response = S.Array(ReadNovelsNovelsGet200ResponseItem)
+
+export const ReadNovelsNovelsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadNovelsNovelsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -3659,6 +3995,10 @@ export const CreateNovelNovelsPost200Response = S.Struct({
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 
+export const CreateNovelNovelsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const CreateNovelNovelsPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -3694,6 +4034,10 @@ export const ReadNovelsMineNovelsMineGet200ResponseItem = S.Struct({
 }).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 export const ReadNovelsMineNovelsMineGet200Response = S.Array(ReadNovelsMineNovelsMineGet200ResponseItem)
 
+export const ReadNovelsMineNovelsMineGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadNovelsMineNovelsMineGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -3727,6 +4071,10 @@ export const ReadNovelNovelsNovelIdGet200Response = S.Struct({
   "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
+
+export const ReadNovelNovelsNovelIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadNovelNovelsNovelIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -3771,6 +4119,10 @@ export const UpdateNovelNovelsNovelIdPatch200Response = S.Struct({
   "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
+
+export const UpdateNovelNovelsNovelIdPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const UpdateNovelNovelsNovelIdPatch422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -3820,6 +4172,10 @@ export const CreateChapterNovelsNovelIdChaptersPost200Response = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }).annotate({ description: 'Pydantic schema for chapter metadata. Represents a single \"chapter\" entry, which groups all its revisions.\n\nAttributes:\n    chapter_id: UUID primary key identifier.\n    chapter_num: The chapter number.\n    novel_id: UUID foreign key to the novel this chapter belongs to.' })
 }).annotate({ description: 'Pydantic schema for aggregating a ChapterContent and a Chapter together.\n\nAttributes:\n    metadata: The metadata of the chapter, such as title and whether it\'s primary.\n    content: The text content of the chapter.' })
+
+export const CreateChapterNovelsNovelIdChaptersPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CreateChapterNovelsNovelIdChaptersPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -3882,15 +4238,17 @@ export const ReadLabelPromotionsNovelsNovelIdLabelPromotionsGetParams = S.Struct
 })
 
 export const readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryLimitDefault = 10;
+export const readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryLimitMin = 1;
 export const readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryLimitMax = 50;
 
+export const readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryPromotionIdsOneMin = 1;
 export const readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryPromotionIdsOneMax = 10;
 
 
 
 export const ReadLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryParams = S.Struct({
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryLimitDefault))),
-  "promotionIds": S.optional(S.Union([S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))).check(S.isMinLength(1), S.isMaxLength(readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryPromotionIdsOneMax)), S.Null]))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryLimitMin), S.isLessThanOrEqualTo(readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryLimitDefault))),
+  "promotionIds": S.optional(S.Union([S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))).check(S.isMinLength(readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryPromotionIdsOneMin), S.isMaxLength(readLabelPromotionsNovelsNovelIdLabelPromotionsGetQueryPromotionIdsOneMax)), S.Null]))
 })
 
 export const ReadLabelPromotionsNovelsNovelIdLabelPromotionsGet200ResponseItem = S.Struct({
@@ -3910,6 +4268,10 @@ export const ReadLabelPromotionsNovelsNovelIdLabelPromotionsGet200ResponseItem =
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 export const ReadLabelPromotionsNovelsNovelIdLabelPromotionsGet200Response = S.Array(ReadLabelPromotionsNovelsNovelIdLabelPromotionsGet200ResponseItem)
+
+export const ReadLabelPromotionsNovelsNovelIdLabelPromotionsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadLabelPromotionsNovelsNovelIdLabelPromotionsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -3936,6 +4298,7 @@ export const SearchNovelTermNovelsNovelIdTermSearchGetParams = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const searchNovelTermNovelsNovelIdTermSearchGetQueryTermMin = 1;
 export const searchNovelTermNovelsNovelIdTermSearchGetQueryTermMax = 200;
 
 export const searchNovelTermNovelsNovelIdTermSearchGetQueryStartChapterNumOneMin = 0;
@@ -3946,16 +4309,17 @@ export const searchNovelTermNovelsNovelIdTermSearchGetQueryOffsetDefault = 0;
 export const searchNovelTermNovelsNovelIdTermSearchGetQueryOffsetMin = 0;
 
 export const searchNovelTermNovelsNovelIdTermSearchGetQueryLimitDefault = 50;
+export const searchNovelTermNovelsNovelIdTermSearchGetQueryLimitMin = 1;
 export const searchNovelTermNovelsNovelIdTermSearchGetQueryLimitMax = 100;
 
 
 
 export const SearchNovelTermNovelsNovelIdTermSearchGetQueryParams = S.Struct({
-  "term": S.String.check(S.isMinLength(1), S.isMaxLength(searchNovelTermNovelsNovelIdTermSearchGetQueryTermMax)).annotate({ description: 'Exact text to find.' }),
+  "term": S.String.check(S.isMinLength(searchNovelTermNovelsNovelIdTermSearchGetQueryTermMin), S.isMaxLength(searchNovelTermNovelsNovelIdTermSearchGetQueryTermMax)).annotate({ description: 'Exact text to find.' }),
   "startChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(searchNovelTermNovelsNovelIdTermSearchGetQueryStartChapterNumOneMin)), S.Null])),
   "endChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(searchNovelTermNovelsNovelIdTermSearchGetQueryEndChapterNumOneMin)), S.Null])),
   "offset": S.Number.check(S.isGreaterThanOrEqualTo(searchNovelTermNovelsNovelIdTermSearchGetQueryOffsetMin)).pipe(S.withDecodingDefaultType(Effect.succeed(searchNovelTermNovelsNovelIdTermSearchGetQueryOffsetDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(searchNovelTermNovelsNovelIdTermSearchGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(searchNovelTermNovelsNovelIdTermSearchGetQueryLimitDefault)))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(searchNovelTermNovelsNovelIdTermSearchGetQueryLimitMin), S.isLessThanOrEqualTo(searchNovelTermNovelsNovelIdTermSearchGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(searchNovelTermNovelsNovelIdTermSearchGetQueryLimitDefault)))
 })
 
 export const SearchNovelTermNovelsNovelIdTermSearchGet200Response = S.Struct({
@@ -3969,6 +4333,10 @@ export const SearchNovelTermNovelsNovelIdTermSearchGet200Response = S.Struct({
   "totalChapters": S.Number,
   "totalMatches": S.Number
 }).annotate({ description: 'Pydantic schema for one page of a term search across a novel\'s chapters.\n\nAttributes:\n    total_chapters: The number of chapters in the searched range that contain the term.\n    total_matches: The number of occurrences across all of those chapters.\n    next_offset: The offset of the next page of chapters, or None if this is the last page.\n    chapters: Matching chapters on this page, in chapter order.' })
+
+export const SearchNovelTermNovelsNovelIdTermSearchGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const SearchNovelTermNovelsNovelIdTermSearchGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -4011,6 +4379,10 @@ export const ReadNovelWithContributorsNovelsNovelIdWithContributorsGet200Respons
 }).annotate({ description: 'Pydantic schema for a novel contributor.\n\nAttributes:\n    user_id: UUID of the user.\n    novel_id: UUID of the novel.\n    contributor_role: Role of the user in the novel.' }))
 }).annotate({ description: 'Pydantic schema for novel and its associated users.\n\nAttributes:\n    novel: The novel metadata.\n    users: A list of users associated with this novel.' })
 
+export const ReadNovelWithContributorsNovelsNovelIdWithContributorsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadNovelWithContributorsNovelsNovelIdWithContributorsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -4043,6 +4415,10 @@ export const RegisterUserRegisterPost200Response = S.Struct({
   "userName": S.String,
   "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
 }).annotate({ description: 'Pydantic model for user information.\n\nAttributes:\n    user_id: id of this user.\n    user_name: Username for this user.\n    user_type: A value in UserType (e.g. \'admin\', or \'user\')' })
+
+export const RegisterUserRegisterPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const RegisterUserRegisterPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -4086,6 +4462,10 @@ export const ReadSourceWorksSourceWorksGet200ResponseItem = S.Struct({
 }).annotate({ description: 'Pydantic schema to represent a source work and all its associated novels.\n\nAttributes:\n    source_work: The source work metadata.\n    novels: A list of novels associated with this source work.' })
 export const ReadSourceWorksSourceWorksGet200Response = S.Array(ReadSourceWorksSourceWorksGet200ResponseItem)
 
+export const ReadSourceWorksSourceWorksGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadSourceWorksSourceWorksGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -4116,6 +4496,10 @@ export const CreateSourceWorkSourceWorksPost200Response = S.Struct({
   "sourceWorkTitle": S.String
 }).annotate({ description: 'Pydantic schema for a source work.\n\nAttributes:\n    source_work_id: UUID id of source work in db.\n    source_work_title: Title of the source work.\n    source_work_description: Optional description of the source work.' })
 
+export const CreateSourceWorkSourceWorksPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const CreateSourceWorkSourceWorksPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -4144,6 +4528,10 @@ export const ReadSourceWorkSourceWorksSourceWorkIdGet200Response = S.Struct({
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "sourceWorkTitle": S.String
 }).annotate({ description: 'Pydantic schema for a source work.\n\nAttributes:\n    source_work_id: UUID id of source work in db.\n    source_work_title: Title of the source work.\n    source_work_description: Optional description of the source work.' })
+
+export const ReadSourceWorkSourceWorksSourceWorkIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadSourceWorkSourceWorksSourceWorkIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -4181,6 +4569,10 @@ export const UpdateSourceWorkSourceWorksSourceWorkIdPatch200Response = S.Struct(
   "sourceWorkTitle": S.String
 }).annotate({ description: 'Pydantic schema for a source work.\n\nAttributes:\n    source_work_id: UUID id of source work in db.\n    source_work_title: Title of the source work.\n    source_work_description: Optional description of the source work.' })
 
+export const UpdateSourceWorkSourceWorksSourceWorkIdPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const UpdateSourceWorkSourceWorksSourceWorkIdPatch422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -4216,6 +4608,10 @@ export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet200ResponseIt
 }).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet200Response = S.Array(ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet200ResponseItem)
 
+export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -4236,10 +4632,26 @@ export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet422Response =
  *     form_data: OAuth2PasswordRequestForm dependency.
  * @summary Login For Access Token
  */
+export const loginForAccessTokenTokenPostBodyGrantTypeOneRegExp = new RegExp('^password$');
+export const loginForAccessTokenTokenPostBodyScopeDefault = '';
+
+export const LoginForAccessTokenTokenPostBody = S.Struct({
+  "client_id": S.optional(S.Union([S.String, S.Null])),
+  "client_secret": S.optional(S.Union([S.String, S.Null])),
+  "grant_type": S.optional(S.Union([S.String.check(S.isPattern(loginForAccessTokenTokenPostBodyGrantTypeOneRegExp)), S.Null])),
+  "password": S.String,
+  "scope": S.String.pipe(S.withDecodingDefaultType(Effect.succeed(loginForAccessTokenTokenPostBodyScopeDefault))),
+  "username": S.String
+})
+
 export const LoginForAccessTokenTokenPost200Response = S.Struct({
   "access_token": S.String,
   "token_type": S.String
 }).annotate({ description: 'Pydantic schema for a JWT\n\nAttributes:\n    access_token: Payload.\n    token_type: Type of token.' })
+
+export const LoginForAccessTokenTokenPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const LoginForAccessTokenTokenPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -4274,6 +4686,10 @@ export const CreateUserUsersPost200Response = S.Struct({
   "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
 }).annotate({ description: 'Pydantic model for user information.\n\nAttributes:\n    user_id: id of this user.\n    user_name: Username for this user.\n    user_type: A value in UserType (e.g. \'admin\', or \'user\')' })
 
+export const CreateUserUsersPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const CreateUserUsersPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -4295,6 +4711,10 @@ export const DeleteUserMeUsersMeDelete200Response = S.Struct({
   "status": S.Literals(['success', 'fail', 'verify'])
 }).annotate({ description: 'Pydantic schema to return status after deleting a user\n\nAttributes:\n    status: One of \'success\', \'fail\', \'verify\'.\n    detail: String denoting details of operation.' })
 
+export const DeleteUserMeUsersMeDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 /**
  * Return the current logged in user.
  *
@@ -4308,6 +4728,10 @@ export const ReadUserMeUsersMeGet200Response = S.Struct({
   "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
 }).annotate({ description: 'Pydantic model for user information.\n\nAttributes:\n    user_id: id of this user.\n    user_name: Username for this user.\n    user_type: A value in UserType (e.g. \'admin\', or \'user\')' })
 
+export const ReadUserMeUsersMeGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 /**
  * Delete the user with user_id if the current user has sufficient permissions to perform this action. Throw an exception if the user currently logged in has insufficient permissions.
  * @summary Delete User
@@ -4320,6 +4744,10 @@ export const DeleteUserUsersUserIdDelete200Response = S.Struct({
   "detail": S.optional(S.Union([S.String, S.Null])),
   "status": S.Literals(['success', 'fail', 'verify'])
 }).annotate({ description: 'Pydantic schema to return status after deleting a user\n\nAttributes:\n    status: One of \'success\', \'fail\', \'verify\'.\n    detail: String denoting details of operation.' })
+
+export const DeleteUserUsersUserIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const DeleteUserUsersUserIdDelete422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -4350,6 +4778,10 @@ export const ReadUserUsersUserNameGet200Response = S.Struct({
   "userName": S.String,
   "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
 }).annotate({ description: 'Pydantic model for user information.\n\nAttributes:\n    user_id: id of this user.\n    user_name: Username for this user.\n    user_type: A value in UserType (e.g. \'admin\', or \'user\')' })
+
+export const ReadUserUsersUserNameGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadUserUsersUserNameGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({

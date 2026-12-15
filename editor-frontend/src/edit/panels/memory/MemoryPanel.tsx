@@ -1,14 +1,9 @@
-import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ConventionsBrowser } from "@/memory/components/ConventionsBrowser";
-import { CreateMemoryGroupDialog } from "@/memory/components/CreateMemoryGroupDialog";
 import { GlossaryBrowser } from "@/memory/components/GlossaryBrowser";
 import { MemoryBrowser } from "@/memory/components/MemoryBrowser";
-import { MemoryGroupSelector } from "@/memory/components/MemoryGroupSelector";
+import { MemoryGroupPanelShell } from "@/memory/components/MemoryGroupPanelShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useMemoryGroupsContext } from "@/memory/context/MemoryGroupsContext";
-import { useState } from "react";
+import { Activity, useState } from "react";
 
 const MEMORY_VIEWS = [
 	{ value: "memories", label: "All" },
@@ -37,58 +32,20 @@ export function MemoryPanel({
 	/** Server id of the active saved chapter content, or null while unavailable. */
 	chapterContentId: string | null;
 }) {
-	const { groups, selectedGroupId, reloadGroups, selectGroup, addAndSelectGroup } =
-		useMemoryGroupsContext();
 	const [view, setView] = useState<MemoryView>("memories");
 	// Views are mounted on first visit rather than all at once.
 	const [visitedViews, setVisitedViews] = useState<ReadonlySet<MemoryView>>(
 		() => new Set(["memories"]),
 	);
-	const [createGroupOpen, setCreateGroupOpen] = useState(false);
-
-	if (groups.status === "idle" || groups.status === "loading") {
-		return (
-			<div aria-busy="true" className="flex h-full flex-col gap-2 p-2">
-				<Skeleton className="h-12 w-full" />
-				<Skeleton className="h-12 w-full" />
-				<Skeleton className="h-24 w-full" />
-			</div>
-		);
-	}
-
-	if (groups.status === "error") {
-		return (
-			<div className="flex flex-col items-start gap-2 p-3 text-sm text-destructive">
-				<p>{groups.message}</p>
-				<Button variant="outline" size="sm" onClick={reloadGroups}>
-					Retry
-				</Button>
-			</div>
-		);
-	}
-
-	const browserKey = `${selectedGroupId ?? "no-group"}:${chapterId ?? "no-chapter"}`;
 
 	return (
-		<div className="flex h-full min-h-0 flex-col">
-			{groups.data.length === 0 || selectedGroupId === null ? (
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>No memory groups</EmptyTitle>
-						<EmptyDescription>This novel has no memory groups yet.</EmptyDescription>
-					</EmptyHeader>
-					<Button size="sm" onClick={() => setCreateGroupOpen(true)}>
-						Create memory group
-					</Button>
-				</Empty>
-			) : (
-				<>
-					<MemoryGroupSelector
-						groups={groups.data}
-						selectedGroupId={selectedGroupId}
-						onSelect={selectGroup}
-						onCreate={() => setCreateGroupOpen(true)}
-					/>
+		<MemoryGroupPanelShell
+			novelId={novelId}
+			emptyDescription="This novel has no memory groups yet."
+		>
+			{(selectedGroupId) => {
+				const browserKey = `${selectedGroupId}:${chapterId ?? "no-chapter"}`;
+				return (
 					<Tabs
 						value={view}
 						onValueChange={(value) => {
@@ -124,41 +81,36 @@ export function MemoryPanel({
 									hidden={view !== option.value}
 									className="flex min-h-0 flex-1 flex-col"
 								>
-									{option.value === "memories" ? (
-										<MemoryBrowser
-											key={browserKey}
-											memoryGroupId={selectedGroupId}
-											chapterId={chapterId}
-											chapterNum={chapterNum}
-										/>
-									) : option.value === "conventions" ? (
-										<ConventionsBrowser
-											key={selectedGroupId}
-											memoryGroupId={selectedGroupId}
-										/>
-									) : (
-										<GlossaryBrowser
-											key={browserKey}
-											memoryGroupId={selectedGroupId}
-											chapterId={chapterId}
-											chapterNum={chapterNum}
-											chapterContentId={chapterContentId}
-											view={option.value}
-										/>
-									)}
+									<Activity mode={view === option.value ? "visible" : "hidden"}>
+										{option.value === "memories" ? (
+											<MemoryBrowser
+												key={browserKey}
+												memoryGroupId={selectedGroupId}
+												chapterId={chapterId}
+												chapterNum={chapterNum}
+											/>
+										) : option.value === "conventions" ? (
+											<ConventionsBrowser
+												key={selectedGroupId}
+												memoryGroupId={selectedGroupId}
+											/>
+										) : (
+											<GlossaryBrowser
+												key={browserKey}
+												memoryGroupId={selectedGroupId}
+												chapterId={chapterId}
+												chapterNum={chapterNum}
+												chapterContentId={chapterContentId}
+												view={option.value}
+											/>
+										)}
+									</Activity>
 								</TabsContent>
 							),
 						)}
 					</Tabs>
-				</>
-			)}
-			{createGroupOpen && (
-				<CreateMemoryGroupDialog
-					novelId={novelId}
-					closeDialog={() => setCreateGroupOpen(false)}
-					addMemoryGroup={addAndSelectGroup}
-				/>
-			)}
-		</div>
+				);
+			}}
+		</MemoryGroupPanelShell>
 	);
 }

@@ -173,7 +173,7 @@ describe("runner form request payloads", () => {
 	});
 
 	it("submits the selected label group and trimmed output name", async () => {
-		render(<LabelSourceRunnerForm novelId="novel-1" enabled />);
+		render(<LabelSourceRunnerForm novelId="novel-1" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Create workflow" }));
 
@@ -187,7 +187,7 @@ describe("runner form request payloads", () => {
 
 	it("submits the selected workflow, function, and trimmed map name", async () => {
 		vi.mocked(useWorkflowFunctionRunnerForm).mockReturnValue(workflowFunctionForm(" Mapped "));
-		render(<MapRunnerForm novelId="novel-1" enabled />);
+		render(<MapRunnerForm novelId="novel-1" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Create workflow" }));
 
@@ -201,7 +201,7 @@ describe("runner form request payloads", () => {
 	});
 
 	it("omits an empty optional name from a filter request", async () => {
-		render(<FilterRunnerForm novelId="novel-1" enabled />);
+		render(<FilterRunnerForm novelId="novel-1" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Create workflow" }));
 
@@ -214,7 +214,7 @@ describe("runner form request payloads", () => {
 	});
 
 	it("submits the selected workflow and function for grouping", async () => {
-		render(<GroupRunnerForm novelId="novel-1" enabled />);
+		render(<GroupRunnerForm novelId="novel-1" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Create grouping" }));
 
@@ -227,7 +227,7 @@ describe("runner form request payloads", () => {
 	});
 
 	it("submits validated annotation fields for the selected workflow", async () => {
-		render(<AnnotationRunnerForm novelId="novel-1" enabled />);
+		render(<AnnotationRunnerForm novelId="novel-1" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Add annotation fields" }));
 

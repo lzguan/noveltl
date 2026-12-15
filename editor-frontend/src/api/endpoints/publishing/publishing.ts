@@ -6,6 +6,7 @@
  */
 import type {
   CreatePublishingTarget,
+  DetailHTTPErrorResponse,
   HTTPValidationError,
   NovelPublishStatus,
   OperationStatus,
@@ -22,9 +23,40 @@ import type {
 
 import { customFetch } from '../../custom-fetch';
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type startNovelPublishNovelsNovelIdPublishPostResponse202 = {
   data: PublishJobRead
   status: 202
+}
+
+export type startNovelPublishNovelsNovelIdPublishPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type startNovelPublishNovelsNovelIdPublishPostResponse422 = {
@@ -35,7 +67,7 @@ export type startNovelPublishNovelsNovelIdPublishPostResponse422 = {
 export type startNovelPublishNovelsNovelIdPublishPostResponseSuccess = (startNovelPublishNovelsNovelIdPublishPostResponse202) & {
   headers: Headers;
 };
-export type startNovelPublishNovelsNovelIdPublishPostResponseError = (startNovelPublishNovelsNovelIdPublishPostResponse422) & {
+export type startNovelPublishNovelsNovelIdPublishPostResponseError = (startNovelPublishNovelsNovelIdPublishPostResponse401 | startNovelPublishNovelsNovelIdPublishPostResponse422) & {
   headers: Headers;
 };
 
@@ -55,26 +87,10 @@ export const getStartNovelPublishNovelsNovelIdPublishPostUrl = (novelId: string,
 export const startNovelPublishNovelsNovelIdPublishPost = async (novelId: string,
     startPublishRequest: StartPublishRequest, options?: Parameters<typeof customFetch>[1]): Promise<startNovelPublishNovelsNovelIdPublishPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<startNovelPublishNovelsNovelIdPublishPostResponse>(getStartNovelPublishNovelsNovelIdPublishPostUrl(novelId),
+  return customFetch<startNovelPublishNovelsNovelIdPublishPostResponse>(getStartNovelPublishNovelsNovelIdPublishPostUrl(novelId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(startPublishRequest)
+    ...jsonRequestOptions('POST', startPublishRequest, options?.headers)
   }
 );}
 
@@ -82,6 +98,11 @@ return customFetch<startNovelPublishNovelsNovelIdPublishPostResponse>(getStartNo
 export type readNovelPublishJobsNovelsNovelIdPublishJobsGetResponse200 = {
   data: PublishJobRead[]
   status: 200
+}
+
+export type readNovelPublishJobsNovelsNovelIdPublishJobsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readNovelPublishJobsNovelsNovelIdPublishJobsGetResponse422 = {
@@ -92,7 +113,7 @@ export type readNovelPublishJobsNovelsNovelIdPublishJobsGetResponse422 = {
 export type readNovelPublishJobsNovelsNovelIdPublishJobsGetResponseSuccess = (readNovelPublishJobsNovelsNovelIdPublishJobsGetResponse200) & {
   headers: Headers;
 };
-export type readNovelPublishJobsNovelsNovelIdPublishJobsGetResponseError = (readNovelPublishJobsNovelsNovelIdPublishJobsGetResponse422) & {
+export type readNovelPublishJobsNovelsNovelIdPublishJobsGetResponseError = (readNovelPublishJobsNovelsNovelIdPublishJobsGetResponse401 | readNovelPublishJobsNovelsNovelIdPublishJobsGetResponse422) & {
   headers: Headers;
 };
 
@@ -135,6 +156,11 @@ export type readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponse200 = {
   status: 200
 }
 
+export type readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -143,7 +169,7 @@ export type readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponse422 = {
 export type readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponseSuccess = (readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponse200) & {
   headers: Headers;
 };
-export type readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponseError = (readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponse422) & {
+export type readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponseError = (readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponse401 | readNovelPublishJobNovelsNovelIdPublishJobsJobIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -179,6 +205,11 @@ export type readNovelPublishStatusNovelsNovelIdPublishStatusGetResponse200 = {
   status: 200
 }
 
+export type readNovelPublishStatusNovelsNovelIdPublishStatusGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readNovelPublishStatusNovelsNovelIdPublishStatusGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -187,7 +218,7 @@ export type readNovelPublishStatusNovelsNovelIdPublishStatusGetResponse422 = {
 export type readNovelPublishStatusNovelsNovelIdPublishStatusGetResponseSuccess = (readNovelPublishStatusNovelsNovelIdPublishStatusGetResponse200) & {
   headers: Headers;
 };
-export type readNovelPublishStatusNovelsNovelIdPublishStatusGetResponseError = (readNovelPublishStatusNovelsNovelIdPublishStatusGetResponse422) & {
+export type readNovelPublishStatusNovelsNovelIdPublishStatusGetResponseError = (readNovelPublishStatusNovelsNovelIdPublishStatusGetResponse401 | readNovelPublishStatusNovelsNovelIdPublishStatusGetResponse422) & {
   headers: Headers;
 };
 
@@ -230,12 +261,19 @@ export type readPublishingTargetsPublishingTargetsGetResponse200 = {
   status: 200
 }
 
+export type readPublishingTargetsPublishingTargetsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readPublishingTargetsPublishingTargetsGetResponseSuccess = (readPublishingTargetsPublishingTargetsGetResponse200) & {
   headers: Headers;
 };
-;
+export type readPublishingTargetsPublishingTargetsGetResponseError = (readPublishingTargetsPublishingTargetsGetResponse401) & {
+  headers: Headers;
+};
 
-export type readPublishingTargetsPublishingTargetsGetResponse = (readPublishingTargetsPublishingTargetsGetResponseSuccess)
+export type readPublishingTargetsPublishingTargetsGetResponse = (readPublishingTargetsPublishingTargetsGetResponseSuccess | readPublishingTargetsPublishingTargetsGetResponseError)
 
 export const getReadPublishingTargetsPublishingTargetsGetUrl = () => {
 
@@ -265,6 +303,11 @@ export type createPublishingTargetPublishingTargetsPostResponse201 = {
   status: 201
 }
 
+export type createPublishingTargetPublishingTargetsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type createPublishingTargetPublishingTargetsPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -273,7 +316,7 @@ export type createPublishingTargetPublishingTargetsPostResponse422 = {
 export type createPublishingTargetPublishingTargetsPostResponseSuccess = (createPublishingTargetPublishingTargetsPostResponse201) & {
   headers: Headers;
 };
-export type createPublishingTargetPublishingTargetsPostResponseError = (createPublishingTargetPublishingTargetsPostResponse422) & {
+export type createPublishingTargetPublishingTargetsPostResponseError = (createPublishingTargetPublishingTargetsPostResponse401 | createPublishingTargetPublishingTargetsPostResponse422) & {
   headers: Headers;
 };
 
@@ -292,26 +335,10 @@ export const getCreatePublishingTargetPublishingTargetsPostUrl = () => {
  */
 export const createPublishingTargetPublishingTargetsPost = async (createPublishingTarget: CreatePublishingTarget, options?: Parameters<typeof customFetch>[1]): Promise<createPublishingTargetPublishingTargetsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createPublishingTargetPublishingTargetsPostResponse>(getCreatePublishingTargetPublishingTargetsPostUrl(),
+  return customFetch<createPublishingTargetPublishingTargetsPostResponse>(getCreatePublishingTargetPublishingTargetsPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createPublishingTarget)
+    ...jsonRequestOptions('POST', createPublishingTarget, options?.headers)
   }
 );}
 
@@ -319,6 +346,11 @@ return customFetch<createPublishingTargetPublishingTargetsPostResponse>(getCreat
 export type deletePublishingTargetPublishingTargetsTargetIdDeleteResponse200 = {
   data: OperationStatus
   status: 200
+}
+
+export type deletePublishingTargetPublishingTargetsTargetIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type deletePublishingTargetPublishingTargetsTargetIdDeleteResponse422 = {
@@ -329,7 +361,7 @@ export type deletePublishingTargetPublishingTargetsTargetIdDeleteResponse422 = {
 export type deletePublishingTargetPublishingTargetsTargetIdDeleteResponseSuccess = (deletePublishingTargetPublishingTargetsTargetIdDeleteResponse200) & {
   headers: Headers;
 };
-export type deletePublishingTargetPublishingTargetsTargetIdDeleteResponseError = (deletePublishingTargetPublishingTargetsTargetIdDeleteResponse422) & {
+export type deletePublishingTargetPublishingTargetsTargetIdDeleteResponseError = (deletePublishingTargetPublishingTargetsTargetIdDeleteResponse401 | deletePublishingTargetPublishingTargetsTargetIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -363,6 +395,11 @@ export type updatePublishingTargetPublishingTargetsTargetIdPatchResponse200 = {
   status: 200
 }
 
+export type updatePublishingTargetPublishingTargetsTargetIdPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type updatePublishingTargetPublishingTargetsTargetIdPatchResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -371,7 +408,7 @@ export type updatePublishingTargetPublishingTargetsTargetIdPatchResponse422 = {
 export type updatePublishingTargetPublishingTargetsTargetIdPatchResponseSuccess = (updatePublishingTargetPublishingTargetsTargetIdPatchResponse200) & {
   headers: Headers;
 };
-export type updatePublishingTargetPublishingTargetsTargetIdPatchResponseError = (updatePublishingTargetPublishingTargetsTargetIdPatchResponse422) & {
+export type updatePublishingTargetPublishingTargetsTargetIdPatchResponseError = (updatePublishingTargetPublishingTargetsTargetIdPatchResponse401 | updatePublishingTargetPublishingTargetsTargetIdPatchResponse422) & {
   headers: Headers;
 };
 
@@ -391,26 +428,10 @@ export const getUpdatePublishingTargetPublishingTargetsTargetIdPatchUrl = (targe
 export const updatePublishingTargetPublishingTargetsTargetIdPatch = async (targetId: string,
     updatePublishingTarget: UpdatePublishingTarget, options?: Parameters<typeof customFetch>[1]): Promise<updatePublishingTargetPublishingTargetsTargetIdPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updatePublishingTargetPublishingTargetsTargetIdPatchResponse>(getUpdatePublishingTargetPublishingTargetsTargetIdPatchUrl(targetId),
+  return customFetch<updatePublishingTargetPublishingTargetsTargetIdPatchResponse>(getUpdatePublishingTargetPublishingTargetsTargetIdPatchUrl(targetId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updatePublishingTarget)
+    ...jsonRequestOptions('PATCH', updatePublishingTarget, options?.headers)
   }
 );}
 
@@ -418,6 +439,11 @@ return customFetch<updatePublishingTargetPublishingTargetsTargetIdPatchResponse>
 export type readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponse200 = {
   data: PublishingTargetMemberRead[]
   status: 200
+}
+
+export type readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponse422 = {
@@ -428,7 +454,7 @@ export type readPublishingTargetMembersPublishingTargetsTargetIdMembersGetRespon
 export type readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponseSuccess = (readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponse200) & {
   headers: Headers;
 };
-export type readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponseError = (readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponse422) & {
+export type readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponseError = (readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponse401 | readPublishingTargetMembersPublishingTargetsTargetIdMembersGetResponse422) & {
   headers: Headers;
 };
 
@@ -462,6 +488,11 @@ export type upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResp
   status: 200
 }
 
+export type upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -470,7 +501,7 @@ export type upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResp
 export type upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponseSuccess = (upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse200) & {
   headers: Headers;
 };
-export type upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponseError = (upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse422) & {
+export type upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponseError = (upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse401 | upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse422) & {
   headers: Headers;
 };
 
@@ -490,26 +521,10 @@ export const getUpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPost
 export const upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPost = async (targetId: string,
     upsertPublishingTargetMember: UpsertPublishingTargetMember, options?: Parameters<typeof customFetch>[1]): Promise<upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse>(getUpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostUrl(targetId),
+  return customFetch<upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostResponse>(getUpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostUrl(targetId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(upsertPublishingTargetMember)
+    ...jsonRequestOptions('POST', upsertPublishingTargetMember, options?.headers)
   }
 );}
 
@@ -517,6 +532,11 @@ return customFetch<upsertPublishingTargetMemberPublishingTargetsTargetIdMembersP
 export type deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponse200 = {
   data: OperationStatus
   status: 200
+}
+
+export type deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponse422 = {
@@ -527,7 +547,7 @@ export type deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDe
 export type deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponseSuccess = (deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponse200) & {
   headers: Headers;
 };
-export type deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponseError = (deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponse422) & {
+export type deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponseError = (deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponse401 | deletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -563,6 +583,11 @@ export type testPublishingTargetPublishingTargetsTargetIdTestPostResponse200 = {
   status: 200
 }
 
+export type testPublishingTargetPublishingTargetsTargetIdTestPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type testPublishingTargetPublishingTargetsTargetIdTestPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -571,7 +596,7 @@ export type testPublishingTargetPublishingTargetsTargetIdTestPostResponse422 = {
 export type testPublishingTargetPublishingTargetsTargetIdTestPostResponseSuccess = (testPublishingTargetPublishingTargetsTargetIdTestPostResponse200) & {
   headers: Headers;
 };
-export type testPublishingTargetPublishingTargetsTargetIdTestPostResponseError = (testPublishingTargetPublishingTargetsTargetIdTestPostResponse422) & {
+export type testPublishingTargetPublishingTargetsTargetIdTestPostResponseError = (testPublishingTargetPublishingTargetsTargetIdTestPostResponse401 | testPublishingTargetPublishingTargetsTargetIdTestPostResponse422) & {
   headers: Headers;
 };
 

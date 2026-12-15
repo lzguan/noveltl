@@ -8,9 +8,8 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.files.access import fetch_file, get_file, insert_file, upload_file
-from src.files.async_storage import AsyncObjectWriter
+from src.files.async_storage import AsyncObjectWriter, UploadResult
 from src.files.models import StoredFile
-from src.files.storage import UploadResult
 from test_support.aiter import alist
 
 

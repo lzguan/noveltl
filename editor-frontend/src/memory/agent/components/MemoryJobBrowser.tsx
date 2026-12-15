@@ -2,9 +2,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { useMemoryJobs } from "@/memory/agent/hooks/useMemoryJobs";
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CreateMemoryJobForm } from "./CreateMemoryJobForm";
 import { MemoryJobCard } from "./MemoryJobCard";
 
@@ -13,12 +14,7 @@ export function MemoryJobBrowser({ memoryGroupId }: { memoryGroupId: string }) {
 	const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
 	const [createJobOpen, setCreateJobOpen] = useState(false);
 
-	useEffect(() => {
-		void jobs.loadJobs();
-		return jobs.cancelRequests;
-		// This keyed browser loads once for its memory-group identity.
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	useLoadEffect(jobs.loadJobs);
 
 	async function jobCreated() {
 		await jobs.reloadJobs();

@@ -4,7 +4,7 @@ from sqlalchemy import BigInteger, CheckConstraint, String, Text, UniqueConstrai
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import UUID
 
-from src.models import Base
+from src.model_base import Base
 
 
 class StoredFile(Base):
@@ -23,6 +23,6 @@ class StoredFile(Base):
     etag: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
-        UniqueConstraint("storage_name", "bucket", "object_key", name="uq_stored_files_location"),
+        UniqueConstraint("storage_name", "bucket", "object_key"),
         CheckConstraint("byte_size >= 0", name="ck_stored_files_byte_size"),
     )

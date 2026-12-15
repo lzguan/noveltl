@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from src.datasets import load_catalog, load_novel
-from src.datasets.domain import ContentVersionDataset
-from src.datasets.errors import TestDataError
 from src.novels.imports import BulkChapterUploadV1, ChapterUpload
+from test_support.datasets import load_catalog, load_novel
+from test_support.datasets.domain import ContentVersionDataset
+from test_support.datasets.errors import TestDataError
 
 
 def _select_content(

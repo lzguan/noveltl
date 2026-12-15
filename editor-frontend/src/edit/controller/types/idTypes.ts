@@ -5,16 +5,7 @@ import type {
 	NotFoundException,
 	NotReserveableException,
 } from "./errors";
-import type {
-	AutoLabel,
-	AutoLabelMeta,
-	AutoLabelRun,
-	Chapter,
-	ChapterContent,
-	Label,
-	LabelData,
-	LabelGroup,
-} from "@/api/models";
+import type { Chapter, Label, LabelData, LabelGroup } from "@/api/models";
 import type { AnyReservation } from "./requestTypes";
 
 /**
@@ -46,10 +37,6 @@ export type CProvId = ProvId & Brand.Brand<"C">;
 export const CProvId = Brand.nominal<CProvId>();
 export type LProvId = ProvId & Brand.Brand<"L">;
 export const LProvId = Brand.nominal<LProvId>();
-export type AProvId = ProvId & Brand.Brand<"A">;
-export const AProvId = Brand.nominal<AProvId>();
-export type ALRProvId = ProvId & Brand.Brand<"ALR">;
-export const ALRProvId = Brand.nominal<ALRProvId>();
 
 // server ids
 export type LGServId = ServId & Brand.Brand<"LG">;
@@ -62,10 +49,6 @@ export type CServId = ServId & Brand.Brand<"C">;
 export const CServId = Brand.nominal<CServId>();
 export type LServId = ServId & Brand.Brand<"L">;
 export const LServId = Brand.nominal<LServId>();
-export type AServId = ServId & Brand.Brand<"A">;
-export const AServId = Brand.nominal<AServId>();
-export type ALRServId = ServId & Brand.Brand<"ALR">;
-export const ALRServId = Brand.nominal<ALRServId>();
 
 export type ProvTypes = {
 	labelGroup: LGProvId;
@@ -73,8 +56,6 @@ export type ProvTypes = {
 	chapterContent: CCProvId;
 	chapter: CProvId;
 	label: LProvId;
-	autoLabel: AProvId;
-	autoLabelRun: ALRProvId;
 };
 
 export const ProvTypes = {
@@ -83,8 +64,6 @@ export const ProvTypes = {
 	chapterContent: CCProvId,
 	chapter: CProvId,
 	label: LProvId,
-	autoLabel: AProvId,
-	autoLabelRun: ALRProvId,
 } as const;
 
 export type ServTypes = {
@@ -93,8 +72,6 @@ export type ServTypes = {
 	chapterContent: CCServId;
 	chapter: CServId;
 	label: LServId;
-	autoLabel: AServId;
-	autoLabelRun: ALRServId;
 };
 
 export const ServTypes = {
@@ -103,8 +80,6 @@ export const ServTypes = {
 	chapterContent: CCServId,
 	chapter: CServId,
 	label: LServId,
-	autoLabel: AServId,
-	autoLabelRun: ALRServId,
 } as const;
 
 // Provisional data types
@@ -112,29 +87,12 @@ type ProvDataT<T, key extends Record<string, unknown>> = Prov<
 	Omit<T, keyof key> & { [K in keyof key]: key[K] }
 >;
 export type ProvChapter = ProvDataT<Chapter, { chapterId: CProvId }>;
-export type ProvChapterContent = ProvDataT<
-	ChapterContent,
-	{ chapterId: CProvId; chapterContentId: CCProvId }
->;
 export type ProvLabelData = ProvDataT<
 	LabelData,
 	{ labelDataId: LDProvId; chapterContentId: CCProvId; labelGroupId: LGProvId }
 >;
 export type ProvLabel = ProvDataT<Label, { labelDataId: LDProvId; labelId: LProvId }>;
 export type ProvLabelGroup = ProvDataT<LabelGroup, { labelGroupId: LGProvId }>;
-export type ProvAutoLabel = ProvDataT<
-	AutoLabel,
-	{ chapterContentId: CCProvId; autoLabelId: AProvId; runId: ALRProvId }
->;
-export type ProvAutoLabelMeta = ProvDataT<
-	AutoLabelMeta,
-	{ chapterContentId: CCProvId; autoLabelId: AProvId; runId: ALRProvId }
->;
-export type ProvAutoLabelMetaWithCid = {
-	autoLabelMeta: ProvAutoLabelMeta;
-	chapterId: CProvId;
-};
-export type ProvAutoLabelRun = ProvDataT<AutoLabelRun, { runId: ALRProvId }>;
 
 /**
  * An id status is a status associated with a provisional id. Id statuses are split into two categories:
@@ -252,8 +210,6 @@ export const identifiableKinds = [
 	"labelData",
 	"chapterContent",
 	"chapter",
-	"autoLabel",
-	"autoLabelRun",
 	"label",
 ] as const;
 export const existableKinds = [] as const;
@@ -277,7 +233,7 @@ export type ProvServKind<K extends Kind> = {
 
 export type AnyProvServKind<T extends Kind> = T extends Kind ? ProvServKind<T> : never;
 
-export type DistributiveOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : never;
+type DistributiveOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : never;
 
 /**
  * As the current data model stands, most objects have an underlying ID. In order to synchronize the IDs that appear on the frontend and backend without sacrificing client responsiveness, we need a way to bridge the gap between client-side IDs and server-side IDs. This repository serves as a central place to manage this mapping and the state of these IDs.
@@ -308,8 +264,6 @@ export interface IDRepository {
 	newId(kind: "labelGroup"): ProvTypes["labelGroup"];
 	newId(kind: "labelData"): ProvTypes["labelData"];
 	newId(kind: "label"): ProvTypes["label"];
-	newId(kind: "autoLabel"): ProvTypes["autoLabel"];
-	newId(kind: "autoLabelRun"): ProvTypes["autoLabelRun"];
 
 	/**
 	 * Create a new id, bind it to the given server id, and manage it in the repository. If duplicate server id is detected that is clean or locked, no-op and return that id. If duplicate is found that is not clean or locked, throw ResourceConflictException.
@@ -326,12 +280,6 @@ export interface IDRepository {
 	newIdAndBindId(
 		params: Omit<ProvServKind<"labelData">, "provId">,
 	): Effect.Effect<ProvTypes["labelData"], ResourceConflictException>;
-	newIdAndBindId(
-		params: Omit<ProvServKind<"autoLabel">, "provId">,
-	): Effect.Effect<ProvTypes["autoLabel"], ResourceConflictException>;
-	newIdAndBindId(
-		params: Omit<ProvServKind<"autoLabelRun">, "provId">,
-	): Effect.Effect<ProvTypes["autoLabelRun"], ResourceConflictException>;
 	newIdAndBindId(
 		params: Omit<ProvServKind<"label">, "provId">,
 	): Effect.Effect<ProvTypes["label"], ResourceConflictException>;
@@ -359,12 +307,6 @@ export interface IDRepository {
 	getServerId(
 		params: Omit<ProvServKind<"labelData">, "servId">,
 	): Effect.Effect<LDServId | null, NotFoundException>;
-	getServerId(
-		params: Omit<ProvServKind<"autoLabel">, "servId">,
-	): Effect.Effect<AServId | null, NotFoundException>;
-	getServerId(
-		params: Omit<ProvServKind<"autoLabelRun">, "servId">,
-	): Effect.Effect<ALRServId | null, NotFoundException>;
 	getServerId(
 		params: Omit<ProvServKind<"label">, "servId">,
 	): Effect.Effect<LServId | null, NotFoundException>;
@@ -433,12 +375,6 @@ export interface IDRepository {
 	queryProvId(
 		params: Omit<ProvServKind<"chapter">, "provId">,
 	): Effect.Effect<ProvTypes["chapter"] | null>;
-	queryProvId(
-		params: Omit<ProvServKind<"autoLabel">, "provId">,
-	): Effect.Effect<ProvTypes["autoLabel"] | null>;
-	queryProvId(
-		params: Omit<ProvServKind<"autoLabelRun">, "provId">,
-	): Effect.Effect<ProvTypes["autoLabelRun"] | null>;
 	queryProvId(
 		params: Omit<ProvServKind<"label">, "provId">,
 	): Effect.Effect<ProvTypes["label"] | null>;

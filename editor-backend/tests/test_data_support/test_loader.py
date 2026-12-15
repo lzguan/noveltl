@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from src.datasets import load_catalog, load_novel, load_relation
-from src.datasets.errors import TestDataError as InvalidTestDataError
+from test_support.datasets import load_catalog, load_novel, load_relation
+from test_support.datasets.errors import TestDataError as InvalidTestDataError
 
 DATASET_ROOT = Path(__file__).parents[1] / "test_data" / "datasets" / "synthetic-smoke"
 LEGACY_DATASET_ROOT = DATASET_ROOT.parent / "legacy-corpora"

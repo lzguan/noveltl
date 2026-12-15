@@ -27,13 +27,13 @@ function nextFieldId(fields: readonly AnnotationFieldDraft[]) {
 	return fields.reduce((highestId, field) => Math.max(highestId, field.id), -1) + 1;
 }
 
-export function useAnnotationRunnerForm(novelId: string, enabled: boolean) {
+export function useAnnotationRunnerForm(novelId: string) {
 	const fetchWorkflows = useCallback(
 		(keyword: string, signal: AbortSignal) =>
 			fetchCompletedWorkflowOptions(novelId, keyword, signal),
 		[novelId],
 	);
-	const workflows = useAsyncSearch(fetchWorkflows, enabled);
+	const workflows = useAsyncSearch(fetchWorkflows);
 	const [selectedWorkflow, setSelectedWorkflow] = useState<WorkflowSummary | null>(null);
 	const [fields, setFields] = useState<readonly AnnotationFieldDraft[]>([
 		INITIAL_ANNOTATION_FIELD,

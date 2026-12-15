@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
 	AlertCircleIcon,
 	CheckCircle2Icon,
@@ -13,10 +13,7 @@ import {
 	UsersIcon,
 } from "lucide-react";
 
-import {
-	readPublishingTargetsPublishingTargetsGet,
-	testPublishingTargetPublishingTargetsTargetIdTestPost,
-} from "@/api/endpoints/publishing/publishing";
+import { testPublishingTargetPublishingTargetsTargetIdTestPost } from "@/api/endpoints/publishing/publishing";
 import {
 	TargetRole,
 	type PublishingTargetRead,
@@ -42,6 +39,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { usePublishingTargets } from "../hooks/usePublishingTargets";
 import { DeletePublishingTargetDialog } from "./DeletePublishingTargetDialog";
 import { PublishingTargetFormDialog } from "./PublishingTargetFormDialog";
 import { TargetMembersDialog } from "./TargetMembersDialog";
@@ -65,65 +63,21 @@ function TargetsSkeleton() {
 	);
 }
 
-type FetchTargetsResult = { ok: true; data: PublishingTargetRead[] } | { ok: false; error: string };
-
-async function requestPublishingTargets(signal: AbortSignal): Promise<FetchTargetsResult> {
-	try {
-		const resp = await readPublishingTargetsPublishingTargetsGet({ signal });
-		if (resp.status !== 200) {
-			return {
-				ok: false,
-				error: apiErrorMessage(resp.data, "Could not load publishing targets."),
-			};
-		}
-		return { ok: true, data: resp.data };
-	} catch (err: unknown) {
-		return { ok: false, error: requestErrorMessage(err) };
-	}
-}
-
 export function PublishingTargetsSection() {
-	const [targets, setTargets] = useState<PublishingTargetRead[]>([]);
-	const [loadError, setLoadError] = useState<string | null>(null);
-	const [loading, setLoading] = useState(true);
-	const targetsControllerRef = useRef<AbortController | null>(null);
+	const {
+		targets,
+		setTargets,
+		error: loadError,
+		setError: setLoadError,
+		loading,
+		retry: retryLoadTargets,
+	} = usePublishingTargets();
 
 	const [addOpen, setAddOpen] = useState(false);
 	const [editingTarget, setEditingTarget] = useState<PublishingTargetRead | null>(null);
 	const [membersTarget, setMembersTarget] = useState<PublishingTargetRead | null>(null);
 	const [deletingTarget, setDeletingTarget] = useState<PublishingTargetRead | null>(null);
 	const [testStates, setTestStates] = useState<Record<string, TargetTestState>>({});
-
-	const applyTargetsResult = useCallback((result: FetchTargetsResult) => {
-		if (!result.ok) {
-			setLoadError(result.error);
-		} else {
-			setTargets(result.data);
-			setLoadError(null);
-		}
-		setLoading(false);
-	}, []);
-
-	const retryLoadTargets = useCallback(() => {
-		targetsControllerRef.current?.abort();
-		const controller = new AbortController();
-		targetsControllerRef.current = controller;
-		setLoading(true);
-		void requestPublishingTargets(controller.signal).then((result) => {
-			if (!controller.signal.aborted) applyTargetsResult(result);
-		});
-	}, [applyTargetsResult]);
-
-	useEffect(() => {
-		const controller = new AbortController();
-		targetsControllerRef.current = controller;
-		void requestPublishingTargets(controller.signal).then((result) => {
-			if (!controller.signal.aborted) applyTargetsResult(result);
-		});
-		return () => {
-			targetsControllerRef.current?.abort();
-		};
-	}, [applyTargetsResult]);
 
 	async function handleTestTarget(target: PublishingTargetRead) {
 		setTestStates((current) => ({

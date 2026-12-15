@@ -54,6 +54,10 @@ export const StartNovelPublishNovelsNovelIdPublishPost202Response = S.Struct({
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 
+export const StartNovelPublishNovelsNovelIdPublishPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const StartNovelPublishNovelsNovelIdPublishPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -74,13 +78,14 @@ export const ReadNovelPublishJobsNovelsNovelIdPublishJobsGetParams = S.Struct({
 })
 
 export const readNovelPublishJobsNovelsNovelIdPublishJobsGetQueryLimitDefault = 20;
+export const readNovelPublishJobsNovelsNovelIdPublishJobsGetQueryLimitMin = 1;
 export const readNovelPublishJobsNovelsNovelIdPublishJobsGetQueryLimitMax = 100;
 
 
 
 export const ReadNovelPublishJobsNovelsNovelIdPublishJobsGetQueryParams = S.Struct({
   "targetId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(readNovelPublishJobsNovelsNovelIdPublishJobsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readNovelPublishJobsNovelsNovelIdPublishJobsGetQueryLimitDefault)))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readNovelPublishJobsNovelsNovelIdPublishJobsGetQueryLimitMin), S.isLessThanOrEqualTo(readNovelPublishJobsNovelsNovelIdPublishJobsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readNovelPublishJobsNovelsNovelIdPublishJobsGetQueryLimitDefault)))
 })
 
 export const ReadNovelPublishJobsNovelsNovelIdPublishJobsGet200ResponseItem = S.Struct({
@@ -104,6 +109,10 @@ export const ReadNovelPublishJobsNovelsNovelIdPublishJobsGet200ResponseItem = S.
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
 export const ReadNovelPublishJobsNovelsNovelIdPublishJobsGet200Response = S.Array(ReadNovelPublishJobsNovelsNovelIdPublishJobsGet200ResponseItem)
+
+export const ReadNovelPublishJobsNovelsNovelIdPublishJobsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadNovelPublishJobsNovelsNovelIdPublishJobsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -145,6 +154,10 @@ export const ReadNovelPublishJobNovelsNovelIdPublishJobsJobIdGet200Response = S.
   "totalChapters": S.Number,
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const ReadNovelPublishJobNovelsNovelIdPublishJobsJobIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadNovelPublishJobNovelsNovelIdPublishJobsJobIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -221,6 +234,10 @@ export const ReadNovelPublishStatusNovelsNovelIdPublishStatusGet200Response = S.
   "upToDateCount": S.Number
 })
 
+export const ReadNovelPublishStatusNovelsNovelIdPublishStatusGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadNovelPublishStatusNovelsNovelIdPublishStatusGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -249,21 +266,28 @@ export const ReadPublishingTargetsPublishingTargetsGet200ResponseItem = S.Struct
 })
 export const ReadPublishingTargetsPublishingTargetsGet200Response = S.Array(ReadPublishingTargetsPublishingTargetsGet200ResponseItem)
 
+export const ReadPublishingTargetsPublishingTargetsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 /**
  * @summary Create Publishing Target
  */
+export const createPublishingTargetPublishingTargetsPostBodyApiBaseUrlMin = 1;
 export const createPublishingTargetPublishingTargetsPostBodyApiBaseUrlMax = 2048;
 
+export const createPublishingTargetPublishingTargetsPostBodyApiKeyMin = 1;
 export const createPublishingTargetPublishingTargetsPostBodyApiKeyMax = 1024;
 
+export const createPublishingTargetPublishingTargetsPostBodyNameMin = 1;
 export const createPublishingTargetPublishingTargetsPostBodyNameMax = 255;
 
 
 
 export const CreatePublishingTargetPublishingTargetsPostBody = S.Struct({
-  "apiBaseUrl": S.String.check(S.isMinLength(1), S.isMaxLength(createPublishingTargetPublishingTargetsPostBodyApiBaseUrlMax)),
-  "apiKey": S.String.check(S.isMinLength(1), S.isMaxLength(createPublishingTargetPublishingTargetsPostBodyApiKeyMax)),
-  "name": S.String.check(S.isMinLength(1), S.isMaxLength(createPublishingTargetPublishingTargetsPostBodyNameMax))
+  "apiBaseUrl": S.String.check(S.isMinLength(createPublishingTargetPublishingTargetsPostBodyApiBaseUrlMin), S.isMaxLength(createPublishingTargetPublishingTargetsPostBodyApiBaseUrlMax)),
+  "apiKey": S.String.check(S.isMinLength(createPublishingTargetPublishingTargetsPostBodyApiKeyMin), S.isMaxLength(createPublishingTargetPublishingTargetsPostBodyApiKeyMax)),
+  "name": S.String.check(S.isMinLength(createPublishingTargetPublishingTargetsPostBodyNameMin), S.isMaxLength(createPublishingTargetPublishingTargetsPostBodyNameMax))
 })
 
 export const CreatePublishingTargetPublishingTargetsPost201Response = S.Struct({
@@ -277,6 +301,10 @@ export const CreatePublishingTargetPublishingTargetsPost201Response = S.Struct({
   "targetId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const CreatePublishingTargetPublishingTargetsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CreatePublishingTargetPublishingTargetsPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -302,6 +330,10 @@ export const DeletePublishingTargetPublishingTargetsTargetIdDelete200Response = 
   "status": S.Literals(['success', 'fail'])
 }).annotate({ description: 'Pydantic model to signal return status of operation.\n\nAttributes:\n    status: One of \"success\", \"fail\".\n    detail: Details on operation.\n\nNotes:\n    Unless under exceptional circumstances, should not return fail and just raise an exception.' })
 
+export const DeletePublishingTargetPublishingTargetsTargetIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const DeletePublishingTargetPublishingTargetsTargetIdDelete422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -321,18 +353,21 @@ export const UpdatePublishingTargetPublishingTargetsTargetIdPatchParams = S.Stru
   "targetId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
+export const updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiBaseUrlOneMin = 1;
 export const updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiBaseUrlOneMax = 2048;
 
+export const updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiKeyOneMin = 1;
 export const updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiKeyOneMax = 1024;
 
+export const updatePublishingTargetPublishingTargetsTargetIdPatchBodyNameOneMin = 1;
 export const updatePublishingTargetPublishingTargetsTargetIdPatchBodyNameOneMax = 255;
 
 
 
 export const UpdatePublishingTargetPublishingTargetsTargetIdPatchBody = S.Struct({
-  "apiBaseUrl": S.optional(S.Union([S.String.check(S.isMinLength(1), S.isMaxLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiBaseUrlOneMax)), S.Null])),
-  "apiKey": S.optional(S.Union([S.String.check(S.isMinLength(1), S.isMaxLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiKeyOneMax)), S.Null])),
-  "name": S.optional(S.Union([S.String.check(S.isMinLength(1), S.isMaxLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyNameOneMax)), S.Null]))
+  "apiBaseUrl": S.optional(S.Union([S.String.check(S.isMinLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiBaseUrlOneMin), S.isMaxLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiBaseUrlOneMax)), S.Null])),
+  "apiKey": S.optional(S.Union([S.String.check(S.isMinLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiKeyOneMin), S.isMaxLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyApiKeyOneMax)), S.Null])),
+  "name": S.optional(S.Union([S.String.check(S.isMinLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyNameOneMin), S.isMaxLength(updatePublishingTargetPublishingTargetsTargetIdPatchBodyNameOneMax)), S.Null]))
 })
 
 export const UpdatePublishingTargetPublishingTargetsTargetIdPatch200Response = S.Struct({
@@ -346,6 +381,10 @@ export const UpdatePublishingTargetPublishingTargetsTargetIdPatch200Response = S
   "targetId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
 })
+
+export const UpdatePublishingTargetPublishingTargetsTargetIdPatch401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const UpdatePublishingTargetPublishingTargetsTargetIdPatch422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -374,6 +413,10 @@ export const ReadPublishingTargetMembersPublishingTargetsTargetIdMembersGet200Re
 })
 export const ReadPublishingTargetMembersPublishingTargetsTargetIdMembersGet200Response = S.Array(ReadPublishingTargetMembersPublishingTargetsTargetIdMembersGet200ResponseItem)
 
+export const ReadPublishingTargetMembersPublishingTargetsTargetIdMembersGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadPublishingTargetMembersPublishingTargetsTargetIdMembersGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -394,6 +437,7 @@ export const UpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostPar
 })
 
 export const upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBodyRoleDefault = 'publisher';
+export const upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBodyUserNameOneMin = 1;
 export const upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBodyUserNameOneMax = 255;
 
 
@@ -401,7 +445,7 @@ export const upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBod
 export const UpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBody = S.Struct({
   "role": S.Literals(['owner', 'publisher']).pipe(S.withDecodingDefaultType(Effect.succeed(upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBodyRoleDefault))),
   "userId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
-  "userName": S.optional(S.Union([S.String.check(S.isMinLength(1), S.isMaxLength(upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBodyUserNameOneMax)), S.Null]))
+  "userName": S.optional(S.Union([S.String.check(S.isMinLength(upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBodyUserNameOneMin), S.isMaxLength(upsertPublishingTargetMemberPublishingTargetsTargetIdMembersPostBodyUserNameOneMax)), S.Null]))
 })
 
 export const UpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPost200Response = S.Struct({
@@ -410,6 +454,10 @@ export const UpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPost200
   "userId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "userName": S.String
 })
+
+export const UpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const UpsertPublishingTargetMemberPublishingTargetsTargetIdMembersPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -436,6 +484,10 @@ export const DeletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdD
   "status": S.Literals(['success', 'fail'])
 }).annotate({ description: 'Pydantic model to signal return status of operation.\n\nAttributes:\n    status: One of \"success\", \"fail\".\n    detail: Details on operation.\n\nNotes:\n    Unless under exceptional circumstances, should not return fail and just raise an exception.' })
 
+export const DeletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const DeletePublishingTargetMemberPublishingTargetsTargetIdMembersUserIdDelete422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -461,6 +513,10 @@ export const TestPublishingTargetPublishingTargetsTargetIdTestPost200Response = 
   "protocolVersion": S.Number,
   "publicBaseUrl": S.String
 })
+
+export const TestPublishingTargetPublishingTargetsTargetIdTestPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const TestPublishingTargetPublishingTargetsTargetIdTestPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({

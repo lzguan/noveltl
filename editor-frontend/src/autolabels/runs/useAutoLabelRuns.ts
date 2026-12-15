@@ -175,7 +175,6 @@ export function useAutoLabelRuns({
 				const next = applyRunsList(stateRef.current, resp.data);
 				const changed = commitState(next);
 				seeded = true;
-				consecutiveFailures = 0;
 
 				if (prevSelectedRunId !== null && next.selectedRunId === null) {
 					notifySelectedFromEffect({ runId: null });
@@ -185,7 +184,6 @@ export function useAutoLabelRuns({
 				return changed ? "changed" : "unchanged";
 			} catch (error) {
 				if (abort.signal.aborted) return "unchanged";
-				consecutiveFailures += 1;
 				console.error("Failed to load autolabel runs:", error);
 				return "failed";
 			} finally {

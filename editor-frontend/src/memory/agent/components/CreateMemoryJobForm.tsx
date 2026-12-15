@@ -31,6 +31,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { cn } from "@/lib/utils";
 import { ChevronRightIcon, LoaderCircleIcon, PlaySquareIcon, Settings2Icon } from "lucide-react";
@@ -364,66 +365,74 @@ function LoadedCreateMemoryJobForm({
 												</Button>
 											</CollapsibleTrigger>
 											<CollapsibleContent className="flex flex-col gap-2 pt-2">
-												<div className="grid grid-cols-1 gap-2">
-													{config.toolsets.map((toolset) => {
-														const id = `memory-job-${toolset.name}-toolset`;
-														const selected = Object.hasOwn(
-															toolsets,
-															toolset.name,
-														);
-														return (
-															<div
-																className="flex items-start gap-3 rounded-md border border-border p-3"
-																key={toolset.name}
-															>
-																<Checkbox
-																	id={id}
-																	checked={selected}
-																	disabled={isSubmitting}
-																	onCheckedChange={(checked) =>
-																		changeToolset(
-																			toolset.name,
-																			checked === true,
-																		)
-																	}
-																/>
-																<div className="min-w-0 flex-1">
-																	<FieldLabel htmlFor={id}>
-																		{toolset.label}
-																	</FieldLabel>
-																	<p className="text-xs text-muted-foreground">
-																		{toolset.description}
-																	</p>
-																</div>
-																{toolsetHasConfig(toolset) && (
-																	<Button
-																		type="button"
-																		aria-label={`Configure ${toolset.label}`}
-																		variant="outline"
-																		size="sm"
-																		disabled={
-																			!selected ||
-																			isSubmitting
-																		}
-																		onClick={() =>
-																			setConfiguringToolset(
+												<TooltipProvider>
+													<div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+														{config.toolsets.map((toolset) => {
+															const id = `memory-job-${toolset.name}-toolset`;
+															const selected = Object.hasOwn(
+																toolsets,
+																toolset.name,
+															);
+															return (
+																<Tooltip key={toolset.name}>
+																	<TooltipTrigger asChild>
+																		<div className="flex min-h-9 items-center gap-2 rounded-md border border-border px-2.5 py-1.5">
+																			<Checkbox
+																				id={id}
+																				checked={selected}
+																				disabled={
+																					isSubmitting
+																				}
+																				onCheckedChange={(
+																					checked,
+																				) =>
+																					changeToolset(
+																						toolset.name,
+																						checked ===
+																							true,
+																					)
+																				}
+																			/>
+																			<FieldLabel
+																				htmlFor={id}
+																				className="min-w-0 w-full flex-1 cursor-pointer"
+																			>
+																				<span className="truncate">
+																					{toolset.label}
+																				</span>
+																			</FieldLabel>
+																			{toolsetHasConfig(
 																				toolset,
-																			)
-																		}
-																	>
-																		<Settings2Icon />
-																		Configure
-																	</Button>
-																)}
-															</div>
-														);
-													})}
-												</div>
-												<p className="text-xs text-muted-foreground">
-													Selecting a toolset also selects its
-													requirements. Removing a requirement removes
-													dependent toolsets.
-												</p>
+																			) && (
+																				<Button
+																					type="button"
+																					aria-label={`Configure ${toolset.label}`}
+																					variant="ghost"
+																					size="icon-xs"
+																					disabled={
+																						!selected ||
+																						isSubmitting
+																					}
+																					onClick={() =>
+																						setConfiguringToolset(
+																							toolset,
+																						)
+																					}
+																				>
+																					<Settings2Icon />
+																				</Button>
+																			)}
+																		</div>
+																	</TooltipTrigger>
+																	<TooltipContent side="top">
+																		{toolset.description}
+																	</TooltipContent>
+																</Tooltip>
+															);
+														})}
+													</div>
+												</TooltipProvider>
+												<p className="text-xs text-muted-foreground"></p>
 											</CollapsibleContent>
 										</Collapsible>
 									</div>
@@ -483,10 +492,7 @@ function LoadedCreateMemoryJobForm({
 													</Select>
 												)}
 											/>
-											<p className="text-xs text-muted-foreground">
-												Runs once, after recording and before term
-												translation.
-											</p>
+											<p className="text-xs text-muted-foreground"></p>
 										</Field>
 									</div>
 								)}
@@ -545,10 +551,7 @@ function LoadedCreateMemoryJobForm({
 													</Select>
 												)}
 											/>
-											<p className="text-xs text-muted-foreground">
-												Uses the memory group's language. Existing
-												translations are reused.
-											</p>
+											<p className="text-xs text-muted-foreground"></p>
 										</Field>
 										<Field orientation="horizontal">
 											<Controller

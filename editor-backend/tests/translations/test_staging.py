@@ -124,7 +124,8 @@ async def test_stage_chapter_outputs_stages_final_stage_and_upserts_on_retry(
 ) -> None:
     store = MemoryObjectStore()
     monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.TaskiqSessionLocal", testing_async_session_local
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
     )
     monkeypatch.setattr("src.translations.actions.translate.get_async_object_store", lambda: store)
     monkeypatch.setattr("src.translations.actions.common.staging.get_async_object_store", lambda: store)
@@ -178,7 +179,8 @@ async def test_stage_chapter_outputs_rolls_back_task_and_outputs_when_claim_is_l
 ) -> None:
     store = MemoryObjectStore()
     monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.TaskiqSessionLocal", testing_async_session_local
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
     )
     monkeypatch.setattr("src.translations.actions.translate.get_async_object_store", lambda: store)
     monkeypatch.setattr("src.translations.actions.common.staging.get_async_object_store", lambda: store)
@@ -219,7 +221,8 @@ async def test_stage_chapter_outputs_keeps_separate_rows_per_stage(
 ) -> None:
     store = MemoryObjectStore()
     monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.TaskiqSessionLocal", testing_async_session_local
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
     )
     monkeypatch.setattr("src.translations.actions.translate.get_async_object_store", lambda: store)
     monkeypatch.setattr("src.translations.actions.common.staging.get_async_object_store", lambda: store)

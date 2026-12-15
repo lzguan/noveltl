@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from src.datasets.errors import TestDataError as InvalidTestDataError
+from test_support.datasets.errors import TestDataError as InvalidTestDataError
 from test_support.test_data.exporting import (
     build_chapter_upload_v1,
     export_chapter_upload,

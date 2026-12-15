@@ -25,8 +25,7 @@ type GroupingSectionModel = WorkflowDisplayPanelProps["groupingSection"];
 type QuerySectionModel = WorkflowDisplayPanelProps["querySection"];
 type InstanceResultsModel = WorkflowDisplayPanelProps["instanceResults"];
 
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => ({
-	...(await importOriginal()),
+vi.mock("@/api/endpoints/default/default", () => ({
 	readLabelLabelsLabelIdGet: vi.fn(),
 }));
 

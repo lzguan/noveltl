@@ -111,7 +111,7 @@ function SourceWorkSearchField({ control, isDisabled, setValue }: SourceWorkSear
 						<Select
 							disabled={isDisabled}
 							onValueChange={field.onChange}
-							value={field.value ?? undefined}
+							value={field.value ?? ""}
 						>
 							<SelectTrigger aria-label="Source work results" className="w-full">
 								<SelectValue placeholder="Select a matching source work" />

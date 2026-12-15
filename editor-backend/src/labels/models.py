@@ -3,7 +3,6 @@ Database models for labels.
 """
 
 import uuid
-from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
@@ -18,15 +17,12 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ExcludeConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import UUID
 
-from src.models import Base
+from src.model_base import Base
 
 from .constants import MAX_LABEL_ENTITY_GROUP_NAME_LEN, MAX_LABEL_GROUP_NAME_LEN, MAX_LABEL_WORD_LEN
-
-if TYPE_CHECKING:
-    from src.novels.models import ChapterContent, Novel
 
 
 class LabelGroup(Base):
@@ -43,14 +39,7 @@ class LabelGroup(Base):
     label_group_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
     label_group_name: Mapped[str] = mapped_column(String(MAX_LABEL_GROUP_NAME_LEN))
 
-    novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("novels.novel_id", name="fk_label_groups_novel_id_novels"), nullable=False
-    )
-    novel_of_label_group: Mapped[Novel] = relationship(back_populates="label_groups_with_novel")
-
-    label_datas_with_label_group: Mapped[list[LabelData]] = relationship(
-        back_populates="label_group_of_label_data", cascade="all, delete-orphan"
-    )
+    novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id", ondelete="CASCADE"), nullable=False)
 
 
 class LabelData(Base):
@@ -72,23 +61,16 @@ class LabelData(Base):
     label_data_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
 
     label_group_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("label_groups.label_group_id", name="fk_label_datas_label_group_id_label_groups"), nullable=False
-    )
-    label_group_of_label_data: Mapped[LabelGroup] = relationship(back_populates="label_datas_with_label_group")
-
-    chapter_content_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("chapter_contents.chapter_content_id", name="fk_label_datas_chapter_content_id_chapter_contents"),
+        ForeignKey("label_groups.label_group_id", ondelete="CASCADE"),
         nullable=False,
     )
-    chapter_content_of_label_data: Mapped[ChapterContent] = relationship(
-        back_populates="label_datas_with_chapter_content"
+
+    chapter_content_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("chapter_contents.chapter_content_id", ondelete="CASCADE"),
+        nullable=False,
     )
 
-    labels_with_label_data: Mapped[list[Label]] = relationship(
-        back_populates="label_data_of_label", cascade="all, delete-orphan"
-    )
-
-    __table_args__ = (UniqueConstraint("label_group_id", "chapter_content_id", name="one_label_group_per_chapter"),)
+    __table_args__ = (UniqueConstraint("label_group_id", "chapter_content_id"),)
 
 
 class Label(Base):
@@ -115,7 +97,7 @@ class Label(Base):
     __tablename__ = "labels"
 
     label_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
-    label_entity_group: Mapped[str] = mapped_column(
+    label_entity_group: Mapped[str | None] = mapped_column(
         String(MAX_LABEL_ENTITY_GROUP_NAME_LEN), default="MISC", nullable=True
     )
     label_score: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
@@ -125,9 +107,9 @@ class Label(Base):
     label_dirty: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     label_data_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("label_datas.label_data_id", name="fk_labels_label_data_id_label_datas"), nullable=False
+        ForeignKey("label_datas.label_data_id", ondelete="CASCADE"),
+        nullable=False,
     )
-    label_data_of_label: Mapped[LabelData] = relationship(back_populates="labels_with_label_data")
     version: Mapped[int] = mapped_column(Integer, server_default=text("1"), nullable=False)  # use as lock
 
     __table_args__ = (

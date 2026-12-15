@@ -155,7 +155,8 @@ async def test_cancel_fences_inflight_exitpoint(
     await async_test_db.commit()
     current_id = current.task_id
     monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.TaskiqSessionLocal", testing_async_session_local
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
     )
     queued = AsyncMock()
     monkeypatch.setattr(step_task("src.translations.actions.translate.prepare"), "kiq", queued)

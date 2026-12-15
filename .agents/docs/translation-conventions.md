@@ -92,3 +92,9 @@ Prompt guidance (closed-family rules, preserving established renderings and
 identity disclosure, avoiding unsupported style claims without source excerpts)
 lives in [prompts/conventions.py](../../editor-backend/src/memory/agent/prompts/conventions.py)
 and has not been evaluated in a controlled naming-only A/B yet.
+
+## Follow-ups
+
+- **Honorifics / kinship word order (`[name] sister` calques):**
+  - Source post-nominal suffixes (e.g. `姐姐`, `哥哥`, `小姐`, `师兄`) can produce literal source-order calques (`"[Name] sister"`) across three spots: [prompts/conventions.py](../../editor-backend/src/memory/agent/prompts/conventions.py) (suffix examples use `…级, …阶` and preserve existing treatments without flagging unnatural word-order calques), [prompts/term_translation.py](../../editor-backend/src/memory/agent/prompts/term_translation.py) (no target-language word-order guidance for compound `[name] + [title/kinship]`, plus [toolsets/translations/tools.py](../../editor-backend/src/memory/agent/toolsets/translations/tools.py) only loads `NAMING` conventions so `STYLE` address rules are invisible), and [translations/actions/translate.py](../../editor-backend/src/translations/actions/translate.py) (exact-form canonical substitution has no word-order adaptation clause).
+  - Potential direction: add target-language word-order guidance to those prompts and/or introduce a dedicated honorifics/forms-of-address toolset or structured treatment rather than flat `term -> translation` suffix mappings.

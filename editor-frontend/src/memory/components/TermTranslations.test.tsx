@@ -11,8 +11,7 @@ import type { GlossaryTermSummary, TermTranslationRead } from "@/api/models";
 import { GlossaryBrowser } from "./GlossaryBrowser";
 
 // Replace HTTP only; keep search, pagination, batch loading, and editing real.
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/api/endpoints/default/default")>()),
+vi.mock("@/api/endpoints/default/default", () => ({
 	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet: vi.fn(),
 	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet: vi.fn(),
 	putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut: vi.fn(),

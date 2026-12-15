@@ -21,7 +21,7 @@ export type EditorLabel = AddTarget & {
 	word: string;
 };
 
-export type LabelRange = { start: number; end: number; word: string };
+type LabelRange = { start: number; end: number; word: string };
 
 /**
  * Read side: resolves which labels/groups are relevant to an editor interaction.

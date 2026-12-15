@@ -23,8 +23,6 @@ services:
       POSTGRES_DB: "${READER_TEST_DB_NAME:-reader_test}"
       POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
-    profiles:
-      - test
 
   reader-backend:
     image: ghcr.io/lzguan/noveltl-reader-backend-dev:latest

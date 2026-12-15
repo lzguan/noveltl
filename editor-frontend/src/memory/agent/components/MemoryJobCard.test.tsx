@@ -9,14 +9,10 @@ import type { MemoryChapterTask, MemoryJobSummary } from "@/api/models";
 import { MemoryJobCard } from "./MemoryJobCard";
 
 // Replace the HTTP boundary; keep the card, task rows, and loading hook real.
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => {
-	const original = await importOriginal<typeof import("@/api/endpoints/default/default")>();
-	return {
-		...original,
-		readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet: vi.fn(),
-		retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost: vi.fn(),
-	};
-});
+vi.mock("@/api/endpoints/default/default", () => ({
+	readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet: vi.fn(),
+	retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost: vi.fn(),
+}));
 
 const recording: MemoryChapterTask = {
 	memoryJobId: "job-1",

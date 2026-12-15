@@ -3,6 +3,7 @@ import time
 import uuid
 from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -21,12 +22,13 @@ from src.translations.actions.actions import (
 from src.translations.actions.execution.runner import ready_next_task, run_claimed_step
 from src.translations.types import ActionName, TranslationTaskStatus
 
-_taskiq_engine = create_async_engine(database_settings.DB_URL, pool_size=16, max_overflow=16)
-TaskiqSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
-    _taskiq_engine, autoflush=False, expire_on_commit=False
-)
 
-type _StepTask = AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]
+@lru_cache(maxsize=1)
+def get_taskiq_session_local() -> async_sessionmaker[AsyncSession]:
+    engine = create_async_engine(database_settings.DB_URL, pool_size=16, max_overflow=16)
+    return async_sessionmaker(engine, autoflush=False, expire_on_commit=False)
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -39,7 +41,7 @@ class TaskiqActionCallbacks(ActionCallbacks):
     ) -> None:
         self.broker = broker
         self.schedule_source = schedule_source
-        self._intermediate: list[_StepTask] = []
+        self._intermediate: list[AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]] = []
         self._steps: list[ActionStep] = []
         self._callbacks_dict = callbacks_dict
 
@@ -113,7 +115,7 @@ class TaskiqActionCallbacks(ActionCallbacks):
         async def run_step(x: uuid.UUID) -> None:
             started_at = time.monotonic()
             outcome = await run_claimed_step(
-                TaskiqSessionLocal,
+                get_taskiq_session_local(),
                 x,
                 f,
                 expect=expect,
@@ -187,7 +189,7 @@ class TaskiqActionCallbacks(ActionCallbacks):
             await self.exitpoint(x)
 
     async def exitpoint(self, x: uuid.UUID) -> None:
-        ready = await ready_next_task(TaskiqSessionLocal, x)
+        ready = await ready_next_task(get_taskiq_session_local(), x)
         if ready is None:
             return
         next_task_id, next_action = ready

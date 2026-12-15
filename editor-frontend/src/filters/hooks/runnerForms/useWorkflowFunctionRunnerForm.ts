@@ -5,7 +5,6 @@ import { fetchCompletedWorkflowOptions, fetchFunctionDefinitionOptions } from ".
 
 export function useWorkflowFunctionRunnerForm(
 	novelId: string,
-	enabled: boolean,
 	successTarget: "workflow" | "grouping",
 ) {
 	const fetchWorkflows = useCallback(
@@ -13,8 +12,8 @@ export function useWorkflowFunctionRunnerForm(
 			fetchCompletedWorkflowOptions(novelId, keyword, signal),
 		[novelId],
 	);
-	const workflows = useAsyncSearch(fetchWorkflows, enabled);
-	const functions = useAsyncSearch(fetchFunctionDefinitionOptions, enabled);
+	const workflows = useAsyncSearch(fetchWorkflows);
+	const functions = useAsyncSearch(fetchFunctionDefinitionOptions);
 	const [selectedWorkflow, setSelectedWorkflow] = useState<WorkflowSummary | null>(null);
 	const [selectedFunctionDefinition, setSelectedFunctionDefinition] =
 		useState<FunctionDefinitionMeta | null>(null);

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { Effect } from "effect";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { UserMenu } from "@/components/navigation/AppShell";
 import { routeTo } from "@/routes";
 import {
@@ -56,12 +58,18 @@ function makeProvChapter(chapter: Chapter, chapterId: ProvChapter["chapterId"]):
 }
 
 export function EditNovelPage() {
+	const { novelId } = useParams<{ novelId: string }>();
+	if (!novelId) return null;
+	return <EditNovelPageContent key={novelId} novelId={novelId} />;
+}
+
+function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const [novel, setNovel] = useState<{ novel: Novel; role: Role } | null>(null);
 	const [novelVisibility, setNovelVisibility] = useState<Visibility | null>(null);
-	const [novelId, setNovelId] = useState<string | null>(null);
 	const [chapters, setChapters] = useState<Chapter[] | null>(null);
 	const [labelGroups, setLabelGroups] = useState<LabelGroup[] | null>(null);
 	const [error, setError] = useState<unknown>(null);
+	const initialLoadRequest = useLatestRequest();
 
 	const editorState = useEditorState();
 	const chapterState = useChapters();
@@ -139,28 +147,31 @@ export function EditNovelPage() {
 	]);
 
 	// Fetch data
-	useEffect(() => {
-		if (!novelId) return;
-		readNovelWithContributorsNovelsNovelIdWithContributorsGet(novelId)
-			.then((resp) => {
-				if (resp.status !== 200) throw new Error(`Failed to load novel: ${resp.status}`);
-				setNovel({ novel: resp.data.novel, role: "owner" }); // temporarily owner, will change to role of user with id equal to current logged in user once user state in global store
-				setNovelVisibility(resp.data.novel.novelVisibility);
+	useLoadEffect(() =>
+		initialLoadRequest.run(async (signal) => {
+			try {
+				const [novelResp, chaptersResp, labelGroupsResp] = await Promise.all([
+					readNovelWithContributorsNovelsNovelIdWithContributorsGet(novelId, { signal }),
+					readChaptersByNovelChaptersGet({ novelId }, { signal }),
+					readLabelGroupsLabelGroupsGet({ novelId }, { signal }),
+				]);
+				if (signal.aborted) return;
+				if (novelResp.status !== 200)
+					throw new Error(`Failed to load novel: ${novelResp.status}`);
+				if (chaptersResp.status !== 200)
+					throw new Error(`Failed to load chapters: ${chaptersResp.status}`);
+				if (labelGroupsResp.status !== 200)
+					throw new Error(`Failed to load label groups: ${labelGroupsResp.status}`);
+				setNovel({ novel: novelResp.data.novel, role: "owner" }); // temporarily owner, will change to role of user with id equal to current logged in user once user state in global store
+				setNovelVisibility(novelResp.data.novel.novelVisibility);
+				setChapters(chaptersResp.data);
+				setLabelGroups(labelGroupsResp.data);
 				setError(null);
-			})
-			.then(() => readChaptersByNovelChaptersGet({ novelId }))
-			.then((resp) => {
-				if (resp.status !== 200) throw new Error(`Failed to load chapters: ${resp.status}`);
-				setChapters(resp.data);
-			})
-			.then(() => readLabelGroupsLabelGroupsGet({ novelId }))
-			.then((resp) => {
-				if (resp.status !== 200)
-					throw new Error(`Failed to load label groups: ${resp.status}`);
-				setLabelGroups(resp.data);
-			})
-			.catch(setError);
-	}, [novelId]);
+			} catch (err) {
+				if (!signal.aborted) setError(err);
+			}
+		}),
+	);
 
 	// Build controller + managers + seed hooks
 	useEffect(() => {
@@ -204,19 +215,23 @@ export function EditNovelPage() {
 			activeChapterIdRef: chapterState.activeChapterIdRef,
 			activeGroupIdRef: trackedLabelGroups.activeLabelGroupIdRef,
 		});
-		ctrl.subscribe(chapterMgr.handleControllerEvent);
-		ctrl.subscribe(labelGroupMgr.handleControllerEvent);
-		ctrl.subscribe(editorMgr.handleControllerEvent, 0);
-		ctrl.subscribe(createOpenChapterContentsSubscriber(openChapterContents));
-		ctrl.subscribe(errorMgr.handleTriggerEvent);
+		const unsubs = [
+			ctrl.subscribe(chapterMgr.handleControllerEvent),
+			ctrl.subscribe(labelGroupMgr.handleControllerEvent),
+			ctrl.subscribe(editorMgr.handleControllerEvent, 0),
+			ctrl.subscribe(createOpenChapterContentsSubscriber(openChapterContents)),
+			ctrl.subscribe(errorMgr.handleTriggerEvent),
+		];
 
 		// Seed chapters from controller
 		Effect.runSync(
 			Effect.gen(function* () {
 				const ids = yield* ctrl.getters.chapterIds();
+				const provChapters: ProvChapter[] = [];
 				for (let i = 0; i < ids.length; i++) {
-					chapterState.addChapter(makeProvChapter(chapters[i], ids[i]));
+					provChapters.push(makeProvChapter(chapters[i], ids[i]));
 				}
+				chapterState.resetChapters(provChapters);
 			}),
 		);
 
@@ -240,7 +255,6 @@ export function EditNovelPage() {
 				}
 			}),
 		);
-
 		Effect.runFork(ctrl.start());
 
 		setManagers({
@@ -249,17 +263,14 @@ export function EditNovelPage() {
 			editorMgr,
 			controllerGetters: ctrl.getters,
 		});
+
+		return () => {
+			unsubs.forEach((unsub) => unsub());
+			void Effect.runPromise(ctrl.stop());
+		};
+
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
 	}, [novel, chapters, labelGroups]);
-
-	// Extract novelId from URL
-	useEffect(() => {
-		const pathParts = window.location.pathname.split("/");
-		const nidIdx = pathParts.indexOf("novels");
-		if (nidIdx >= 0 && pathParts[nidIdx + 1]) {
-			setNovelId(pathParts[nidIdx + 1]);
-		}
-	}, []);
 
 	const currentChapterId = chapterState.activeChapterId;
 	const { activeChapterNum, prevChapterId, nextChapterId } = useMemo(() => {
@@ -342,7 +353,7 @@ export function EditNovelPage() {
 			{
 				value: "auto-labels",
 				label: "Auto Labels",
-				keepMounted: true,
+				mountMode: "always",
 				content: (
 					<AutoLabelPanel
 						key={novelServerId}
@@ -363,7 +374,7 @@ export function EditNovelPage() {
 			{
 				value: "filters",
 				label: "Filters",
-				keepMounted: true,
+				mountMode: "activity",
 				content: (
 					<FiltersPanel key={novelServerId} novelId={novelServerId} gotoText={gotoText} />
 				),
@@ -371,7 +382,7 @@ export function EditNovelPage() {
 			{
 				value: "memories",
 				label: "Memories",
-				keepMounted: true,
+				mountMode: "activity",
 				content: (
 					<MemoryPanel
 						key={novelServerId}
@@ -385,12 +396,13 @@ export function EditNovelPage() {
 			{
 				value: "memory-agent",
 				label: "Agent Jobs",
+				mountMode: "activity",
 				content: <MemoryAgentPanel novelId={novelServerId} />,
 			},
 			{
 				value: "translations",
 				label: "Translations",
-				keepMounted: true,
+				mountMode: "activity",
 				content: (
 					<TranslationsPanel
 						key={novelServerId}

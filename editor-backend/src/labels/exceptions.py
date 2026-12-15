@@ -25,10 +25,6 @@ class LabelInvalidOperationException(Exception):
     pass
 
 
-class LabelWordMismatchInvalidOperationException(LabelInvalidOperationException):
-    pass
-
-
 class LabelOutOfBoundsInvalidOperationException(LabelInvalidOperationException):
     pass
 

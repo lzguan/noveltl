@@ -8,11 +8,12 @@ import type {
 	NotFoundException,
 } from "./errors";
 import type { UnknownError } from "effect/Cause";
+import type { Fiber } from "effect/Fiber";
 
 /**
  * Type indicating what a request event is used for. Mainly used for logging and debugging.
  */
-export type RequestVariant =
+type RequestVariant =
 	| "addLabelGroup"
 	| "addChapter"
 	| "textOp"
@@ -142,18 +143,18 @@ type Sendable<E> = {
 /**
  * Represents a request that is not cached on the backend.
  */
-export type NoCachedRequestEvent = BaseRequestEvent &
+type NoCachedRequestEvent = BaseRequestEvent &
 	Sendable<ConnectionException | FatalException> & { cached: false };
 
 /**
  * Represents a request that is cached on the backend.
  */
-export type CachedRequestEvent = BaseRequestEvent &
+type CachedRequestEvent = BaseRequestEvent &
 	Sendable<ConnectionException | CacheConflictException | FatalException> & { cached: true };
 
 export type RequestEvent = CachedRequestEvent | NoCachedRequestEvent;
 
-export type NoCachedKeyedRequestEvent = NoCachedRequestEvent & { requestKey: RequestKey };
+type NoCachedKeyedRequestEvent = NoCachedRequestEvent & { requestKey: RequestKey };
 export type CachedKeyedRequestEvent = CachedRequestEvent & { requestKey: RequestKey };
 /**
  * Keyed request event, which is a request event with a unique request key. Mainly used for tracking requests in the request manager.
@@ -196,9 +197,13 @@ export type RequestManager = {
 	/**
 	 * Send requests until the queue is empty.
 	 */
-	start: () => Effect.Effect<void, UnknownError>;
+	start: () => Effect.Effect<Fiber<void, never>, UnknownError>;
 	/**
 	 * Lock and wait until all requests are finished. Effectively shuts down the request manager.
 	 */
 	waitFlush: () => Effect.Effect<void, UnknownError>; // await flush queue
+	/**
+	 * Forcefully stop the request manager. All pending requests will be dropped and no further requests will be processed. Use with caution, as this may leave the backend in an inconsistent state.
+	 */
+	forceStop: () => Effect.Effect<void, UnknownError>;
 };

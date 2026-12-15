@@ -32,21 +32,10 @@ class GlossaryTerm(GlossaryTermFields, Base):
 
     __table_args__ = (
         PrimaryKeyConstraint("term_id"),
-        ForeignKeyConstraint(
-            ["memory_group_id"], ["memory_groups.memory_group_id"], name="fk_glossaries_memory_group_id_memory_groups"
-        ),
-        ForeignKeyConstraint(
-            ["recorded_on"],
-            ["chapter_contents.chapter_content_id"],
-            name="fk_glossaries_recorded_on_chapter_contents",
-            ondelete="SET NULL",
-        ),
+        ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"]),
+        ForeignKeyConstraint(["recorded_on"], ["chapter_contents.chapter_content_id"], ondelete="SET NULL"),
         Index("ix_glossaries_recorded_on", "recorded_on"),
-        UniqueConstraint(
-            "memory_group_id",
-            "term",
-            name="uq_glossaries_term_memory_group_id",
-        ),
+        UniqueConstraint("memory_group_id", "term"),
     )
 
 
@@ -60,14 +49,7 @@ class GlossaryAssociation(GlossaryAssociationFields, Base):
 
     __table_args__ = (
         PrimaryKeyConstraint("term_id", "memory_id"),
-        ForeignKeyConstraint(
-            ["term_id"], ["glossaries.term_id"], name="fk_glossary_associations_term_id_glossaries", ondelete="CASCADE"
-        ),
-        ForeignKeyConstraint(
-            ["memory_id"],
-            ["memories.memory_id"],
-            name="fk_glossary_associations_memory_id_memories",
-            ondelete="CASCADE",
-        ),
+        ForeignKeyConstraint(["term_id"], ["glossaries.term_id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["memory_id"], ["memories.memory_id"], ondelete="CASCADE"),
         Index("ix_glossary_associations_memory_id", "memory_id"),
     )

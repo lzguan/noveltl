@@ -130,10 +130,6 @@ class TranslationJobCreate(Model):
         return self
 
 
-class TranslationJobStart(Model):
-    job_id: uuid.UUID
-
-
 class TranslationJobCreated(Model):
     job_id: uuid.UUID
 

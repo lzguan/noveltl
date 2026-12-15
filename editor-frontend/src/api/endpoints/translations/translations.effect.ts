@@ -17,6 +17,7 @@ export const listJobsTranslationJobsGetQueryOffsetDefault = 0;
 export const listJobsTranslationJobsGetQueryOffsetMin = 0;
 
 export const listJobsTranslationJobsGetQueryLimitDefault = 5;
+export const listJobsTranslationJobsGetQueryLimitMin = 1;
 export const listJobsTranslationJobsGetQueryLimitMax = 50;
 
 
@@ -24,7 +25,7 @@ export const listJobsTranslationJobsGetQueryLimitMax = 50;
 export const ListJobsTranslationJobsGetQueryParams = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "offset": S.Number.check(S.isGreaterThanOrEqualTo(listJobsTranslationJobsGetQueryOffsetMin)).pipe(S.withDecodingDefaultType(Effect.succeed(listJobsTranslationJobsGetQueryOffsetDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(listJobsTranslationJobsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(listJobsTranslationJobsGetQueryLimitDefault)))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(listJobsTranslationJobsGetQueryLimitMin), S.isLessThanOrEqualTo(listJobsTranslationJobsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(listJobsTranslationJobsGetQueryLimitDefault)))
 })
 
 export const listJobsTranslationJobsGet200ResponseItemsItemProgressActiveBatchesDefault = 0;
@@ -66,6 +67,10 @@ export const ListJobsTranslationJobsGet200Response = S.Struct({
   "total": S.Number
 })
 
+export const ListJobsTranslationJobsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ListJobsTranslationJobsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -88,6 +93,7 @@ export const createTranslationJobsPostBodyConfigEndChapterNumOneMin = 0;
 export const createTranslationJobsPostBodyConfigStartChapterNumOneMin = 0;
 
 export const createTranslationJobsPostBodyInputsOneExcludeCurrentChapterDefault = true;
+export const createTranslationJobsPostBodyStagesMin = 1;
 export const createTranslationJobsPostBodyStagesMax = 5;
 
 
@@ -115,12 +121,16 @@ export const CreateTranslationJobsPostBody = S.Struct({
   "stages": S.Array(S.Struct({
   "action": S.String,
   "config": S.optional(S.Record(S.String, S.Unknown))
-})).check(S.isMinLength(1), S.isMaxLength(createTranslationJobsPostBodyStagesMax))
+})).check(S.isMinLength(createTranslationJobsPostBodyStagesMin), S.isMaxLength(createTranslationJobsPostBodyStagesMax))
 }).annotate({ description: 'Public envelope; action-specific validation happens before job creation.' })
 
 export const CreateTranslationJobsPost201Response = S.Struct({
   "jobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
+
+export const CreateTranslationJobsPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CreateTranslationJobsPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -145,6 +155,10 @@ export const ListActionsTranslationJobsActionsGet200Response = S.Struct({
   "name": S.String
 }))
 })
+
+export const ListActionsTranslationJobsActionsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 /**
  * @summary Check
@@ -215,6 +229,10 @@ export const CheckTranslationJobsCheckPost200Response = S.Struct({
 }))
 })
 
+export const CheckTranslationJobsCheckPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const CheckTranslationJobsCheckPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -260,6 +278,10 @@ export const ReadTranslationJobsJobIdGet200Response = S.Struct({
   "taskId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }))
 })
+
+export const ReadTranslationJobsJobIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadTranslationJobsJobIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -311,6 +333,10 @@ export const AcceptOutputsTranslationJobsJobIdAcceptPost200Response = S.Struct({
   "updatedChapters": S.Number
 })
 
+export const AcceptOutputsTranslationJobsJobIdAcceptPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const AcceptOutputsTranslationJobsJobIdAcceptPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -334,13 +360,14 @@ export const listBatchesTranslationJobsJobIdBatchesGetQueryOffsetDefault = 0;
 export const listBatchesTranslationJobsJobIdBatchesGetQueryOffsetMin = 0;
 
 export const listBatchesTranslationJobsJobIdBatchesGetQueryLimitDefault = 5;
+export const listBatchesTranslationJobsJobIdBatchesGetQueryLimitMin = 1;
 export const listBatchesTranslationJobsJobIdBatchesGetQueryLimitMax = 50;
 
 
 
 export const ListBatchesTranslationJobsJobIdBatchesGetQueryParams = S.Struct({
   "offset": S.Number.check(S.isGreaterThanOrEqualTo(listBatchesTranslationJobsJobIdBatchesGetQueryOffsetMin)).pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGetQueryOffsetDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(1), S.isLessThanOrEqualTo(listBatchesTranslationJobsJobIdBatchesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGetQueryLimitDefault)))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(listBatchesTranslationJobsJobIdBatchesGetQueryLimitMin), S.isLessThanOrEqualTo(listBatchesTranslationJobsJobIdBatchesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGetQueryLimitDefault)))
 })
 
 export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressActiveBatchesDefault = 0;
@@ -398,6 +425,10 @@ export const ListBatchesTranslationJobsJobIdBatchesGet200Response = S.Struct({
   "total": S.Number
 })
 
+export const ListBatchesTranslationJobsJobIdBatchesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ListBatchesTranslationJobsJobIdBatchesGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -423,6 +454,10 @@ export const CancelTranslationJobsJobIdBatchesBatchIdCancelPost200Response = S.S
   "dispatchFailedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)))),
   "dispatchedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))))
 })
+
+export const CancelTranslationJobsJobIdBatchesBatchIdCancelPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CancelTranslationJobsJobIdBatchesBatchIdCancelPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -450,6 +485,10 @@ export const ResumeBatchTranslationJobsJobIdBatchesBatchIdResumePost200Response 
   "dispatchedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))))
 })
 
+export const ResumeBatchTranslationJobsJobIdBatchesBatchIdResumePost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ResumeBatchTranslationJobsJobIdBatchesBatchIdResumePost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -475,6 +514,10 @@ export const RetryTranslationJobsJobIdBatchesBatchIdRetryPost200Response = S.Str
   "dispatchFailedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)))),
   "dispatchedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))))
 })
+
+export const RetryTranslationJobsJobIdBatchesBatchIdRetryPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const RetryTranslationJobsJobIdBatchesBatchIdRetryPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -502,6 +545,10 @@ export const StartBatchTranslationJobsJobIdBatchesBatchIdStartPost200Response = 
   "dispatchedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))))
 })
 
+export const StartBatchTranslationJobsJobIdBatchesBatchIdStartPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const StartBatchTranslationJobsJobIdBatchesBatchIdStartPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -526,6 +573,10 @@ export const CancelAllTranslationJobsJobIdCancelAllPost200Response = S.Struct({
   "dispatchFailedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)))),
   "dispatchedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))))
 })
+
+export const CancelAllTranslationJobsJobIdCancelAllPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CancelAllTranslationJobsJobIdCancelAllPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -577,6 +628,10 @@ export const ListOutputsTranslationJobsJobIdOutputsGet200Response = S.Struct({
 }))
 })
 
+export const ListOutputsTranslationJobsJobIdOutputsGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ListOutputsTranslationJobsJobIdOutputsGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -615,6 +670,10 @@ export const ReadOutputTranslationJobsJobIdOutputsChapterIdGet200Response = S.St
   "translatedText": S.String
 })
 
+export const ReadOutputTranslationJobsJobIdOutputsChapterIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const ReadOutputTranslationJobsJobIdOutputsChapterIdGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -639,6 +698,10 @@ export const ResumeAllTranslationJobsJobIdResumeAllPost200Response = S.Struct({
   "dispatchFailedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)))),
   "dispatchedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))))
 })
+
+export const ResumeAllTranslationJobsJobIdResumeAllPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ResumeAllTranslationJobsJobIdResumeAllPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -665,6 +728,10 @@ export const RetryAllTranslationJobsJobIdRetryAllPost200Response = S.Struct({
   "dispatchedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))))
 })
 
+export const RetryAllTranslationJobsJobIdRetryAllPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RetryAllTranslationJobsJobIdRetryAllPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
@@ -689,6 +756,10 @@ export const StartTranslationJobsJobIdStartPost200Response = S.Struct({
   "dispatchFailedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)))),
   "dispatchedTaskIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))))
 })
+
+export const StartTranslationJobsJobIdStartPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const StartTranslationJobsJobIdStartPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({

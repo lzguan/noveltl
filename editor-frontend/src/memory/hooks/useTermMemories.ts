@@ -2,6 +2,7 @@ import { readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemories
 import type { GlossaryMemory } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { pageFromOffset, type Loadable, type Page } from "@/lib/loadable";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useCallback, useRef, useState } from "react";
 
 export const TERM_MEMORY_PAGE_SIZE = 10;
@@ -10,31 +11,31 @@ export const TERM_MEMORY_PAGE_SIZE = 10;
 export function useTermMemories(memoryGroupId: string, termId: string, chapterId: string | null) {
 	const [skip, setSkip] = useState(0);
 	const [memories, setMemories] = useState<Loadable<Page<GlossaryMemory>>>({ status: "idle" });
-	const activeRequest = useRef<AbortController | null>(null);
+	const request = useLatestRequest();
 	const skipRef = useRef(0);
 	const lastPageRef = useRef<{ itemsLength: number; hasPrevious: boolean } | null>(null);
 
 	const loadPage = useCallback(
 		(nextSkip: number) => {
-			activeRequest.current?.abort();
-			const controller = new AbortController();
-			activeRequest.current = controller;
 			skipRef.current = nextSkip;
 			setSkip(nextSkip);
-			setMemories({ status: "loading" });
 
-			void readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet(
-				memoryGroupId,
-				termId,
-				{
-					skip: nextSkip,
-					limit: TERM_MEMORY_PAGE_SIZE,
-					chapterId: chapterId ?? undefined,
-				},
-				{ signal: controller.signal },
-			)
-				.then((response) => {
-					if (controller.signal.aborted) return;
+			void request.run(async (signal) => {
+				setMemories({ status: "loading" });
+
+				try {
+					const response =
+						await readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet(
+							memoryGroupId,
+							termId,
+							{
+								skip: nextSkip,
+								limit: TERM_MEMORY_PAGE_SIZE,
+								chapterId: chapterId ?? undefined,
+							},
+							{ signal },
+						);
+					if (signal.aborted) return;
 					if (response.status !== 200) {
 						setMemories({
 							status: "error",
@@ -51,17 +52,14 @@ export function useTermMemories(memoryGroupId: string, termId: string, chapterId
 						hasPrevious: data.hasPrevious,
 					};
 					setMemories({ status: "ready", data });
-				})
-				.catch((error: unknown) => {
-					if (!controller.signal.aborted) {
+				} catch (error: unknown) {
+					if (!signal.aborted) {
 						setMemories({ status: "error", message: requestErrorMessage(error) });
 					}
-				})
-				.finally(() => {
-					if (activeRequest.current === controller) activeRequest.current = null;
-				});
+				}
+			});
 		},
-		[chapterId, memoryGroupId, termId],
+		[chapterId, memoryGroupId, request, termId],
 	);
 
 	const loadMemories = useCallback(() => loadPage(skip), [loadPage, skip]);

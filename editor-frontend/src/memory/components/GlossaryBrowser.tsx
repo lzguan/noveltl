@@ -6,9 +6,10 @@ import { Switch } from "@/components/ui/switch";
 import type { GlossaryTermSummary } from "@/api/models";
 import { CreateGlossaryMemoryDialog } from "./CreateGlossaryMemoryDialog";
 import { CreateGlossaryTermDialog } from "./CreateGlossaryTermDialog";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { useGlossaryTerms } from "@/memory/hooks/useGlossaryTerms";
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { GlossaryTermList } from "./GlossaryTermList";
 import { PageNavigation } from "./PageNavigation";
 import { TermTranslationEditor } from "./TermTranslationEditor";
@@ -28,17 +29,14 @@ export function GlossaryBrowser({
 	view: "glossary" | "translations";
 }) {
 	const translationsView = view === "translations";
-	const glossary = useGlossaryTerms(memoryGroupId, chapterId, translationsView);
+	const glossary = useGlossaryTerms(memoryGroupId, chapterId, {
+		initialShowAllTerms: translationsView,
+	});
 	const [openTermId, setOpenTermId] = useState<string | null>(null);
 	const [createTermOpen, setCreateTermOpen] = useState(false);
 	const [memorySeedTerm, setMemorySeedTerm] = useState<GlossaryTermSummary | null>(null);
 
-	useEffect(() => {
-		// Mounting this keyed browser establishes a new group/chapter query context.
-		// Search, scope, and pagination issue their requests directly from events.
-		glossary.loadTerms();
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	useLoadEffect(glossary.loadTerms);
 
 	const nestedChapterId = glossary.showAllTerms ? null : chapterId;
 

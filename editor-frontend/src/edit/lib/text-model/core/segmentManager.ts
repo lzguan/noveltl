@@ -13,7 +13,7 @@ export type ManagedLabel<S extends Style, L extends StyledLabel<S>, ID extends s
 	id: ID;
 };
 
-export type ManagedSegment<S extends Style, L extends StyledLabel<S>, ID extends string> = Segment<
+type ManagedSegment<S extends Style, L extends StyledLabel<S>, ID extends string> = Segment<
 	S,
 	ManagedLabel<S, L, ID>
 > & {

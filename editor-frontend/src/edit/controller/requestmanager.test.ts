@@ -11,17 +11,11 @@ import type { RequestEvent, RequestKey, ReserveList } from "./types/requestTypes
 import { CCServId } from "./types/idTypes";
 import { getCachedResultCachedCachedIdGet } from "@/api/endpoints/default/default";
 
-vi.mock("@/api/endpoints/default/default", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@/api/endpoints/default/default")>();
-	return {
-		...actual,
-		getCachedResultCachedCachedIdGet: vi.fn(),
-	};
-});
+vi.mock("@/api/endpoints/default/default", () => ({
+	getCachedResultCachedCachedIdGet: vi.fn(),
+}));
 
 const emptyReserveList: ReserveList = {
-	autoLabel: [],
-	autoLabelRun: [],
 	chapter: [],
 	chapterContent: [],
 	label: [],
@@ -147,8 +141,6 @@ describe("buildRequestManager", () => {
 			}),
 		);
 		const reserveList: ReserveList = {
-			autoLabel: [],
-			autoLabelRun: [],
 			chapter: [],
 			chapterContent: [{ id: ccId, kind: "chapterContent", desiredState: "locked" }],
 			label: [],

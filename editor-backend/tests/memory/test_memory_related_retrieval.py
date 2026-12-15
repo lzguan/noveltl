@@ -5,40 +5,20 @@ an existing relationship or occurrence and writing duplicate state.
 """
 
 import pytest
-from pydantic_ai import RunContext, RunUsage
-from pydantic_ai.models.test import TestModel
-from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic_ai import RunContext
 
-from src.memory.access import MemAccessContext
 from src.memory.agent.dependencies import MemAgentDeps
 from src.memory.agent.toolsets.glossary.gender_advanced_events import gender_event_memories
 from src.memory.agent.toolsets.glossary.relations import RelationReadCategory, relation_memories
-from src.memory.models import MemoryGroup
 from src.memory.plugins.glossary import access
 from src.memory.types import Creator, MemoryType
-from test_support.test_data.scenarios import DatabaseScenario
+from tests.fixtures.memory import MemoryAgentHarness
 
 
 @pytest.fixture
-async def related_context(async_test_db: AsyncSession, sample_scenario: DatabaseScenario) -> RunContext[MemAgentDeps]:
-    group = MemoryGroup(
-        memory_group_name="Related retrieval",
-        novel_id=sample_scenario.novels["novel_1"].novel_id,
-        memory_language="en",
-    )
-    async_test_db.add(group)
-    await async_test_db.flush()
-    deps = MemAgentDeps(
-        db=async_test_db,
-        mem_access_context=MemAccessContext(
-            memory_group_id=group.memory_group_id,
-            chapter_id=sample_scenario.chapters["chapter_1"].chapter_id,
-            chapter_content_id=sample_scenario.contents["chapter_1_v2"].chapter_content_id,
-        ),
-    )
-    for name in ("Alpha", "Beta"):
-        await access.create_term(async_test_db, group.memory_group_id, name)
-    return RunContext(deps=deps, model=TestModel(), usage=RunUsage())
+async def related_context(memory_agent_harness: MemoryAgentHarness) -> RunContext[MemAgentDeps]:
+    await memory_agent_harness.add_terms("Alpha", "Beta")
+    return memory_agent_harness.ctx
 
 
 @pytest.mark.parametrize(

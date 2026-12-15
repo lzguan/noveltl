@@ -25,8 +25,8 @@ import { useAnnotationRunnerForm } from "../../hooks/runnerForms/useAnnotationRu
 import { WorkflowSearchSelector } from "./RunnerSelectors";
 import { RunnerFormShell } from "./RunnerFormShell";
 
-export function AnnotationRunnerForm({ novelId, enabled }: { novelId: string; enabled: boolean }) {
-	const props = useAnnotationRunnerForm(novelId, enabled);
+export function AnnotationRunnerForm({ novelId }: { novelId: string }) {
+	const props = useAnnotationRunnerForm(novelId);
 	const submitting = props.formStatus.status === "submitting";
 
 	function buildNewFields() {

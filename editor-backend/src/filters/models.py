@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import UUID
 
-from src.models import Base
+from src.model_base import Base
 
 
 class GroupingStatus(StrEnum):
@@ -68,20 +68,8 @@ class WorkflowNovel(Base):
 
     __tablename__ = "workflow_novels"
 
-    workflow_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "workflows.workflow_id",
-            name="fk_workflow_novels_workflow_id_workflows",
-        ),
-        primary_key=True,
-    )
-    novel_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "novels.novel_id",
-            name="fk_workflow_novels_novel_id_novels",
-        ),
-        primary_key=True,
-    )
+    workflow_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workflows.workflow_id"), primary_key=True)
+    novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id"), primary_key=True)
 
     __table_args__ = (Index("ix_workflow_novels_novel_id", "novel_id"),)
 
@@ -91,20 +79,8 @@ class WorkflowLabelGroup(Base):
 
     __tablename__ = "workflow_label_groups"
 
-    workflow_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "workflows.workflow_id",
-            name="fk_workflow_label_groups_workflow_id_workflows",
-        ),
-        primary_key=True,
-    )
-    label_group_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "label_groups.label_group_id",
-            name="fk_workflow_label_groups_label_group_id_label_groups",
-        ),
-        primary_key=True,
-    )
+    workflow_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workflows.workflow_id"), primary_key=True)
+    label_group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("label_groups.label_group_id"), primary_key=True)
 
     __table_args__ = (Index("ix_workflow_label_groups_label_group_id", "label_group_id"),)
 
@@ -115,9 +91,7 @@ class Instance(Base):
     __tablename__ = "instances"
 
     instance_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
-    workflow_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("workflows.workflow_id", name="fk_instances_workflow_id_workflows"), nullable=False, index=True
-    )
+    workflow_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workflows.workflow_id"), nullable=False, index=True)
     value: Mapped[dict] = mapped_column(JSONB, nullable=False)
 
 
@@ -133,13 +107,7 @@ class FunctionDefinition(Base):
     function_name: Mapped[str] = mapped_column(String(100), nullable=False)
     function_definition: Mapped[dict] = mapped_column(JSONB, nullable=False)
 
-    __table_args__ = (
-        UniqueConstraint(
-            "namespace",
-            "function_name",
-            name="uq_function_definitions_namespace_function_name",
-        ),
-    )
+    __table_args__ = (UniqueConstraint("namespace", "function_name"),)
 
 
 class Grouping(Base):
@@ -148,14 +116,9 @@ class Grouping(Base):
     __tablename__ = "groupings"
 
     grouping_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
-    workflow_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("workflows.workflow_id", name="fk_groupings_workflow_id_workflows"), nullable=False, index=True
-    )
+    workflow_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workflows.workflow_id"), nullable=False, index=True)
     function_definition_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(
-            "function_definitions.function_definition_id",
-            name="fk_groupings_function_definition_id_function_definitions",
-        ),
+        ForeignKey("function_definitions.function_definition_id"),
         nullable=False,
     )
     job_id: Mapped[uuid.UUID | None] = mapped_column(UUID, nullable=True)
@@ -171,13 +134,7 @@ class Grouping(Base):
     )
     grouping_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    __table_args__ = (
-        UniqueConstraint(
-            "workflow_id",
-            "function_definition_id",
-            name="uq_groupings_workflow_function_definition",
-        ),
-    )
+    __table_args__ = (UniqueConstraint("workflow_id", "function_definition_id"),)
 
 
 class GroupAssignment(Base):
@@ -188,15 +145,11 @@ class GroupAssignment(Base):
     group_assignment_id: Mapped[uuid.UUID] = mapped_column(
         UUID, primary_key=True, server_default=func.gen_random_uuid()
     )
-    grouping_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("groupings.grouping_id", name="fk_group_assignments_grouping_id_groupings"), nullable=False
-    )
-    instance_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("instances.instance_id", name="fk_group_assignments_instance_id_instances"), nullable=False
-    )
+    grouping_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groupings.grouping_id"), nullable=False)
+    instance_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("instances.instance_id"), nullable=False)
     function_value: Mapped[str | int | bool] = mapped_column(JSONB, nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("grouping_id", "instance_id", name="uq_grouping_instance"),
+        UniqueConstraint("grouping_id", "instance_id"),
         Index("ix_group_assignments_grouping_value", "grouping_id", "function_value"),
     )

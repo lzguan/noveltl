@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: a82fa9d3d545
+Revision ID: 7e30e6b9ab3d
 Revises:
-Create Date: 2026-12-01 07:05:33.537427+00:00
+Create Date: 2026-12-14 23:25:04.236042+00:00
 
 """
 
@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "a82fa9d3d545"
+revision = "7e30e6b9ab3d"
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -29,8 +29,8 @@ def upgrade():
         sa.Column("function_definition", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.PrimaryKeyConstraint("function_definition_id"),
-        sa.UniqueConstraint("namespace", "function_name", name="uq_function_definitions_namespace_function_name"),
+        sa.PrimaryKeyConstraint("function_definition_id", name=op.f("pk_function_definitions")),
+        sa.UniqueConstraint("namespace", "function_name", name=op.f("uq_function_definitions_namespace_function_name")),
     )
     op.create_table(
         "languages",
@@ -39,8 +39,8 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("char_length(language_code) = 2", name="chk_language_code_length"),
-        sa.PrimaryKeyConstraint("language_code"),
-        sa.UniqueConstraint("language_name", name="language_name_unique"),
+        sa.PrimaryKeyConstraint("language_code", name=op.f("pk_languages")),
+        sa.UniqueConstraint("language_name", name=op.f("uq_languages_language_name")),
     )
     op.create_table(
         "source_works",
@@ -49,7 +49,7 @@ def upgrade():
         sa.Column("source_work_description", sa.Text(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.PrimaryKeyConstraint("source_work_id"),
+        sa.PrimaryKeyConstraint("source_work_id", name=op.f("pk_source_works")),
     )
     op.create_table(
         "stored_files",
@@ -65,8 +65,10 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("byte_size >= 0", name="ck_stored_files_byte_size"),
-        sa.PrimaryKeyConstraint("file_id"),
-        sa.UniqueConstraint("storage_name", "bucket", "object_key", name="uq_stored_files_location"),
+        sa.PrimaryKeyConstraint("file_id", name=op.f("pk_stored_files")),
+        sa.UniqueConstraint(
+            "storage_name", "bucket", "object_key", name=op.f("uq_stored_files_storage_name_bucket_object_key")
+        ),
     )
     op.create_table(
         "users",
@@ -76,8 +78,8 @@ def upgrade():
         sa.Column("user_type", sa.Enum("user", "admin", name="usertype", native_enum=False, length=10), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.PrimaryKeyConstraint("user_id"),
-        sa.UniqueConstraint("user_name", name="uq_user_name"),
+        sa.PrimaryKeyConstraint("user_id", name=op.f("pk_users")),
+        sa.UniqueConstraint("user_name", name=op.f("uq_users_user_name")),
     )
     op.create_table(
         "workflows",
@@ -99,7 +101,7 @@ def upgrade():
         sa.Column("workflow_message", sa.Text(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.PrimaryKeyConstraint("workflow_id"),
+        sa.PrimaryKeyConstraint("workflow_id", name=op.f("pk_workflows")),
     )
     op.create_table(
         "groupings",
@@ -118,11 +120,13 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["function_definition_id"],
             ["function_definitions.function_definition_id"],
-            name="fk_groupings_function_definition_id_function_definitions",
+            name=op.f("fk_groupings_function_definition_id"),
         ),
-        sa.ForeignKeyConstraint(["workflow_id"], ["workflows.workflow_id"], name="fk_groupings_workflow_id_workflows"),
-        sa.PrimaryKeyConstraint("grouping_id"),
-        sa.UniqueConstraint("workflow_id", "function_definition_id", name="uq_groupings_workflow_function_definition"),
+        sa.ForeignKeyConstraint(["workflow_id"], ["workflows.workflow_id"], name=op.f("fk_groupings_workflow_id")),
+        sa.PrimaryKeyConstraint("grouping_id", name=op.f("pk_groupings")),
+        sa.UniqueConstraint(
+            "workflow_id", "function_definition_id", name=op.f("uq_groupings_workflow_id_function_definition_id")
+        ),
     )
     op.create_index(op.f("ix_groupings_workflow_id"), "groupings", ["workflow_id"], unique=False)
     op.create_table(
@@ -132,8 +136,8 @@ def upgrade():
         sa.Column("value", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(["workflow_id"], ["workflows.workflow_id"], name="fk_instances_workflow_id_workflows"),
-        sa.PrimaryKeyConstraint("instance_id"),
+        sa.ForeignKeyConstraint(["workflow_id"], ["workflows.workflow_id"], name=op.f("fk_instances_workflow_id")),
+        sa.PrimaryKeyConstraint("instance_id", name=op.f("pk_instances")),
     )
     op.create_index(op.f("ix_instances_workflow_id"), "instances", ["workflow_id"], unique=False)
     op.create_table(
@@ -153,13 +157,15 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["language_code"], ["languages.language_code"], name="fk_novels_language_code_languages"
+            ["language_code"], ["languages.language_code"], name=op.f("fk_novels_language_code"), ondelete="RESTRICT"
         ),
         sa.ForeignKeyConstraint(
             ["source_work_id"],
             ["source_works.source_work_id"],
+            name=op.f("fk_novels_source_work_id"),
+            ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("novel_id"),
+        sa.PrimaryKeyConstraint("novel_id", name=op.f("pk_novels")),
     )
     op.create_table(
         "publishing_targets",
@@ -175,16 +181,16 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["created_by_user_id"],
             ["users.user_id"],
-            name="fk_publishing_targets_created_by_user_id_users",
+            name=op.f("fk_publishing_targets_created_by_user_id"),
             ondelete="SET NULL",
         ),
-        sa.PrimaryKeyConstraint("target_id"),
+        sa.PrimaryKeyConstraint("target_id", name=op.f("pk_publishing_targets")),
     )
     op.create_table(
         "auto_label_runs",
         sa.Column("run_id", sa.UUID(), server_default=sa.text("gen_random_uuid()"), nullable=False),
         sa.Column("novel_id", sa.UUID(), nullable=False),
-        sa.Column("triggered_by", sa.UUID(), nullable=False),
+        sa.Column("triggered_by", sa.UUID(), nullable=True),
         sa.Column("model_name", sa.String(length=128), nullable=False),
         sa.Column("model_params", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column(
@@ -227,10 +233,14 @@ def upgrade():
             "(claim_token IS NULL AND claim_expires_at IS NULL) OR (claim_token IS NOT NULL AND claim_expires_at IS NOT NULL)",
             name="ck_auto_label_runs_claim_token_expiration",
         ),
-        sa.ForeignKeyConstraint(["novel_id"], ["novels.novel_id"], name="fk_auto_label_runs_novel_id_novels"),
-        sa.ForeignKeyConstraint(["triggered_by"], ["users.user_id"], name="fk_auto_label_runs_triggered_by_users"),
-        sa.PrimaryKeyConstraint("run_id"),
-        sa.UniqueConstraint("claim_token", name="uq_auto_label_runs_claim_token"),
+        sa.ForeignKeyConstraint(
+            ["novel_id"], ["novels.novel_id"], name=op.f("fk_auto_label_runs_novel_id"), ondelete="CASCADE"
+        ),
+        sa.ForeignKeyConstraint(
+            ["triggered_by"], ["users.user_id"], name=op.f("fk_auto_label_runs_triggered_by"), ondelete="SET NULL"
+        ),
+        sa.PrimaryKeyConstraint("run_id", name=op.f("pk_auto_label_runs")),
+        sa.UniqueConstraint("claim_token", name=op.f("uq_auto_label_runs_claim_token")),
     )
     op.create_index(
         "ix_auto_label_runs_active_ner_sync",
@@ -249,9 +259,11 @@ def upgrade():
         sa.Column("novel_id", sa.UUID(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(["novel_id"], ["novels.novel_id"], name="fk_chapters_novel_id_novels"),
-        sa.PrimaryKeyConstraint("chapter_id"),
-        sa.UniqueConstraint("chapter_num", "novel_id", name="chapter_per_novel"),
+        sa.ForeignKeyConstraint(
+            ["novel_id"], ["novels.novel_id"], name=op.f("fk_chapters_novel_id"), ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("chapter_id", name=op.f("pk_chapters")),
+        sa.UniqueConstraint("chapter_num", "novel_id", name=op.f("uq_chapters_chapter_num_novel_id")),
     )
     op.create_table(
         "group_assignments",
@@ -262,13 +274,13 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["grouping_id"], ["groupings.grouping_id"], name="fk_group_assignments_grouping_id_groupings"
+            ["grouping_id"], ["groupings.grouping_id"], name=op.f("fk_group_assignments_grouping_id")
         ),
         sa.ForeignKeyConstraint(
-            ["instance_id"], ["instances.instance_id"], name="fk_group_assignments_instance_id_instances"
+            ["instance_id"], ["instances.instance_id"], name=op.f("fk_group_assignments_instance_id")
         ),
-        sa.PrimaryKeyConstraint("group_assignment_id"),
-        sa.UniqueConstraint("grouping_id", "instance_id", name="uq_grouping_instance"),
+        sa.PrimaryKeyConstraint("group_assignment_id", name=op.f("pk_group_assignments")),
+        sa.UniqueConstraint("grouping_id", "instance_id", name=op.f("uq_group_assignments_grouping_id_instance_id")),
     )
     op.create_index(
         "ix_group_assignments_grouping_value", "group_assignments", ["grouping_id", "function_value"], unique=False
@@ -280,8 +292,10 @@ def upgrade():
         sa.Column("novel_id", sa.UUID(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(["novel_id"], ["novels.novel_id"], name="fk_label_groups_novel_id_novels"),
-        sa.PrimaryKeyConstraint("label_group_id"),
+        sa.ForeignKeyConstraint(
+            ["novel_id"], ["novels.novel_id"], name=op.f("fk_label_groups_novel_id"), ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("label_group_id", name=op.f("pk_label_groups")),
     )
     op.create_table(
         "memory_groups",
@@ -292,10 +306,10 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["memory_language"], ["languages.language_code"], name="fk_memory_groups_language_code_languages"
+            ["memory_language"], ["languages.language_code"], name=op.f("fk_memory_groups_memory_language")
         ),
-        sa.ForeignKeyConstraint(["novel_id"], ["novels.novel_id"], name="fk_memory_groups_novel_id_novels"),
-        sa.PrimaryKeyConstraint("memory_group_id"),
+        sa.ForeignKeyConstraint(["novel_id"], ["novels.novel_id"], name=op.f("fk_memory_groups_novel_id")),
+        sa.PrimaryKeyConstraint("memory_group_id", name=op.f("pk_memory_groups")),
     )
     op.create_index("ix_memory_groups_novel_id", "memory_groups", ["novel_id"], unique=False)
     op.create_table(
@@ -310,14 +324,12 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["novel_id"],
-            ["novels.novel_id"],
+            ["novel_id"], ["novels.novel_id"], name=op.f("fk_novel_contributors_novel_id"), ondelete="CASCADE"
         ),
         sa.ForeignKeyConstraint(
-            ["user_id"],
-            ["users.user_id"],
+            ["user_id"], ["users.user_id"], name=op.f("fk_novel_contributors_user_id"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("novel_id", "user_id"),
+        sa.PrimaryKeyConstraint("novel_id", "user_id", name=op.f("pk_novel_contributors")),
     )
     op.create_table(
         "publish_jobs",
@@ -344,19 +356,16 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["initiated_by_user_id"],
             ["users.user_id"],
-            name="fk_publish_jobs_initiated_by_user_id_users",
+            name=op.f("fk_publish_jobs_initiated_by_user_id"),
             ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
-            ["novel_id"], ["novels.novel_id"], name="fk_publish_jobs_novel_id_novels", ondelete="CASCADE"
+            ["novel_id"], ["novels.novel_id"], name=op.f("fk_publish_jobs_novel_id"), ondelete="CASCADE"
         ),
         sa.ForeignKeyConstraint(
-            ["target_id"],
-            ["publishing_targets.target_id"],
-            name="fk_publish_jobs_target_id_publishing_targets",
-            ondelete="CASCADE",
+            ["target_id"], ["publishing_targets.target_id"], name=op.f("fk_publish_jobs_target_id"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("job_id"),
+        sa.PrimaryKeyConstraint("job_id", name=op.f("pk_publish_jobs")),
     )
     op.create_index("ix_publish_jobs_novel_id_created_at", "publish_jobs", ["novel_id", "created_at"], unique=False)
     op.create_index(
@@ -373,11 +382,8 @@ def upgrade():
         sa.Column("config", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(
-            ["novel_id"],
-            ["novels.novel_id"],
-        ),
-        sa.PrimaryKeyConstraint("job_id"),
+        sa.ForeignKeyConstraint(["novel_id"], ["novels.novel_id"], name=op.f("fk_translation_jobs_novel_id")),
+        sa.PrimaryKeyConstraint("job_id", name=op.f("pk_translation_jobs")),
     )
     op.create_table(
         "user_publishing_targets",
@@ -390,13 +396,13 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["target_id"],
             ["publishing_targets.target_id"],
-            name="fk_user_publishing_targets_target_id_publishing_targets",
+            name=op.f("fk_user_publishing_targets_target_id"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["user_id"], ["users.user_id"], name="fk_user_publishing_targets_user_id_users", ondelete="CASCADE"
+            ["user_id"], ["users.user_id"], name=op.f("fk_user_publishing_targets_user_id"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("target_id", "user_id"),
+        sa.PrimaryKeyConstraint("target_id", "user_id", name=op.f("pk_user_publishing_targets")),
     )
     op.create_index("ix_user_publishing_targets_user_id", "user_publishing_targets", ["user_id"], unique=False)
     op.create_table(
@@ -405,11 +411,11 @@ def upgrade():
         sa.Column("novel_id", sa.UUID(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(["novel_id"], ["novels.novel_id"], name="fk_workflow_novels_novel_id_novels"),
+        sa.ForeignKeyConstraint(["novel_id"], ["novels.novel_id"], name=op.f("fk_workflow_novels_novel_id")),
         sa.ForeignKeyConstraint(
-            ["workflow_id"], ["workflows.workflow_id"], name="fk_workflow_novels_workflow_id_workflows"
+            ["workflow_id"], ["workflows.workflow_id"], name=op.f("fk_workflow_novels_workflow_id")
         ),
-        sa.PrimaryKeyConstraint("workflow_id", "novel_id"),
+        sa.PrimaryKeyConstraint("workflow_id", "novel_id", name=op.f("pk_workflow_novels")),
     )
     op.create_index("ix_workflow_novels_novel_id", "workflow_novels", ["novel_id"], unique=False)
     op.create_table(
@@ -421,10 +427,12 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["chapter_id"], ["chapters.chapter_id"], name="fk_chapter_contents_chapter_id_chapters", ondelete="CASCADE"
+            ["chapter_id"], ["chapters.chapter_id"], name=op.f("fk_chapter_contents_chapter_id"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("chapter_content_id"),
-        sa.UniqueConstraint("chapter_id", "chapter_content_version", name="uq_chapter_content_version_per_chapter"),
+        sa.PrimaryKeyConstraint("chapter_content_id", name=op.f("pk_chapter_contents")),
+        sa.UniqueConstraint(
+            "chapter_id", "chapter_content_version", name=op.f("uq_chapter_contents_chapter_id_chapter_content_version")
+        ),
     )
     op.create_table(
         "label_promotion_jobs",
@@ -451,20 +459,17 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["label_group_id"],
             ["label_groups.label_group_id"],
-            name="fk_label_promotion_jobs_label_group_id_label_groups",
+            name=op.f("fk_label_promotion_jobs_label_group_id"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["requested_by"], ["users.user_id"], name="fk_label_promotion_jobs_requested_by_users", ondelete="SET NULL"
+            ["requested_by"], ["users.user_id"], name=op.f("fk_label_promotion_jobs_requested_by"), ondelete="SET NULL"
         ),
         sa.ForeignKeyConstraint(
-            ["run_id"],
-            ["auto_label_runs.run_id"],
-            name="fk_label_promotion_jobs_run_id_auto_label_runs",
-            ondelete="CASCADE",
+            ["run_id"], ["auto_label_runs.run_id"], name=op.f("fk_label_promotion_jobs_run_id"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("promotion_id"),
-        sa.UniqueConstraint("claim_token"),
+        sa.PrimaryKeyConstraint("promotion_id", name=op.f("pk_label_promotion_jobs")),
+        sa.UniqueConstraint("claim_token", name=op.f("uq_label_promotion_jobs_claim_token")),
     )
     op.create_index("ix_label_promotion_jobs_label_group_id", "label_promotion_jobs", ["label_group_id"], unique=False)
     op.create_index(
@@ -490,11 +495,11 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["memory_group_id"],
             ["memory_groups.memory_group_id"],
-            name="fk_memory_jobs_memory_group_id_memory_groups",
+            name=op.f("fk_memory_jobs_memory_group_id"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("memory_job_id"),
-        sa.UniqueConstraint("claim_token"),
+        sa.PrimaryKeyConstraint("memory_job_id", name=op.f("pk_memory_jobs")),
+        sa.UniqueConstraint("claim_token", name=op.f("uq_memory_jobs_claim_token")),
     )
     op.create_table(
         "translation_batches",
@@ -504,9 +509,11 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("batch_num >= 0", name="ck_translation_batch_num"),
-        sa.ForeignKeyConstraint(["job_id"], ["translation_jobs.job_id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("batch_id"),
-        sa.UniqueConstraint("job_id", "batch_num", name="uq_translation_batch_job_num"),
+        sa.ForeignKeyConstraint(
+            ["job_id"], ["translation_jobs.job_id"], name=op.f("fk_translation_batches_job_id"), ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("batch_id", name=op.f("pk_translation_batches")),
+        sa.UniqueConstraint("job_id", "batch_num", name=op.f("uq_translation_batches_job_id_batch_num")),
     )
     op.create_table(
         "translation_stages",
@@ -518,10 +525,12 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("stage_num >= 0", name="ck_translation_stage_num"),
-        sa.ForeignKeyConstraint(["job_id"], ["translation_jobs.job_id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("stage_id"),
-        sa.UniqueConstraint("job_id", "stage_num", name="uq_translation_stage_job_num"),
-        sa.UniqueConstraint("stage_id", "job_id", name="uq_translation_stage_id_job_id"),
+        sa.ForeignKeyConstraint(
+            ["job_id"], ["translation_jobs.job_id"], name=op.f("fk_translation_stages_job_id"), ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("stage_id", name=op.f("pk_translation_stages")),
+        sa.UniqueConstraint("job_id", "stage_num", name=op.f("uq_translation_stages_job_id_stage_num")),
+        sa.UniqueConstraint("stage_id", "job_id", name=op.f("uq_translation_stages_stage_id_job_id")),
     )
     op.create_table(
         "workflow_label_groups",
@@ -530,14 +539,12 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["label_group_id"],
-            ["label_groups.label_group_id"],
-            name="fk_workflow_label_groups_label_group_id_label_groups",
+            ["label_group_id"], ["label_groups.label_group_id"], name=op.f("fk_workflow_label_groups_label_group_id")
         ),
         sa.ForeignKeyConstraint(
-            ["workflow_id"], ["workflows.workflow_id"], name="fk_workflow_label_groups_workflow_id_workflows"
+            ["workflow_id"], ["workflows.workflow_id"], name=op.f("fk_workflow_label_groups_workflow_id")
         ),
-        sa.PrimaryKeyConstraint("workflow_id", "label_group_id"),
+        sa.PrimaryKeyConstraint("workflow_id", "label_group_id", name=op.f("pk_workflow_label_groups")),
     )
     op.create_index(
         "ix_workflow_label_groups_label_group_id", "workflow_label_groups", ["label_group_id"], unique=False
@@ -560,11 +567,14 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["chapter_content_id"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_auto_labels_chapter_content_id_chapter_contents",
+            name=op.f("fk_auto_labels_chapter_content_id"),
+            ondelete="CASCADE",
         ),
-        sa.ForeignKeyConstraint(["run_id"], ["auto_label_runs.run_id"], name="fk_auto_labels_run_id_auto_label_runs"),
-        sa.PrimaryKeyConstraint("auto_label_id"),
-        sa.UniqueConstraint("chapter_content_id", "run_id", name="uq_chapter_content_run_id"),
+        sa.ForeignKeyConstraint(
+            ["run_id"], ["auto_label_runs.run_id"], name=op.f("fk_auto_labels_run_id"), ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("auto_label_id", name=op.f("pk_auto_labels")),
+        sa.UniqueConstraint("chapter_content_id", "run_id", name=op.f("uq_auto_labels_chapter_content_id_run_id")),
     )
     op.create_table(
         "glossaries",
@@ -599,16 +609,16 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["memory_group_id"], ["memory_groups.memory_group_id"], name="fk_glossaries_memory_group_id_memory_groups"
+            ["memory_group_id"], ["memory_groups.memory_group_id"], name=op.f("fk_glossaries_memory_group_id")
         ),
         sa.ForeignKeyConstraint(
             ["recorded_on"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_glossaries_recorded_on_chapter_contents",
+            name=op.f("fk_glossaries_recorded_on"),
             ondelete="SET NULL",
         ),
-        sa.PrimaryKeyConstraint("term_id"),
-        sa.UniqueConstraint("memory_group_id", "term", name="uq_glossaries_term_memory_group_id"),
+        sa.PrimaryKeyConstraint("term_id", name=op.f("pk_glossaries")),
+        sa.UniqueConstraint("memory_group_id", "term", name=op.f("uq_glossaries_memory_group_id_term")),
     )
     op.create_index("ix_glossaries_recorded_on", "glossaries", ["recorded_on"], unique=False)
     op.create_table(
@@ -621,13 +631,19 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["chapter_content_id"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_label_datas_chapter_content_id_chapter_contents",
+            name=op.f("fk_label_datas_chapter_content_id"),
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["label_group_id"], ["label_groups.label_group_id"], name="fk_label_datas_label_group_id_label_groups"
+            ["label_group_id"],
+            ["label_groups.label_group_id"],
+            name=op.f("fk_label_datas_label_group_id"),
+            ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("label_data_id"),
-        sa.UniqueConstraint("label_group_id", "chapter_content_id", name="one_label_group_per_chapter"),
+        sa.PrimaryKeyConstraint("label_data_id", name=op.f("pk_label_datas")),
+        sa.UniqueConstraint(
+            "label_group_id", "chapter_content_id", name=op.f("uq_label_datas_label_group_id_chapter_content_id")
+        ),
     )
     op.create_table(
         "memories",
@@ -660,16 +676,21 @@ def upgrade():
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("memory_start_num < memory_end_num", name="ck_memories_start_end_num"),
         sa.ForeignKeyConstraint(
-            ["memory_group_id"], ["memory_groups.memory_group_id"], name="fk_memories_memory_group_id_memory_groups"
+            ["memory_group_id"], ["memory_groups.memory_group_id"], name=op.f("fk_memories_memory_group_id")
         ),
         sa.ForeignKeyConstraint(
             ["memory_observed_in"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_memories_memory_observed_in_chapter_contents",
+            name=op.f("fk_memories_memory_observed_in"),
             ondelete="SET NULL",
         ),
-        sa.ForeignKeyConstraint(["supersedes_memory_id"], ["memories.memory_id"], ondelete="SET NULL"),
-        sa.PrimaryKeyConstraint("memory_id"),
+        sa.ForeignKeyConstraint(
+            ["supersedes_memory_id"],
+            ["memories.memory_id"],
+            name=op.f("fk_memories_supersedes_memory_id"),
+            ondelete="SET NULL",
+        ),
+        sa.PrimaryKeyConstraint("memory_id", name=op.f("pk_memories")),
     )
     op.create_index(
         "ix_memories_memory_group_id_start_num", "memories", ["memory_group_id", "memory_start_num"], unique=False
@@ -698,15 +719,15 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["chapter_id"], ["chapters.chapter_id"], name="fk_memory_job_tasks_chapter_id_chapters", ondelete="CASCADE"
+            ["chapter_id"], ["chapters.chapter_id"], name=op.f("fk_memory_chapter_tasks_chapter_id"), ondelete="CASCADE"
         ),
         sa.ForeignKeyConstraint(
             ["memory_job_id"],
             ["memory_jobs.memory_job_id"],
-            name="fk_memory_job_tasks_memory_job_id_memory_jobs",
+            name=op.f("fk_memory_chapter_tasks_memory_job_id"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("memory_job_id", "chapter_id", "stage_num"),
+        sa.PrimaryKeyConstraint("memory_job_id", "chapter_id", "stage_num", name=op.f("pk_memory_chapter_tasks")),
     )
     op.create_table(
         "translation_conventions",
@@ -739,15 +760,15 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["memory_group_id"],
             ["memory_groups.memory_group_id"],
-            name="fk_translation_conventions_memory_group_id_memory_groups",
+            name=op.f("fk_translation_conventions_memory_group_id"),
         ),
         sa.ForeignKeyConstraint(
             ["recorded_on"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_translation_conventions_recorded_on_chapter_contents",
+            name=op.f("fk_translation_conventions_recorded_on"),
             ondelete="SET NULL",
         ),
-        sa.PrimaryKeyConstraint("convention_id"),
+        sa.PrimaryKeyConstraint("convention_id", name=op.f("pk_translation_conventions")),
     )
     op.create_index(
         "ix_translation_conventions_memory_group_id", "translation_conventions", ["memory_group_id"], unique=False
@@ -762,13 +783,28 @@ def upgrade():
         sa.Column("chapter_num", sa.Integer(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(["batch_id"], ["translation_batches.batch_id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["chapter_id"], ["chapters.chapter_id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["job_id"], ["translation_jobs.job_id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
-            ["source_chapter_content_id"], ["chapter_contents.chapter_content_id"], ondelete="CASCADE"
+            ["batch_id"],
+            ["translation_batches.batch_id"],
+            name=op.f("fk_translation_job_chapters_batch_id"),
+            ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("job_id", "chapter_id"),
+        sa.ForeignKeyConstraint(
+            ["chapter_id"],
+            ["chapters.chapter_id"],
+            name=op.f("fk_translation_job_chapters_chapter_id"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["job_id"], ["translation_jobs.job_id"], name=op.f("fk_translation_job_chapters_job_id"), ondelete="CASCADE"
+        ),
+        sa.ForeignKeyConstraint(
+            ["source_chapter_content_id"],
+            ["chapter_contents.chapter_content_id"],
+            name=op.f("fk_translation_job_chapters_source_chapter_content_id"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("job_id", "chapter_id", name=op.f("pk_translation_job_chapters")),
     )
     op.create_index(
         op.f("ix_translation_job_chapters_batch_id"), "translation_job_chapters", ["batch_id"], unique=False
@@ -810,19 +846,27 @@ def upgrade():
             "(claim_token IS NULL AND claim_expires_at IS NULL) OR (claim_token IS NOT NULL AND claim_expires_at IS NOT NULL)",
             name="ck_translation_task_claim_token_expiration",
         ),
-        sa.ForeignKeyConstraint(["batch_id"], ["translation_batches.batch_id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
-            ["output_file_id"],
-            ["stored_files.file_id"],
+            ["batch_id"],
+            ["translation_batches.batch_id"],
+            name=op.f("fk_translation_tasks_batch_id"),
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["request_file_id"],
-            ["stored_files.file_id"],
+            ["output_file_id"], ["stored_files.file_id"], name=op.f("fk_translation_tasks_output_file_id")
         ),
-        sa.ForeignKeyConstraint(["stage_id"], ["translation_stages.stage_id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("task_id"),
-        sa.UniqueConstraint("claim_token"),
-        sa.UniqueConstraint("stage_id", "batch_id", name="uq_translation_task_stage_batch"),
+        sa.ForeignKeyConstraint(
+            ["request_file_id"], ["stored_files.file_id"], name=op.f("fk_translation_tasks_request_file_id")
+        ),
+        sa.ForeignKeyConstraint(
+            ["stage_id"],
+            ["translation_stages.stage_id"],
+            name=op.f("fk_translation_tasks_stage_id"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("task_id", name=op.f("pk_translation_tasks")),
+        sa.UniqueConstraint("claim_token", name=op.f("uq_translation_tasks_claim_token")),
+        sa.UniqueConstraint("stage_id", "batch_id", name=op.f("uq_translation_tasks_stage_id_batch_id")),
     )
     op.create_index(op.f("ix_translation_tasks_batch_id"), "translation_tasks", ["batch_id"], unique=False)
     op.create_table(
@@ -832,15 +876,12 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["memory_id"],
-            ["memories.memory_id"],
-            name="fk_glossary_associations_memory_id_memories",
-            ondelete="CASCADE",
+            ["memory_id"], ["memories.memory_id"], name=op.f("fk_glossary_associations_memory_id"), ondelete="CASCADE"
         ),
         sa.ForeignKeyConstraint(
-            ["term_id"], ["glossaries.term_id"], name="fk_glossary_associations_term_id_glossaries", ondelete="CASCADE"
+            ["term_id"], ["glossaries.term_id"], name=op.f("fk_glossary_associations_term_id"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("term_id", "memory_id"),
+        sa.PrimaryKeyConstraint("term_id", "memory_id", name=op.f("pk_glossary_associations")),
     )
     op.create_index("ix_glossary_associations_memory_id", "glossary_associations", ["memory_id"], unique=False)
     op.create_table(
@@ -862,17 +903,19 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["auto_label_id"],
             ["auto_labels.auto_label_id"],
-            name="fk_label_promotion_job_items_auto_label_id_auto_labels",
+            name=op.f("fk_label_promotion_job_items_auto_label_id"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["promotion_id"],
             ["label_promotion_jobs.promotion_id"],
-            name="fk_label_promotion_job_items_promotion_id_label_promotion_jobs",
+            name=op.f("fk_label_promotion_job_items_promotion_id"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("promotion_id", "auto_label_id"),
-        sa.UniqueConstraint("promotion_id", "position", name="uq_label_promotion_job_items_promotion_position"),
+        sa.PrimaryKeyConstraint("promotion_id", "auto_label_id", name=op.f("pk_label_promotion_job_items")),
+        sa.UniqueConstraint(
+            "promotion_id", "position", name=op.f("uq_label_promotion_job_items_promotion_id_position")
+        ),
     )
     op.create_index(
         "ix_label_promotion_job_items_unprocessed",
@@ -903,9 +946,9 @@ def upgrade():
         sa.CheckConstraint("label_score >= 0.0 AND label_score <= 1.0", name="chk_score_bounds"),
         sa.CheckConstraint("label_start < label_end", name="chk_label_start_lt_label_end"),
         sa.ForeignKeyConstraint(
-            ["label_data_id"], ["label_datas.label_data_id"], name="fk_labels_label_data_id_label_datas"
+            ["label_data_id"], ["label_datas.label_data_id"], name=op.f("fk_labels_label_data_id"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("label_id"),
+        sa.PrimaryKeyConstraint("label_id", name=op.f("pk_labels")),
     )
     op.create_table(
         "memory_workspaces",
@@ -919,10 +962,10 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["memory_job_id", "chapter_id", "stage_num"],
             ["memory_chapter_tasks.memory_job_id", "memory_chapter_tasks.chapter_id", "memory_chapter_tasks.stage_num"],
-            name="fk_memory_workspaces_task",
+            name=op.f("fk_memory_workspaces_memory_job_id_chapter_id_stage_num"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("workspace_id"),
+        sa.PrimaryKeyConstraint("workspace_id", name=op.f("pk_memory_workspaces")),
     )
     op.create_table(
         "term_translations",
@@ -946,13 +989,13 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["recorded_on"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_term_translations_recorded_on_chapter_contents",
+            name=op.f("fk_term_translations_recorded_on"),
             ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
-            ["term_id"], ["glossaries.term_id"], name="fk_term_translations_term_id_glossaries", ondelete="CASCADE"
+            ["term_id"], ["glossaries.term_id"], name=op.f("fk_term_translations_term_id"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("term_id"),
+        sa.PrimaryKeyConstraint("term_id", name=op.f("pk_term_translations")),
     )
     op.create_index("ix_term_translations_recorded_on", "term_translations", ["recorded_on"], unique=False)
     op.create_table(
@@ -966,16 +1009,16 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["job_id", "chapter_id"],
             ["translation_job_chapters.job_id", "translation_job_chapters.chapter_id"],
-            name="fk_translation_chapter_outputs_job_chapter",
+            name=op.f("fk_translation_chapter_outputs_job_id_chapter_id"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["stage_id", "job_id"],
             ["translation_stages.stage_id", "translation_stages.job_id"],
-            name="fk_translation_chapter_outputs_stage_job",
+            name=op.f("fk_translation_chapter_outputs_stage_id_job_id"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("stage_id", "chapter_id"),
+        sa.PrimaryKeyConstraint("stage_id", "chapter_id", name=op.f("pk_translation_chapter_outputs")),
     )
     op.create_index(
         op.f("ix_translation_chapter_outputs_job_id"), "translation_chapter_outputs", ["job_id"], unique=False
@@ -1010,15 +1053,25 @@ def upgrade():
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("char_length(btrim(rule)) > 0", name="ck_shadow_conventions_rule_nonblank"),
         sa.CheckConstraint("char_length(btrim(title)) > 0", name="ck_shadow_conventions_title_nonblank"),
-        sa.ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(
+            ["memory_group_id"],
+            ["memory_groups.memory_group_id"],
+            name=op.f("fk_shadow_conventions_memory_group_id"),
+            ondelete="CASCADE",
+        ),
         sa.ForeignKeyConstraint(
             ["recorded_on"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_shadow_conventions_recorded_on_chapter_contents",
+            name=op.f("fk_shadow_conventions_recorded_on"),
             ondelete="SET NULL",
         ),
-        sa.ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("workspace_id", "convention_id"),
+        sa.ForeignKeyConstraint(
+            ["workspace_id"],
+            ["memory_workspaces.workspace_id"],
+            name=op.f("fk_shadow_conventions_workspace_id"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("workspace_id", "convention_id", name=op.f("pk_shadow_conventions")),
     )
     op.create_table(
         "shadow_glossary_associations",
@@ -1028,8 +1081,13 @@ def upgrade():
         sa.Column("deleted", sa.Boolean(), server_default="false", nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("workspace_id", "term_id", "memory_id"),
+        sa.ForeignKeyConstraint(
+            ["workspace_id"],
+            ["memory_workspaces.workspace_id"],
+            name=op.f("fk_shadow_glossary_associations_workspace_id"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("workspace_id", "term_id", "memory_id", name=op.f("pk_shadow_glossary_associations")),
     )
     op.create_index(
         "ix_shadow_associations_workspace_memory",
@@ -1069,10 +1127,25 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("memory_start_num < memory_end_num", name="ck_shadow_memories_start_end_num"),
-        sa.ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["memory_observed_in"], ["chapter_contents.chapter_content_id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("workspace_id", "memory_id"),
+        sa.ForeignKeyConstraint(
+            ["memory_group_id"],
+            ["memory_groups.memory_group_id"],
+            name=op.f("fk_shadow_memories_memory_group_id"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["memory_observed_in"],
+            ["chapter_contents.chapter_content_id"],
+            name=op.f("fk_shadow_memories_memory_observed_in"),
+            ondelete="SET NULL",
+        ),
+        sa.ForeignKeyConstraint(
+            ["workspace_id"],
+            ["memory_workspaces.workspace_id"],
+            name=op.f("fk_shadow_memories_workspace_id"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("workspace_id", "memory_id", name=op.f("pk_shadow_memories")),
     )
     op.create_index(
         "uq_shadow_continuity_summary",
@@ -1105,11 +1178,16 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["recorded_on"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_shadow_term_translations_recorded_on_chapter_contents",
+            name=op.f("fk_shadow_term_translations_recorded_on"),
             ondelete="SET NULL",
         ),
-        sa.ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("workspace_id", "term_id"),
+        sa.ForeignKeyConstraint(
+            ["workspace_id"],
+            ["memory_workspaces.workspace_id"],
+            name=op.f("fk_shadow_term_translations_workspace_id"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("workspace_id", "term_id", name=op.f("pk_shadow_term_translations")),
     )
     op.create_table(
         "shadow_terms",
@@ -1145,15 +1223,25 @@ def upgrade():
         sa.Column("deleted", sa.Boolean(), server_default="false", nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(["memory_group_id"], ["memory_groups.memory_group_id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(
+            ["memory_group_id"],
+            ["memory_groups.memory_group_id"],
+            name=op.f("fk_shadow_terms_memory_group_id"),
+            ondelete="CASCADE",
+        ),
         sa.ForeignKeyConstraint(
             ["recorded_on"],
             ["chapter_contents.chapter_content_id"],
-            name="fk_shadow_terms_recorded_on_chapter_contents",
+            name=op.f("fk_shadow_terms_recorded_on"),
             ondelete="SET NULL",
         ),
-        sa.ForeignKeyConstraint(["workspace_id"], ["memory_workspaces.workspace_id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("workspace_id", "term_id"),
+        sa.ForeignKeyConstraint(
+            ["workspace_id"],
+            ["memory_workspaces.workspace_id"],
+            name=op.f("fk_shadow_terms_workspace_id"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("workspace_id", "term_id", name=op.f("pk_shadow_terms")),
     )
     op.create_index(
         "uq_shadow_terms_workspace_group_term",
@@ -1173,13 +1261,16 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["stage_id", "source_chapter_id"],
             ["translation_chapter_outputs.stage_id", "translation_chapter_outputs.chapter_id"],
-            name="fk_translation_chapter_accepts_output",
+            name=op.f("fk_translation_chapter_accepts_stage_id_source_chapter_id"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["target_chapter_content_id"], ["chapter_contents.chapter_content_id"], ondelete="CASCADE"
+            ["target_chapter_content_id"],
+            ["chapter_contents.chapter_content_id"],
+            name=op.f("fk_translation_chapter_accepts_target_chapter_content_id"),
+            ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("accept_id"),
+        sa.PrimaryKeyConstraint("accept_id", name=op.f("pk_translation_chapter_accepts")),
     )
     op.create_index(
         "ix_translation_chapter_accepts_stage_source",

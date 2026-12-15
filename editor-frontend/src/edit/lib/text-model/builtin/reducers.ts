@@ -57,26 +57,3 @@ export function makeBoldStyleReducer(defaultBold: boolean = false): StyleReducer
 		bold: styles.length === 0 ? defaultBold : styles.some((style) => style.bold),
 	});
 }
-
-export type PriorityStyle<S extends Style> = {
-	priority: number;
-} & S;
-
-export function priorityReducer<S extends Style>(
-	reducer: StyleReducer<S>,
-): StyleReducer<PriorityStyle<S>> {
-	return (styles) => {
-		if (styles.length === 0) {
-			return {
-				priority: Infinity,
-				...reducer([]),
-			};
-		}
-		const minPriority = Math.min(...styles.map((style) => style.priority));
-		const candidateStyles = styles.filter((style) => style.priority === minPriority);
-		return {
-			priority: minPriority,
-			...reducer(candidateStyles),
-		};
-	};
-}

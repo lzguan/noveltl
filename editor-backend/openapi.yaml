@@ -184,9 +184,11 @@ components:
         status:
           $ref: '#/components/schemas/AutoLabelRunStatus'
         triggeredBy:
-          format: uuid
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
           title: Triggeredby
-          type: string
       required:
       - runId
       - novelId
@@ -5139,6 +5141,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/NerCatalogAvailability'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
       summary: Read Autolabel Models
@@ -5173,6 +5181,12 @@ paths:
                 title: Response Read Auto Label Runs Auto Label Runs Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5223,6 +5237,12 @@ paths:
                   Labels Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5250,6 +5270,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/AutoLabelRun'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -5289,6 +5315,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/AutoLabelRun'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -5334,6 +5366,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/AutoLabelRun'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -5399,6 +5437,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Invalid request data.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -5446,6 +5490,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/AutoLabel'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5507,6 +5557,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChapterContent'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5547,6 +5603,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChapterContentTermSearch'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5595,6 +5657,12 @@ paths:
                 title: Response Read Chapters By Novel Chapters Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5683,6 +5751,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/OperationStatus'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5711,6 +5785,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Chapter'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5745,6 +5825,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Chapter'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5774,6 +5860,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChapterContent'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5876,6 +5968,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/OperationStatus'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5910,6 +6008,12 @@ paths:
                   Versions Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5939,6 +6043,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Chapter'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -5992,6 +6102,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/EditChapterData'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -6047,6 +6163,12 @@ paths:
                   Data Post
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -6105,6 +6227,12 @@ paths:
                 title: Response Read Functions Filters Functions Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -6132,6 +6260,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/FunctionDefinitionResponse'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '409':
           content:
             application/json:
@@ -6167,6 +6301,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/FunctionDefinitionValidationResponse'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -6197,6 +6337,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/FunctionDefinitionResponse'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6233,6 +6379,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/GroupingResponse'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6304,6 +6456,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6353,6 +6511,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6407,6 +6571,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6453,6 +6623,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6505,6 +6681,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6557,6 +6739,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6603,6 +6791,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkflowOperationAccepted'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6649,6 +6843,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6753,6 +6953,12 @@ paths:
                 title: Response Read Workflows Filters Workflows Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -6783,6 +6989,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkflowResponse'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6824,6 +7036,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkflowResponse'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6890,6 +7108,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -6948,6 +7172,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7010,6 +7240,12 @@ paths:
                 title: Response Read Label Datas By Group Chapters Label Datas Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -7039,6 +7275,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabelData'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -7091,6 +7333,12 @@ paths:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Operation positions are out of bounds or the operation is otherwise
             invalid.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7136,6 +7384,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -7167,6 +7421,12 @@ paths:
                 title: Response Read Label Groups Label Groups Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -7209,6 +7469,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Label group name is too long.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7250,6 +7516,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabelGroup'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -7284,6 +7556,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabelGroup'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -7329,6 +7607,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabelData'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7377,6 +7661,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/CreatedLabelPromotion'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7439,6 +7729,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -7467,6 +7763,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Label'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -7532,6 +7834,12 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7564,6 +7872,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Memory'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7603,6 +7917,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Memory'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7642,6 +7962,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Memory'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7681,6 +8007,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Memory'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7733,6 +8065,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryJobSummaryList'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7766,6 +8104,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryJobSummarySnapshot'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7802,6 +8146,12 @@ paths:
                 title: Response Read Memory Jobs Memory Agent Jobs Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7832,6 +8182,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryJob'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7861,6 +8217,12 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7899,6 +8261,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryJob'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7932,6 +8300,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryJob'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -7965,6 +8339,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryJob'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8027,6 +8407,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_MemoryChapterTask_'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8070,6 +8456,12 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8122,6 +8514,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryChapterTask'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8169,6 +8567,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryChapterTask'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8228,6 +8632,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryChapterTask'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8276,6 +8686,12 @@ paths:
                 title: Response Read Memory Groups Memory Groups Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -8300,6 +8716,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryGroup'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8384,6 +8806,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_Memory_'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8452,6 +8880,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_ConventionRead_'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -8484,6 +8918,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConventionRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8520,6 +8960,12 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8565,6 +9011,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConventionRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8611,6 +9063,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConventionRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8685,6 +9143,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_GlossaryMemory_'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8745,6 +9209,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_GlossaryMemory_'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -8783,6 +9253,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8827,6 +9303,12 @@ paths:
                   Memories  Memoryid  Terms Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8876,6 +9358,12 @@ paths:
                   Memories  Memoryid  Terms Put
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8953,6 +9441,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_GlossaryTermSummary_'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -8991,6 +9485,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/GlossaryTerm'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9033,6 +9533,12 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9078,6 +9584,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/GlossaryTerm'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9150,6 +9662,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_GlossaryMemory_'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9196,6 +9714,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/GlossaryTerm'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9266,6 +9790,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Page_Memory_'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9308,6 +9838,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9344,6 +9880,12 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9389,6 +9931,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TermTranslationRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9435,6 +9983,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TermTranslationRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -9473,6 +10027,12 @@ paths:
                 title: Response Read Novels Novels Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9499,6 +10059,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Novel'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9539,6 +10105,12 @@ paths:
                 title: Response Read Novels Mine Novels Mine Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9568,6 +10140,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Novel'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9603,6 +10181,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Novel'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9640,6 +10224,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChapterData'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9744,6 +10334,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9777,6 +10373,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishJobRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9828,6 +10430,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9864,6 +10472,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishJobRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9900,6 +10514,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/NovelPublishStatus'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -9978,6 +10598,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/NovelTermSearch'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10007,6 +10633,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/NovelAndUsers'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10029,6 +10661,12 @@ paths:
                 title: Response Read Publishing Targets Publishing Targets Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
       summary: Read Publishing Targets
@@ -10049,6 +10687,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishingTargetRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10078,6 +10722,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/OperationStatus'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10112,6 +10762,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishingTargetRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10145,6 +10801,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10179,6 +10841,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishingTargetMemberRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10215,6 +10883,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/OperationStatus'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10244,6 +10918,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishingTargetTestResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10275,6 +10955,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10315,6 +11001,12 @@ paths:
                 title: Response Read Source Works Source Works Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10341,6 +11033,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SourceWork'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10370,6 +11068,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SourceWork'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10405,6 +11109,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SourceWork'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10438,6 +11148,12 @@ paths:
                   Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10467,6 +11183,10 @@ paths:
                 $ref: '#/components/schemas/Token'
           description: Successful Response
         '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
           description: Password does not match.
         '422':
           content:
@@ -10510,6 +11230,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationJobPage'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10536,6 +11262,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationJobCreated'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10558,6 +11290,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationActionsRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
       summary: List Actions
@@ -10579,6 +11317,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationPipelineCheck'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10608,6 +11352,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationJobRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10643,6 +11393,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationAcceptResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10689,6 +11445,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationBatchPage'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10725,6 +11487,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationControlResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10761,6 +11529,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationControlResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10797,6 +11571,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationControlResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10833,6 +11613,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationControlResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10862,6 +11648,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationControlResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10900,6 +11692,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationOutputsRead'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10945,6 +11743,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationOutputChapterDetail'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -10974,6 +11778,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationControlResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -11003,6 +11813,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationControlResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -11032,6 +11848,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslationControlResult'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -11063,6 +11885,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -11083,6 +11911,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeleteUserStatus'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
       summary: Delete User Me
@@ -11097,6 +11931,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
       summary: Read User Me
@@ -11121,6 +11961,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeleteUserStatus'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
@@ -11149,6 +11995,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:

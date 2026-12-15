@@ -161,7 +161,9 @@ def _ensure_label_datas_statement(label_group_id: uuid.UUID, auto_label_ids: lis
                 autolabel.auto_label_id.in_(auto_label_ids)
             ),
         )
-        .on_conflict_do_nothing(constraint="one_label_group_per_chapter")
+        .on_conflict_do_nothing(
+            index_elements=[label_models.LabelData.label_group_id, label_models.LabelData.chapter_content_id]
+        )
     )
 
 

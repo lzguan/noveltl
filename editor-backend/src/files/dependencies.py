@@ -5,7 +5,6 @@ from botocore.config import Config
 
 from src.files.async_storage import AioS3ObjectStore, AsyncObjectStore
 from src.files.config import file_store_settings
-from src.files.storage import ObjectStore, S3ObjectStore
 
 
 def _store_options() -> dict[str, Any]:
@@ -21,12 +20,6 @@ def _store_options() -> dict[str, Any]:
         "bucket": file_store_settings.S3_BUCKET,
         "config": Config(s3={"addressing_style": file_store_settings.S3_ADDRESSING_STYLE}),
     }
-
-
-@lru_cache
-def get_object_store() -> ObjectStore:
-    """Return the process-wide configured object store."""
-    return S3ObjectStore(**_store_options())
 
 
 @lru_cache

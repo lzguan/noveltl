@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { useEffect } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RunnerPanel } from "./RunnerPanel";
 
 const cases = [
@@ -10,45 +11,49 @@ const cases = [
 	["Group", "group-form"],
 ] as const;
 
+const activeForms = new Set<string>();
+
+function ActivityProbe({ testId }: { testId: string }) {
+	useEffect(() => {
+		activeForms.add(testId);
+		return () => {
+			activeForms.delete(testId);
+		};
+	}, [testId]);
+	return <div data-testid={testId} />;
+}
+
 vi.mock("../components/runnerForms/AnnotationRunnerForm", () => ({
-	AnnotationRunnerForm: ({ enabled }: { enabled: boolean }) => (
-		<div data-enabled={enabled} data-testid="annotation-form" />
-	),
+	AnnotationRunnerForm: () => <ActivityProbe testId="annotation-form" />,
 }));
 vi.mock("../components/runnerForms/FilterRunnerForm", () => ({
-	FilterRunnerForm: ({ enabled }: { enabled: boolean }) => (
-		<div data-enabled={enabled} data-testid="filter-form" />
-	),
+	FilterRunnerForm: () => <ActivityProbe testId="filter-form" />,
 }));
 vi.mock("../components/runnerForms/GroupRunnerForm", () => ({
-	GroupRunnerForm: ({ enabled }: { enabled: boolean }) => (
-		<div data-enabled={enabled} data-testid="group-form" />
-	),
+	GroupRunnerForm: () => <ActivityProbe testId="group-form" />,
 }));
 vi.mock("../components/runnerForms/LabelSourceRunnerForm", () => ({
-	LabelSourceRunnerForm: ({ enabled }: { enabled: boolean }) => (
-		<div data-enabled={enabled} data-testid="label-source-form" />
-	),
+	LabelSourceRunnerForm: () => <ActivityProbe testId="label-source-form" />,
 }));
 vi.mock("../components/runnerForms/MapRunnerForm", () => ({
-	MapRunnerForm: ({ enabled }: { enabled: boolean }) => (
-		<div data-enabled={enabled} data-testid="map-form" />
-	),
+	MapRunnerForm: () => <ActivityProbe testId="map-form" />,
 }));
 
 describe("RunnerPanel", () => {
-	it.each(cases)("shows and enables only the %s runner form", (operation, testId) => {
-		render(<RunnerPanel novelId="novel-1" enabled />);
+	beforeEach(() => activeForms.clear());
+
+	it.each(cases)("shows and activates only the %s runner form", (operation, testId) => {
+		render(<RunnerPanel novelId="novel-1" />);
 		fireEvent.click(screen.getByRole("radio", { name: operation }));
 
 		for (const [, candidateId] of cases) {
 			const form = screen.getByTestId(candidateId);
 			if (candidateId === testId) {
 				expect(form).toBeVisible();
-				expect(form).toHaveAttribute("data-enabled", "true");
+				expect(activeForms.has(candidateId)).toBe(true);
 			} else {
 				expect(form).not.toBeVisible();
-				expect(form).toHaveAttribute("data-enabled", "false");
+				expect(activeForms.has(candidateId)).toBe(false);
 			}
 		}
 	});

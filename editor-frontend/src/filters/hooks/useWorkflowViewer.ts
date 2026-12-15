@@ -1,5 +1,4 @@
 import type { Frame, SortKey, WorkflowResponse } from "@/api/models";
-import { useEffect } from "react";
 import { useFrameDraft } from "./useFrameDraft";
 import { useInstanceResults } from "./useInstanceResults";
 import { type ActiveGroupingState, useWorkflowGroupings } from "./useWorkflowGroupings";
@@ -34,12 +33,6 @@ export function useWorkflowViewer(novelId: string) {
 	const { resetGroupings } = groupingState;
 	const { resetFrameDraft } = frameDraft;
 	const { resetInstanceResults } = instanceResults;
-
-	useEffect(() => {
-		resetGroupings();
-		resetFrameDraft();
-		resetInstanceResults();
-	}, [novelId, resetGroupings, resetFrameDraft, resetInstanceResults]);
 
 	function selectWorkflow(workflowId: string) {
 		resetGroupings();

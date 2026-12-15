@@ -114,7 +114,9 @@ describe("memory hooks", () => {
 		expect(result.current.groups).toEqual({ status: "idle" });
 		expect(readMemoryGroupsMemoryGroupsGet).not.toHaveBeenCalled();
 
-		act(() => result.current.loadGroups());
+		act(() => {
+			void result.current.loadGroups();
+		});
 		expect(result.current.groups).toEqual({ status: "loading" });
 		await waitFor(() => expect(result.current.groups.status).toBe("ready"));
 		expect(result.current.selectedGroupId).toBe(groupOne.memoryGroupId);
@@ -163,7 +165,9 @@ describe("memory hooks", () => {
 			readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGet,
 		).not.toHaveBeenCalled();
 
-		act(() => result.current.loadMemories());
+		act(() => {
+			void result.current.loadMemories();
+		});
 		await waitFor(() => expect(result.current.memories.status).toBe("ready"));
 		expect(result.current.memories).toEqual({
 			status: "ready",
@@ -256,7 +260,9 @@ describe("memory hooks", () => {
 		});
 		const { result } = renderHook(() => useMemoryBrowser("group-1", "chapter-1"));
 
-		act(() => result.current.loadMemories());
+		act(() => {
+			void result.current.loadMemories();
+		});
 		act(() => result.current.setFromAllChapters(true));
 		await waitFor(() => expect(result.current.memories.status).toBe("ready"));
 		const chapterRequestOptions = vi.mocked(
@@ -308,7 +314,9 @@ describe("memory hooks", () => {
 		expect(result.current.terms).toEqual({ status: "idle" });
 		expect(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).not.toHaveBeenCalled();
 
-		act(() => result.current.loadTerms());
+		act(() => {
+			void result.current.loadTerms();
+		});
 		await waitFor(() => expect(result.current.terms.status).toBe("ready"));
 		act(() => result.current.loadNextPage());
 		await waitFor(() =>
@@ -403,7 +411,9 @@ describe("memory hooks", () => {
 			});
 		const { result } = renderHook(() => useGlossaryTerms("group-1", "chapter-1"));
 
-		act(() => result.current.loadTerms());
+		act(() => {
+			void result.current.loadTerms();
+		});
 		act(() => result.current.setShowAllTerms(true));
 		await waitFor(() => expect(result.current.terms.status).toBe("ready"));
 		const chapterRequestOptions = vi.mocked(
@@ -455,7 +465,9 @@ describe("memory hooks", () => {
 		expect(
 			readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
 		).not.toHaveBeenCalled();
-		act(() => result.current.loadMemories());
+		act(() => {
+			void result.current.loadMemories();
+		});
 		await waitFor(() => expect(result.current.memories.status).toBe("ready"));
 		act(() => result.current.loadNextPage());
 		await waitFor(() =>

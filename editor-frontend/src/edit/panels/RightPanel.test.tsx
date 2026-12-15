@@ -1,11 +1,19 @@
 import { expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RightPanel, type RightPanelTab } from "./RightPanel";
 
 function StatefulContent() {
 	const [count, setCount] = useState(0);
 	return <button onClick={() => setCount((current) => current + 1)}>Count {count}</button>;
+}
+
+function EffectProbe({ onSetup, onCleanup }: { onSetup: () => void; onCleanup: () => void }) {
+	useEffect(() => {
+		onSetup();
+		return onCleanup;
+	}, [onSetup, onCleanup]);
+	return <div>Probe</div>;
 }
 
 describe("RightPanel", () => {
@@ -14,11 +22,13 @@ describe("RightPanel", () => {
 			value: "first",
 			label: "First tab",
 			content: <div>First content</div>,
+			mountMode: "unmount",
 		},
 		{
 			value: "second",
 			label: "Second tab",
 			content: <div>Second content</div>,
+			mountMode: "unmount",
 		},
 	];
 
@@ -61,7 +71,9 @@ describe("RightPanel", () => {
 		expect(screen.getByText("Second content")).toBeVisible();
 	});
 
-	it("preserves state for content configured to stay mounted", () => {
+	it("preserves state and pauses effects for activity-mounted tabs", () => {
+		const hiddenSetup = vi.fn();
+		const hiddenCleanup = vi.fn();
 		render(
 			<RightPanel
 				tabs={[
@@ -69,26 +81,65 @@ describe("RightPanel", () => {
 						value: "persistent",
 						label: "Persistent tab",
 						content: <StatefulContent />,
-						keepMounted: true,
+						mountMode: "activity",
 					},
-					{ value: "other", label: "Other tab", content: <div>Other content</div> },
+					{
+						value: "lazy",
+						label: "Lazy tab",
+						content: <EffectProbe onSetup={hiddenSetup} onCleanup={hiddenCleanup} />,
+						mountMode: "activity",
+					},
 				]}
 			/>,
 		);
 
+		expect(hiddenSetup).not.toHaveBeenCalled();
+
 		fireEvent.click(screen.getByRole("button", { name: "Count 0" }));
-		fireEvent.mouseDown(screen.getByRole("tab", { name: "Other tab" }), {
+		fireEvent.mouseDown(screen.getByRole("tab", { name: "Lazy tab" }), {
 			button: 0,
 			ctrlKey: false,
 		});
-		expect(screen.getByText("Other content")).toBeVisible();
+		expect(hiddenSetup).toHaveBeenCalledTimes(1);
+		expect(hiddenCleanup).not.toHaveBeenCalled();
 		expect(screen.getByText("Count 1")).not.toBeVisible();
+
 		fireEvent.mouseDown(screen.getByRole("tab", { name: "Persistent tab" }), {
 			button: 0,
 			ctrlKey: false,
 		});
-
+		expect(hiddenCleanup).toHaveBeenCalledTimes(1);
 		expect(screen.getByRole("button", { name: "Count 1" })).toBeVisible();
+	});
+
+	it("keeps effects active while hidden for always-mounted tabs", () => {
+		const setup = vi.fn();
+		const cleanup = vi.fn();
+		render(
+			<RightPanel
+				tabs={[
+					{
+						value: "always",
+						label: "Always tab",
+						content: <EffectProbe onSetup={setup} onCleanup={cleanup} />,
+						mountMode: "always",
+					},
+					{
+						value: "other",
+						label: "Other tab",
+						content: <div>Other content</div>,
+						mountMode: "unmount",
+					},
+				]}
+			/>,
+		);
+
+		expect(setup).toHaveBeenCalledTimes(1);
+		fireEvent.mouseDown(screen.getByRole("tab", { name: "Other tab" }), {
+			button: 0,
+			ctrlKey: false,
+		});
+		expect(cleanup).not.toHaveBeenCalled();
 	});
 
 	it("defaults to a wider panel and resizes with the keyboard", () => {

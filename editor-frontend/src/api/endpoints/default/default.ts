@@ -123,17 +123,50 @@ import type {
 
 import { customFetch } from '../../custom-fetch';
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type readAutolabelModelsAutoLabelModelsGetResponse200 = {
   data: NerCatalogAvailability
   status: 200
 }
 
+export type readAutolabelModelsAutoLabelModelsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readAutolabelModelsAutoLabelModelsGetResponseSuccess = (readAutolabelModelsAutoLabelModelsGetResponse200) & {
   headers: Headers;
 };
-;
+export type readAutolabelModelsAutoLabelModelsGetResponseError = (readAutolabelModelsAutoLabelModelsGetResponse401) & {
+  headers: Headers;
+};
 
-export type readAutolabelModelsAutoLabelModelsGetResponse = (readAutolabelModelsAutoLabelModelsGetResponseSuccess)
+export type readAutolabelModelsAutoLabelModelsGetResponse = (readAutolabelModelsAutoLabelModelsGetResponseSuccess | readAutolabelModelsAutoLabelModelsGetResponseError)
 
 export const getReadAutolabelModelsAutoLabelModelsGetUrl = () => {
 
@@ -163,6 +196,11 @@ export type readAutoLabelRunsAutoLabelRunsGetResponse200 = {
   status: 200
 }
 
+export type readAutoLabelRunsAutoLabelRunsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readAutoLabelRunsAutoLabelRunsGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -171,7 +209,7 @@ export type readAutoLabelRunsAutoLabelRunsGetResponse422 = {
 export type readAutoLabelRunsAutoLabelRunsGetResponseSuccess = (readAutoLabelRunsAutoLabelRunsGetResponse200) & {
   headers: Headers;
 };
-export type readAutoLabelRunsAutoLabelRunsGetResponseError = (readAutoLabelRunsAutoLabelRunsGetResponse422) & {
+export type readAutoLabelRunsAutoLabelRunsGetResponseError = (readAutoLabelRunsAutoLabelRunsGetResponse401 | readAutoLabelRunsAutoLabelRunsGetResponse422) & {
   headers: Headers;
 };
 
@@ -217,6 +255,11 @@ export type readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponse200 = {
   status: 200
 }
 
+export type readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -225,7 +268,7 @@ export type readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponse422 = {
 export type readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponseSuccess = (readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponse200) & {
   headers: Headers;
 };
-export type readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponseError = (readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponse422) & {
+export type readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponseError = (readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponse401 | readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetResponse422) & {
   headers: Headers;
 };
 
@@ -274,6 +317,11 @@ export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse200 = {
   status: 200
 }
 
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -292,7 +340,7 @@ export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse422 = {
 export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponseSuccess = (cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse200) & {
   headers: Headers;
 };
-export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponseError = (cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse404 | cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse409 | cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse422) & {
+export type cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponseError = (cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse401 | cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse404 | cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse409 | cancelAutolabelRunAutoLabelRunsRunIdCancelPostResponse422) & {
   headers: Headers;
 };
 
@@ -326,6 +374,11 @@ export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse200 = {
   status: 200
 }
 
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -349,7 +402,7 @@ export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse503 = {
 export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponseSuccess = (pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse200) & {
   headers: Headers;
 };
-export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponseError = (pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse404 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse409 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse422 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse503) & {
+export type pauseAutolabelRunAutoLabelRunsRunIdPausePostResponseError = (pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse401 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse404 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse409 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse422 | pauseAutolabelRunAutoLabelRunsRunIdPausePostResponse503) & {
   headers: Headers;
 };
 
@@ -383,6 +436,11 @@ export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse200 = {
   status: 200
 }
 
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -406,7 +464,7 @@ export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse503 = {
 export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponseSuccess = (resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse200) & {
   headers: Headers;
 };
-export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponseError = (resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse404 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse409 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse422 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse503) & {
+export type resumeAutolabelRunAutoLabelRunsRunIdResumePostResponseError = (resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse401 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse404 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse409 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse422 | resumeAutolabelRunAutoLabelRunsRunIdResumePostResponse503) & {
   headers: Headers;
 };
 
@@ -445,6 +503,11 @@ export type createAutolabelsAutoLabelsPostResponse400 = {
   status: 400
 }
 
+export type createAutolabelsAutoLabelsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type createAutolabelsAutoLabelsPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -468,7 +531,7 @@ export type createAutolabelsAutoLabelsPostResponse503 = {
 export type createAutolabelsAutoLabelsPostResponseSuccess = (createAutolabelsAutoLabelsPostResponse200) & {
   headers: Headers;
 };
-export type createAutolabelsAutoLabelsPostResponseError = (createAutolabelsAutoLabelsPostResponse400 | createAutolabelsAutoLabelsPostResponse404 | createAutolabelsAutoLabelsPostResponse409 | createAutolabelsAutoLabelsPostResponse422 | createAutolabelsAutoLabelsPostResponse503) & {
+export type createAutolabelsAutoLabelsPostResponseError = (createAutolabelsAutoLabelsPostResponse400 | createAutolabelsAutoLabelsPostResponse401 | createAutolabelsAutoLabelsPostResponse404 | createAutolabelsAutoLabelsPostResponse409 | createAutolabelsAutoLabelsPostResponse422 | createAutolabelsAutoLabelsPostResponse503) & {
   headers: Headers;
 };
 
@@ -499,26 +562,10 @@ export const getCreateAutolabelsAutoLabelsPostUrl = (params?: CreateAutolabelsAu
 export const createAutolabelsAutoLabelsPost = async (createAutoLabels: CreateAutoLabels,
     params?: CreateAutolabelsAutoLabelsPostParams, options?: Parameters<typeof customFetch>[1]): Promise<createAutolabelsAutoLabelsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createAutolabelsAutoLabelsPostResponse>(getCreateAutolabelsAutoLabelsPostUrl(params),
+  return customFetch<createAutolabelsAutoLabelsPostResponse>(getCreateAutolabelsAutoLabelsPostUrl(params),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createAutoLabels)
+    ...jsonRequestOptions('POST', createAutoLabels, options?.headers)
   }
 );}
 
@@ -526,6 +573,11 @@ return customFetch<createAutolabelsAutoLabelsPostResponse>(getCreateAutolabelsAu
 export type readAutolabelByIdAutoLabelsAutoLabelIdGetResponse200 = {
   data: AutoLabel
   status: 200
+}
+
+export type readAutolabelByIdAutoLabelsAutoLabelIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readAutolabelByIdAutoLabelsAutoLabelIdGetResponse422 = {
@@ -536,7 +588,7 @@ export type readAutolabelByIdAutoLabelsAutoLabelIdGetResponse422 = {
 export type readAutolabelByIdAutoLabelsAutoLabelIdGetResponseSuccess = (readAutolabelByIdAutoLabelsAutoLabelIdGetResponse200) & {
   headers: Headers;
 };
-export type readAutolabelByIdAutoLabelsAutoLabelIdGetResponseError = (readAutolabelByIdAutoLabelsAutoLabelIdGetResponse422) & {
+export type readAutolabelByIdAutoLabelsAutoLabelIdGetResponseError = (readAutolabelByIdAutoLabelsAutoLabelIdGetResponse401 | readAutolabelByIdAutoLabelsAutoLabelIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -621,6 +673,11 @@ export type readChapterContentByIdChapterContentsChapterContentIdGetResponse200 
   status: 200
 }
 
+export type readChapterContentByIdChapterContentsChapterContentIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readChapterContentByIdChapterContentsChapterContentIdGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -629,7 +686,7 @@ export type readChapterContentByIdChapterContentsChapterContentIdGetResponse422 
 export type readChapterContentByIdChapterContentsChapterContentIdGetResponseSuccess = (readChapterContentByIdChapterContentsChapterContentIdGetResponse200) & {
   headers: Headers;
 };
-export type readChapterContentByIdChapterContentsChapterContentIdGetResponseError = (readChapterContentByIdChapterContentsChapterContentIdGetResponse422) & {
+export type readChapterContentByIdChapterContentsChapterContentIdGetResponseError = (readChapterContentByIdChapterContentsChapterContentIdGetResponse401 | readChapterContentByIdChapterContentsChapterContentIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -667,6 +724,11 @@ export type searchChapterContentTermChapterContentsChapterContentIdTermSearchGet
   status: 200
 }
 
+export type searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -675,7 +737,7 @@ export type searchChapterContentTermChapterContentsChapterContentIdTermSearchGet
 export type searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponseSuccess = (searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponse200) & {
   headers: Headers;
 };
-export type searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponseError = (searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponse422) & {
+export type searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponseError = (searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponse401 | searchChapterContentTermChapterContentsChapterContentIdTermSearchGetResponse422) & {
   headers: Headers;
 };
 
@@ -722,6 +784,11 @@ export type readChaptersByNovelChaptersGetResponse200 = {
   status: 200
 }
 
+export type readChaptersByNovelChaptersGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readChaptersByNovelChaptersGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -730,7 +797,7 @@ export type readChaptersByNovelChaptersGetResponse422 = {
 export type readChaptersByNovelChaptersGetResponseSuccess = (readChaptersByNovelChaptersGetResponse200) & {
   headers: Headers;
 };
-export type readChaptersByNovelChaptersGetResponseError = (readChaptersByNovelChaptersGetResponse422) & {
+export type readChaptersByNovelChaptersGetResponseError = (readChaptersByNovelChaptersGetResponse401 | readChaptersByNovelChaptersGetResponse422) & {
   headers: Headers;
 };
 
@@ -848,6 +915,11 @@ export type deleteChapterChaptersChapterIdDeleteResponse200 = {
   status: 200
 }
 
+export type deleteChapterChaptersChapterIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type deleteChapterChaptersChapterIdDeleteResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -856,7 +928,7 @@ export type deleteChapterChaptersChapterIdDeleteResponse422 = {
 export type deleteChapterChaptersChapterIdDeleteResponseSuccess = (deleteChapterChaptersChapterIdDeleteResponse200) & {
   headers: Headers;
 };
-export type deleteChapterChaptersChapterIdDeleteResponseError = (deleteChapterChaptersChapterIdDeleteResponse422) & {
+export type deleteChapterChaptersChapterIdDeleteResponseError = (deleteChapterChaptersChapterIdDeleteResponse401 | deleteChapterChaptersChapterIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -896,6 +968,11 @@ export type readChapterByIdChaptersChapterIdGetResponse200 = {
   status: 200
 }
 
+export type readChapterByIdChaptersChapterIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readChapterByIdChaptersChapterIdGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -904,7 +981,7 @@ export type readChapterByIdChaptersChapterIdGetResponse422 = {
 export type readChapterByIdChaptersChapterIdGetResponseSuccess = (readChapterByIdChaptersChapterIdGetResponse200) & {
   headers: Headers;
 };
-export type readChapterByIdChaptersChapterIdGetResponseError = (readChapterByIdChaptersChapterIdGetResponse422) & {
+export type readChapterByIdChaptersChapterIdGetResponseError = (readChapterByIdChaptersChapterIdGetResponse401 | readChapterByIdChaptersChapterIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -942,6 +1019,11 @@ export type updateChapterChaptersChapterIdPatchResponse200 = {
   status: 200
 }
 
+export type updateChapterChaptersChapterIdPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type updateChapterChaptersChapterIdPatchResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -950,7 +1032,7 @@ export type updateChapterChaptersChapterIdPatchResponse422 = {
 export type updateChapterChaptersChapterIdPatchResponseSuccess = (updateChapterChaptersChapterIdPatchResponse200) & {
   headers: Headers;
 };
-export type updateChapterChaptersChapterIdPatchResponseError = (updateChapterChaptersChapterIdPatchResponse422) & {
+export type updateChapterChaptersChapterIdPatchResponseError = (updateChapterChaptersChapterIdPatchResponse401 | updateChapterChaptersChapterIdPatchResponse422) & {
   headers: Headers;
 };
 
@@ -976,26 +1058,10 @@ export const getUpdateChapterChaptersChapterIdPatchUrl = (chapterId: string,) =>
 export const updateChapterChaptersChapterIdPatch = async (chapterId: string,
     updateChapter: UpdateChapter, options?: Parameters<typeof customFetch>[1]): Promise<updateChapterChaptersChapterIdPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateChapterChaptersChapterIdPatchResponse>(getUpdateChapterChaptersChapterIdPatchUrl(chapterId),
+  return customFetch<updateChapterChaptersChapterIdPatchResponse>(getUpdateChapterChaptersChapterIdPatchUrl(chapterId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateChapter)
+    ...jsonRequestOptions('PATCH', updateChapter, options?.headers)
   }
 );}
 
@@ -1003,6 +1069,11 @@ return customFetch<updateChapterChaptersChapterIdPatchResponse>(getUpdateChapter
 export type readChapterContentChaptersChapterIdContentGetResponse200 = {
   data: ChapterContent
   status: 200
+}
+
+export type readChapterContentChaptersChapterIdContentGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readChapterContentChaptersChapterIdContentGetResponse422 = {
@@ -1013,7 +1084,7 @@ export type readChapterContentChaptersChapterIdContentGetResponse422 = {
 export type readChapterContentChaptersChapterIdContentGetResponseSuccess = (readChapterContentChaptersChapterIdContentGetResponse200) & {
   headers: Headers;
 };
-export type readChapterContentChaptersChapterIdContentGetResponseError = (readChapterContentChaptersChapterIdContentGetResponse422) & {
+export type readChapterContentChaptersChapterIdContentGetResponseError = (readChapterContentChaptersChapterIdContentGetResponse401 | readChapterContentChaptersChapterIdContentGetResponse422) & {
   headers: Headers;
 };
 
@@ -1111,26 +1182,10 @@ export const updateChapterContentChaptersChapterIdContentPatch = async (chapterI
     updateChapterContent: UpdateChapterContent,
     params?: UpdateChapterContentChaptersChapterIdContentPatchParams, options?: Parameters<typeof customFetch>[1]): Promise<updateChapterContentChaptersChapterIdContentPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateChapterContentChaptersChapterIdContentPatchResponse>(getUpdateChapterContentChaptersChapterIdContentPatchUrl(chapterId,params),
+  return customFetch<updateChapterContentChaptersChapterIdContentPatchResponse>(getUpdateChapterContentChaptersChapterIdContentPatchUrl(chapterId,params),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateChapterContent)
+    ...jsonRequestOptions('PATCH', updateChapterContent, options?.headers)
   }
 );}
 
@@ -1138,6 +1193,11 @@ return customFetch<updateChapterContentChaptersChapterIdContentPatchResponse>(ge
 export type readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponse200 = {
   data: OperationStatus
   status: 200
+}
+
+export type readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponse422 = {
@@ -1148,7 +1208,7 @@ export type readChapterContentStatusChaptersChapterIdContentStatusChapterContent
 export type readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponseSuccess = (readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponse200) & {
   headers: Headers;
 };
-export type readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponseError = (readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponse422) & {
+export type readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponseError = (readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponse401 | readChapterContentStatusChaptersChapterIdContentStatusChapterContentIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -1189,6 +1249,11 @@ export type readChapterContentVersionsChaptersChapterIdContentVersionsGetRespons
   status: 200
 }
 
+export type readChapterContentVersionsChaptersChapterIdContentVersionsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readChapterContentVersionsChaptersChapterIdContentVersionsGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -1197,7 +1262,7 @@ export type readChapterContentVersionsChaptersChapterIdContentVersionsGetRespons
 export type readChapterContentVersionsChaptersChapterIdContentVersionsGetResponseSuccess = (readChapterContentVersionsChaptersChapterIdContentVersionsGetResponse200) & {
   headers: Headers;
 };
-export type readChapterContentVersionsChaptersChapterIdContentVersionsGetResponseError = (readChapterContentVersionsChaptersChapterIdContentVersionsGetResponse422) & {
+export type readChapterContentVersionsChaptersChapterIdContentVersionsGetResponseError = (readChapterContentVersionsChaptersChapterIdContentVersionsGetResponse401 | readChapterContentVersionsChaptersChapterIdContentVersionsGetResponse422) & {
   headers: Headers;
 };
 
@@ -1233,6 +1298,11 @@ export type actionPublishChapterChaptersChapterIdPublishPostResponse200 = {
   status: 200
 }
 
+export type actionPublishChapterChaptersChapterIdPublishPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type actionPublishChapterChaptersChapterIdPublishPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -1241,7 +1311,7 @@ export type actionPublishChapterChaptersChapterIdPublishPostResponse422 = {
 export type actionPublishChapterChaptersChapterIdPublishPostResponseSuccess = (actionPublishChapterChaptersChapterIdPublishPostResponse200) & {
   headers: Headers;
 };
-export type actionPublishChapterChaptersChapterIdPublishPostResponseError = (actionPublishChapterChaptersChapterIdPublishPostResponse422) & {
+export type actionPublishChapterChaptersChapterIdPublishPostResponseError = (actionPublishChapterChaptersChapterIdPublishPostResponse401 | actionPublishChapterChaptersChapterIdPublishPostResponse422) & {
   headers: Headers;
 };
 
@@ -1280,6 +1350,11 @@ export type readEditChapterDataEditChapterDataChapterIdPostResponse200 = {
   status: 200
 }
 
+export type readEditChapterDataEditChapterDataChapterIdPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readEditChapterDataEditChapterDataChapterIdPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -1288,7 +1363,7 @@ export type readEditChapterDataEditChapterDataChapterIdPostResponse422 = {
 export type readEditChapterDataEditChapterDataChapterIdPostResponseSuccess = (readEditChapterDataEditChapterDataChapterIdPostResponse200) & {
   headers: Headers;
 };
-export type readEditChapterDataEditChapterDataChapterIdPostResponseError = (readEditChapterDataEditChapterDataChapterIdPostResponse422) & {
+export type readEditChapterDataEditChapterDataChapterIdPostResponseError = (readEditChapterDataEditChapterDataChapterIdPostResponse401 | readEditChapterDataEditChapterDataChapterIdPostResponse422) & {
   headers: Headers;
 };
 
@@ -1326,26 +1401,10 @@ export const readEditChapterDataEditChapterDataChapterIdPost = async (chapterId:
     readEditChapterDataEditChapterDataChapterIdPostBody: string[],
     params?: ReadEditChapterDataEditChapterDataChapterIdPostParams, options?: Parameters<typeof customFetch>[1]): Promise<readEditChapterDataEditChapterDataChapterIdPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<readEditChapterDataEditChapterDataChapterIdPostResponse>(getReadEditChapterDataEditChapterDataChapterIdPostUrl(chapterId,params),
+  return customFetch<readEditChapterDataEditChapterDataChapterIdPostResponse>(getReadEditChapterDataEditChapterDataChapterIdPostUrl(chapterId,params),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(readEditChapterDataEditChapterDataChapterIdPostBody)
+    ...jsonRequestOptions('POST', readEditChapterDataEditChapterDataChapterIdPostBody, options?.headers)
   }
 );}
 
@@ -1353,6 +1412,11 @@ return customFetch<readEditChapterDataEditChapterDataChapterIdPostResponse>(getR
 export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse200 = {
   data: EagerEntry[]
   status: 200
+}
+
+export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse422 = {
@@ -1363,7 +1427,7 @@ export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostRespons
 export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponseSuccess = (readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse200) & {
   headers: Headers;
 };
-export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponseError = (readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse422) & {
+export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponseError = (readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse401 | readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse422) & {
   headers: Headers;
 };
 
@@ -1398,26 +1462,10 @@ export const readEditChapterLabelDataEditChapterDataChapterIdLabelDataPost = asy
     readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostBody: string[],
     params?: ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostParams, options?: Parameters<typeof customFetch>[1]): Promise<readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse>(getReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostUrl(chapterId,params),
+  return customFetch<readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse>(getReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostUrl(chapterId,params),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostBody)
+    ...jsonRequestOptions('POST', readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostBody, options?.headers)
   }
 );}
 
@@ -1425,6 +1473,11 @@ return customFetch<readEditChapterLabelDataEditChapterDataChapterIdLabelDataPost
 export type readLabelDatasByGroupChaptersLabelDatasGetResponse200 = {
   data: LabelData[]
   status: 200
+}
+
+export type readLabelDatasByGroupChaptersLabelDatasGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readLabelDatasByGroupChaptersLabelDatasGetResponse422 = {
@@ -1435,7 +1488,7 @@ export type readLabelDatasByGroupChaptersLabelDatasGetResponse422 = {
 export type readLabelDatasByGroupChaptersLabelDatasGetResponseSuccess = (readLabelDatasByGroupChaptersLabelDatasGetResponse200) & {
   headers: Headers;
 };
-export type readLabelDatasByGroupChaptersLabelDatasGetResponseError = (readLabelDatasByGroupChaptersLabelDatasGetResponse422) & {
+export type readLabelDatasByGroupChaptersLabelDatasGetResponseError = (readLabelDatasByGroupChaptersLabelDatasGetResponse401 | readLabelDatasByGroupChaptersLabelDatasGetResponse422) & {
   headers: Headers;
 };
 
@@ -1477,6 +1530,11 @@ export type readLabelDataLabelDatasLabelDataIdGetResponse200 = {
   status: 200
 }
 
+export type readLabelDataLabelDatasLabelDataIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readLabelDataLabelDatasLabelDataIdGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -1485,7 +1543,7 @@ export type readLabelDataLabelDatasLabelDataIdGetResponse422 = {
 export type readLabelDataLabelDatasLabelDataIdGetResponseSuccess = (readLabelDataLabelDatasLabelDataIdGetResponse200) & {
   headers: Headers;
 };
-export type readLabelDataLabelDatasLabelDataIdGetResponseError = (readLabelDataLabelDatasLabelDataIdGetResponse422) & {
+export type readLabelDataLabelDatasLabelDataIdGetResponseError = (readLabelDataLabelDatasLabelDataIdGetResponse401 | readLabelDataLabelDatasLabelDataIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -1528,6 +1586,11 @@ export type updateLabelDataStreamLabelDatasLabelDataIdPatchResponse400 = {
   status: 400
 }
 
+export type updateLabelDataStreamLabelDatasLabelDataIdPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type updateLabelDataStreamLabelDatasLabelDataIdPatchResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -1546,7 +1609,7 @@ export type updateLabelDataStreamLabelDatasLabelDataIdPatchResponse422 = {
 export type updateLabelDataStreamLabelDatasLabelDataIdPatchResponseSuccess = (updateLabelDataStreamLabelDatasLabelDataIdPatchResponse200) & {
   headers: Headers;
 };
-export type updateLabelDataStreamLabelDatasLabelDataIdPatchResponseError = (updateLabelDataStreamLabelDatasLabelDataIdPatchResponse400 | updateLabelDataStreamLabelDatasLabelDataIdPatchResponse404 | updateLabelDataStreamLabelDatasLabelDataIdPatchResponse409 | updateLabelDataStreamLabelDatasLabelDataIdPatchResponse422) & {
+export type updateLabelDataStreamLabelDatasLabelDataIdPatchResponseError = (updateLabelDataStreamLabelDatasLabelDataIdPatchResponse400 | updateLabelDataStreamLabelDatasLabelDataIdPatchResponse401 | updateLabelDataStreamLabelDatasLabelDataIdPatchResponse404 | updateLabelDataStreamLabelDatasLabelDataIdPatchResponse409 | updateLabelDataStreamLabelDatasLabelDataIdPatchResponse422) & {
   headers: Headers;
 };
 
@@ -1581,26 +1644,10 @@ export const updateLabelDataStreamLabelDatasLabelDataIdPatch = async (labelDataI
     updateLabelDataStream: UpdateLabelDataStream,
     params?: UpdateLabelDataStreamLabelDatasLabelDataIdPatchParams, options?: Parameters<typeof customFetch>[1]): Promise<updateLabelDataStreamLabelDatasLabelDataIdPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateLabelDataStreamLabelDatasLabelDataIdPatchResponse>(getUpdateLabelDataStreamLabelDatasLabelDataIdPatchUrl(labelDataId,params),
+  return customFetch<updateLabelDataStreamLabelDatasLabelDataIdPatchResponse>(getUpdateLabelDataStreamLabelDatasLabelDataIdPatchUrl(labelDataId,params),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateLabelDataStream)
+    ...jsonRequestOptions('PATCH', updateLabelDataStream, options?.headers)
   }
 );}
 
@@ -1608,6 +1655,11 @@ return customFetch<updateLabelDataStreamLabelDatasLabelDataIdPatchResponse>(getU
 export type readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponse200 = {
   data: Label[]
   status: 200
+}
+
+export type readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponse422 = {
@@ -1618,7 +1670,7 @@ export type readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponse422 = {
 export type readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponseSuccess = (readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponse200) & {
   headers: Headers;
 };
-export type readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponseError = (readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponse422) & {
+export type readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponseError = (readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponse401 | readLabelsByLabelDataLabelDatasLabelDataIdLabelsGetResponse422) & {
   headers: Headers;
 };
 
@@ -1653,6 +1705,11 @@ export type readLabelGroupsLabelGroupsGetResponse200 = {
   status: 200
 }
 
+export type readLabelGroupsLabelGroupsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readLabelGroupsLabelGroupsGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -1661,7 +1718,7 @@ export type readLabelGroupsLabelGroupsGetResponse422 = {
 export type readLabelGroupsLabelGroupsGetResponseSuccess = (readLabelGroupsLabelGroupsGetResponse200) & {
   headers: Headers;
 };
-export type readLabelGroupsLabelGroupsGetResponseError = (readLabelGroupsLabelGroupsGetResponse422) & {
+export type readLabelGroupsLabelGroupsGetResponseError = (readLabelGroupsLabelGroupsGetResponse401 | readLabelGroupsLabelGroupsGetResponse422) & {
   headers: Headers;
 };
 
@@ -1708,6 +1765,11 @@ export type createLabelGroupLabelGroupsPostResponse400 = {
   status: 400
 }
 
+export type createLabelGroupLabelGroupsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type createLabelGroupLabelGroupsPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -1726,7 +1788,7 @@ export type createLabelGroupLabelGroupsPostResponse422 = {
 export type createLabelGroupLabelGroupsPostResponseSuccess = (createLabelGroupLabelGroupsPostResponse200) & {
   headers: Headers;
 };
-export type createLabelGroupLabelGroupsPostResponseError = (createLabelGroupLabelGroupsPostResponse400 | createLabelGroupLabelGroupsPostResponse404 | createLabelGroupLabelGroupsPostResponse409 | createLabelGroupLabelGroupsPostResponse422) & {
+export type createLabelGroupLabelGroupsPostResponseError = (createLabelGroupLabelGroupsPostResponse400 | createLabelGroupLabelGroupsPostResponse401 | createLabelGroupLabelGroupsPostResponse404 | createLabelGroupLabelGroupsPostResponse409 | createLabelGroupLabelGroupsPostResponse422) & {
   headers: Headers;
 };
 
@@ -1758,26 +1820,10 @@ export const getCreateLabelGroupLabelGroupsPostUrl = (params?: CreateLabelGroupL
 export const createLabelGroupLabelGroupsPost = async (createLabelGroup: CreateLabelGroup,
     params?: CreateLabelGroupLabelGroupsPostParams, options?: Parameters<typeof customFetch>[1]): Promise<createLabelGroupLabelGroupsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createLabelGroupLabelGroupsPostResponse>(getCreateLabelGroupLabelGroupsPostUrl(params),
+  return customFetch<createLabelGroupLabelGroupsPostResponse>(getCreateLabelGroupLabelGroupsPostUrl(params),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createLabelGroup)
+    ...jsonRequestOptions('POST', createLabelGroup, options?.headers)
   }
 );}
 
@@ -1785,6 +1831,11 @@ return customFetch<createLabelGroupLabelGroupsPostResponse>(getCreateLabelGroupL
 export type readLabelGroupLabelGroupsLabelGroupIdGetResponse200 = {
   data: LabelGroup
   status: 200
+}
+
+export type readLabelGroupLabelGroupsLabelGroupIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readLabelGroupLabelGroupsLabelGroupIdGetResponse422 = {
@@ -1795,7 +1846,7 @@ export type readLabelGroupLabelGroupsLabelGroupIdGetResponse422 = {
 export type readLabelGroupLabelGroupsLabelGroupIdGetResponseSuccess = (readLabelGroupLabelGroupsLabelGroupIdGetResponse200) & {
   headers: Headers;
 };
-export type readLabelGroupLabelGroupsLabelGroupIdGetResponseError = (readLabelGroupLabelGroupsLabelGroupIdGetResponse422) & {
+export type readLabelGroupLabelGroupsLabelGroupIdGetResponseError = (readLabelGroupLabelGroupsLabelGroupIdGetResponse401 | readLabelGroupLabelGroupsLabelGroupIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -1833,6 +1884,11 @@ export type updateLabelGroupLabelGroupsLabelGroupIdPatchResponse200 = {
   status: 200
 }
 
+export type updateLabelGroupLabelGroupsLabelGroupIdPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type updateLabelGroupLabelGroupsLabelGroupIdPatchResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -1841,7 +1897,7 @@ export type updateLabelGroupLabelGroupsLabelGroupIdPatchResponse422 = {
 export type updateLabelGroupLabelGroupsLabelGroupIdPatchResponseSuccess = (updateLabelGroupLabelGroupsLabelGroupIdPatchResponse200) & {
   headers: Headers;
 };
-export type updateLabelGroupLabelGroupsLabelGroupIdPatchResponseError = (updateLabelGroupLabelGroupsLabelGroupIdPatchResponse422) & {
+export type updateLabelGroupLabelGroupsLabelGroupIdPatchResponseError = (updateLabelGroupLabelGroupsLabelGroupIdPatchResponse401 | updateLabelGroupLabelGroupsLabelGroupIdPatchResponse422) & {
   headers: Headers;
 };
 
@@ -1866,26 +1922,10 @@ export const getUpdateLabelGroupLabelGroupsLabelGroupIdPatchUrl = (labelGroupId:
 export const updateLabelGroupLabelGroupsLabelGroupIdPatch = async (labelGroupId: string,
     updateLabelGroup: UpdateLabelGroup, options?: Parameters<typeof customFetch>[1]): Promise<updateLabelGroupLabelGroupsLabelGroupIdPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateLabelGroupLabelGroupsLabelGroupIdPatchResponse>(getUpdateLabelGroupLabelGroupsLabelGroupIdPatchUrl(labelGroupId),
+  return customFetch<updateLabelGroupLabelGroupsLabelGroupIdPatchResponse>(getUpdateLabelGroupLabelGroupsLabelGroupIdPatchUrl(labelGroupId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateLabelGroup)
+    ...jsonRequestOptions('PATCH', updateLabelGroup, options?.headers)
   }
 );}
 
@@ -1893,6 +1933,11 @@ return customFetch<updateLabelGroupLabelGroupsLabelGroupIdPatchResponse>(getUpda
 export type createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse200 = {
   data: LabelData
   status: 200
+}
+
+export type createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse404 = {
@@ -1913,7 +1958,7 @@ export type createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse422 = {
 export type createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponseSuccess = (createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse200) & {
   headers: Headers;
 };
-export type createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponseError = (createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse404 | createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse409 | createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse422) & {
+export type createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponseError = (createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse401 | createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse404 | createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse409 | createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse422) & {
   headers: Headers;
 };
 
@@ -1947,26 +1992,10 @@ export const createLabelDataLabelGroupsLabelGroupIdLabelDatasPost = async (label
     createLabelData: CreateLabelData,
     params?: CreateLabelDataLabelGroupsLabelGroupIdLabelDatasPostParams, options?: Parameters<typeof customFetch>[1]): Promise<createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse>(getCreateLabelDataLabelGroupsLabelGroupIdLabelDatasPostUrl(labelGroupId,params),
+  return customFetch<createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse>(getCreateLabelDataLabelGroupsLabelGroupIdLabelDatasPostUrl(labelGroupId,params),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createLabelData)
+    ...jsonRequestOptions('POST', createLabelData, options?.headers)
   }
 );}
 
@@ -1974,6 +2003,11 @@ return customFetch<createLabelDataLabelGroupsLabelGroupIdLabelDatasPostResponse>
 export type createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse202 = {
   data: CreatedLabelPromotion
   status: 202
+}
+
+export type createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse404 = {
@@ -1994,7 +2028,7 @@ export type createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostRespon
 export type createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponseSuccess = (createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse202) & {
   headers: Headers;
 };
-export type createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponseError = (createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse404 | createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse409 | createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse422) & {
+export type createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponseError = (createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse401 | createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse404 | createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse409 | createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse422) & {
   headers: Headers;
 };
 
@@ -2015,26 +2049,10 @@ export const getCreateLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostUr
 export const createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPost = async (labelGroupId: string,
     createLabelDataByAutoLabel: CreateLabelDataByAutoLabel, options?: Parameters<typeof customFetch>[1]): Promise<createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse>(getCreateLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostUrl(labelGroupId),
+  return customFetch<createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostResponse>(getCreateLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPostUrl(labelGroupId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createLabelDataByAutoLabel)
+    ...jsonRequestOptions('POST', createLabelDataByAutoLabel, options?.headers)
   }
 );}
 
@@ -2042,6 +2060,11 @@ return customFetch<createLabelPromotionLabelGroupsLabelGroupIdLabelPromotionsPos
 export type readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponse200 = {
   data: LabelPromotionFailure[]
   status: 200
+}
+
+export type readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponse422 = {
@@ -2052,7 +2075,7 @@ export type readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetRespo
 export type readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponseSuccess = (readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponse200) & {
   headers: Headers;
 };
-export type readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponseError = (readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponse422) & {
+export type readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponseError = (readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponse401 | readLabelPromotionFailuresLabelPromotionsPromotionIdFailuresGetResponse422) & {
   headers: Headers;
 };
 
@@ -2096,6 +2119,11 @@ export type readLabelLabelsLabelIdGetResponse200 = {
   status: 200
 }
 
+export type readLabelLabelsLabelIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readLabelLabelsLabelIdGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -2104,7 +2132,7 @@ export type readLabelLabelsLabelIdGetResponse422 = {
 export type readLabelLabelsLabelIdGetResponseSuccess = (readLabelLabelsLabelIdGetResponse200) & {
   headers: Headers;
 };
-export type readLabelLabelsLabelIdGetResponseError = (readLabelLabelsLabelIdGetResponse422) & {
+export type readLabelLabelsLabelIdGetResponseError = (readLabelLabelsLabelIdGetResponse401 | readLabelLabelsLabelIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -2225,6 +2253,11 @@ export type removeMemoryMemoriesMemoryIdDeleteResponse204 = {
   status: 204
 }
 
+export type removeMemoryMemoriesMemoryIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type removeMemoryMemoriesMemoryIdDeleteResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2238,7 +2271,7 @@ export type removeMemoryMemoriesMemoryIdDeleteResponse422 = {
 export type removeMemoryMemoriesMemoryIdDeleteResponseSuccess = (removeMemoryMemoriesMemoryIdDeleteResponse204) & {
   headers: Headers;
 };
-export type removeMemoryMemoriesMemoryIdDeleteResponseError = (removeMemoryMemoriesMemoryIdDeleteResponse404 | removeMemoryMemoriesMemoryIdDeleteResponse422) & {
+export type removeMemoryMemoriesMemoryIdDeleteResponseError = (removeMemoryMemoriesMemoryIdDeleteResponse401 | removeMemoryMemoriesMemoryIdDeleteResponse404 | removeMemoryMemoriesMemoryIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -2272,6 +2305,11 @@ export type readMemoryMemoriesMemoryIdGetResponse200 = {
   status: 200
 }
 
+export type readMemoryMemoriesMemoryIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readMemoryMemoriesMemoryIdGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2285,7 +2323,7 @@ export type readMemoryMemoriesMemoryIdGetResponse422 = {
 export type readMemoryMemoriesMemoryIdGetResponseSuccess = (readMemoryMemoriesMemoryIdGetResponse200) & {
   headers: Headers;
 };
-export type readMemoryMemoriesMemoryIdGetResponseError = (readMemoryMemoriesMemoryIdGetResponse404 | readMemoryMemoriesMemoryIdGetResponse422) & {
+export type readMemoryMemoriesMemoryIdGetResponseError = (readMemoryMemoriesMemoryIdGetResponse401 | readMemoryMemoriesMemoryIdGetResponse404 | readMemoryMemoriesMemoryIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -2319,6 +2357,11 @@ export type editMemoryContentMemoriesMemoryIdContentPatchResponse200 = {
   status: 200
 }
 
+export type editMemoryContentMemoriesMemoryIdContentPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type editMemoryContentMemoriesMemoryIdContentPatchResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2332,7 +2375,7 @@ export type editMemoryContentMemoriesMemoryIdContentPatchResponse422 = {
 export type editMemoryContentMemoriesMemoryIdContentPatchResponseSuccess = (editMemoryContentMemoriesMemoryIdContentPatchResponse200) & {
   headers: Headers;
 };
-export type editMemoryContentMemoriesMemoryIdContentPatchResponseError = (editMemoryContentMemoriesMemoryIdContentPatchResponse404 | editMemoryContentMemoriesMemoryIdContentPatchResponse422) & {
+export type editMemoryContentMemoriesMemoryIdContentPatchResponseError = (editMemoryContentMemoriesMemoryIdContentPatchResponse401 | editMemoryContentMemoriesMemoryIdContentPatchResponse404 | editMemoryContentMemoriesMemoryIdContentPatchResponse422) & {
   headers: Headers;
 };
 
@@ -2352,26 +2395,10 @@ export const getEditMemoryContentMemoriesMemoryIdContentPatchUrl = (memoryId: st
 export const editMemoryContentMemoriesMemoryIdContentPatch = async (memoryId: string,
     updateMemoryContent: UpdateMemoryContent, options?: Parameters<typeof customFetch>[1]): Promise<editMemoryContentMemoriesMemoryIdContentPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<editMemoryContentMemoriesMemoryIdContentPatchResponse>(getEditMemoryContentMemoriesMemoryIdContentPatchUrl(memoryId),
+  return customFetch<editMemoryContentMemoriesMemoryIdContentPatchResponse>(getEditMemoryContentMemoriesMemoryIdContentPatchUrl(memoryId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateMemoryContent)
+    ...jsonRequestOptions('PATCH', updateMemoryContent, options?.headers)
   }
 );}
 
@@ -2379,6 +2406,11 @@ return customFetch<editMemoryContentMemoriesMemoryIdContentPatchResponse>(getEdi
 export type editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse200 = {
   data: Memory
   status: 200
+}
+
+export type editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse404 = {
@@ -2394,7 +2426,7 @@ export type editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse422 = {
 export type editMemoryExpirationMemoriesMemoryIdExpirationPatchResponseSuccess = (editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse200) & {
   headers: Headers;
 };
-export type editMemoryExpirationMemoriesMemoryIdExpirationPatchResponseError = (editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse404 | editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse422) & {
+export type editMemoryExpirationMemoriesMemoryIdExpirationPatchResponseError = (editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse401 | editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse404 | editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse422) & {
   headers: Headers;
 };
 
@@ -2414,26 +2446,10 @@ export const getEditMemoryExpirationMemoriesMemoryIdExpirationPatchUrl = (memory
 export const editMemoryExpirationMemoriesMemoryIdExpirationPatch = async (memoryId: string,
     expireMemory: ExpireMemory, options?: Parameters<typeof customFetch>[1]): Promise<editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse>(getEditMemoryExpirationMemoriesMemoryIdExpirationPatchUrl(memoryId),
+  return customFetch<editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse>(getEditMemoryExpirationMemoriesMemoryIdExpirationPatchUrl(memoryId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(expireMemory)
+    ...jsonRequestOptions('PATCH', expireMemory, options?.headers)
   }
 );}
 
@@ -2441,6 +2457,11 @@ return customFetch<editMemoryExpirationMemoriesMemoryIdExpirationPatchResponse>(
 export type editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse200 = {
   data: Memory
   status: 200
+}
+
+export type editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse404 = {
@@ -2456,7 +2477,7 @@ export type editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse422 =
 export type editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponseSuccess = (editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse200) & {
   headers: Headers;
 };
-export type editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponseError = (editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse404 | editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse422) & {
+export type editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponseError = (editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse401 | editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse404 | editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse422) & {
   headers: Headers;
 };
 
@@ -2476,26 +2497,10 @@ export const getEditMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchUrl = (me
 export const editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatch = async (memoryId: string,
     updateReviewStatus: UpdateReviewStatus, options?: Parameters<typeof customFetch>[1]): Promise<editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse>(getEditMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchUrl(memoryId),
+  return customFetch<editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchResponse>(getEditMemoryReviewStatusMemoriesMemoryIdReviewStatusPatchUrl(memoryId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateReviewStatus)
+    ...jsonRequestOptions('PATCH', updateReviewStatus, options?.headers)
   }
 );}
 
@@ -2547,6 +2552,11 @@ export type readMemoryJobSummariesMemoryAgentJobSummariesGetResponse200 = {
   status: 200
 }
 
+export type readMemoryJobSummariesMemoryAgentJobSummariesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readMemoryJobSummariesMemoryAgentJobSummariesGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2560,7 +2570,7 @@ export type readMemoryJobSummariesMemoryAgentJobSummariesGetResponse422 = {
 export type readMemoryJobSummariesMemoryAgentJobSummariesGetResponseSuccess = (readMemoryJobSummariesMemoryAgentJobSummariesGetResponse200) & {
   headers: Headers;
 };
-export type readMemoryJobSummariesMemoryAgentJobSummariesGetResponseError = (readMemoryJobSummariesMemoryAgentJobSummariesGetResponse404 | readMemoryJobSummariesMemoryAgentJobSummariesGetResponse422) & {
+export type readMemoryJobSummariesMemoryAgentJobSummariesGetResponseError = (readMemoryJobSummariesMemoryAgentJobSummariesGetResponse401 | readMemoryJobSummariesMemoryAgentJobSummariesGetResponse404 | readMemoryJobSummariesMemoryAgentJobSummariesGetResponse422) & {
   headers: Headers;
 };
 
@@ -2601,6 +2611,11 @@ export type readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse200
   status: 200
 }
 
+export type readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2614,7 +2629,7 @@ export type readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse422
 export type readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponseSuccess = (readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse200) & {
   headers: Headers;
 };
-export type readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponseError = (readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse404 | readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse422) & {
+export type readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponseError = (readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse401 | readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse404 | readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -2648,6 +2663,11 @@ export type readMemoryJobsMemoryAgentJobsGetResponse200 = {
   status: 200
 }
 
+export type readMemoryJobsMemoryAgentJobsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readMemoryJobsMemoryAgentJobsGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2661,7 +2681,7 @@ export type readMemoryJobsMemoryAgentJobsGetResponse422 = {
 export type readMemoryJobsMemoryAgentJobsGetResponseSuccess = (readMemoryJobsMemoryAgentJobsGetResponse200) & {
   headers: Headers;
 };
-export type readMemoryJobsMemoryAgentJobsGetResponseError = (readMemoryJobsMemoryAgentJobsGetResponse404 | readMemoryJobsMemoryAgentJobsGetResponse422) & {
+export type readMemoryJobsMemoryAgentJobsGetResponseError = (readMemoryJobsMemoryAgentJobsGetResponse401 | readMemoryJobsMemoryAgentJobsGetResponse404 | readMemoryJobsMemoryAgentJobsGetResponse422) & {
   headers: Headers;
 };
 
@@ -2702,6 +2722,11 @@ export type addMemoryJobMemoryAgentJobsPostResponse201 = {
   status: 201
 }
 
+export type addMemoryJobMemoryAgentJobsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type addMemoryJobMemoryAgentJobsPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2715,7 +2740,7 @@ export type addMemoryJobMemoryAgentJobsPostResponse422 = {
 export type addMemoryJobMemoryAgentJobsPostResponseSuccess = (addMemoryJobMemoryAgentJobsPostResponse201) & {
   headers: Headers;
 };
-export type addMemoryJobMemoryAgentJobsPostResponseError = (addMemoryJobMemoryAgentJobsPostResponse404 | addMemoryJobMemoryAgentJobsPostResponse422) & {
+export type addMemoryJobMemoryAgentJobsPostResponseError = (addMemoryJobMemoryAgentJobsPostResponse401 | addMemoryJobMemoryAgentJobsPostResponse404 | addMemoryJobMemoryAgentJobsPostResponse422) & {
   headers: Headers;
 };
 
@@ -2734,26 +2759,10 @@ export const getAddMemoryJobMemoryAgentJobsPostUrl = () => {
  */
 export const addMemoryJobMemoryAgentJobsPost = async (createMemoryJob: CreateMemoryJob, options?: Parameters<typeof customFetch>[1]): Promise<addMemoryJobMemoryAgentJobsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<addMemoryJobMemoryAgentJobsPostResponse>(getAddMemoryJobMemoryAgentJobsPostUrl(),
+  return customFetch<addMemoryJobMemoryAgentJobsPostResponse>(getAddMemoryJobMemoryAgentJobsPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createMemoryJob)
+    ...jsonRequestOptions('POST', createMemoryJob, options?.headers)
   }
 );}
 
@@ -2761,6 +2770,11 @@ return customFetch<addMemoryJobMemoryAgentJobsPostResponse>(getAddMemoryJobMemor
 export type removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse204 = {
   data: void
   status: 204
+}
+
+export type removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse404 = {
@@ -2781,7 +2795,7 @@ export type removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse422 = {
 export type removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponseSuccess = (removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse204) & {
   headers: Headers;
 };
-export type removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponseError = (removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse404 | removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse409 | removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse422) & {
+export type removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponseError = (removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse401 | removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse404 | removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse409 | removeMemoryJobMemoryAgentJobsMemoryJobIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -2815,6 +2829,11 @@ export type readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse200 = {
   status: 200
 }
 
+export type readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2828,7 +2847,7 @@ export type readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse422 = {
 export type readMemoryJobMemoryAgentJobsMemoryJobIdGetResponseSuccess = (readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse200) & {
   headers: Headers;
 };
-export type readMemoryJobMemoryAgentJobsMemoryJobIdGetResponseError = (readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse404 | readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse422) & {
+export type readMemoryJobMemoryAgentJobsMemoryJobIdGetResponseError = (readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse401 | readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse404 | readMemoryJobMemoryAgentJobsMemoryJobIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -2862,6 +2881,11 @@ export type abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse200 = {
   status: 200
 }
 
+export type abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2875,7 +2899,7 @@ export type abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse422 = {
 export type abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponseSuccess = (abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse200) & {
   headers: Headers;
 };
-export type abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponseError = (abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse404 | abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse422) & {
+export type abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponseError = (abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse401 | abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse404 | abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPostResponse422) & {
   headers: Headers;
 };
 
@@ -2909,6 +2933,11 @@ export type startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse202 = {
   status: 202
 }
 
+export type startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2932,7 +2961,7 @@ export type startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse503 = {
 export type startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponseSuccess = (startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse202) & {
   headers: Headers;
 };
-export type startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponseError = (startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse404 | startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse409 | startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse422 | startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse503) & {
+export type startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponseError = (startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse401 | startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse404 | startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse409 | startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse422 | startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse503) & {
   headers: Headers;
 };
 
@@ -2966,6 +2995,11 @@ export type readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse200 = {
   status: 200
 }
 
+export type readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -2979,7 +3013,7 @@ export type readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse422 = {
 export type readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponseSuccess = (readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse200) & {
   headers: Headers;
 };
-export type readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponseError = (readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse404 | readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse422) & {
+export type readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponseError = (readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse401 | readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse404 | readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetResponse422) & {
   headers: Headers;
 };
 
@@ -3022,6 +3056,11 @@ export type removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteRespon
   status: 204
 }
 
+export type removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -3040,7 +3079,7 @@ export type removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteRespon
 export type removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponseSuccess = (removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse204) & {
   headers: Headers;
 };
-export type removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponseError = (removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse404 | removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse409 | removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse422) & {
+export type removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponseError = (removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse401 | removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse404 | removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse409 | removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -3085,6 +3124,11 @@ export type readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse200
   status: 200
 }
 
+export type readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -3098,7 +3142,7 @@ export type readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse422
 export type readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponseSuccess = (readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse200) & {
   headers: Headers;
 };
-export type readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponseError = (readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse404 | readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse422) & {
+export type readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponseError = (readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse401 | readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse404 | readMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -3143,6 +3187,11 @@ export type retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResp
   status: 202
 }
 
+export type retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -3166,7 +3215,7 @@ export type retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResp
 export type retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponseSuccess = (retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse202) & {
   headers: Headers;
 };
-export type retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponseError = (retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse404 | retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse409 | retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse422 | retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse503) & {
+export type retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponseError = (retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse401 | retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse404 | retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse409 | retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse422 | retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPostResponse503) & {
   headers: Headers;
 };
 
@@ -3211,6 +3260,11 @@ export type startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResp
   status: 202
 }
 
+export type startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -3234,7 +3288,7 @@ export type startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResp
 export type startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponseSuccess = (startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse202) & {
   headers: Headers;
 };
-export type startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponseError = (startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse404 | startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse409 | startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse422 | startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse503) & {
+export type startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponseError = (startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse401 | startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse404 | startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse409 | startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse422 | startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPostResponse503) & {
   headers: Headers;
 };
 
@@ -3279,6 +3333,11 @@ export type readMemoryGroupsMemoryGroupsGetResponse200 = {
   status: 200
 }
 
+export type readMemoryGroupsMemoryGroupsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readMemoryGroupsMemoryGroupsGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -3287,7 +3346,7 @@ export type readMemoryGroupsMemoryGroupsGetResponse422 = {
 export type readMemoryGroupsMemoryGroupsGetResponseSuccess = (readMemoryGroupsMemoryGroupsGetResponse200) & {
   headers: Headers;
 };
-export type readMemoryGroupsMemoryGroupsGetResponseError = (readMemoryGroupsMemoryGroupsGetResponse422) & {
+export type readMemoryGroupsMemoryGroupsGetResponseError = (readMemoryGroupsMemoryGroupsGetResponse401 | readMemoryGroupsMemoryGroupsGetResponse422) & {
   headers: Headers;
 };
 
@@ -3328,6 +3387,11 @@ export type addMemoryGroupMemoryGroupsPostResponse200 = {
   status: 200
 }
 
+export type addMemoryGroupMemoryGroupsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type addMemoryGroupMemoryGroupsPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -3341,7 +3405,7 @@ export type addMemoryGroupMemoryGroupsPostResponse422 = {
 export type addMemoryGroupMemoryGroupsPostResponseSuccess = (addMemoryGroupMemoryGroupsPostResponse200) & {
   headers: Headers;
 };
-export type addMemoryGroupMemoryGroupsPostResponseError = (addMemoryGroupMemoryGroupsPostResponse404 | addMemoryGroupMemoryGroupsPostResponse422) & {
+export type addMemoryGroupMemoryGroupsPostResponseError = (addMemoryGroupMemoryGroupsPostResponse401 | addMemoryGroupMemoryGroupsPostResponse404 | addMemoryGroupMemoryGroupsPostResponse422) & {
   headers: Headers;
 };
 
@@ -3360,26 +3424,10 @@ export const getAddMemoryGroupMemoryGroupsPostUrl = () => {
  */
 export const addMemoryGroupMemoryGroupsPost = async (createMemoryGroup: CreateMemoryGroup, options?: Parameters<typeof customFetch>[1]): Promise<addMemoryGroupMemoryGroupsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<addMemoryGroupMemoryGroupsPostResponse>(getAddMemoryGroupMemoryGroupsPostUrl(),
+  return customFetch<addMemoryGroupMemoryGroupsPostResponse>(getAddMemoryGroupMemoryGroupsPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createMemoryGroup)
+    ...jsonRequestOptions('POST', createMemoryGroup, options?.headers)
   }
 );}
 
@@ -3387,6 +3435,11 @@ return customFetch<addMemoryGroupMemoryGroupsPostResponse>(getAddMemoryGroupMemo
 export type readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse200 = {
   data: PageMemory
   status: 200
+}
+
+export type readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse404 = {
@@ -3402,7 +3455,7 @@ export type readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemor
 export type readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponseSuccess = (readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse200) & {
   headers: Headers;
 };
-export type readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponseError = (readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse404 | readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse422) & {
+export type readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponseError = (readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse401 | readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse404 | readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGetResponse422) & {
   headers: Headers;
 };
 
@@ -3455,6 +3508,11 @@ export type readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponse200 = 
   status: 200
 }
 
+export type readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -3463,7 +3521,7 @@ export type readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponse422 = 
 export type readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponseSuccess = (readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponse200) & {
   headers: Headers;
 };
-export type readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponseError = (readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponse422) & {
+export type readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponseError = (readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponse401 | readConventionsMemoryGroupsMemoryGroupIdConventionsGetResponse422) & {
   headers: Headers;
 };
 
@@ -3514,6 +3572,11 @@ export type addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse201 = {
   status: 201
 }
 
+export type addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -3527,7 +3590,7 @@ export type addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse422 = {
 export type addConventionMemoryGroupsMemoryGroupIdConventionsPostResponseSuccess = (addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse201) & {
   headers: Headers;
 };
-export type addConventionMemoryGroupsMemoryGroupIdConventionsPostResponseError = (addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse404 | addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse422) & {
+export type addConventionMemoryGroupsMemoryGroupIdConventionsPostResponseError = (addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse401 | addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse404 | addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse422) & {
   headers: Headers;
 };
 
@@ -3547,26 +3610,10 @@ export const getAddConventionMemoryGroupsMemoryGroupIdConventionsPostUrl = (memo
 export const addConventionMemoryGroupsMemoryGroupIdConventionsPost = async (memoryGroupId: string,
     saveConvention: SaveConvention, options?: Parameters<typeof customFetch>[1]): Promise<addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse>(getAddConventionMemoryGroupsMemoryGroupIdConventionsPostUrl(memoryGroupId),
+  return customFetch<addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse>(getAddConventionMemoryGroupsMemoryGroupIdConventionsPostUrl(memoryGroupId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(saveConvention)
+    ...jsonRequestOptions('POST', saveConvention, options?.headers)
   }
 );}
 
@@ -3574,6 +3621,11 @@ return customFetch<addConventionMemoryGroupsMemoryGroupIdConventionsPostResponse
 export type removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse204 = {
   data: void
   status: 204
+}
+
+export type removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse404 = {
@@ -3589,7 +3641,7 @@ export type removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDele
 export type removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponseSuccess = (removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse204) & {
   headers: Headers;
 };
-export type removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponseError = (removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse404 | removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse422) & {
+export type removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponseError = (removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse401 | removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse404 | removeConventionMemoryGroupsMemoryGroupIdConventionsConventionIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -3625,6 +3677,11 @@ export type putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResp
   status: 200
 }
 
+export type putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -3638,7 +3695,7 @@ export type putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResp
 export type putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponseSuccess = (putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse200) & {
   headers: Headers;
 };
-export type putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponseError = (putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse404 | putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse422) & {
+export type putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponseError = (putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse401 | putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse404 | putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse422) & {
   headers: Headers;
 };
 
@@ -3660,26 +3717,10 @@ export const putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPut = 
     conventionId: string,
     saveConvention: SaveConvention, options?: Parameters<typeof customFetch>[1]): Promise<putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse>(getPutConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutUrl(memoryGroupId,conventionId),
+  return customFetch<putConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutResponse>(getPutConventionMemoryGroupsMemoryGroupIdConventionsConventionIdPutUrl(memoryGroupId,conventionId),
   {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(saveConvention)
+    ...jsonRequestOptions('PUT', saveConvention, options?.headers)
   }
 );}
 
@@ -3687,6 +3728,11 @@ return customFetch<putConventionMemoryGroupsMemoryGroupIdConventionsConventionId
 export type editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse200 = {
   data: ConventionRead
   status: 200
+}
+
+export type editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse404 = {
@@ -3702,7 +3748,7 @@ export type editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConven
 export type editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponseSuccess = (editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse200) & {
   headers: Headers;
 };
-export type editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponseError = (editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse404 | editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse422) & {
+export type editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponseError = (editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse401 | editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse404 | editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse422) & {
   headers: Headers;
 };
 
@@ -3724,26 +3770,10 @@ export const editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConve
     conventionId: string,
     updateReviewStatus: UpdateReviewStatus, options?: Parameters<typeof customFetch>[1]): Promise<editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse>(getEditConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchUrl(memoryGroupId,conventionId),
+  return customFetch<editConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchResponse>(getEditConventionReviewStatusMemoryGroupsMemoryGroupIdConventionsConventionIdReviewStatusPatchUrl(memoryGroupId,conventionId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateReviewStatus)
+    ...jsonRequestOptions('PATCH', updateReviewStatus, options?.headers)
   }
 );}
 
@@ -3751,6 +3781,11 @@ return customFetch<editConventionReviewStatusMemoryGroupsMemoryGroupIdConvention
 export type readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse200 = {
   data: PageGlossaryMemory
   status: 200
+}
+
+export type readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse404 = {
@@ -3766,7 +3801,7 @@ export type readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChapte
 export type readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponseSuccess = (readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse200) & {
   headers: Headers;
 };
-export type readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponseError = (readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse404 | readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse422) & {
+export type readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponseError = (readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse401 | readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse404 | readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetResponse422) & {
   headers: Headers;
 };
 
@@ -3819,6 +3854,11 @@ export type readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResp
   status: 200
 }
 
+export type readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -3827,7 +3867,7 @@ export type readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResp
 export type readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponseSuccess = (readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponse200) & {
   headers: Headers;
 };
-export type readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponseError = (readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponse422) & {
+export type readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponseError = (readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponse401 | readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetResponse422) & {
   headers: Headers;
 };
 
@@ -3883,6 +3923,11 @@ export type addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostRespon
   status: 400
 }
 
+export type addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -3896,7 +3941,7 @@ export type addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostRespon
 export type addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponseSuccess = (addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse200) & {
   headers: Headers;
 };
-export type addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponseError = (addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse400 | addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse404 | addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse422) & {
+export type addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponseError = (addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse400 | addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse401 | addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse404 | addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse422) & {
   headers: Headers;
 };
 
@@ -3916,26 +3961,10 @@ export const getAddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostUr
 export const addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost = async (memoryGroupId: string,
     createGlossaryMemory: CreateGlossaryMemory, options?: Parameters<typeof customFetch>[1]): Promise<addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse>(getAddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostUrl(memoryGroupId),
+  return customFetch<addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostResponse>(getAddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostUrl(memoryGroupId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createGlossaryMemory)
+    ...jsonRequestOptions('POST', createGlossaryMemory, options?.headers)
   }
 );}
 
@@ -3943,6 +3972,11 @@ return customFetch<addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPos
 export type readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse200 = {
   data: GlossaryTerm[]
   status: 200
+}
+
+export type readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse404 = {
@@ -3958,7 +3992,7 @@ export type readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdT
 export type readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponseSuccess = (readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse200) & {
   headers: Headers;
 };
-export type readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponseError = (readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse404 | readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse422) & {
+export type readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponseError = (readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse401 | readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse404 | readTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGetResponse422) & {
   headers: Headers;
 };
 
@@ -3994,6 +4028,11 @@ export type replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesM
   status: 200
 }
 
+export type replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -4007,7 +4046,7 @@ export type replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesM
 export type replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponseSuccess = (replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse200) & {
   headers: Headers;
 };
-export type replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponseError = (replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse404 | replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse422) & {
+export type replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponseError = (replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse401 | replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse404 | replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse422) & {
   headers: Headers;
 };
 
@@ -4029,26 +4068,10 @@ export const replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemories
     memoryId: string,
     replaceGlossaryAssociations: ReplaceGlossaryAssociations, options?: Parameters<typeof customFetch>[1]): Promise<replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse>(getReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutUrl(memoryGroupId,memoryId),
+  return customFetch<replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutResponse>(getReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPutUrl(memoryGroupId,memoryId),
   {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(replaceGlossaryAssociations)
+    ...jsonRequestOptions('PUT', replaceGlossaryAssociations, options?.headers)
   }
 );}
 
@@ -4056,6 +4079,11 @@ return customFetch<replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMe
 export type readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse200 = {
   data: PageGlossaryTermSummary
   status: 200
+}
+
+export type readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse404 = {
@@ -4071,7 +4099,7 @@ export type readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse42
 export type readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponseSuccess = (readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse200) & {
   headers: Headers;
 };
-export type readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponseError = (readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse404 | readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse422) & {
+export type readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponseError = (readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse401 | readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse404 | readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetResponse422) & {
   headers: Headers;
 };
 
@@ -4122,6 +4150,11 @@ export type addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse200
   status: 200
 }
 
+export type addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -4140,7 +4173,7 @@ export type addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse422
 export type addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponseSuccess = (addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse200) & {
   headers: Headers;
 };
-export type addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponseError = (addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse404 | addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse409 | addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse422) & {
+export type addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponseError = (addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse401 | addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse404 | addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse409 | addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse422) & {
   headers: Headers;
 };
 
@@ -4160,26 +4193,10 @@ export const getAddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostUrl = (
 export const addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPost = async (memoryGroupId: string,
     createGlossaryTerm: CreateGlossaryTerm, options?: Parameters<typeof customFetch>[1]): Promise<addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse>(getAddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostUrl(memoryGroupId),
+  return customFetch<addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResponse>(getAddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostUrl(memoryGroupId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createGlossaryTerm)
+    ...jsonRequestOptions('POST', createGlossaryTerm, options?.headers)
   }
 );}
 
@@ -4187,6 +4204,11 @@ return customFetch<addGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPostResp
 export type removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse204 = {
   data: void
   status: 204
+}
+
+export type removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse404 = {
@@ -4202,7 +4224,7 @@ export type removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDelete
 export type removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponseSuccess = (removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse204) & {
   headers: Headers;
 };
-export type removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponseError = (removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse404 | removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse422) & {
+export type removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponseError = (removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse401 | removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse404 | removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -4238,6 +4260,11 @@ export type editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchRes
   status: 200
 }
 
+export type editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -4256,7 +4283,7 @@ export type editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchRes
 export type editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponseSuccess = (editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse200) & {
   headers: Headers;
 };
-export type editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponseError = (editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse404 | editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse409 | editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse422) & {
+export type editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponseError = (editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse401 | editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse404 | editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse409 | editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse422) & {
   headers: Headers;
 };
 
@@ -4278,26 +4305,10 @@ export const editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatch =
     termId: string,
     updateGlossaryTerm: UpdateGlossaryTerm, options?: Parameters<typeof customFetch>[1]): Promise<editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse>(getEditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchUrl(memoryGroupId,termId),
+  return customFetch<editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchResponse>(getEditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatchUrl(memoryGroupId,termId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateGlossaryTerm)
+    ...jsonRequestOptions('PATCH', updateGlossaryTerm, options?.headers)
   }
 );}
 
@@ -4305,6 +4316,11 @@ return customFetch<editGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdP
 export type readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse200 = {
   data: PageGlossaryMemory
   status: 200
+}
+
+export type readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse404 = {
@@ -4320,7 +4336,7 @@ export type readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemor
 export type readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponseSuccess = (readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse200) & {
   headers: Headers;
 };
-export type readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponseError = (readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse404 | readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse422) & {
+export type readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponseError = (readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse401 | readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse404 | readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGetResponse422) & {
   headers: Headers;
 };
 
@@ -4365,6 +4381,11 @@ export type editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTe
   status: 200
 }
 
+export type editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -4378,7 +4399,7 @@ export type editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTe
 export type editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponseSuccess = (editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse200) & {
   headers: Headers;
 };
-export type editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponseError = (editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse404 | editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse422) & {
+export type editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponseError = (editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse401 | editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse404 | editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse422) & {
   headers: Headers;
 };
 
@@ -4400,26 +4421,10 @@ export const editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsT
     termId: string,
     updateReviewStatus: UpdateReviewStatus, options?: Parameters<typeof customFetch>[1]): Promise<editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse>(getEditGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchUrl(memoryGroupId,termId),
+  return customFetch<editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchResponse>(getEditGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatchUrl(memoryGroupId,termId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateReviewStatus)
+    ...jsonRequestOptions('PATCH', updateReviewStatus, options?.headers)
   }
 );}
 
@@ -4427,6 +4432,11 @@ return customFetch<editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossary
 export type readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponse200 = {
   data: PageMemory
   status: 200
+}
+
+export type readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponse422 = {
@@ -4437,7 +4447,7 @@ export type readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponse422 = {
 export type readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponseSuccess = (readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponse200) & {
   headers: Headers;
 };
-export type readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponseError = (readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponse422) & {
+export type readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponseError = (readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponse401 | readMemoriesMemoryGroupsMemoryGroupIdMemoriesGetResponse422) & {
   headers: Headers;
 };
 
@@ -4488,6 +4498,11 @@ export type readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse
   status: 200
 }
 
+export type readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -4501,7 +4516,7 @@ export type readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse
 export type readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponseSuccess = (readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse200) & {
   headers: Headers;
 };
-export type readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponseError = (readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse404 | readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse422) & {
+export type readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponseError = (readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse401 | readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse404 | readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetResponse422) & {
   headers: Headers;
 };
 
@@ -4550,6 +4565,11 @@ export type removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDele
   status: 204
 }
 
+export type removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -4563,7 +4583,7 @@ export type removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDele
 export type removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponseSuccess = (removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponse204) & {
   headers: Headers;
 };
-export type removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponseError = (removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponse404 | removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponse422) & {
+export type removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponseError = (removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponse401 | removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponse404 | removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -4599,6 +4619,11 @@ export type putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResp
   status: 200
 }
 
+export type putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -4612,7 +4637,7 @@ export type putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResp
 export type putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponseSuccess = (putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse200) & {
   headers: Headers;
 };
-export type putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponseError = (putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse404 | putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse422) & {
+export type putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponseError = (putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse401 | putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse404 | putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse422) & {
   headers: Headers;
 };
 
@@ -4634,26 +4659,10 @@ export const putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut = 
     termId: string,
     saveTermTranslation: SaveTermTranslation, options?: Parameters<typeof customFetch>[1]): Promise<putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse>(getPutTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutUrl(memoryGroupId,termId),
+  return customFetch<putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutResponse>(getPutTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPutUrl(memoryGroupId,termId),
   {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(saveTermTranslation)
+    ...jsonRequestOptions('PUT', saveTermTranslation, options?.headers)
   }
 );}
 
@@ -4661,6 +4670,11 @@ return customFetch<putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermId
 export type editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse200 = {
   data: TermTranslationRead
   status: 200
+}
+
+export type editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse404 = {
@@ -4676,7 +4690,7 @@ export type editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslations
 export type editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponseSuccess = (editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse200) & {
   headers: Headers;
 };
-export type editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponseError = (editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse404 | editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse422) & {
+export type editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponseError = (editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse401 | editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse404 | editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse422) & {
   headers: Headers;
 };
 
@@ -4698,26 +4712,10 @@ export const editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslation
     termId: string,
     updateReviewStatus: UpdateReviewStatus, options?: Parameters<typeof customFetch>[1]): Promise<editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse>(getEditTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchUrl(memoryGroupId,termId),
+  return customFetch<editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchResponse>(getEditTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatchUrl(memoryGroupId,termId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateReviewStatus)
+    ...jsonRequestOptions('PATCH', updateReviewStatus, options?.headers)
   }
 );}
 
@@ -4725,6 +4723,11 @@ return customFetch<editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTrans
 export type readNovelsNovelsGetResponse200 = {
   data: Novel[]
   status: 200
+}
+
+export type readNovelsNovelsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readNovelsNovelsGetResponse422 = {
@@ -4735,7 +4738,7 @@ export type readNovelsNovelsGetResponse422 = {
 export type readNovelsNovelsGetResponseSuccess = (readNovelsNovelsGetResponse200) & {
   headers: Headers;
 };
-export type readNovelsNovelsGetResponseError = (readNovelsNovelsGetResponse422) & {
+export type readNovelsNovelsGetResponseError = (readNovelsNovelsGetResponse401 | readNovelsNovelsGetResponse422) & {
   headers: Headers;
 };
 
@@ -4777,6 +4780,11 @@ export type createNovelNovelsPostResponse200 = {
   status: 200
 }
 
+export type createNovelNovelsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type createNovelNovelsPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -4785,7 +4793,7 @@ export type createNovelNovelsPostResponse422 = {
 export type createNovelNovelsPostResponseSuccess = (createNovelNovelsPostResponse200) & {
   headers: Headers;
 };
-export type createNovelNovelsPostResponseError = (createNovelNovelsPostResponse422) & {
+export type createNovelNovelsPostResponseError = (createNovelNovelsPostResponse401 | createNovelNovelsPostResponse422) & {
   headers: Headers;
 };
 
@@ -4809,26 +4817,10 @@ export const getCreateNovelNovelsPostUrl = () => {
  */
 export const createNovelNovelsPost = async (createNovel: CreateNovel, options?: Parameters<typeof customFetch>[1]): Promise<createNovelNovelsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createNovelNovelsPostResponse>(getCreateNovelNovelsPostUrl(),
+  return customFetch<createNovelNovelsPostResponse>(getCreateNovelNovelsPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createNovel)
+    ...jsonRequestOptions('POST', createNovel, options?.headers)
   }
 );}
 
@@ -4836,6 +4828,11 @@ return customFetch<createNovelNovelsPostResponse>(getCreateNovelNovelsPostUrl(),
 export type readNovelsMineNovelsMineGetResponse200 = {
   data: Novel[]
   status: 200
+}
+
+export type readNovelsMineNovelsMineGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readNovelsMineNovelsMineGetResponse422 = {
@@ -4846,7 +4843,7 @@ export type readNovelsMineNovelsMineGetResponse422 = {
 export type readNovelsMineNovelsMineGetResponseSuccess = (readNovelsMineNovelsMineGetResponse200) & {
   headers: Headers;
 };
-export type readNovelsMineNovelsMineGetResponseError = (readNovelsMineNovelsMineGetResponse422) & {
+export type readNovelsMineNovelsMineGetResponseError = (readNovelsMineNovelsMineGetResponse401 | readNovelsMineNovelsMineGetResponse422) & {
   headers: Headers;
 };
 
@@ -4888,6 +4885,11 @@ export type readNovelNovelsNovelIdGetResponse200 = {
   status: 200
 }
 
+export type readNovelNovelsNovelIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readNovelNovelsNovelIdGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -4896,7 +4898,7 @@ export type readNovelNovelsNovelIdGetResponse422 = {
 export type readNovelNovelsNovelIdGetResponseSuccess = (readNovelNovelsNovelIdGetResponse200) & {
   headers: Headers;
 };
-export type readNovelNovelsNovelIdGetResponseError = (readNovelNovelsNovelIdGetResponse422) & {
+export type readNovelNovelsNovelIdGetResponseError = (readNovelNovelsNovelIdGetResponse401 | readNovelNovelsNovelIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -4934,6 +4936,11 @@ export type updateNovelNovelsNovelIdPatchResponse200 = {
   status: 200
 }
 
+export type updateNovelNovelsNovelIdPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type updateNovelNovelsNovelIdPatchResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -4942,7 +4949,7 @@ export type updateNovelNovelsNovelIdPatchResponse422 = {
 export type updateNovelNovelsNovelIdPatchResponseSuccess = (updateNovelNovelsNovelIdPatchResponse200) & {
   headers: Headers;
 };
-export type updateNovelNovelsNovelIdPatchResponseError = (updateNovelNovelsNovelIdPatchResponse422) & {
+export type updateNovelNovelsNovelIdPatchResponseError = (updateNovelNovelsNovelIdPatchResponse401 | updateNovelNovelsNovelIdPatchResponse422) & {
   headers: Headers;
 };
 
@@ -4968,26 +4975,10 @@ export const getUpdateNovelNovelsNovelIdPatchUrl = (novelId: string,) => {
 export const updateNovelNovelsNovelIdPatch = async (novelId: string,
     updateNovel: UpdateNovel, options?: Parameters<typeof customFetch>[1]): Promise<updateNovelNovelsNovelIdPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateNovelNovelsNovelIdPatchResponse>(getUpdateNovelNovelsNovelIdPatchUrl(novelId),
+  return customFetch<updateNovelNovelsNovelIdPatchResponse>(getUpdateNovelNovelsNovelIdPatchUrl(novelId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateNovel)
+    ...jsonRequestOptions('PATCH', updateNovel, options?.headers)
   }
 );}
 
@@ -4995,6 +4986,11 @@ return customFetch<updateNovelNovelsNovelIdPatchResponse>(getUpdateNovelNovelsNo
 export type createChapterNovelsNovelIdChaptersPostResponse200 = {
   data: ChapterData
   status: 200
+}
+
+export type createChapterNovelsNovelIdChaptersPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type createChapterNovelsNovelIdChaptersPostResponse422 = {
@@ -5005,7 +5001,7 @@ export type createChapterNovelsNovelIdChaptersPostResponse422 = {
 export type createChapterNovelsNovelIdChaptersPostResponseSuccess = (createChapterNovelsNovelIdChaptersPostResponse200) & {
   headers: Headers;
 };
-export type createChapterNovelsNovelIdChaptersPostResponseError = (createChapterNovelsNovelIdChaptersPostResponse422) & {
+export type createChapterNovelsNovelIdChaptersPostResponseError = (createChapterNovelsNovelIdChaptersPostResponse401 | createChapterNovelsNovelIdChaptersPostResponse422) & {
   headers: Headers;
 };
 
@@ -5031,26 +5027,10 @@ export const getCreateChapterNovelsNovelIdChaptersPostUrl = (novelId: string,) =
 export const createChapterNovelsNovelIdChaptersPost = async (novelId: string,
     createChapter: CreateChapter, options?: Parameters<typeof customFetch>[1]): Promise<createChapterNovelsNovelIdChaptersPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createChapterNovelsNovelIdChaptersPostResponse>(getCreateChapterNovelsNovelIdChaptersPostUrl(novelId),
+  return customFetch<createChapterNovelsNovelIdChaptersPostResponse>(getCreateChapterNovelsNovelIdChaptersPostUrl(novelId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createChapter)
+    ...jsonRequestOptions('POST', createChapter, options?.headers)
   }
 );}
 
@@ -5098,26 +5078,10 @@ export const getActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPos
 export const actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPost = async (novelId: string,
     updateChaptersVisibility: UpdateChaptersVisibility, options?: Parameters<typeof customFetch>[1]): Promise<actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse>(getActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostUrl(novelId),
+  return customFetch<actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse>(getActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostUrl(novelId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateChaptersVisibility)
+    ...jsonRequestOptions('POST', updateChaptersVisibility, options?.headers)
   }
 );}
 
@@ -5125,6 +5089,11 @@ return customFetch<actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibility
 export type readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponse200 = {
   data: LabelPromotionJob[]
   status: 200
+}
+
+export type readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponse422 = {
@@ -5135,7 +5104,7 @@ export type readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponse422 = {
 export type readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponseSuccess = (readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponse200) & {
   headers: Headers;
 };
-export type readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponseError = (readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponse422) & {
+export type readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponseError = (readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponse401 | readLabelPromotionsNovelsNovelIdLabelPromotionsGetResponse422) & {
   headers: Headers;
 };
 
@@ -5189,6 +5158,11 @@ export type searchNovelTermNovelsNovelIdTermSearchGetResponse200 = {
   status: 200
 }
 
+export type searchNovelTermNovelsNovelIdTermSearchGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type searchNovelTermNovelsNovelIdTermSearchGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -5197,7 +5171,7 @@ export type searchNovelTermNovelsNovelIdTermSearchGetResponse422 = {
 export type searchNovelTermNovelsNovelIdTermSearchGetResponseSuccess = (searchNovelTermNovelsNovelIdTermSearchGetResponse200) & {
   headers: Headers;
 };
-export type searchNovelTermNovelsNovelIdTermSearchGetResponseError = (searchNovelTermNovelsNovelIdTermSearchGetResponse422) & {
+export type searchNovelTermNovelsNovelIdTermSearchGetResponseError = (searchNovelTermNovelsNovelIdTermSearchGetResponse401 | searchNovelTermNovelsNovelIdTermSearchGetResponse422) & {
   headers: Headers;
 };
 
@@ -5246,6 +5220,11 @@ export type readNovelWithContributorsNovelsNovelIdWithContributorsGetResponse200
   status: 200
 }
 
+export type readNovelWithContributorsNovelsNovelIdWithContributorsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readNovelWithContributorsNovelsNovelIdWithContributorsGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -5254,7 +5233,7 @@ export type readNovelWithContributorsNovelsNovelIdWithContributorsGetResponse422
 export type readNovelWithContributorsNovelsNovelIdWithContributorsGetResponseSuccess = (readNovelWithContributorsNovelsNovelIdWithContributorsGetResponse200) & {
   headers: Headers;
 };
-export type readNovelWithContributorsNovelsNovelIdWithContributorsGetResponseError = (readNovelWithContributorsNovelsNovelIdWithContributorsGetResponse422) & {
+export type readNovelWithContributorsNovelsNovelIdWithContributorsGetResponseError = (readNovelWithContributorsNovelsNovelIdWithContributorsGetResponse401 | readNovelWithContributorsNovelsNovelIdWithContributorsGetResponse422) & {
   headers: Headers;
 };
 
@@ -5292,6 +5271,11 @@ export type registerUserRegisterPostResponse200 = {
   status: 200
 }
 
+export type registerUserRegisterPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type registerUserRegisterPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -5300,7 +5284,7 @@ export type registerUserRegisterPostResponse422 = {
 export type registerUserRegisterPostResponseSuccess = (registerUserRegisterPostResponse200) & {
   headers: Headers;
 };
-export type registerUserRegisterPostResponseError = (registerUserRegisterPostResponse422) & {
+export type registerUserRegisterPostResponseError = (registerUserRegisterPostResponse401 | registerUserRegisterPostResponse422) & {
   headers: Headers;
 };
 
@@ -5325,26 +5309,10 @@ export const getRegisterUserRegisterPostUrl = () => {
  */
 export const registerUserRegisterPost = async (createUser: CreateUser, options?: Parameters<typeof customFetch>[1]): Promise<registerUserRegisterPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<registerUserRegisterPostResponse>(getRegisterUserRegisterPostUrl(),
+  return customFetch<registerUserRegisterPostResponse>(getRegisterUserRegisterPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createUser)
+    ...jsonRequestOptions('POST', createUser, options?.headers)
   }
 );}
 
@@ -5352,6 +5320,11 @@ return customFetch<registerUserRegisterPostResponse>(getRegisterUserRegisterPost
 export type readSourceWorksSourceWorksGetResponse200 = {
   data: SourceWorkData[]
   status: 200
+}
+
+export type readSourceWorksSourceWorksGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readSourceWorksSourceWorksGetResponse422 = {
@@ -5362,7 +5335,7 @@ export type readSourceWorksSourceWorksGetResponse422 = {
 export type readSourceWorksSourceWorksGetResponseSuccess = (readSourceWorksSourceWorksGetResponse200) & {
   headers: Headers;
 };
-export type readSourceWorksSourceWorksGetResponseError = (readSourceWorksSourceWorksGetResponse422) & {
+export type readSourceWorksSourceWorksGetResponseError = (readSourceWorksSourceWorksGetResponse401 | readSourceWorksSourceWorksGetResponse422) & {
   headers: Headers;
 };
 
@@ -5404,6 +5377,11 @@ export type createSourceWorkSourceWorksPostResponse200 = {
   status: 200
 }
 
+export type createSourceWorkSourceWorksPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type createSourceWorkSourceWorksPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -5412,7 +5390,7 @@ export type createSourceWorkSourceWorksPostResponse422 = {
 export type createSourceWorkSourceWorksPostResponseSuccess = (createSourceWorkSourceWorksPostResponse200) & {
   headers: Headers;
 };
-export type createSourceWorkSourceWorksPostResponseError = (createSourceWorkSourceWorksPostResponse422) & {
+export type createSourceWorkSourceWorksPostResponseError = (createSourceWorkSourceWorksPostResponse401 | createSourceWorkSourceWorksPostResponse422) & {
   headers: Headers;
 };
 
@@ -5435,26 +5413,10 @@ export const getCreateSourceWorkSourceWorksPostUrl = () => {
  */
 export const createSourceWorkSourceWorksPost = async (createSourceWork: CreateSourceWork, options?: Parameters<typeof customFetch>[1]): Promise<createSourceWorkSourceWorksPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createSourceWorkSourceWorksPostResponse>(getCreateSourceWorkSourceWorksPostUrl(),
+  return customFetch<createSourceWorkSourceWorksPostResponse>(getCreateSourceWorkSourceWorksPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createSourceWork)
+    ...jsonRequestOptions('POST', createSourceWork, options?.headers)
   }
 );}
 
@@ -5462,6 +5424,11 @@ return customFetch<createSourceWorkSourceWorksPostResponse>(getCreateSourceWorkS
 export type readSourceWorkSourceWorksSourceWorkIdGetResponse200 = {
   data: SourceWork
   status: 200
+}
+
+export type readSourceWorkSourceWorksSourceWorkIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readSourceWorkSourceWorksSourceWorkIdGetResponse422 = {
@@ -5472,7 +5439,7 @@ export type readSourceWorkSourceWorksSourceWorkIdGetResponse422 = {
 export type readSourceWorkSourceWorksSourceWorkIdGetResponseSuccess = (readSourceWorkSourceWorksSourceWorkIdGetResponse200) & {
   headers: Headers;
 };
-export type readSourceWorkSourceWorksSourceWorkIdGetResponseError = (readSourceWorkSourceWorksSourceWorkIdGetResponse422) & {
+export type readSourceWorkSourceWorksSourceWorkIdGetResponseError = (readSourceWorkSourceWorksSourceWorkIdGetResponse401 | readSourceWorkSourceWorksSourceWorkIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -5510,6 +5477,11 @@ export type updateSourceWorkSourceWorksSourceWorkIdPatchResponse200 = {
   status: 200
 }
 
+export type updateSourceWorkSourceWorksSourceWorkIdPatchResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type updateSourceWorkSourceWorksSourceWorkIdPatchResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -5518,7 +5490,7 @@ export type updateSourceWorkSourceWorksSourceWorkIdPatchResponse422 = {
 export type updateSourceWorkSourceWorksSourceWorkIdPatchResponseSuccess = (updateSourceWorkSourceWorksSourceWorkIdPatchResponse200) & {
   headers: Headers;
 };
-export type updateSourceWorkSourceWorksSourceWorkIdPatchResponseError = (updateSourceWorkSourceWorksSourceWorkIdPatchResponse422) & {
+export type updateSourceWorkSourceWorksSourceWorkIdPatchResponseError = (updateSourceWorkSourceWorksSourceWorkIdPatchResponse401 | updateSourceWorkSourceWorksSourceWorkIdPatchResponse422) & {
   headers: Headers;
 };
 
@@ -5544,26 +5516,10 @@ export const getUpdateSourceWorkSourceWorksSourceWorkIdPatchUrl = (sourceWorkId:
 export const updateSourceWorkSourceWorksSourceWorkIdPatch = async (sourceWorkId: string,
     updateSourceWork: UpdateSourceWork, options?: Parameters<typeof customFetch>[1]): Promise<updateSourceWorkSourceWorksSourceWorkIdPatchResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateSourceWorkSourceWorksSourceWorkIdPatchResponse>(getUpdateSourceWorkSourceWorksSourceWorkIdPatchUrl(sourceWorkId),
+  return customFetch<updateSourceWorkSourceWorksSourceWorkIdPatchResponse>(getUpdateSourceWorkSourceWorksSourceWorkIdPatchUrl(sourceWorkId),
   {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(updateSourceWork)
+    ...jsonRequestOptions('PATCH', updateSourceWork, options?.headers)
   }
 );}
 
@@ -5571,6 +5527,11 @@ return customFetch<updateSourceWorkSourceWorksSourceWorkIdPatchResponse>(getUpda
 export type readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponse200 = {
   data: Novel[]
   status: 200
+}
+
+export type readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponse422 = {
@@ -5581,7 +5542,7 @@ export type readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponse422 = 
 export type readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponseSuccess = (readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponse200) & {
   headers: Headers;
 };
-export type readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponseError = (readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponse422) & {
+export type readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponseError = (readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponse401 | readNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGetResponse422) & {
   headers: Headers;
 };
 
@@ -5620,7 +5581,7 @@ export type loginForAccessTokenTokenPostResponse200 = {
 }
 
 export type loginForAccessTokenTokenPostResponse401 = {
-  data: void
+  data: DetailHTTPErrorResponse
   status: 401
 }
 
@@ -5671,25 +5632,11 @@ if(bodyLoginForAccessTokenTokenPost.scope !== undefined) {
  }
 formUrlEncoded.append(`username`, bodyLoginForAccessTokenTokenPost.username);
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<loginForAccessTokenTokenPostResponse>(getLoginForAccessTokenTokenPostUrl(),
+  return customFetch<loginForAccessTokenTokenPostResponse>(getLoginForAccessTokenTokenPostUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers),
     body: formUrlEncoded
   }
 );}
@@ -5700,6 +5647,11 @@ export type createUserUsersPostResponse200 = {
   status: 200
 }
 
+export type createUserUsersPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type createUserUsersPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -5708,7 +5660,7 @@ export type createUserUsersPostResponse422 = {
 export type createUserUsersPostResponseSuccess = (createUserUsersPostResponse200) & {
   headers: Headers;
 };
-export type createUserUsersPostResponseError = (createUserUsersPostResponse422) & {
+export type createUserUsersPostResponseError = (createUserUsersPostResponse401 | createUserUsersPostResponse422) & {
   headers: Headers;
 };
 
@@ -5733,26 +5685,10 @@ export const getCreateUserUsersPostUrl = () => {
  */
 export const createUserUsersPost = async (createUser: CreateUser, options?: Parameters<typeof customFetch>[1]): Promise<createUserUsersPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createUserUsersPostResponse>(getCreateUserUsersPostUrl(),
+  return customFetch<createUserUsersPostResponse>(getCreateUserUsersPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createUser)
+    ...jsonRequestOptions('POST', createUser, options?.headers)
   }
 );}
 
@@ -5762,12 +5698,19 @@ export type deleteUserMeUsersMeDeleteResponse200 = {
   status: 200
 }
 
+export type deleteUserMeUsersMeDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type deleteUserMeUsersMeDeleteResponseSuccess = (deleteUserMeUsersMeDeleteResponse200) & {
   headers: Headers;
 };
-;
+export type deleteUserMeUsersMeDeleteResponseError = (deleteUserMeUsersMeDeleteResponse401) & {
+  headers: Headers;
+};
 
-export type deleteUserMeUsersMeDeleteResponse = (deleteUserMeUsersMeDeleteResponseSuccess)
+export type deleteUserMeUsersMeDeleteResponse = (deleteUserMeUsersMeDeleteResponseSuccess | deleteUserMeUsersMeDeleteResponseError)
 
 export const getDeleteUserMeUsersMeDeleteUrl = () => {
 
@@ -5798,12 +5741,19 @@ export type readUserMeUsersMeGetResponse200 = {
   status: 200
 }
 
+export type readUserMeUsersMeGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readUserMeUsersMeGetResponseSuccess = (readUserMeUsersMeGetResponse200) & {
   headers: Headers;
 };
-;
+export type readUserMeUsersMeGetResponseError = (readUserMeUsersMeGetResponse401) & {
+  headers: Headers;
+};
 
-export type readUserMeUsersMeGetResponse = (readUserMeUsersMeGetResponseSuccess)
+export type readUserMeUsersMeGetResponse = (readUserMeUsersMeGetResponseSuccess | readUserMeUsersMeGetResponseError)
 
 export const getReadUserMeUsersMeGetUrl = () => {
 
@@ -5837,6 +5787,11 @@ export type deleteUserUsersUserIdDeleteResponse200 = {
   status: 200
 }
 
+export type deleteUserUsersUserIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type deleteUserUsersUserIdDeleteResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -5845,7 +5800,7 @@ export type deleteUserUsersUserIdDeleteResponse422 = {
 export type deleteUserUsersUserIdDeleteResponseSuccess = (deleteUserUsersUserIdDeleteResponse200) & {
   headers: Headers;
 };
-export type deleteUserUsersUserIdDeleteResponseError = (deleteUserUsersUserIdDeleteResponse422) & {
+export type deleteUserUsersUserIdDeleteResponseError = (deleteUserUsersUserIdDeleteResponse401 | deleteUserUsersUserIdDeleteResponse422) & {
   headers: Headers;
 };
 
@@ -5880,6 +5835,11 @@ export type readUserUsersUserNameGetResponse200 = {
   status: 200
 }
 
+export type readUserUsersUserNameGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readUserUsersUserNameGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -5888,7 +5848,7 @@ export type readUserUsersUserNameGetResponse422 = {
 export type readUserUsersUserNameGetResponseSuccess = (readUserUsersUserNameGetResponse200) & {
   headers: Headers;
 };
-export type readUserUsersUserNameGetResponseError = (readUserUsersUserNameGetResponse422) & {
+export type readUserUsersUserNameGetResponseError = (readUserUsersUserNameGetResponse401 | readUserUsersUserNameGetResponse422) & {
   headers: Headers;
 };
 

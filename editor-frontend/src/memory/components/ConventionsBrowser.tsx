@@ -9,10 +9,11 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { CONVENTION_CATEGORY_OPTIONS, isConventionCategory } from "@/memory/conventionCategories";
 import { useConventions } from "@/memory/hooks/useConventions";
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ConventionDialog } from "./ConventionDialog";
 import { ConventionRow } from "./ConventionRow";
 import { PageNavigation } from "./PageNavigation";
@@ -23,12 +24,7 @@ export function ConventionsBrowser({ memoryGroupId }: { memoryGroupId: string })
 	const browser = useConventions(memoryGroupId);
 	const [createOpen, setCreateOpen] = useState(false);
 
-	useEffect(() => {
-		// Mounting this keyed browser establishes a new group query context.
-		// Filter and pagination changes issue their requests directly from events.
-		browser.loadConventions();
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	useLoadEffect(browser.loadConventions);
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">

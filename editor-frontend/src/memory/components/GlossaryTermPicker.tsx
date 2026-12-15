@@ -3,9 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { useGlossaryTerms } from "@/memory/hooks/useGlossaryTerms";
 import { XIcon } from "lucide-react";
-import { useEffect } from "react";
 import { PageNavigation } from "./PageNavigation";
 
 export function GlossaryTermPicker({
@@ -19,13 +19,12 @@ export function GlossaryTermPicker({
 	disabled: boolean;
 	setTermSelected: (term: GlossaryTerm, selected: boolean) => void;
 }) {
-	const picker = useGlossaryTerms(memoryGroupId, null);
+	const picker = useGlossaryTerms(memoryGroupId, null, {
+		initialShowAllTerms: true,
+		includeTranslations: false,
+	});
 
-	useEffect(() => {
-		// This picker always searches the complete memory-group glossary.
-		picker.setShowAllTerms(true);
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	useLoadEffect(picker.loadTerms);
 
 	return (
 		<div className="flex flex-col gap-2">

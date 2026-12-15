@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  DetailHTTPErrorResponse,
   HTTPValidationError,
   ListBatchesTranslationJobsJobIdBatchesGetParams,
   ListJobsTranslationJobsGetParams,
@@ -27,9 +28,40 @@ import type {
 
 import { customFetch } from '../../custom-fetch';
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type listJobsTranslationJobsGetResponse200 = {
   data: TranslationJobPage
   status: 200
+}
+
+export type listJobsTranslationJobsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type listJobsTranslationJobsGetResponse422 = {
@@ -40,7 +72,7 @@ export type listJobsTranslationJobsGetResponse422 = {
 export type listJobsTranslationJobsGetResponseSuccess = (listJobsTranslationJobsGetResponse200) & {
   headers: Headers;
 };
-export type listJobsTranslationJobsGetResponseError = (listJobsTranslationJobsGetResponse422) & {
+export type listJobsTranslationJobsGetResponseError = (listJobsTranslationJobsGetResponse401 | listJobsTranslationJobsGetResponse422) & {
   headers: Headers;
 };
 
@@ -81,6 +113,11 @@ export type createTranslationJobsPostResponse201 = {
   status: 201
 }
 
+export type createTranslationJobsPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type createTranslationJobsPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -89,7 +126,7 @@ export type createTranslationJobsPostResponse422 = {
 export type createTranslationJobsPostResponseSuccess = (createTranslationJobsPostResponse201) & {
   headers: Headers;
 };
-export type createTranslationJobsPostResponseError = (createTranslationJobsPostResponse422) & {
+export type createTranslationJobsPostResponseError = (createTranslationJobsPostResponse401 | createTranslationJobsPostResponse422) & {
   headers: Headers;
 };
 
@@ -108,26 +145,10 @@ export const getCreateTranslationJobsPostUrl = () => {
  */
 export const createTranslationJobsPost = async (translationJobCreateRequest: TranslationJobCreateRequest, options?: Parameters<typeof customFetch>[1]): Promise<createTranslationJobsPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createTranslationJobsPostResponse>(getCreateTranslationJobsPostUrl(),
+  return customFetch<createTranslationJobsPostResponse>(getCreateTranslationJobsPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(translationJobCreateRequest)
+    ...jsonRequestOptions('POST', translationJobCreateRequest, options?.headers)
   }
 );}
 
@@ -137,12 +158,19 @@ export type listActionsTranslationJobsActionsGetResponse200 = {
   status: 200
 }
 
+export type listActionsTranslationJobsActionsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type listActionsTranslationJobsActionsGetResponseSuccess = (listActionsTranslationJobsActionsGetResponse200) & {
   headers: Headers;
 };
-;
+export type listActionsTranslationJobsActionsGetResponseError = (listActionsTranslationJobsActionsGetResponse401) & {
+  headers: Headers;
+};
 
-export type listActionsTranslationJobsActionsGetResponse = (listActionsTranslationJobsActionsGetResponseSuccess)
+export type listActionsTranslationJobsActionsGetResponse = (listActionsTranslationJobsActionsGetResponseSuccess | listActionsTranslationJobsActionsGetResponseError)
 
 export const getListActionsTranslationJobsActionsGetUrl = () => {
 
@@ -173,6 +201,11 @@ export type checkTranslationJobsCheckPostResponse200 = {
   status: 200
 }
 
+export type checkTranslationJobsCheckPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type checkTranslationJobsCheckPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -181,7 +214,7 @@ export type checkTranslationJobsCheckPostResponse422 = {
 export type checkTranslationJobsCheckPostResponseSuccess = (checkTranslationJobsCheckPostResponse200) & {
   headers: Headers;
 };
-export type checkTranslationJobsCheckPostResponseError = (checkTranslationJobsCheckPostResponse422) & {
+export type checkTranslationJobsCheckPostResponseError = (checkTranslationJobsCheckPostResponse401 | checkTranslationJobsCheckPostResponse422) & {
   headers: Headers;
 };
 
@@ -200,26 +233,10 @@ export const getCheckTranslationJobsCheckPostUrl = () => {
  */
 export const checkTranslationJobsCheckPost = async (translationJobDraft: TranslationJobDraft, options?: Parameters<typeof customFetch>[1]): Promise<checkTranslationJobsCheckPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<checkTranslationJobsCheckPostResponse>(getCheckTranslationJobsCheckPostUrl(),
+  return customFetch<checkTranslationJobsCheckPostResponse>(getCheckTranslationJobsCheckPostUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(translationJobDraft)
+    ...jsonRequestOptions('POST', translationJobDraft, options?.headers)
   }
 );}
 
@@ -227,6 +244,11 @@ return customFetch<checkTranslationJobsCheckPostResponse>(getCheckTranslationJob
 export type readTranslationJobsJobIdGetResponse200 = {
   data: TranslationJobRead
   status: 200
+}
+
+export type readTranslationJobsJobIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type readTranslationJobsJobIdGetResponse422 = {
@@ -237,7 +259,7 @@ export type readTranslationJobsJobIdGetResponse422 = {
 export type readTranslationJobsJobIdGetResponseSuccess = (readTranslationJobsJobIdGetResponse200) & {
   headers: Headers;
 };
-export type readTranslationJobsJobIdGetResponseError = (readTranslationJobsJobIdGetResponse422) & {
+export type readTranslationJobsJobIdGetResponseError = (readTranslationJobsJobIdGetResponse401 | readTranslationJobsJobIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -271,6 +293,11 @@ export type acceptOutputsTranslationJobsJobIdAcceptPostResponse200 = {
   status: 200
 }
 
+export type acceptOutputsTranslationJobsJobIdAcceptPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type acceptOutputsTranslationJobsJobIdAcceptPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -279,7 +306,7 @@ export type acceptOutputsTranslationJobsJobIdAcceptPostResponse422 = {
 export type acceptOutputsTranslationJobsJobIdAcceptPostResponseSuccess = (acceptOutputsTranslationJobsJobIdAcceptPostResponse200) & {
   headers: Headers;
 };
-export type acceptOutputsTranslationJobsJobIdAcceptPostResponseError = (acceptOutputsTranslationJobsJobIdAcceptPostResponse422) & {
+export type acceptOutputsTranslationJobsJobIdAcceptPostResponseError = (acceptOutputsTranslationJobsJobIdAcceptPostResponse401 | acceptOutputsTranslationJobsJobIdAcceptPostResponse422) & {
   headers: Headers;
 };
 
@@ -299,26 +326,10 @@ export const getAcceptOutputsTranslationJobsJobIdAcceptPostUrl = (jobId: string,
 export const acceptOutputsTranslationJobsJobIdAcceptPost = async (jobId: string,
     translationAcceptRequest: TranslationAcceptRequest, options?: Parameters<typeof customFetch>[1]): Promise<acceptOutputsTranslationJobsJobIdAcceptPostResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<acceptOutputsTranslationJobsJobIdAcceptPostResponse>(getAcceptOutputsTranslationJobsJobIdAcceptPostUrl(jobId),
+  return customFetch<acceptOutputsTranslationJobsJobIdAcceptPostResponse>(getAcceptOutputsTranslationJobsJobIdAcceptPostUrl(jobId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(translationAcceptRequest)
+    ...jsonRequestOptions('POST', translationAcceptRequest, options?.headers)
   }
 );}
 
@@ -326,6 +337,11 @@ return customFetch<acceptOutputsTranslationJobsJobIdAcceptPostResponse>(getAccep
 export type listBatchesTranslationJobsJobIdBatchesGetResponse200 = {
   data: TranslationBatchPage
   status: 200
+}
+
+export type listBatchesTranslationJobsJobIdBatchesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
 }
 
 export type listBatchesTranslationJobsJobIdBatchesGetResponse422 = {
@@ -336,7 +352,7 @@ export type listBatchesTranslationJobsJobIdBatchesGetResponse422 = {
 export type listBatchesTranslationJobsJobIdBatchesGetResponseSuccess = (listBatchesTranslationJobsJobIdBatchesGetResponse200) & {
   headers: Headers;
 };
-export type listBatchesTranslationJobsJobIdBatchesGetResponseError = (listBatchesTranslationJobsJobIdBatchesGetResponse422) & {
+export type listBatchesTranslationJobsJobIdBatchesGetResponseError = (listBatchesTranslationJobsJobIdBatchesGetResponse401 | listBatchesTranslationJobsJobIdBatchesGetResponse422) & {
   headers: Headers;
 };
 
@@ -379,6 +395,11 @@ export type cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponse200 = {
   status: 200
 }
 
+export type cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -387,7 +408,7 @@ export type cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponse422 = {
 export type cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponseSuccess = (cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponse200) & {
   headers: Headers;
 };
-export type cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponseError = (cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponse422) & {
+export type cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponseError = (cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponse401 | cancelTranslationJobsJobIdBatchesBatchIdCancelPostResponse422) & {
   headers: Headers;
 };
 
@@ -423,6 +444,11 @@ export type resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponse200 =
   status: 200
 }
 
+export type resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -431,7 +457,7 @@ export type resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponse422 =
 export type resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponseSuccess = (resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponse200) & {
   headers: Headers;
 };
-export type resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponseError = (resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponse422) & {
+export type resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponseError = (resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponse401 | resumeBatchTranslationJobsJobIdBatchesBatchIdResumePostResponse422) & {
   headers: Headers;
 };
 
@@ -467,6 +493,11 @@ export type retryTranslationJobsJobIdBatchesBatchIdRetryPostResponse200 = {
   status: 200
 }
 
+export type retryTranslationJobsJobIdBatchesBatchIdRetryPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type retryTranslationJobsJobIdBatchesBatchIdRetryPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -475,7 +506,7 @@ export type retryTranslationJobsJobIdBatchesBatchIdRetryPostResponse422 = {
 export type retryTranslationJobsJobIdBatchesBatchIdRetryPostResponseSuccess = (retryTranslationJobsJobIdBatchesBatchIdRetryPostResponse200) & {
   headers: Headers;
 };
-export type retryTranslationJobsJobIdBatchesBatchIdRetryPostResponseError = (retryTranslationJobsJobIdBatchesBatchIdRetryPostResponse422) & {
+export type retryTranslationJobsJobIdBatchesBatchIdRetryPostResponseError = (retryTranslationJobsJobIdBatchesBatchIdRetryPostResponse401 | retryTranslationJobsJobIdBatchesBatchIdRetryPostResponse422) & {
   headers: Headers;
 };
 
@@ -511,6 +542,11 @@ export type startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponse200 = {
   status: 200
 }
 
+export type startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -519,7 +555,7 @@ export type startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponse422 = {
 export type startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponseSuccess = (startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponse200) & {
   headers: Headers;
 };
-export type startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponseError = (startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponse422) & {
+export type startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponseError = (startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponse401 | startBatchTranslationJobsJobIdBatchesBatchIdStartPostResponse422) & {
   headers: Headers;
 };
 
@@ -555,6 +591,11 @@ export type cancelAllTranslationJobsJobIdCancelAllPostResponse200 = {
   status: 200
 }
 
+export type cancelAllTranslationJobsJobIdCancelAllPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type cancelAllTranslationJobsJobIdCancelAllPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -563,7 +604,7 @@ export type cancelAllTranslationJobsJobIdCancelAllPostResponse422 = {
 export type cancelAllTranslationJobsJobIdCancelAllPostResponseSuccess = (cancelAllTranslationJobsJobIdCancelAllPostResponse200) & {
   headers: Headers;
 };
-export type cancelAllTranslationJobsJobIdCancelAllPostResponseError = (cancelAllTranslationJobsJobIdCancelAllPostResponse422) & {
+export type cancelAllTranslationJobsJobIdCancelAllPostResponseError = (cancelAllTranslationJobsJobIdCancelAllPostResponse401 | cancelAllTranslationJobsJobIdCancelAllPostResponse422) & {
   headers: Headers;
 };
 
@@ -597,6 +638,11 @@ export type listOutputsTranslationJobsJobIdOutputsGetResponse200 = {
   status: 200
 }
 
+export type listOutputsTranslationJobsJobIdOutputsGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type listOutputsTranslationJobsJobIdOutputsGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -605,7 +651,7 @@ export type listOutputsTranslationJobsJobIdOutputsGetResponse422 = {
 export type listOutputsTranslationJobsJobIdOutputsGetResponseSuccess = (listOutputsTranslationJobsJobIdOutputsGetResponse200) & {
   headers: Headers;
 };
-export type listOutputsTranslationJobsJobIdOutputsGetResponseError = (listOutputsTranslationJobsJobIdOutputsGetResponse422) & {
+export type listOutputsTranslationJobsJobIdOutputsGetResponseError = (listOutputsTranslationJobsJobIdOutputsGetResponse401 | listOutputsTranslationJobsJobIdOutputsGetResponse422) & {
   headers: Headers;
 };
 
@@ -648,6 +694,11 @@ export type readOutputTranslationJobsJobIdOutputsChapterIdGetResponse200 = {
   status: 200
 }
 
+export type readOutputTranslationJobsJobIdOutputsChapterIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readOutputTranslationJobsJobIdOutputsChapterIdGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -656,7 +707,7 @@ export type readOutputTranslationJobsJobIdOutputsChapterIdGetResponse422 = {
 export type readOutputTranslationJobsJobIdOutputsChapterIdGetResponseSuccess = (readOutputTranslationJobsJobIdOutputsChapterIdGetResponse200) & {
   headers: Headers;
 };
-export type readOutputTranslationJobsJobIdOutputsChapterIdGetResponseError = (readOutputTranslationJobsJobIdOutputsChapterIdGetResponse422) & {
+export type readOutputTranslationJobsJobIdOutputsChapterIdGetResponseError = (readOutputTranslationJobsJobIdOutputsChapterIdGetResponse401 | readOutputTranslationJobsJobIdOutputsChapterIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -701,6 +752,11 @@ export type resumeAllTranslationJobsJobIdResumeAllPostResponse200 = {
   status: 200
 }
 
+export type resumeAllTranslationJobsJobIdResumeAllPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type resumeAllTranslationJobsJobIdResumeAllPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -709,7 +765,7 @@ export type resumeAllTranslationJobsJobIdResumeAllPostResponse422 = {
 export type resumeAllTranslationJobsJobIdResumeAllPostResponseSuccess = (resumeAllTranslationJobsJobIdResumeAllPostResponse200) & {
   headers: Headers;
 };
-export type resumeAllTranslationJobsJobIdResumeAllPostResponseError = (resumeAllTranslationJobsJobIdResumeAllPostResponse422) & {
+export type resumeAllTranslationJobsJobIdResumeAllPostResponseError = (resumeAllTranslationJobsJobIdResumeAllPostResponse401 | resumeAllTranslationJobsJobIdResumeAllPostResponse422) & {
   headers: Headers;
 };
 
@@ -743,6 +799,11 @@ export type retryAllTranslationJobsJobIdRetryAllPostResponse200 = {
   status: 200
 }
 
+export type retryAllTranslationJobsJobIdRetryAllPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type retryAllTranslationJobsJobIdRetryAllPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -751,7 +812,7 @@ export type retryAllTranslationJobsJobIdRetryAllPostResponse422 = {
 export type retryAllTranslationJobsJobIdRetryAllPostResponseSuccess = (retryAllTranslationJobsJobIdRetryAllPostResponse200) & {
   headers: Headers;
 };
-export type retryAllTranslationJobsJobIdRetryAllPostResponseError = (retryAllTranslationJobsJobIdRetryAllPostResponse422) & {
+export type retryAllTranslationJobsJobIdRetryAllPostResponseError = (retryAllTranslationJobsJobIdRetryAllPostResponse401 | retryAllTranslationJobsJobIdRetryAllPostResponse422) & {
   headers: Headers;
 };
 
@@ -785,6 +846,11 @@ export type startTranslationJobsJobIdStartPostResponse200 = {
   status: 200
 }
 
+export type startTranslationJobsJobIdStartPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type startTranslationJobsJobIdStartPostResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -793,7 +859,7 @@ export type startTranslationJobsJobIdStartPostResponse422 = {
 export type startTranslationJobsJobIdStartPostResponseSuccess = (startTranslationJobsJobIdStartPostResponse200) & {
   headers: Headers;
 };
-export type startTranslationJobsJobIdStartPostResponseError = (startTranslationJobsJobIdStartPostResponse422) & {
+export type startTranslationJobsJobIdStartPostResponseError = (startTranslationJobsJobIdStartPostResponse401 | startTranslationJobsJobIdStartPostResponse422) & {
   headers: Headers;
 };
 

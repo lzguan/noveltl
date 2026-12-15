@@ -27,22 +27,13 @@ from src.memory.agent.toolsets.glossary.definitions import (
     new_definition_memory,
 )
 from src.memory.agent.toolsets.glossary.facts import (
-    fact_memories,
-    glossary_facts_read_toolset,
     new_fact_memory,
 )
-from src.memory.agent.toolsets.glossary.gender import (
-    glossary_gender_read_toolset,
-    new_gender_memory,
-)
 from src.memory.agent.toolsets.glossary.gender_advanced_facts import (
-    gender_state,
-    glossary_gender_advanced_facts_read_toolset,
     glossary_gender_advanced_facts_write_toolset,
     new_gender_fact_memory,
 )
 from src.memory.agent.toolsets.glossary.gender_advanced_relations import (
-    glossary_gender_advanced_relations_read_toolset,
     glossary_gender_advanced_relations_write_toolset,
 )
 from src.memory.agent.toolsets.glossary.instructions.gender_transformation import (
@@ -54,13 +45,12 @@ from src.memory.agent.toolsets.glossary.relations import (
 from src.memory.agent.toolsets.translations.tools import translations_read_toolset
 from src.memory.agent.types import OccurrenceRetentionConfig, ParsedToolsets, ToolsetConfig
 from src.memory.exceptions import GlossaryTermNotFoundException
-from src.memory.models import MemoryGroup
 from src.memory.plugins.glossary.schemas import AgentGlossaryMemory, AgentGlossaryTerm
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.schemas import AgentMemory
-from src.memory.types import Creator, MemoryType, ReviewStatus
+from src.memory.types import MemoryType, ReviewStatus
 from src.schemas import Page
-from test_support.test_data.scenarios import DatabaseScenario
+from tests.fixtures.memory import MemoryAgentHarness
 
 
 def _run_context(db: AsyncSession) -> RunContext[MemAgentDeps]:
@@ -219,7 +209,7 @@ async def test_create_memory_skips_missing_term_query_after_success(monkeypatch:
     get_missing_term_names.assert_not_called()
 
 
-async def test_term_write_persists_categories_without_leaking_markers_into_content(
+async def test_term_write_persists_categories_as_marks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db = MagicMock(spec=AsyncSession)
@@ -229,7 +219,7 @@ async def test_term_write_persists_categories_without_leaking_markers_into_conte
 
     await new_fact_memory(
         ctx,
-        "[species] [species] Alpha is human.",
+        "Alpha is human.",
         ["Alpha"],
         "species",
     )
@@ -240,11 +230,10 @@ async def test_term_write_persists_categories_without_leaking_markers_into_conte
     )
     await new_relation_memory(
         ctx,
-        "[friendship] [friendship] Alpha is friends with Beta.",
+        "Alpha is friends with Beta.",
         ["Alpha", "Beta"],
         "friendship",
     )
-    await new_gender_memory(ctx, "[gender] Alpha is a woman.", ["Alpha"])
 
     assert create_memory.call_args_list[0].args[5] == "Alpha is human."
     assert create_memory.call_args_list[0].args[7] == "species"
@@ -252,8 +241,6 @@ async def test_term_write_persists_categories_without_leaking_markers_into_conte
     assert create_memory.call_args_list[1].args[7] is None
     assert create_memory.call_args_list[2].args[5] == "Alpha is friends with Beta."
     assert create_memory.call_args_list[2].args[7] == "friendship"
-    assert create_memory.call_args_list[3].args[5] == "Alpha is a woman."
-    assert create_memory.call_args_list[3].args[7] == "gender"
 
 
 def test_retrieval_tool_result_serializes_agent_models_with_snake_case() -> None:
@@ -312,24 +299,11 @@ def test_retrieval_tool_result_serializes_agent_models_with_snake_case() -> None
     }
 
 
-async def test_fact_retrieval_combines_abilities_and_limitations_before_pagination(
-    async_test_db: AsyncSession,
-    sample_scenario: DatabaseScenario,
+async def test_character_state_retrieval_reads_shared_fact_marks_with_pagination(
+    memory_agent_harness: MemoryAgentHarness,
 ) -> None:
-    group = MemoryGroup(
-        memory_group_name="Fact retrieval",
-        novel_id=sample_scenario.novels["novel_1"].novel_id,
-        memory_language="en",
-    )
-    async_test_db.add(group)
-    await async_test_db.flush()
-    ctx = _run_context(async_test_db)
-    ctx.deps.mem_access_context = MemAccessContext(
-        memory_group_id=group.memory_group_id,
-        chapter_id=sample_scenario.chapters["chapter_1"].chapter_id,
-        chapter_content_id=sample_scenario.contents["chapter_1_v2"].chapter_content_id,
-    )
-    await glossary_common.access.create_term(async_test_db, group.memory_group_id, "Alpha")
+    ctx = memory_agent_harness.ctx
+    await memory_agent_harness.add_terms("Alpha")
     for mark, content in (
         ("ability", "Alpha can channel magic through marked gates."),
         ("limitation", "Alpha is vulnerable to silver magic."),
@@ -337,58 +311,17 @@ async def test_fact_retrieval_combines_abilities_and_limitations_before_paginati
         ("species", "Alpha is a magical human."),
         ("trait", "Alpha has a legacy magic trait."),
     ):
-        await glossary_common.access.create_memory(
-            async_test_db,
-            ctx.deps.mem_access_context,
-            Creator.AGENT,
-            MemoryType.FACT,
-            ["Alpha"],
-            content,
-            mark=mark,
-        )
-    await async_test_db.flush()
-
-    ability_page = await fact_memories(ctx, "Alpha", "ability", term_search="MAGIC")
-    limitation_page = await fact_memories(ctx, "Alpha", "limitation", term_search="MAGIC")
-    assert ability_page == limitation_page
-    assert ability_page.count == 2
-    assert {row.memory.mark for row in ability_page.rows} == {"ability", "limitation"}
-    first = await fact_memories(ctx, "Alpha", "ability", limit=1, term_search="MAGIC")
-    second = await fact_memories(ctx, "Alpha", "limitation", skip=1, limit=1, term_search="MAGIC")
-    assert first.count == second.count == 2
-    assert first.rows + second.rows == ability_page.rows
-    species_page = await fact_memories(ctx, "Alpha", "species")
-    assert species_page.count == 1
-    assert species_page.rows[0].memory.mark == "species"
+        await memory_agent_harness.add_memory(["Alpha"], content, MemoryType.FACT, mark)
+    await memory_agent_harness.db.flush()
 
     # Shared reads find specialized state even though generic writers cannot own it.
     for mark in ("gender", "gender.body", "gender.identity", "gender.presentation", "gender.change_rule"):
-        await glossary_common.access.create_memory(
-            async_test_db,
-            ctx.deps.mem_access_context,
-            Creator.AGENT,
-            MemoryType.FACT,
-            ["Alpha"],
-            f"Alpha has recorded state for {mark}.",
-            mark=mark,
-        )
-    await glossary_common.access.create_memory(
-        async_test_db,
-        ctx.deps.mem_access_context,
-        Creator.AGENT,
-        MemoryType.EVENT,
-        ["Alpha"],
-        "Alpha changed during an event.",
-        mark="gender.event.transformation",
+        await memory_agent_harness.add_memory(["Alpha"], f"Alpha has recorded state for {mark}.", MemoryType.FACT, mark)
+    await memory_agent_harness.add_memory(
+        ["Alpha"], "Alpha changed during an event.", MemoryType.EVENT, "gender.event.transformation"
     )
-    await glossary_common.access.create_memory(
-        async_test_db,
-        ctx.deps.mem_access_context,
-        Creator.AGENT,
-        MemoryType.RELATION,
-        ["Alpha"],
-        "An observer perceives Alpha differently.",
-        mark="gender.perception",
+    await memory_agent_harness.add_memory(
+        ["Alpha"], "An observer perceives Alpha differently.", MemoryType.RELATION, "gender.perception"
     )
     shared = await character_state_memories(ctx, "Alpha")
     assert shared.count == 9
@@ -408,70 +341,6 @@ async def test_fact_retrieval_combines_abilities_and_limitations_before_paginati
     assert shared_first.count == shared_rest.count == 9
     assert shared_first.rows + shared_rest.rows == shared.rows
     assert (await character_state_memories(ctx, "Alpha", term_search="recorded state")).count == 5
-
-
-async def test_advanced_gender_state_groups_namespaced_aspects(monkeypatch: pytest.MonkeyPatch) -> None:
-    db = MagicMock(spec=AsyncSession)
-    body = AgentGlossaryMemory(
-        memory=AgentMemory(
-            memory_id=uuid4(),
-            memory_type=MemoryType.FACT,
-            mark="gender.body",
-            memory_content="Alpha's current body is female.",
-            memory_start_num=1,
-            memory_review_status=ReviewStatus.PENDING,
-            memory_end_num=None,
-        ),
-        terms=[],
-    )
-    identity = AgentGlossaryMemory(
-        memory=AgentMemory(
-            memory_id=uuid4(),
-            memory_type=MemoryType.FACT,
-            mark="gender.identity",
-            memory_content="Alpha self-identifies as male.",
-            memory_start_num=1,
-            memory_review_status=ReviewStatus.PENDING,
-            memory_end_num=None,
-        ),
-        terms=[],
-    )
-    presentation = AgentGlossaryMemory(
-        memory=AgentMemory(
-            memory_id=uuid4(),
-            memory_type=MemoryType.FACT,
-            mark="gender.presentation",
-            memory_content="Alpha ordinarily presents as a woman.",
-            memory_start_num=1,
-            memory_review_status=ReviewStatus.PENDING,
-            memory_end_num=None,
-        ),
-        terms=[],
-    )
-    change_rule = AgentGlossaryMemory(
-        memory=AgentMemory(
-            memory_id=uuid4(),
-            memory_type=MemoryType.FACT,
-            mark="gender.change_rule",
-            memory_content="Alpha changes body under moonlight.",
-            memory_start_num=1,
-            memory_review_status=ReviewStatus.PENDING,
-            memory_end_num=None,
-        ),
-        terms=[],
-    )
-    monkeypatch.setattr(
-        glossary_common.access,
-        "inspect_terms",
-        AsyncMock(return_value=Page(count=4, rows=[body, identity, presentation, change_rule])),
-    )
-
-    state = await gender_state(_run_context(db), "Alpha")
-
-    assert [row.memory.memory_content for row in state.body] == ["Alpha's current body is female."]
-    assert [row.memory.memory_content for row in state.identity] == ["Alpha self-identifies as male."]
-    assert [row.memory.memory_content for row in state.presentation] == ["Alpha ordinarily presents as a woman."]
-    assert [row.memory.memory_content for row in state.change_rule] == ["Alpha changes body under moonlight."]
 
 
 async def test_advanced_gender_create_rejects_second_active_aspect(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -510,10 +379,6 @@ def test_callable_memory_toolsets_require_sequential_execution() -> None:
     toolsets: dict[str, FunctionToolset[MemAgentDeps]] = {
         "conventions_read": conventions_read_toolset,
         "translations_read": translations_read_toolset,
-        "glossary_facts_read": glossary_facts_read_toolset,
-        "glossary_gender_read": glossary_gender_read_toolset,
-        "glossary_gender_advanced_facts_read": glossary_gender_advanced_facts_read_toolset,
-        "glossary_gender_advanced_relations_read": glossary_gender_advanced_relations_read_toolset,
     }
     for name, factory in capability_factories_by_name.items():
         config = OccurrenceRetentionConfig() if name == "glossary_gender_advanced_events_write" else ToolsetConfig()

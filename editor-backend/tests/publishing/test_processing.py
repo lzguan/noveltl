@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import QueuePool
 
-from src.novels.constants import Role, Visibility
+from src.novels.constants import Role
 from src.publishing.client import ReaderClient
 from src.publishing.config import publishing_settings
 from src.publishing.models import PublishingTarget, PublishJob, UserPublishingTarget
@@ -25,7 +25,6 @@ def worker_scenario(test_db: Session, no_hash: PasswordHash) -> tuple[DatabaseSc
         title="Worker Novel",
         language="en",
         source_work="sw",
-        visibility=Visibility.PRIVATE,
         description="Novel summary",
         author="Novel Author",
     )
@@ -37,7 +36,6 @@ def worker_scenario(test_db: Session, no_hash: PasswordHash) -> tuple[DatabaseSc
             novel="novel",
             number=num,
             title=f"Chapter {num}",
-            is_public=(num % 2 == 0),
         )
         builder.content(f"ch{num}_v1", chapter=f"ch{num}", version=1, text=f"Old text {num}")
         builder.content(f"ch{num}_v2", chapter=f"ch{num}", version=2, text=f"Latest text {num}")

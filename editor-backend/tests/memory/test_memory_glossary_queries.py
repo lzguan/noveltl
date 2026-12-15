@@ -18,7 +18,7 @@ from src.memory.plugins.glossary.service import (
 )
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.types import Creator, MemoryType, Scope
-from src.novels.constants import NovelType, Role, Visibility
+from src.novels.constants import NovelType, Role
 from src.novels.models import Chapter, ChapterContent, Novel, NovelContributor, SourceWork
 
 
@@ -45,7 +45,6 @@ async def _seed_glossary_query_scenario(db: AsyncSession) -> GlossaryQueryScenar
         novel_title="Glossary query novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -58,13 +57,11 @@ async def _seed_glossary_query_scenario(db: AsyncSession) -> GlossaryQueryScenar
     first_chapter = Chapter(
         chapter_num=1,
         chapter_title="Chapter 1",
-        chapter_is_public=False,
         novel_id=novel.novel_id,
     )
     current_chapter = Chapter(
         chapter_num=2,
         chapter_title="Chapter 2",
-        chapter_is_public=False,
         novel_id=novel.novel_id,
     )
     db.add_all([first_chapter, current_chapter])

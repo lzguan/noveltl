@@ -11,10 +11,8 @@
  * Attributes:
  *     chapter_num: The chapter number to create.
  *     chapter_title: Title of the chapter. Defaults to empty string.
- *     chapter_is_public: Whether the chapter is publicly visible. Defaults to False.
  */
 export interface CreateChapter {
-  chapterIsPublic?: boolean;
   chapterNum: number;
   chapterTitle?: string;
 }

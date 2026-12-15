@@ -133,13 +133,7 @@ export const buildController = (
 						break;
 					}
 					case "addChapter": {
-						yield* dispatch(
-							novelDM.addChapter(
-								event.chapterNum,
-								event.chapterTitle,
-								event.chapterIsPublic,
-							),
-						);
+						yield* dispatch(novelDM.addChapter(event.chapterNum, event.chapterTitle));
 						break;
 					}
 					case "openChapter": {

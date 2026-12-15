@@ -11,7 +11,7 @@ from src.auth.constants import UserType
 from src.auth.models import User
 from src.auth.utils import create_user_access_token
 from src.main import app
-from src.novels.constants import Role, Visibility
+from src.novels.constants import Role
 from src.publishing.client import ReaderClient
 from src.publishing.config import publishing_settings
 from src.publishing.dependencies import get_reader_client
@@ -40,7 +40,6 @@ def publish_scenario(test_db: Session, no_hash: PasswordHash) -> DatabaseScenari
         title="Unpublished Chronicles",
         language="en",
         source_work="sw",
-        visibility=Visibility.PRIVATE,
         description="A test novel",
         author="Author Name",
     )
@@ -48,15 +47,14 @@ def publish_scenario(test_db: Session, no_hash: PasswordHash) -> DatabaseScenari
     builder.contributor("editor", novel="novel", user="editor", role=Role.EDITOR)
     builder.contributor("viewer", novel="novel", user="viewer", role=Role.VIEWER)
 
-    # Mix public and non-public chapters (publishing must be decoupled from chapter_is_public).
-    builder.chapter("ch1", novel="novel", number=1, title="Ch 1", is_public=False)
+    builder.chapter("ch1", novel="novel", number=1, title="Ch 1")
     builder.content("ch1_v1", chapter="ch1", version=1, text="Chapter 1 v1")
     builder.content("ch1_v2", chapter="ch1", version=2, text="Chapter 1 v2")
 
-    builder.chapter("ch2", novel="novel", number=2, title="Ch 2", is_public=False)
+    builder.chapter("ch2", novel="novel", number=2, title="Ch 2")
     builder.content("ch2_v1", chapter="ch2", version=1, text="Chapter 2 v1")
 
-    builder.chapter("ch3", novel="novel", number=3, title="Ch 3", is_public=True)
+    builder.chapter("ch3", novel="novel", number=3, title="Ch 3")
     builder.content("ch3_v1", chapter="ch3", version=1, text="Chapter 3 v1")
 
     return builder.finish()
@@ -104,7 +102,7 @@ def test_publish_status_live_diff_and_permissions(
         )
         assert r.status_code == 200
 
-    # Novel does not exist on Reader yet -> all 3 chapters (including chapter_is_public=False) are "new".
+    # Novel does not exist on Reader yet -> all 3 chapters are "new".
     initial = client.get(
         f"/novels/{novel.novel_id}/publish/status",
         params={"targetId": target_id},

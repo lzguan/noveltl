@@ -20,7 +20,7 @@ from src.memory.agent.tasks.jobs import (
 from src.memory.agent.tasks.schedule import StageBarrierSchedule
 from src.memory.models import MemoryChapterTask, MemoryGroup, MemoryJob
 from src.memory.types import JobStatus
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.models import Chapter, Novel, SourceWork
 
 
@@ -50,7 +50,6 @@ async def test_make_job_records_params_and_pending_tasks_for_chapter_range(async
         novel_title="Memory job novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -59,7 +58,6 @@ async def test_make_job_records_params_and_pending_tasks_for_chapter_range(async
         novel_title="Other novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -71,7 +69,6 @@ async def test_make_job_records_params_and_pending_tasks_for_chapter_range(async
         Chapter(
             chapter_num=number,
             chapter_title=f"Chapter {number}",
-            chapter_is_public=False,
             novel_id=novel.novel_id,
         )
         for number in range(1, 5)
@@ -79,7 +76,6 @@ async def test_make_job_records_params_and_pending_tasks_for_chapter_range(async
     other_chapter = Chapter(
         chapter_num=2,
         chapter_title="Other chapter",
-        chapter_is_public=False,
         novel_id=other_novel.novel_id,
     )
     memory_group = MemoryGroup(
@@ -245,7 +241,6 @@ async def test_stages_run_as_job_wide_barriers(async_test_db: AsyncSession) -> N
         novel_title="Barrier novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -253,8 +248,7 @@ async def test_stages_run_as_job_wide_barriers(async_test_db: AsyncSession) -> N
     async_test_db.add(novel)
     await async_test_db.flush()
     chapters = [
-        Chapter(chapter_num=number, chapter_title=f"Chapter {number}", chapter_is_public=False, novel_id=novel.novel_id)
-        for number in (1, 2)
+        Chapter(chapter_num=number, chapter_title=f"Chapter {number}", novel_id=novel.novel_id) for number in (1, 2)
     ]
     memory_group = MemoryGroup(
         memory_group_name="Barrier group", novel_id=novel.novel_id, memory_language=language.language_code

@@ -102,7 +102,6 @@ def test_label_data_mod_access_select(test_db: Session, label_access_scenario: D
         novel_id=public_group.novel_id,
         chapter_num=2,
         chapter_title="Draft",
-        chapter_is_public=False,
     )
     test_db.add(draft_chapter)
     test_db.flush()

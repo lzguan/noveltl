@@ -108,7 +108,6 @@ export type NovelUserEvent =
 			eventType: "addChapter";
 			chapterNum: number;
 			chapterTitle: string;
-			chapterIsPublic: boolean;
 	  };
 
 /**

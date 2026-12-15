@@ -1,6 +1,6 @@
 import { Controller, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
 
-import { NovelType, Visibility, type Language } from "@/api/models";
+import { NovelType, type Language } from "@/api/models";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,11 +12,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import {
-	novelTypeFromValue,
-	visibilityFromValue,
-	type CreateNovelFormValues,
-} from "./createNovelForm";
+import { novelTypeFromValue, type CreateNovelFormValues } from "./createNovelForm";
 
 type NovelMetadataFieldsProps = {
 	control: Control<CreateNovelFormValues>;
@@ -137,41 +133,6 @@ function NovelMetadataFields({
 										Translation
 									</SelectItem>
 									<SelectItem value={NovelType.other}>Other</SelectItem>
-								</SelectGroup>
-							</SelectContent>
-						</Select>
-					)}
-				/>
-			</Field>
-
-			<Field>
-				<FieldLabel htmlFor="create-novel-visibility">Visibility</FieldLabel>
-				<Controller
-					control={control}
-					name="novelVisibility"
-					render={({ field }) => (
-						<Select
-							disabled={isDisabled}
-							onValueChange={(value) => field.onChange(visibilityFromValue(value))}
-							value={String(field.value)}
-						>
-							<SelectTrigger id="create-novel-visibility" className="w-full">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectGroup>
-									<SelectItem value={String(Visibility.NUMBER_0)}>
-										Private
-									</SelectItem>
-									<SelectItem value={String(Visibility.NUMBER_1)}>
-										Restricted
-									</SelectItem>
-									<SelectItem value={String(Visibility.NUMBER_2)}>
-										Unlisted
-									</SelectItem>
-									<SelectItem value={String(Visibility.NUMBER_3)}>
-										Public
-									</SelectItem>
 								</SelectGroup>
 							</SelectContent>
 						</Select>

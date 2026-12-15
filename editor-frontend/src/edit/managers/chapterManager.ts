@@ -95,12 +95,11 @@ export function createChapterManager({
 		if (result.wasActive) switchChapter(result.nextChapterId);
 	}
 
-	function addChapter(chapterNum: number, chapterTitle: string, chapterIsPublic: boolean) {
+	function addChapter(chapterNum: number, chapterTitle: string) {
 		controllerUserEvent({
 			eventType: "addChapter",
 			chapterNum,
 			chapterTitle,
-			chapterIsPublic,
 		});
 	}
 

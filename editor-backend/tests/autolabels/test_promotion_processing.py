@@ -21,7 +21,7 @@ def _add_autolabelled_chapters(db: Session, scenario: DatabaseScenario) -> None:
     run_id = scenario.autolabel_runs["cluener"].run_id
     novel_id = scenario.novels["novel"].novel_id
     for index, text in enumerate(EXTRA_CHAPTER_TEXTS):
-        chapter = Chapter(novel_id=novel_id, chapter_num=1000 + index, chapter_title="extra", chapter_is_public=False)
+        chapter = Chapter(novel_id=novel_id, chapter_num=1000 + index, chapter_title="extra")
         db.add(chapter)
         db.flush()
         content = ChapterContent(chapter_id=chapter.chapter_id, chapter_content_text=text, chapter_content_version=1)

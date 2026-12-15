@@ -130,7 +130,6 @@ function chapterSlot(
 			chapter: Prov({
 				chapterNum: 1,
 				chapterTitle: "title",
-				chapterIsPublic: false,
 				novelId: "novel",
 				chapterId,
 			}),

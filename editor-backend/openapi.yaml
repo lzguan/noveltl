@@ -357,9 +357,6 @@ components:
           format: uuid
           title: Chapterid
           type: string
-        chapterIsPublic:
-          title: Chapterispublic
-          type: boolean
         chapterNum:
           title: Chapternum
           type: integer
@@ -374,7 +371,6 @@ components:
       - chapterId
       - chapterNum
       - chapterTitle
-      - chapterIsPublic
       - novelId
       title: Chapter
       type: object
@@ -560,8 +556,7 @@ components:
         \ identifier from the NER catalog.\n    params: Parameters validated against\
         \ the selected model schema.\n    chapter_ids: Optional. Restrict to specific\
         \ chapter UUIDs.\n    start: Optional. Restrict to chapters with number >=\
-        \ start.\n    end: Optional. Restrict to chapters with number < end.\n   \
-        \ is_public: Optional. Restrict to chapters with this specific public flag."
+        \ start.\n    end: Optional. Restrict to chapters with number < end."
       properties:
         chapterIds:
           anyOf:
@@ -576,11 +571,6 @@ components:
           - type: integer
           - type: 'null'
           title: End
-        isPublic:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Ispublic
         modelName:
           maxLength: 128
           minLength: 1
@@ -626,13 +616,8 @@ components:
       description: "Pydantic schema to validate data for creating a new chapter. The\
         \ novel_id is expected to be passed via the URL path.\n\nAttributes:\n   \
         \ chapter_num: The chapter number to create.\n    chapter_title: Title of\
-        \ the chapter. Defaults to empty string.\n    chapter_is_public: Whether the\
-        \ chapter is publicly visible. Defaults to False."
+        \ the chapter. Defaults to empty string."
       properties:
-        chapterIsPublic:
-          default: false
-          title: Chapterispublic
-          type: boolean
         chapterNum:
           title: Chapternum
           type: integer
@@ -864,10 +849,9 @@ components:
       description: "Pydantic schema to validate forms for creating a novel.\n\nAttributes:\n\
         \    novel_title: Novel title to create.\n    novel_description: Description\
         \ of novel we are creating.\n    novel_author: Author of novel we are creating.\n\
-        \    novel_visibility: Visibility level of novel we are creating.\n    novel_type:\
-        \ Type of novel we are creating.\n    language_code: String code key to language\
-        \ of novel we are creating.\n    source_work_id: Optional source work to attach\
-        \ to. If None, a new source work is auto-created."
+        \    novel_type: Type of novel we are creating.\n    language_code: String\
+        \ code key to language of novel we are creating.\n    source_work_id: Optional\
+        \ source work to attach to. If None, a new source work is auto-created."
       properties:
         languageCode:
           title: Languagecode
@@ -887,8 +871,6 @@ components:
           type: string
         novelType:
           $ref: '#/components/schemas/NovelType'
-        novelVisibility:
-          $ref: '#/components/schemas/Visibility'
         sourceWorkId:
           anyOf:
           - format: uuid
@@ -897,7 +879,6 @@ components:
           title: Sourceworkid
       required:
       - novelTitle
-      - novelVisibility
       - novelType
       - languageCode
       title: CreateNovel
@@ -2630,10 +2611,9 @@ components:
       description: "Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID\
         \ id of novel in db.\n    novel_title: String title of novel.\n    novel_description:\
         \ String summary or description of novel.\n    novel_author: String author\
-        \ or description of novel.\n    novel_visibility: Visibility enum of novel.\n\
-        \    novel_type: NovelType enum of novel.\n    language_code: String code\
-        \ key to language of the novel.\n    source_work_id: UUID foreign key to source\
-        \ work of the novel."
+        \ or description of novel.\n    novel_type: NovelType enum of novel.\n   \
+        \ language_code: String code key to language of the novel.\n    source_work_id:\
+        \ UUID foreign key to source work of the novel."
       properties:
         languageCode:
           title: Languagecode
@@ -2657,8 +2637,6 @@ components:
           type: string
         novelType:
           $ref: '#/components/schemas/NovelType'
-        novelVisibility:
-          $ref: '#/components/schemas/Visibility'
         sourceWorkId:
           format: uuid
           title: Sourceworkid
@@ -2666,7 +2644,6 @@ components:
       required:
       - novelId
       - novelTitle
-      - novelVisibility
       - novelType
       - languageCode
       - sourceWorkId
@@ -4634,14 +4611,11 @@ components:
           type: string
         novelType:
           $ref: '#/components/schemas/NovelType'
-        novelVisibility:
-          $ref: '#/components/schemas/Visibility'
       required:
       - novelId
       - novelTitle
       - languageCode
       - novelType
-      - novelVisibility
       title: TranslationTargetNovel
       type: object
     TranslationTaskRead:
@@ -4746,25 +4720,6 @@ components:
       - textOps
       - chapterContentId
       title: UpdateChapterContent
-      type: object
-    UpdateChaptersVisibility:
-      properties:
-        end:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: End
-        isPublic:
-          title: Ispublic
-          type: boolean
-        start:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Start
-      required:
-      - isPublic
-      title: UpdateChaptersVisibility
       type: object
     UpdateGlossaryTerm:
       properties:
@@ -4898,9 +4853,8 @@ components:
         \ Updated title to novel we are updating. If None, then do not update.\n \
         \   novel_description: Updated description of novel we are updating. If None,\
         \ then do not update.\n    novel_author: Author of novel we are creating.\
-        \ If None, then do not update.\n    novel_visibility: Updated visibility level\
-        \ of novel we are updating. If None, then do not update.\n    novel_type:\
-        \ Updated novel type. If None, then do not update."
+        \ If None, then do not update.\n    novel_type: Updated novel type. If None,\
+        \ then do not update."
       properties:
         novelAuthor:
           anyOf:
@@ -4920,10 +4874,6 @@ components:
         novelType:
           anyOf:
           - $ref: '#/components/schemas/NovelType'
-          - type: 'null'
-        novelVisibility:
-          anyOf:
-          - $ref: '#/components/schemas/Visibility'
           - type: 'null'
       title: UpdateNovel
       type: object
@@ -4976,21 +4926,6 @@ components:
           - type: 'null'
           title: Sourceworktitle
       title: UpdateSourceWork
-      type: object
-    UpdatedChaptersVisibility:
-      properties:
-        isPublic:
-          title: Ispublic
-          type: boolean
-        updatedChapterNums:
-          items:
-            type: integer
-          title: Updatedchapternums
-          type: array
-      required:
-      - updatedChapterNums
-      - isPublic
-      title: UpdatedChaptersVisibility
       type: object
     UpsertPublishingTargetMember:
       properties:
@@ -5076,14 +5011,6 @@ components:
       - type
       title: ValidationError
       type: object
-    Visibility:
-      enum:
-      - 0
-      - 1
-      - 2
-      - 3
-      title: Visibility
-      type: integer
     WorkflowOperationAccepted:
       properties:
         jobId:
@@ -6162,42 +6089,6 @@ paths:
       - OAuth2PasswordBearer: []
       - APIKeyCookie: []
       summary: Read Chapter Content Versions
-  /chapters/{chapterId}/publish:
-    post:
-      description: "Publish a chapter (make it public).\n\nRaises:\n    404: Chapter\
-        \ not found.\n    401: Insufficient permissions."
-      operationId: action_publish_chapter_chapters__chapterId__publish_post
-      parameters:
-      - in: path
-        name: chapterId
-        required: true
-        schema:
-          format: uuid
-          title: Chapterid
-          type: string
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Chapter'
-          description: Successful Response
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Unauthorized
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      security:
-      - OAuth2PasswordBearer: []
-      - APIKeyCookie: []
-      summary: Action Publish Chapter
   /edit-chapter-data/{chapterId}:
     post:
       operationId: read_edit_chapter_data_edit_chapter_data__chapterId__post
@@ -10555,52 +10446,6 @@ paths:
       - OAuth2PasswordBearer: []
       - APIKeyCookie: []
       summary: Create Chapter
-  /novels/{novelId}/chapters/visibility:
-    post:
-      operationId: action_update_chapters_visibility_novels__novelId__chapters_visibility_post
-      parameters:
-      - in: path
-        name: novelId
-        required: true
-        schema:
-          format: uuid
-          title: Novelid
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateChaptersVisibility'
-        required: true
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UpdatedChaptersVisibility'
-          description: Successful Response
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Insufficient permissions.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Novel not found.
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      security:
-      - OAuth2PasswordBearer: []
-      - APIKeyCookie: []
-      summary: Action Update Chapters Visibility
   /novels/{novelId}/label-promotions:
     get:
       description: 'List a novel''s label promotion jobs: active ones first, then

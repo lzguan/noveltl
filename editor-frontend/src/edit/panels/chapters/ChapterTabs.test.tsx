@@ -10,14 +10,12 @@ const chapters: ProvChapter[] = [
 		chapterId: CHAPTER_A,
 		chapterNum: 1,
 		chapterTitle: "Beginning",
-		chapterIsPublic: false,
 		novelId: "novel",
 	}),
 	Prov({
 		chapterId: CHAPTER_B,
 		chapterNum: 2,
 		chapterTitle: "Middle",
-		chapterIsPublic: false,
 		novelId: "novel",
 	}),
 ];

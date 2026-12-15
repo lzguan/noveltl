@@ -11,7 +11,7 @@ import {
 	readLabelGroupsLabelGroupsGet,
 	readNovelWithContributorsNovelsNovelIdWithContributorsGet,
 } from "@/api/endpoints/default/default";
-import type { Chapter, LabelGroup, Novel, NovelContributor, User, Visibility } from "@/api/models";
+import type { Chapter, LabelGroup, Novel, NovelContributor, User } from "@/api/models";
 import type { SelectedAutoLabelRun } from "@/autolabels/runs/autoLabelRunsState";
 import { buildController } from "../controller/controller";
 import type { NovelData } from "../controller/novelDataManager";
@@ -52,7 +52,6 @@ function makeProvChapter(chapter: Chapter, chapterId: ProvChapter["chapterId"]):
 	return Prov({
 		chapterNum: chapter.chapterNum,
 		chapterTitle: chapter.chapterTitle,
-		chapterIsPublic: chapter.chapterIsPublic,
 		novelId: chapter.novelId,
 		chapterId,
 	});
@@ -75,7 +74,6 @@ export function EditNovelPage() {
 function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const { user } = useAuth();
 	const [novel, setNovel] = useState<{ novel: Novel; role: Role } | null>(null);
-	const [novelVisibility, setNovelVisibility] = useState<Visibility | null>(null);
 	const [chapters, setChapters] = useState<Chapter[] | null>(null);
 	const [labelGroups, setLabelGroups] = useState<LabelGroup[] | null>(null);
 	const [error, setError] = useState<unknown>(null);
@@ -176,7 +174,6 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 					novel: novelResp.data.novel,
 					role: deriveNovelRole(user, novelResp.data.users),
 				});
-				setNovelVisibility(novelResp.data.novel.novelVisibility);
 				setChapters(chaptersResp.data);
 				setLabelGroups(labelGroupsResp.data);
 				setError(null);
@@ -353,10 +350,6 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		() => chapterState.chapterList.map((chapter) => chapter.chapterNum),
 		[chapterState.chapterList],
 	);
-	const publicChapterCount = useMemo(
-		() => chapterState.chapterList.filter((chapter) => chapter.chapterIsPublic).length,
-		[chapterState.chapterList],
-	);
 
 	const novelServerId = novel?.novel.novelId ?? null;
 	const sourceWorkId = novel?.novel.sourceWorkId ?? null;
@@ -496,10 +489,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 				trailing={trailingMenu}
 				novelId={novel.novel.novelId}
 				novelTitle={novel.novel.novelTitle}
-				novelVisibility={novelVisibility ?? novel.novel.novelVisibility}
 				canPublish={novel.role !== Role.viewer}
-				publicChapterCount={publicChapterCount}
-				totalChapterCount={chapterState.chapterList.length}
 				currentChapterNum={activeChapterNum}
 				hasPreviousChapter={prevChapterId !== null}
 				hasNextChapter={nextChapterId !== null}
@@ -508,7 +498,6 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 				onPreviousChapter={handlePreviousChapter}
 				onNextChapter={handleNextChapter}
 				onSetMode={editorState.setMode}
-				onVisibilityUpdated={setNovelVisibility}
 			/>
 			<div className="flex flex-1 min-h-0 overflow-hidden">
 				<div className="w-56 border-r shrink-0 flex flex-col min-h-0">
@@ -519,7 +508,6 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 						currentChapterId={currentChapterId}
 						onSwitchChapter={managers.chapterMgr.switchChapter}
 						onAddChapter={managers.chapterMgr.addChapter}
-						onChaptersVisibilityUpdated={chapterState.setChaptersVisibility}
 						labelGroups={trackedLabelGroups.labelGroups}
 						chapterOpen={!editorState.data.empty && !editorState.data.loading}
 						onToggleVisibility={managers.labelGroupMgr.toggleVisibility}

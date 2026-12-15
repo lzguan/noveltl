@@ -82,7 +82,7 @@ async def test_canonical_mapping_is_unique_shared_across_chapters_and_deleted_wi
     async_test_db.add(group)
     await async_test_db.flush()
     term = await access.create_term(async_test_db, group.memory_group_id, "Alpha")
-    later = Chapter(novel_id=group.novel_id, chapter_num=999, chapter_title="Later", chapter_is_public=False)
+    later = Chapter(novel_id=group.novel_id, chapter_num=999, chapter_title="Later")
     async_test_db.add(later)
     await async_test_db.flush()
     later_source = ChapterContent(chapter_id=later.chapter_id, chapter_content_version=1, chapter_content_text="Alpha")

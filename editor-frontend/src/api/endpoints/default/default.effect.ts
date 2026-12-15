@@ -267,12 +267,11 @@ export const createAutolabelsAutoLabelsPostBodyModelNameMax = 128;
 export const CreateAutolabelsAutoLabelsPostBody = S.Struct({
   "chapterIds": S.optional(S.Union([S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))), S.Null])),
   "end": S.optional(S.Union([S.Number, S.Null])),
-  "isPublic": S.optional(S.Union([S.Boolean, S.Null])),
   "modelName": S.String.check(S.isMinLength(createAutolabelsAutoLabelsPostBodyModelNameMin), S.isMaxLength(createAutolabelsAutoLabelsPostBodyModelNameMax)),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "params": S.Record(S.String, S.Unknown),
   "start": S.optional(S.Union([S.Number, S.Null]))
-}).annotate({ description: 'Pydantic schema for creating a new autolabel run.\n\nAttributes:\n    novel_id: UUID of novel to create auto labels for.\n    model_name: Model identifier from the NER catalog.\n    params: Parameters validated against the selected model schema.\n    chapter_ids: Optional. Restrict to specific chapter UUIDs.\n    start: Optional. Restrict to chapters with number >= start.\n    end: Optional. Restrict to chapters with number < end.\n    is_public: Optional. Restrict to chapters with this specific public flag.' })
+}).annotate({ description: 'Pydantic schema for creating a new autolabel run.\n\nAttributes:\n    novel_id: UUID of novel to create auto labels for.\n    model_name: Model identifier from the NER catalog.\n    params: Parameters validated against the selected model schema.\n    chapter_ids: Optional. Restrict to specific chapter UUIDs.\n    start: Optional. Restrict to chapters with number >= start.\n    end: Optional. Restrict to chapters with number < end.' })
 
 export const CreateAutolabelsAutoLabelsPost200Response = S.Struct({
   "autolabels": S.Array(S.Struct({
@@ -519,7 +518,6 @@ export const ReadChaptersByNovelChaptersGetQueryParams = S.Struct({
 
 export const ReadChaptersByNovelChaptersGet200ResponseItem = S.Struct({
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "chapterIsPublic": S.Boolean,
   "chapterNum": S.Number,
   "chapterTitle": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
@@ -560,7 +558,6 @@ export const CreateChaptersByUploadChaptersUploadPostBody = S.Struct({
 
 export const CreateChaptersByUploadChaptersUploadPost200ResponseItem = S.Struct({
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "chapterIsPublic": S.Boolean,
   "chapterNum": S.Number,
   "chapterTitle": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
@@ -642,7 +639,6 @@ export const ReadChapterByIdChaptersChapterIdGetParams = S.Struct({
 
 export const ReadChapterByIdChaptersChapterIdGet200Response = S.Struct({
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "chapterIsPublic": S.Boolean,
   "chapterNum": S.Number,
   "chapterTitle": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
@@ -683,7 +679,6 @@ export const UpdateChapterChaptersChapterIdPatchBody = S.Struct({
 
 export const UpdateChapterChaptersChapterIdPatch200Response = S.Struct({
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "chapterIsPublic": S.Boolean,
   "chapterNum": S.Number,
   "chapterTitle": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
@@ -853,42 +848,6 @@ export const ReadChapterContentVersionsChaptersChapterIdContentVersionsGet401Res
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadChapterContentVersionsChaptersChapterIdContentVersionsGet422Response = S.Struct({
-  "detail": S.optional(S.Array(S.Struct({
-  "ctx": S.optional(S.StructWithRest(S.Struct({
-
-}), [S.Record(S.String, S.Unknown)])),
-  "input": S.optional(S.Unknown),
-  "loc": S.Array(S.Union([S.String, S.Number])),
-  "msg": S.String,
-  "type": S.String
-})))
-})
-
-/**
- * Publish a chapter (make it public).
- *
- * Raises:
- *     404: Chapter not found.
- *     401: Insufficient permissions.
- * @summary Action Publish Chapter
- */
-export const ActionPublishChapterChaptersChapterIdPublishPostParams = S.Struct({
-  "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-})
-
-export const ActionPublishChapterChaptersChapterIdPublishPost200Response = S.Struct({
-  "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "chapterIsPublic": S.Boolean,
-  "chapterNum": S.Number,
-  "chapterTitle": S.String,
-  "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for chapter metadata. Represents a single \"chapter\" entry, which groups all its revisions.\n\nAttributes:\n    chapter_id: UUID primary key identifier.\n    chapter_num: The chapter number.\n    novel_id: UUID foreign key to the novel this chapter belongs to.' })
-
-export const ActionPublishChapterChaptersChapterIdPublishPost401Response = S.Struct({
-  "detail": S.String
-}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-export const ActionPublishChapterChaptersChapterIdPublishPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
 
@@ -4041,9 +4000,8 @@ export const ReadNovelsNovelsGet200ResponseItem = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
+}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 export const ReadNovelsNovelsGet200Response = S.Array(ReadNovelsNovelsGet200ResponseItem)
 
 export const ReadNovelsNovelsGet401Response = S.Struct({
@@ -4076,9 +4034,8 @@ export const CreateNovelNovelsPostBody = S.Struct({
   "novelDescription": S.optional(S.Union([S.String, S.Null])),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
-}).annotate({ description: 'Pydantic schema to validate forms for creating a novel.\n\nAttributes:\n    novel_title: Novel title to create.\n    novel_description: Description of novel we are creating.\n    novel_author: Author of novel we are creating.\n    novel_visibility: Visibility level of novel we are creating.\n    novel_type: Type of novel we are creating.\n    language_code: String code key to language of novel we are creating.\n    source_work_id: Optional source work to attach to. If None, a new source work is auto-created.' })
+}).annotate({ description: 'Pydantic schema to validate forms for creating a novel.\n\nAttributes:\n    novel_title: Novel title to create.\n    novel_description: Description of novel we are creating.\n    novel_author: Author of novel we are creating.\n    novel_type: Type of novel we are creating.\n    language_code: String code key to language of novel we are creating.\n    source_work_id: Optional source work to attach to. If None, a new source work is auto-created.' })
 
 export const CreateNovelNovelsPost200Response = S.Struct({
   "languageCode": S.String,
@@ -4087,9 +4044,8 @@ export const CreateNovelNovelsPost200Response = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
+}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 
 export const CreateNovelNovelsPost401Response = S.Struct({
   "detail": S.String
@@ -4125,9 +4081,8 @@ export const ReadNovelsMineNovelsMineGet200ResponseItem = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
+}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 export const ReadNovelsMineNovelsMineGet200Response = S.Array(ReadNovelsMineNovelsMineGet200ResponseItem)
 
 export const ReadNovelsMineNovelsMineGet401Response = S.Struct({
@@ -4164,9 +4119,8 @@ export const ReadNovelNovelsNovelIdGet200Response = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
+}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 
 export const ReadNovelNovelsNovelIdGet401Response = S.Struct({
   "detail": S.String
@@ -4201,9 +4155,8 @@ export const UpdateNovelNovelsNovelIdPatchBody = S.Struct({
   "novelAuthor": S.optional(S.Union([S.String, S.Null])),
   "novelDescription": S.optional(S.Union([S.String, S.Null])),
   "novelTitle": S.optional(S.Union([S.String, S.Null])),
-  "novelType": S.optional(S.Union([S.Literals(['original', 'translation', 'other']), S.Null])),
-  "novelVisibility": S.optional(S.Union([S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]), S.Null]))
-}).annotate({ description: 'Pydantic schema to validate forms for updating a novel. The novel id will be passed into the router endpoint.\n\nAttributes:\n    novel_title: Updated title to novel we are updating. If None, then do not update.\n    novel_description: Updated description of novel we are updating. If None, then do not update.\n    novel_author: Author of novel we are creating. If None, then do not update.\n    novel_visibility: Updated visibility level of novel we are updating. If None, then do not update.\n    novel_type: Updated novel type. If None, then do not update.' })
+  "novelType": S.optional(S.Union([S.Literals(['original', 'translation', 'other']), S.Null]))
+}).annotate({ description: 'Pydantic schema to validate forms for updating a novel. The novel id will be passed into the router endpoint.\n\nAttributes:\n    novel_title: Updated title to novel we are updating. If None, then do not update.\n    novel_description: Updated description of novel we are updating. If None, then do not update.\n    novel_author: Author of novel we are creating. If None, then do not update.\n    novel_type: Updated novel type. If None, then do not update.' })
 
 export const UpdateNovelNovelsNovelIdPatch200Response = S.Struct({
   "languageCode": S.String,
@@ -4212,9 +4165,8 @@ export const UpdateNovelNovelsNovelIdPatch200Response = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
+}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 
 export const UpdateNovelNovelsNovelIdPatch401Response = S.Struct({
   "detail": S.String
@@ -4245,14 +4197,12 @@ export const CreateChapterNovelsNovelIdChaptersPostParams = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
-export const createChapterNovelsNovelIdChaptersPostBodyChapterIsPublicDefault = false;
 export const createChapterNovelsNovelIdChaptersPostBodyChapterTitleDefault = '';
 
 export const CreateChapterNovelsNovelIdChaptersPostBody = S.Struct({
-  "chapterIsPublic": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(createChapterNovelsNovelIdChaptersPostBodyChapterIsPublicDefault))),
   "chapterNum": S.Number,
   "chapterTitle": S.String.pipe(S.withDecodingDefaultType(Effect.succeed(createChapterNovelsNovelIdChaptersPostBodyChapterTitleDefault)))
-}).annotate({ description: 'Pydantic schema to validate data for creating a new chapter. The novel_id is expected to be passed via the URL path.\n\nAttributes:\n    chapter_num: The chapter number to create.\n    chapter_title: Title of the chapter. Defaults to empty string.\n    chapter_is_public: Whether the chapter is publicly visible. Defaults to False.' })
+}).annotate({ description: 'Pydantic schema to validate data for creating a new chapter. The novel_id is expected to be passed via the URL path.\n\nAttributes:\n    chapter_num: The chapter number to create.\n    chapter_title: Title of the chapter. Defaults to empty string.' })
 
 export const CreateChapterNovelsNovelIdChaptersPost200Response = S.Struct({
   "content": S.Struct({
@@ -4262,7 +4212,6 @@ export const CreateChapterNovelsNovelIdChaptersPost200Response = S.Struct({
 }).annotate({ description: 'Pydantic schema for the text content of a chapter.\n\nAttributes:\n    chapter_content_text: The full text content of the chapter.\n    chapter_content_version: The version number of the text content, used for optimistic concurrency control when updating text.\n    chapter_content_id: The UUID of the text content, used for optimistic concurrency control when updating text.' }),
   "metadata": S.Struct({
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "chapterIsPublic": S.Boolean,
   "chapterNum": S.Number,
   "chapterTitle": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
@@ -4274,44 +4223,6 @@ export const CreateChapterNovelsNovelIdChaptersPost401Response = S.Struct({
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const CreateChapterNovelsNovelIdChaptersPost422Response = S.Struct({
-  "detail": S.optional(S.Array(S.Struct({
-  "ctx": S.optional(S.StructWithRest(S.Struct({
-
-}), [S.Record(S.String, S.Unknown)])),
-  "input": S.optional(S.Unknown),
-  "loc": S.Array(S.Union([S.String, S.Number])),
-  "msg": S.String,
-  "type": S.String
-})))
-})
-
-/**
- * @summary Action Update Chapters Visibility
- */
-export const ActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostParams = S.Struct({
-  "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-})
-
-export const ActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostBody = S.Struct({
-  "end": S.optional(S.Union([S.Number, S.Null])),
-  "isPublic": S.Boolean,
-  "start": S.optional(S.Union([S.Number, S.Null]))
-})
-
-export const ActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPost200Response = S.Struct({
-  "isPublic": S.Boolean,
-  "updatedChapterNums": S.Array(S.Number)
-})
-
-export const ActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPost401Response = S.Struct({
-  "detail": S.String
-}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-export const ActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPost404Response = S.Struct({
-  "detail": S.String
-}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-export const ActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPost422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
   "ctx": S.optional(S.StructWithRest(S.Struct({
 
@@ -4465,9 +4376,8 @@ export const ReadNovelWithContributorsNovelsNovelIdWithContributorsGet200Respons
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' }),
+}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' }),
   "users": S.Array(S.Struct({
   "contributorRole": S.Literals(['owner', 'viewer', 'editor']),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -4555,9 +4465,8 @@ export const ReadSourceWorksSourceWorksGet200ResponseItem = S.Struct({
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })),
+}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })),
   "sourceWork": S.Struct({
   "sourceWorkDescription": S.optional(S.Union([S.String, S.Null])),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -4707,9 +4616,8 @@ export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet200ResponseIt
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)]),
   "sourceWorkId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
+}).annotate({ description: 'Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel.' })
 export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet200Response = S.Array(ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet200ResponseItem)
 
 export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet401Response = S.Struct({

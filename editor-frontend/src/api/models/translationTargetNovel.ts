@@ -5,12 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NovelType } from './novelType';
-import type { Visibility } from './visibility';
 
 export interface TranslationTargetNovel {
   languageCode: string;
   novelId: string;
   novelTitle: string;
   novelType: NovelType;
-  novelVisibility: Visibility;
 }

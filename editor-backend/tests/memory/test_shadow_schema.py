@@ -30,7 +30,7 @@ from src.memory.shadow_models import (
 )
 from src.memory.types import Creator, MemoryType
 from src.models import Base
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
 
 SHADOW_MODELS = (ShadowMemory, ShadowTerm, ShadowGlossaryAssociation, ShadowTermTranslation, ShadowConvention)
@@ -89,7 +89,6 @@ def _module_shadow_schema(test_engine: Engine) -> Iterator[ShadowSchema]:
             insert(Novel).values(
                 novel_id=novel_id,
                 novel_title="Test Novel",
-                novel_visibility=Visibility.PRIVATE,
                 novel_type=NovelType.ORIGINAL,
                 source_work_id=source_work_id,
                 language_code="en",
@@ -103,7 +102,6 @@ def _module_shadow_schema(test_engine: Engine) -> Iterator[ShadowSchema]:
                 novel_id=novel_id,
                 chapter_num=1,
                 chapter_title="Ch 1",
-                chapter_is_public=False,
                 created_at=now,
                 updated_at=now,
             )

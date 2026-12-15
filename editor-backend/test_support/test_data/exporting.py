@@ -34,7 +34,6 @@ def build_chapter_upload_v1(
                 chapter.versions,
                 content_version,
             ).text,
-            chapter_is_public=chapter.is_public,
         )
         for chapter in sorted(novel.chapters, key=lambda chapter: chapter.number)
     ]

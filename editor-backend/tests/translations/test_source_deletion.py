@@ -22,7 +22,6 @@ async def test_deleting_translation_source_removes_only_its_association(
             novel_id=sample_scenario.novels["novel_1"].novel_id,
             chapter_num=number,
             chapter_title="Deletion test",
-            chapter_is_public=False,
         )
         for number in (990, 991)
     ]

@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import ConfigDict, Field, model_validator
 
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.schemas import Model
 from src.translations.actions.configs import (
     DEFAULT_MEMORY_FILTER_CATEGORIES as DEFAULT_MEMORY_FILTER_CATEGORIES,
@@ -219,7 +219,6 @@ class TranslationTargetNovel(Model):
     novel_title: str
     language_code: str
     novel_type: NovelType
-    novel_visibility: Visibility
 
 
 class TranslationStagedStage(Model):

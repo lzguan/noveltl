@@ -16,12 +16,10 @@ import type { CreateAutoLabelsParams } from './createAutoLabelsParams';
  *     chapter_ids: Optional. Restrict to specific chapter UUIDs.
  *     start: Optional. Restrict to chapters with number >= start.
  *     end: Optional. Restrict to chapters with number < end.
- *     is_public: Optional. Restrict to chapters with this specific public flag.
  */
 export interface CreateAutoLabels {
   chapterIds?: string[] | null;
   end?: number | null;
-  isPublic?: boolean | null;
   /**
      * @minLength 1
      * @maxLength 128

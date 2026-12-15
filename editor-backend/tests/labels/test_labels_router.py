@@ -138,7 +138,6 @@ class TestReadLabelDatas:
             novel_id=novel.novel_id,
             chapter_num=2,
             chapter_title="Draft Chapter",
-            chapter_is_public=False,
         )
         test_db.add(private_chapter)
         test_db.flush()

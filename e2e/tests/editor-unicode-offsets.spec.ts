@@ -21,7 +21,7 @@ async function createChapter(
 	const title = `Unicode offsets ${chapterNum}`;
 	const created = await request.post(apiUrl(`/novels/${seed.novelId}/chapters`), {
 		headers,
-		data: { chapterNum, chapterTitle: title, chapterIsPublic: false },
+		data: { chapterNum, chapterTitle: title },
 	});
 	expect(created.ok(), await created.text()).toBeTruthy();
 	const chapter = await created.json();

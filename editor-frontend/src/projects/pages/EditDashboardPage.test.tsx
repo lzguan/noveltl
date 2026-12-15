@@ -5,7 +5,7 @@ import {
 	readAllLanguagesLanguagesGet,
 	readNovelsMineNovelsMineGet,
 } from "@/api/endpoints/default/default";
-import { NovelType, Visibility, type Novel } from "@/api/models";
+import { NovelType, type Novel } from "@/api/models";
 import { EditDashboardPage } from "./EditDashboardPage";
 
 vi.mock("@/api/endpoints/default/default", () => ({
@@ -21,7 +21,6 @@ const novel: Novel = {
 	novelId: "00000000-0000-4000-8000-000000000001",
 	novelTitle: "Test Novel",
 	novelType: NovelType.original,
-	novelVisibility: Visibility.NUMBER_0,
 	sourceWorkId: "00000000-0000-4000-8000-000000000002",
 };
 

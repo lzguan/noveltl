@@ -15,7 +15,6 @@
  */
 export interface Chapter {
   chapterId: string;
-  chapterIsPublic: boolean;
   chapterNum: number;
   chapterTitle: string;
   novelId: string;

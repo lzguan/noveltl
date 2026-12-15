@@ -13,7 +13,6 @@ export const LeftPanel = memo(function LeftPanel({
 	currentChapterId,
 	onSwitchChapter,
 	onAddChapter,
-	onChaptersVisibilityUpdated,
 	labelGroups,
 	chapterOpen,
 	onToggleVisibility,
@@ -27,8 +26,7 @@ export const LeftPanel = memo(function LeftPanel({
 	chapters: ProvChapter[];
 	currentChapterId: CProvId | null;
 	onSwitchChapter: (id: CProvId) => void;
-	onAddChapter: (num: number, title: string, isPublic: boolean) => void;
-	onChaptersVisibilityUpdated: (chapterNums: readonly number[], isPublic: boolean) => void;
+	onAddChapter: (num: number, title: string) => void;
 	labelGroups: [LGProvId, LabelGroupView][];
 	chapterOpen: boolean;
 	onToggleVisibility: (id: LGProvId) => void;
@@ -56,12 +54,10 @@ export const LeftPanel = memo(function LeftPanel({
 			</TabsList>
 			<TabsContent value="chapters" className="overflow-y-auto">
 				<ChapterPanel
-					novelId={novelId}
 					chapters={chapters}
 					currentChapterId={currentChapterId}
 					onSwitchChapter={onSwitchChapter}
 					onAddChapter={onAddChapter}
-					onChaptersVisibilityUpdated={onChaptersVisibilityUpdated}
 				/>
 			</TabsContent>
 			<TabsContent value="label-groups" className="overflow-y-auto">

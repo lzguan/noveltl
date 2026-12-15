@@ -7,7 +7,6 @@ const MAX_CHAPTER_TITLE_LENGTH = 255;
 
 const ChapterUploadV1Schema = Schema.Struct({
 	chapterContentText: Schema.String,
-	chapterIsPublic: Schema.optional(Schema.Boolean),
 	chapterNum: Schema.Number.check(Schema.isInt()),
 	chapterTitle: Schema.optional(
 		Schema.NullOr(Schema.String.check(Schema.isMaxLength(MAX_CHAPTER_TITLE_LENGTH))),
@@ -23,10 +22,8 @@ const BulkChapterUploadV1Schema = Schema.Struct({
 
 type ChapterUploadSummary = {
 	chapterCount: number;
-	draftCount: number;
 	maxChapterNum: number;
 	minChapterNum: number;
-	publicCount: number;
 };
 
 type ChapterUploadParseResult =
@@ -52,7 +49,6 @@ function parseChapterUploadV1(text: string): ChapterUploadParseResult {
 	const seenChapterNums = new Set<number>();
 	let minChapterNum = Number.POSITIVE_INFINITY;
 	let maxChapterNum = Number.NEGATIVE_INFINITY;
-	let publicCount = 0;
 
 	for (const chapter of decoded.success.chapters) {
 		if (seenChapterNums.has(chapter.chapterNum)) {
@@ -64,17 +60,14 @@ function parseChapterUploadV1(text: string): ChapterUploadParseResult {
 		seenChapterNums.add(chapter.chapterNum);
 		if (chapter.chapterNum < minChapterNum) minChapterNum = chapter.chapterNum;
 		if (chapter.chapterNum > maxChapterNum) maxChapterNum = chapter.chapterNum;
-		if (chapter.chapterIsPublic === true) publicCount += 1;
 	}
 
 	return {
 		ok: true,
 		summary: {
 			chapterCount: decoded.success.chapters.length,
-			draftCount: decoded.success.chapters.length - publicCount,
 			maxChapterNum,
 			minChapterNum,
-			publicCount,
 		},
 	};
 }

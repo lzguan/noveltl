@@ -1404,143 +1404,6 @@
         }
       }
     },
-    "/chapters/{chapterId}/publish": {
-      "post": {
-        "summary": "Action Publish Chapter",
-        "description": "Publish a chapter (make it public).\n\nRaises:\n    404: Chapter not found.\n    401: Insufficient permissions.",
-        "operationId": "action_publish_chapter_chapters__chapterId__publish_post",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          },
-          {
-            "APIKeyCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "chapterId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Chapterid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Chapter"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/novels/{novelId}/chapters/visibility": {
-      "post": {
-        "summary": "Action Update Chapters Visibility",
-        "operationId": "action_update_chapters_visibility_novels__novelId__chapters_visibility_post",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          },
-          {
-            "APIKeyCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "novelId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Novelid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateChaptersVisibility"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UpdatedChaptersVisibility"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Insufficient permissions.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Novel not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/chapters/{chapterId}/content": {
       "get": {
         "summary": "Read Chapter Content",
@@ -12102,10 +11965,6 @@
             "type": "string",
             "title": "Chaptertitle"
           },
-          "chapterIsPublic": {
-            "type": "boolean",
-            "title": "Chapterispublic"
-          },
           "novelId": {
             "type": "string",
             "format": "uuid",
@@ -12117,7 +11976,6 @@
           "chapterId",
           "chapterNum",
           "chapterTitle",
-          "chapterIsPublic",
           "novelId"
         ],
         "title": "Chapter",
@@ -12389,17 +12247,6 @@
               }
             ],
             "title": "End"
-          },
-          "isPublic": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ispublic"
           }
         },
         "type": "object",
@@ -12409,7 +12256,7 @@
           "params"
         ],
         "title": "CreateAutoLabels",
-        "description": "Pydantic schema for creating a new autolabel run.\n\nAttributes:\n    novel_id: UUID of novel to create auto labels for.\n    model_name: Model identifier from the NER catalog.\n    params: Parameters validated against the selected model schema.\n    chapter_ids: Optional. Restrict to specific chapter UUIDs.\n    start: Optional. Restrict to chapters with number >= start.\n    end: Optional. Restrict to chapters with number < end.\n    is_public: Optional. Restrict to chapters with this specific public flag."
+        "description": "Pydantic schema for creating a new autolabel run.\n\nAttributes:\n    novel_id: UUID of novel to create auto labels for.\n    model_name: Model identifier from the NER catalog.\n    params: Parameters validated against the selected model schema.\n    chapter_ids: Optional. Restrict to specific chapter UUIDs.\n    start: Optional. Restrict to chapters with number >= start.\n    end: Optional. Restrict to chapters with number < end."
       },
       "CreateAutoLabelsResponse": {
         "properties": {
@@ -12442,11 +12289,6 @@
             "type": "string",
             "title": "Chaptertitle",
             "default": ""
-          },
-          "chapterIsPublic": {
-            "type": "boolean",
-            "title": "Chapterispublic",
-            "default": false
           }
         },
         "type": "object",
@@ -12454,7 +12296,7 @@
           "chapterNum"
         ],
         "title": "CreateChapter",
-        "description": "Pydantic schema to validate data for creating a new chapter. The novel_id is expected to be passed via the URL path.\n\nAttributes:\n    chapter_num: The chapter number to create.\n    chapter_title: Title of the chapter. Defaults to empty string.\n    chapter_is_public: Whether the chapter is publicly visible. Defaults to False."
+        "description": "Pydantic schema to validate data for creating a new chapter. The novel_id is expected to be passed via the URL path.\n\nAttributes:\n    chapter_num: The chapter number to create.\n    chapter_title: Title of the chapter. Defaults to empty string."
       },
       "CreateFunctionDefinitionRequest": {
         "properties": {
@@ -12806,9 +12648,6 @@
             ],
             "title": "Novelauthor"
           },
-          "novelVisibility": {
-            "$ref": "#/components/schemas/Visibility"
-          },
           "novelType": {
             "$ref": "#/components/schemas/NovelType"
           },
@@ -12832,12 +12671,11 @@
         "type": "object",
         "required": [
           "novelTitle",
-          "novelVisibility",
           "novelType",
           "languageCode"
         ],
         "title": "CreateNovel",
-        "description": "Pydantic schema to validate forms for creating a novel.\n\nAttributes:\n    novel_title: Novel title to create.\n    novel_description: Description of novel we are creating.\n    novel_author: Author of novel we are creating.\n    novel_visibility: Visibility level of novel we are creating.\n    novel_type: Type of novel we are creating.\n    language_code: String code key to language of novel we are creating.\n    source_work_id: Optional source work to attach to. If None, a new source work is auto-created."
+        "description": "Pydantic schema to validate forms for creating a novel.\n\nAttributes:\n    novel_title: Novel title to create.\n    novel_description: Description of novel we are creating.\n    novel_author: Author of novel we are creating.\n    novel_type: Type of novel we are creating.\n    language_code: String code key to language of novel we are creating.\n    source_work_id: Optional source work to attach to. If None, a new source work is auto-created."
       },
       "CreatePublishingTarget": {
         "properties": {
@@ -15238,9 +15076,6 @@
             ],
             "title": "Novelauthor"
           },
-          "novelVisibility": {
-            "$ref": "#/components/schemas/Visibility"
-          },
           "novelType": {
             "$ref": "#/components/schemas/NovelType"
           },
@@ -15258,13 +15093,12 @@
         "required": [
           "novelId",
           "novelTitle",
-          "novelVisibility",
           "novelType",
           "languageCode",
           "sourceWorkId"
         ],
         "title": "Novel",
-        "description": "Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_visibility: Visibility enum of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel."
+        "description": "Pydantic schema for novel.\n\nAttributes:\n    novel_id: UUID id of novel in db.\n    novel_title: String title of novel.\n    novel_description: String summary or description of novel.\n    novel_author: String author or description of novel.\n    novel_type: NovelType enum of novel.\n    language_code: String code key to language of the novel.\n    source_work_id: UUID foreign key to source work of the novel."
       },
       "NovelAndUsers": {
         "properties": {
@@ -18003,9 +17837,6 @@
           },
           "novelType": {
             "$ref": "#/components/schemas/NovelType"
-          },
-          "novelVisibility": {
-            "$ref": "#/components/schemas/Visibility"
           }
         },
         "type": "object",
@@ -18013,8 +17844,7 @@
           "novelId",
           "novelTitle",
           "languageCode",
-          "novelType",
-          "novelVisibility"
+          "novelType"
         ],
         "title": "TranslationTargetNovel"
       },
@@ -18163,41 +17993,6 @@
         ],
         "title": "UpdateChapterContent",
         "description": "Pydantic schema to validate data for updating the text content of a chapter. The chapter_id is expected to be passed via the URL path.\n\nAttributes:\n    text_ops: A list of text operations (insertions or deletions) to apply to the existing text content.\n    chapter_content_id: The UUID of the text content, used for optimistic concurrency control when updating text."
-      },
-      "UpdateChaptersVisibility": {
-        "properties": {
-          "start": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start"
-          },
-          "end": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "End"
-          },
-          "isPublic": {
-            "type": "boolean",
-            "title": "Ispublic"
-          }
-        },
-        "type": "object",
-        "required": [
-          "isPublic"
-        ],
-        "title": "UpdateChaptersVisibility"
       },
       "UpdateGlossaryTerm": {
         "properties": {
@@ -18421,16 +18216,6 @@
             ],
             "title": "Novelauthor"
           },
-          "novelVisibility": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Visibility"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "novelType": {
             "anyOf": [
               {
@@ -18444,7 +18229,7 @@
         },
         "type": "object",
         "title": "UpdateNovel",
-        "description": "Pydantic schema to validate forms for updating a novel. The novel id will be passed into the router endpoint.\n\nAttributes:\n    novel_title: Updated title to novel we are updating. If None, then do not update.\n    novel_description: Updated description of novel we are updating. If None, then do not update.\n    novel_author: Author of novel we are creating. If None, then do not update.\n    novel_visibility: Updated visibility level of novel we are updating. If None, then do not update.\n    novel_type: Updated novel type. If None, then do not update."
+        "description": "Pydantic schema to validate forms for updating a novel. The novel id will be passed into the router endpoint.\n\nAttributes:\n    novel_title: Updated title to novel we are updating. If None, then do not update.\n    novel_description: Updated description of novel we are updating. If None, then do not update.\n    novel_author: Author of novel we are creating. If None, then do not update.\n    novel_type: Updated novel type. If None, then do not update."
       },
       "UpdatePublishingTarget": {
         "properties": {
@@ -18531,27 +18316,6 @@
         "type": "object",
         "title": "UpdateSourceWork",
         "description": "Pydantic schema to validate forms for updating a source work.\n\nAttributes:\n    source_work_title: Updated title. If None, do not update.\n    source_work_description: Updated description. If None, do not update."
-      },
-      "UpdatedChaptersVisibility": {
-        "properties": {
-          "updatedChapterNums": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Updatedchapternums"
-          },
-          "isPublic": {
-            "type": "boolean",
-            "title": "Ispublic"
-          }
-        },
-        "type": "object",
-        "required": [
-          "updatedChapterNums",
-          "isPublic"
-        ],
-        "title": "UpdatedChaptersVisibility"
       },
       "UpsertPublishingTargetMember": {
         "properties": {
@@ -18675,16 +18439,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "Visibility": {
-        "type": "integer",
-        "enum": [
-          0,
-          1,
-          2,
-          3
-        ],
-        "title": "Visibility"
       },
       "WorkflowOperationAccepted": {
         "properties": {

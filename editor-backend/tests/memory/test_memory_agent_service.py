@@ -113,7 +113,6 @@ async def test_tasks_are_listed_in_the_order_the_schedule_runs_them(
     second = Chapter(
         chapter_num=first.chapter_num + 1,
         chapter_title="Second",
-        chapter_is_public=False,
         novel_id=first.novel_id,
     )
     async_test_db.add(second)

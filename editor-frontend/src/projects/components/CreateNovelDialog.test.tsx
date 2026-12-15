@@ -6,7 +6,7 @@ import {
 	createNovelNovelsPost,
 	readSourceWorksSourceWorksGet,
 } from "@/api/endpoints/default/default";
-import { NovelType, Visibility, type Language, type Novel } from "@/api/models";
+import { NovelType, type Language, type Novel } from "@/api/models";
 import { CreateNovelDialog } from "./CreateNovelDialog";
 
 vi.mock("@/api/endpoints/default/default", () => ({
@@ -29,7 +29,6 @@ const createdNovel: Novel = {
 	novelId: "novel-1",
 	novelTitle: "Test Novel",
 	novelType: NovelType.original,
-	novelVisibility: Visibility.NUMBER_0,
 	sourceWorkId: "source-created-by-server",
 };
 
@@ -93,7 +92,6 @@ describe("CreateNovelDialog", () => {
 			data: [
 				{
 					chapterId: "chapter-1",
-					chapterIsPublic: true,
 					chapterNum: 1,
 					chapterTitle: "One",
 					novelId: createdNovel.novelId,
@@ -159,7 +157,6 @@ describe("CreateNovelDialog", () => {
 				novelDescription: null,
 				novelTitle: "Test Novel",
 				novelType: NovelType.original,
-				novelVisibility: Visibility.NUMBER_0,
 				sourceWorkId: null,
 			}),
 		);

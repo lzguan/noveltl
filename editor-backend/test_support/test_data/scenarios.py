@@ -19,7 +19,7 @@ from src.auth.models import User
 from src.autolabels.models import AutoLabel, AutoLabelRun
 from src.labels.models import Label, LabelData, LabelGroup
 from src.languages.models import Language
-from src.novels.constants import NovelType, Role, Visibility
+from src.novels.constants import NovelType, Role
 from src.novels.models import Chapter, ChapterContent, Novel, NovelContributor, SourceWork
 from test_support.datasets.domain import NovelDataset
 from test_support.datasets.materializer import MaterializedNovel, make_novel, materialize_novel_contents
@@ -109,7 +109,6 @@ class ScenarioBuilder:
         title: str,
         language: str,
         source_work: str,
-        visibility: Visibility = Visibility.PUBLIC,
         novel_type: NovelType = NovelType.ORIGINAL,
         description: str | None = None,
         author: str | None = None,
@@ -121,7 +120,6 @@ class ScenarioBuilder:
             novel_author=author,
             language_code=self.scenario.languages[language].language_code,
             novel_type=novel_type,
-            novel_visibility=visibility,
             source_work_id=self.scenario.source_works[source_work].source_work_id,
         )
         self._add(novel)
@@ -135,13 +133,10 @@ class ScenarioBuilder:
         *,
         source_work: str,
         title: str | None = None,
-        visibility: Visibility | None = None,
     ) -> Novel:
         novel = make_novel(dataset, self.scenario.source_works[source_work])
         if title is not None:
             novel.novel_title = title
-        if visibility is not None:
-            novel.novel_visibility = visibility
         self._add(novel)
         self.db.flush()
         self._pending_type = None
@@ -174,14 +169,12 @@ class ScenarioBuilder:
         novel: str,
         number: int,
         title: str,
-        is_public: bool,
     ) -> Chapter:
         chapter = Chapter(
             chapter_id=uuid4(),
             novel_id=self.scenario.novels[novel].novel_id,
             chapter_num=number,
             chapter_title=title,
-            chapter_is_public=is_public,
         )
         self._add(chapter)
         self.scenario.chapters[key] = chapter

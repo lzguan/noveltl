@@ -10,7 +10,7 @@ import { CServId, LGServId, LServId, type IDRepository } from "./types/idTypes";
 import type { TriggerEvent } from "./types/controllerTypes";
 import { Prov } from "./types/helperTypes";
 import { buildLabelGroupIndex } from "./dmHelpers";
-import { Visibility, type Novel } from "@/api/models";
+import type { Novel } from "@/api/models";
 import type { Role } from "@/api/models/role";
 import { RequestKey, type ReserveList } from "./types/requestTypes";
 import {
@@ -46,7 +46,6 @@ const mockNovel: Novel = {
 	novelId: NOVEL_ID,
 	novelTitle: "Test Novel",
 	novelType: "original",
-	novelVisibility: Visibility.NUMBER_0,
 	languageCode: "en",
 	sourceWorkId: SOURCE_WORK_ID,
 };
@@ -148,7 +147,6 @@ function makeNovelDataWithoutLabelGroups(): NovelData {
 				chapterId: UUID1,
 				chapterNum: 1,
 				chapterTitle: "Chapter 1",
-				chapterIsPublic: false,
 				novelId: NOVEL_ID,
 			},
 		],

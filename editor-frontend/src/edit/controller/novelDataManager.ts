@@ -273,7 +273,6 @@ export const buildNovelDataManager = (
 		const _addChapter = (
 			chapterNum: number,
 			chapterTitle: string,
-			chapterIsPublic: boolean,
 		): Effect.Effect<RequestEvent[], UnknownError | DuplicateChapterNumException> =>
 			Effect.gen(function* () {
 				const newId = idRepo.newId("chapter");
@@ -281,7 +280,6 @@ export const buildNovelDataManager = (
 					chapterId: newId,
 					chapterNum,
 					chapterTitle,
-					chapterIsPublic,
 					novelId: novelData.novel.novelId,
 				});
 				if (novelData.novelRole === "viewer") {
@@ -344,7 +342,6 @@ export const buildNovelDataManager = (
 										{
 											chapterNum,
 											chapterTitle,
-											chapterIsPublic,
 										},
 									),
 								).pipe(

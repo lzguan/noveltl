@@ -67,14 +67,12 @@ const defaultOutputs: TranslationOutputsRead = {
 			novelTitle: "English Draft",
 			languageCode: "en",
 			novelType: "translation",
-			novelVisibility: 0,
 		},
 		{
 			novelId: "target-2",
 			novelTitle: "Japanese Edition",
 			languageCode: "ja",
 			novelType: "translation",
-			novelVisibility: 0,
 		},
 	],
 	lastTargetNovelId: "target-2",
@@ -207,7 +205,6 @@ function setup({
 					novelAuthor: "Translator A",
 					novelDescription: null,
 					novelType: "translation",
-					novelVisibility: 0,
 					sourceWorkId: sourceWorkId ?? "work-1",
 				};
 				return Response.json(created);
@@ -409,7 +406,6 @@ it("creates a translated novel inline with matched target language and selects i
 		novelAuthor: "Translator A",
 		novelDescription: null,
 		novelType: "translation",
-		novelVisibility: 0,
 		sourceWorkId: "work-42",
 	});
 	expect(screen.getByLabelText("Target novel")).toHaveValue("target-new");

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import InsufficientPermissionsException
 from src.novels import schemas
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.exceptions import (
     ChapterNotFoundException,
     NovelNotFoundException,
@@ -42,10 +42,10 @@ async def test_query_novel_by_id(async_test_db: AsyncSession, novel_access_scena
     s = novel_access_scenario
 
     ut = await query_novel_by_id(async_test_db, s.users["owner"], s.novels["ut"].novel_id)
-    assert (ut.novel_title, ut.novel_visibility, ut.novel_type) == ("ut", Visibility.UNLISTED, NovelType.ORIGINAL)
+    assert (ut.novel_title, ut.novel_type) == ("ut", NovelType.ORIGINAL)
 
     rt = await query_novel_by_id(async_test_db, s.users["owner"], s.novels["rt"].novel_id)
-    assert (rt.novel_title, rt.novel_visibility) == ("rt", Visibility.RESTRICTED)
+    assert rt.novel_title == "rt"
 
     oe_editor = await query_novel_by_id(async_test_db, s.users["other"], s.novels["oe"].novel_id)
     assert oe_editor.novel_title == "oe"

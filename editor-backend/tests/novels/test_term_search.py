@@ -16,10 +16,8 @@ def _auth_headers(user: User) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _add_chapter(db: Session, novel_id, chapter_num: int, *versions: str, public: bool = False) -> list[ChapterContent]:
-    chapter = Chapter(
-        chapter_num=chapter_num, chapter_title=f"Ch{chapter_num}", chapter_is_public=public, novel_id=novel_id
-    )
+def _add_chapter(db: Session, novel_id, chapter_num: int, *versions: str) -> list[ChapterContent]:
+    chapter = Chapter(chapter_num=chapter_num, chapter_title=f"Ch{chapter_num}", novel_id=novel_id)
     db.add(chapter)
     db.flush()
     contents = [
@@ -93,7 +91,7 @@ def test_novel_search_only_reads_chapters_the_user_can_read(
     client: TestClient, test_db: Session, novel_permission_scenario: DatabaseScenario
 ) -> None:
     public_novel = novel_permission_scenario.chapters["public"].novel_id
-    _add_chapter(test_db, public_novel, 2, "A private text.", public=False)
+    _add_chapter(test_db, public_novel, 2, "A private text.")
     owner = _auth_headers(novel_permission_scenario.users["owner"])
     outsider = _auth_headers(novel_permission_scenario.users["other"])
     url = f"/novels/{public_novel}/term-search"

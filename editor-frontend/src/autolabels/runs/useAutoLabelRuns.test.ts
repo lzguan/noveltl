@@ -173,7 +173,6 @@ test("createRun adds and selects the new run, then polls it until finished", asy
 		params: {},
 		start: 1,
 		end: 5,
-		isPublic: null,
 		chapterIds: null,
 	});
 	expect(result.current.selectedRunId).toBe("run-created");

@@ -108,7 +108,6 @@ import type {
   UpdateChapter,
   UpdateChapterContent,
   UpdateChapterContentChaptersChapterIdContentPatchParams,
-  UpdateChaptersVisibility,
   UpdateGlossaryTerm,
   UpdateLabelDataStream,
   UpdateLabelDataStreamLabelDatasLabelDataIdPatchParams,
@@ -117,7 +116,6 @@ import type {
   UpdateNovel,
   UpdateReviewStatus,
   UpdateSourceWork,
-  UpdatedChaptersVisibility,
   User
 } from '../../models';
 
@@ -1292,58 +1290,6 @@ export const readChapterContentVersionsChaptersChapterIdContentVersionsGet = asy
   {
     ...options,
     method: 'GET'
-
-
-  }
-);}
-
-
-export type actionPublishChapterChaptersChapterIdPublishPostResponse200 = {
-  data: Chapter
-  status: 200
-}
-
-export type actionPublishChapterChaptersChapterIdPublishPostResponse401 = {
-  data: DetailHTTPErrorResponse
-  status: 401
-}
-
-export type actionPublishChapterChaptersChapterIdPublishPostResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type actionPublishChapterChaptersChapterIdPublishPostResponseSuccess = (actionPublishChapterChaptersChapterIdPublishPostResponse200) & {
-  headers: Headers;
-};
-export type actionPublishChapterChaptersChapterIdPublishPostResponseError = (actionPublishChapterChaptersChapterIdPublishPostResponse401 | actionPublishChapterChaptersChapterIdPublishPostResponse422) & {
-  headers: Headers;
-};
-
-export type actionPublishChapterChaptersChapterIdPublishPostResponse = (actionPublishChapterChaptersChapterIdPublishPostResponseSuccess | actionPublishChapterChaptersChapterIdPublishPostResponseError)
-
-export const getActionPublishChapterChaptersChapterIdPublishPostUrl = (chapterId: string,) => {
-
-
-
-
-  return `/api/chapters/${chapterId}/publish`
-}
-
-/**
- * Publish a chapter (make it public).
- *
- * Raises:
- *     404: Chapter not found.
- *     401: Insufficient permissions.
- * @summary Action Publish Chapter
- */
-export const actionPublishChapterChaptersChapterIdPublishPost = async (chapterId: string, options?: Parameters<typeof customFetch>[1]): Promise<actionPublishChapterChaptersChapterIdPublishPostResponse> => {
-
-  return customFetch<actionPublishChapterChaptersChapterIdPublishPostResponse>(getActionPublishChapterChaptersChapterIdPublishPostUrl(chapterId),
-  {
-    ...options,
-    method: 'POST'
 
 
   }
@@ -5191,57 +5137,6 @@ export const createChapterNovelsNovelIdChaptersPost = async (novelId: string,
   {
     ...options,
     ...jsonRequestOptions('POST', createChapter, options?.headers)
-  }
-);}
-
-
-export type actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse200 = {
-  data: UpdatedChaptersVisibility
-  status: 200
-}
-
-export type actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse401 = {
-  data: DetailHTTPErrorResponse
-  status: 401
-}
-
-export type actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse404 = {
-  data: DetailHTTPErrorResponse
-  status: 404
-}
-
-export type actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponseSuccess = (actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse200) & {
-  headers: Headers;
-};
-export type actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponseError = (actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse401 | actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse404 | actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse422) & {
-  headers: Headers;
-};
-
-export type actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse = (actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponseSuccess | actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponseError)
-
-export const getActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostUrl = (novelId: string,) => {
-
-
-
-
-  return `/api/novels/${novelId}/chapters/visibility`
-}
-
-/**
- * @summary Action Update Chapters Visibility
- */
-export const actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPost = async (novelId: string,
-    updateChaptersVisibility: UpdateChaptersVisibility, options?: Parameters<typeof customFetch>[1]): Promise<actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse> => {
-
-  return customFetch<actionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostResponse>(getActionUpdateChaptersVisibilityNovelsNovelIdChaptersVisibilityPostUrl(novelId),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', updateChaptersVisibility, options?.headers)
   }
 );}
 

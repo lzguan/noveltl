@@ -623,8 +623,7 @@ export const ListOutputsTranslationJobsJobIdOutputsGet200Response = S.Struct({
   "languageCode": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
-  "novelType": S.Literals(['original', 'translation', 'other']),
-  "novelVisibility": S.Union([S.Literal(0), S.Literal(1), S.Literal(2), S.Literal(3)])
+  "novelType": S.Literals(['original', 'translation', 'other'])
 }))
 })
 

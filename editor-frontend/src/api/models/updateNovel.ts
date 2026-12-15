@@ -5,7 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NovelType } from './novelType';
-import type { Visibility } from './visibility';
 
 /**
  * Pydantic schema to validate forms for updating a novel. The novel id will be passed into the router endpoint.
@@ -14,7 +13,6 @@ import type { Visibility } from './visibility';
  *     novel_title: Updated title to novel we are updating. If None, then do not update.
  *     novel_description: Updated description of novel we are updating. If None, then do not update.
  *     novel_author: Author of novel we are creating. If None, then do not update.
- *     novel_visibility: Updated visibility level of novel we are updating. If None, then do not update.
  *     novel_type: Updated novel type. If None, then do not update.
  */
 export interface UpdateNovel {
@@ -22,5 +20,4 @@ export interface UpdateNovel {
   novelDescription?: string | null;
   novelTitle?: string | null;
   novelType?: NovelType | null;
-  novelVisibility?: Visibility | null;
 }

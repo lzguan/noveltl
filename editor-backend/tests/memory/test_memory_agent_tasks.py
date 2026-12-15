@@ -33,7 +33,7 @@ from src.memory.plugins.glossary.models import GlossaryTerm
 from src.memory.plugins.translations.models import TermTranslation
 from src.memory.shadow_models import MemoryWorkspace, ShadowTerm
 from src.memory.types import Creator, JobStatus, MemoryType, ReviewStatus
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
 
 
@@ -52,7 +52,6 @@ async def _make_memory_job(
         novel_title="Memory agent task novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -64,7 +63,6 @@ async def _make_memory_job(
         Chapter(
             chapter_num=chapter_num,
             chapter_title=f"Chapter {chapter_num}",
-            chapter_is_public=False,
             novel_id=novel.novel_id,
         )
         for chapter_num in range(1, chapter_count + 1)

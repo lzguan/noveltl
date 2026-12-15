@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { createChaptersByUploadChaptersUploadPost } from "@/api/endpoints/default/default";
-import { NovelType, Visibility, type Novel } from "@/api/models";
+import { NovelType, type Novel } from "@/api/models";
 import { UploadChaptersDialog } from "./UploadChaptersDialog";
 
 vi.mock("@/api/endpoints/default/default", () => ({
@@ -23,7 +23,6 @@ const novels: Novel[] = [
 		novelId: "00000000-0000-4000-8000-000000000001",
 		novelTitle: "Test Novel",
 		novelType: NovelType.original,
-		novelVisibility: Visibility.NUMBER_0,
 		sourceWorkId: "00000000-0000-4000-8000-000000000002",
 	},
 ];
@@ -54,14 +53,12 @@ describe("UploadChaptersDialog", () => {
 			data: [
 				{
 					chapterId: "chapter-1",
-					chapterIsPublic: true,
 					chapterNum: 1,
 					chapterTitle: "One",
 					novelId: novels[0].novelId,
 				},
 				{
 					chapterId: "chapter-2",
-					chapterIsPublic: false,
 					chapterNum: 3,
 					chapterTitle: "Three",
 					novelId: novels[0].novelId,

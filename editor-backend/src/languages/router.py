@@ -3,12 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.dependencies import get_current_user
 from src.database import get_async_db
 from src.languages.exceptions import LanguageNotFoundException
 from src.languages.schemas import Language
 from src.languages.service import query_all_languages, query_language_by_code
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.get("/languages/{languageCode}", response_model=Language)

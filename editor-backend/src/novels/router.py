@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.dependencies import get_current_user, get_optional_user
+from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from src.database import get_async_db
 from src.exceptions import DataTooLongException, InsufficientPermissionsException
@@ -88,7 +88,7 @@ router = APIRouter()
 @router.get("/source-works", response_model=list[SourceWorkData])
 async def read_source_works(
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     title_contains: Annotated[str | None, Query(alias="titleContains")] = None,
     ret_novels: Annotated[bool, Query(alias="retNovels")] = False,
 ):
@@ -103,7 +103,7 @@ async def read_source_works(
 async def read_source_work(
     source_work_id: Annotated[uuid.UUID, Path(alias="sourceWorkId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Endpoint for retrieving a source work by id.
@@ -124,7 +124,7 @@ async def read_source_work(
 async def read_novels_by_source_work(
     source_work_id: Annotated[uuid.UUID, Path(alias="sourceWorkId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Endpoint for retrieving novels belonging to a source work.
@@ -198,7 +198,7 @@ async def update_source_work(
 @router.get("/novels", response_model=list[Novel])
 async def read_novels(
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     title_contains: Annotated[str | None, Query(alias="titleContains")] = None,
 ):
     """
@@ -226,7 +226,7 @@ async def read_novels_mine(
 async def read_novel(
     novel_id: Annotated[uuid.UUID, Path(alias="novelId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Endpoint for retrieving a novel by id.
@@ -328,7 +328,7 @@ async def update_novel(
 async def read_chapters_by_novel(
     novel_id: Annotated[uuid.UUID, Query(alias="novelId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     start: int | None = None,
     end: int | None = None,
 ):
@@ -349,7 +349,7 @@ async def read_chapters_by_novel(
 async def read_chapter_by_id(
     chapter_id: Annotated[uuid.UUID, Path(alias="chapterId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Endpoint for retrieving chapter by id.
@@ -520,7 +520,7 @@ async def action_update_chapters_visibility(
 async def read_chapter_content(
     chapter_id: Annotated[uuid.UUID, Path(alias="chapterId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Endpoint for retrieving the most recent content of a chapter.
@@ -570,7 +570,7 @@ async def search_novel_term(
     novel_id: Annotated[uuid.UUID, Path(alias="novelId")],
     term: SearchTerm,
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     start_chapter_num: Annotated[int | None, Query(alias="startChapterNum", ge=0)] = None,
     end_chapter_num: Annotated[int | None, Query(alias="endChapterNum", ge=0)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -604,7 +604,7 @@ async def search_chapter_content_term(
     chapter_content_id: Annotated[uuid.UUID, Path(alias="chapterContentId")],
     term: SearchTerm,
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Endpoint for finding every occurrence of a term in one chapter content version, with line previews.
@@ -639,7 +639,7 @@ async def read_chapter_content_status(
     chapter_id: Annotated[uuid.UUID, Path(alias="chapterId")],
     chapter_content_id: Annotated[uuid.UUID, Path(alias="chapterContentId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Check whether a chapter_content_id is the latest version for a chapter.

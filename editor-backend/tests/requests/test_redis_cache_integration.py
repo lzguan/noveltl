@@ -7,7 +7,7 @@ import pytest
 import redis.asyncio
 
 import src.requests.cache as cache_module
-from src.requests.cache import CacheEntry, RedisCache
+from src.requests.cache import CacheEntry, RedisCache, make_cache_key
 
 REDIS_TEST_DATABASE = 13
 
@@ -35,19 +35,23 @@ async def test_redis_cache_preserves_entries_conflicts_and_expiration(monkeypatc
     }
 
     try:
+        user_id = uuid.uuid4()
+        other_user_id = uuid.uuid4()
         async_key = uuid.uuid4()
-        assert await cache.ainsert(async_key, initial, expire=30) is True
-        assert await cache.ainsert(async_key, success, expire=30) is False
-        assert await cache.aget(async_key) == initial
+        assert await cache.ainsert(user_id, async_key, initial, expire=30) is True
+        assert await cache.ainsert(user_id, async_key, success, expire=30) is False
+        assert await cache.aget(user_id, async_key) == initial
+        assert await cache.aget(other_user_id, async_key) is None
+        assert await cache.ainsert(other_user_id, async_key, success, expire=30) is True
 
-        await cache.aset(async_key, success, expire=1)
-        assert await cache.aget(async_key) == success
-        assert await async_client.ttl(str(async_key)) in {0, 1}
+        await cache.aset(user_id, async_key, success, expire=1)
+        assert await cache.aget(user_id, async_key) == success
+        assert await async_client.ttl(make_cache_key(user_id, async_key)) in {0, 1}
 
         deadline = time.monotonic() + 2
-        while await cache.aget(async_key) is not None and time.monotonic() < deadline:
+        while await cache.aget(user_id, async_key) is not None and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
-        assert await cache.aget(async_key) is None
+        assert await cache.aget(user_id, async_key) is None
     finally:
         await async_client.flushdb()
         await async_client.aclose()

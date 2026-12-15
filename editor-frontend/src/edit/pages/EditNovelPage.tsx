@@ -60,7 +60,6 @@ function makeProvChapter(chapter: Chapter, chapterId: ProvChapter["chapterId"]):
 
 export function deriveNovelRole(user: User | null, contributors: NovelContributor[]): Role {
 	if (!user) return Role.viewer;
-	if (user.userType === "admin") return Role.owner;
 	return (
 		contributors.find((contributor) => contributor.userId === user.userId)?.contributorRole ??
 		Role.viewer

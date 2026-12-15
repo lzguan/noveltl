@@ -67,8 +67,9 @@ def test_list_is_scoped_filterable_and_paginated(
     pages = [client.get(url, params={"skip": skip, "limit": 1}, headers=viewer).json() for skip in (0, 1)]
     assert [page["count"] for page in pages] == [2, 2]
     assert {row["conventionId"] for page in pages for row in page["rows"]} == set(statuses)
+    assert client.get(url).status_code == 401
     # Without read access the group simply has no visible conventions, as with memories.
-    assert client.get(url).json() == {"count": 0, "rows": []}
+    assert client.get(url, headers=auth(scenario.users["admin"])).json() == {"count": 0, "rows": []}
 
 
 def test_create_strips_input_and_requires_edit_access(

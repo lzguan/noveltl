@@ -93,17 +93,21 @@ def test_novel_search_only_reads_chapters_the_user_can_read(
     client: TestClient, test_db: Session, novel_permission_scenario: DatabaseScenario
 ) -> None:
     public_novel = novel_permission_scenario.chapters["public"].novel_id
-    public_chapter = novel_permission_scenario.chapters["public"]
     _add_chapter(test_db, public_novel, 2, "A private text.", public=False)
     owner = _auth_headers(novel_permission_scenario.users["owner"])
+    outsider = _auth_headers(novel_permission_scenario.users["other"])
     url = f"/novels/{public_novel}/term-search"
 
-    anonymous = client.get(url, params={"term": "text"}).json()
-    assert [chapter["chapterId"] for chapter in anonymous["chapters"]] == [str(public_chapter.chapter_id)]
+    assert client.get(url, params={"term": "text"}).status_code == status.HTTP_401_UNAUTHORIZED
+    assert client.get(url, params={"term": "text"}, headers=outsider).status_code == status.HTTP_404_NOT_FOUND
     assert client.get(url, params={"term": "text"}, headers=owner).json()["totalChapters"] == 2
 
     private_novel = novel_permission_scenario.novels["prt"].novel_id
-    response = client.get(f"/novels/{private_novel}/term-search", params={"term": "text"})
+    assert (
+        client.get(f"/novels/{private_novel}/term-search", params={"term": "text"}).status_code
+        == status.HTTP_401_UNAUTHORIZED
+    )
+    response = client.get(f"/novels/{private_novel}/term-search", params={"term": "text"}, headers=outsider)
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
@@ -131,5 +135,13 @@ def test_content_search_previews_stay_within_the_line_and_use_the_requested_vers
     ).json()
     assert latest_body["occurrences"] == [{"start": 0, "preview": "白玫只在这里", "previewStart": 0}]
 
-    response = client.get(f"/chapter-contents/{old.chapter_content_id}/term-search", params={"term": "白玫"})
+    assert (
+        client.get(f"/chapter-contents/{old.chapter_content_id}/term-search", params={"term": "白玫"}).status_code
+        == status.HTTP_401_UNAUTHORIZED
+    )
+    response = client.get(
+        f"/chapter-contents/{old.chapter_content_id}/term-search",
+        params={"term": "白玫"},
+        headers=_auth_headers(novel_permission_scenario.users["admin"]),
+    )
     assert response.status_code == status.HTTP_404_NOT_FOUND

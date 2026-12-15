@@ -24,30 +24,31 @@ from test_support.test_data.scenarios import DatabaseScenario
 def test_novel_mod_access_select(test_db: Session, novel_permission_scenario: DatabaseScenario) -> None:
     s = novel_permission_scenario
 
-    guest_ids = {n.novel_id for n in test_db.execute(novel_mod_access_select(select(Novel), None)).scalars().all()}
-    assert {s.novels["put"].novel_id, s.novels["ut"].novel_id} <= guest_ids
-    assert s.novels["rt"].novel_id not in guest_ids
-    assert s.novels["prt"].novel_id not in guest_ids
+    other_ids = {
+        n.novel_id for n in test_db.execute(novel_mod_access_select(select(Novel), s.users["other"])).scalars().all()
+    }
+    assert other_ids == {s.novels[key].novel_id for key in ("pus", "us", "rs", "prs", "oe", "ov")}
 
     cases = (
-        ("put", "other", False, True),
+        ("put", "other", False, False),
+        ("ut", "other", False, False),
         ("rt", "other", False, False),
         ("prt", "other", False, False),
+        ("put", "owner", False, True),
         ("rt", "owner", False, True),
         ("prt", "owner", False, True),
-        ("prt", "admin", False, True),
-        ("rt", "admin", False, True),
+        ("prt", "admin", False, False),
+        ("rt", "admin", False, False),
         ("oe", "other", False, True),
         ("ov", "other", False, True),
         ("oe", "other", True, True),
         ("ov", "other", True, False),
-        ("put", None, True, False),
+        ("put", "other", True, False),
     )
     for novel_key, user_key, edit_only, expected in cases:
-        actor = None if user_key is None else s.users[user_key]
         q = novel_mod_access_select(
             select(Novel).where(Novel.novel_id == s.novels[novel_key].novel_id),
-            actor,
+            s.users[user_key],
             edit_only=edit_only,
         )
         assert (test_db.execute(q).scalar_one_or_none() is not None) is expected, (
@@ -65,7 +66,7 @@ def test_novel_mod_access_update(test_db: Session, novel_permission_scenario: Da
         ("oe", "other", True),
         ("ov", "other", False),
         ("put", "other", False),
-        ("prt", "admin", True),
+        ("prt", "admin", False),
     ):
         stmt = novel_mod_access_update(
             update(Novel)
@@ -94,20 +95,19 @@ def test_chapter_mod_access_select(test_db: Session, novel_permission_scenario: 
     s = novel_permission_scenario
 
     cases = (
-        ("public", None, False, True),
-        ("restricted", None, False, False),
-        ("private", None, False, False),
+        ("public", "owner", False, True),
+        ("public", "other", False, False),
+        ("restricted", "other", False, False),
         ("restricted", "owner", False, True),
         ("private", "other", False, False),
-        ("private", "admin", False, True),
+        ("private", "admin", False, False),
         ("owner_editor", "other", True, True),
         ("owner_viewer", "other", True, False),
     )
     for chapter_key, user_key, edit_only, expected in cases:
-        actor = None if user_key is None else s.users[user_key]
         q = chapter_mod_access_select(
             select(Chapter).where(Chapter.chapter_id == s.chapters[chapter_key].chapter_id),
-            actor,
+            s.users[user_key],
             edit_only=edit_only,
         )
         assert (test_db.execute(q).scalar_one_or_none() is not None) is expected, (
@@ -125,7 +125,7 @@ def test_chapter_mod_access_insert(test_db: Session, novel_permission_scenario: 
         ("oe", "other", True),
         ("ov", "other", False),
         ("prt", "other", False),
-        ("prt", "admin", True),
+        ("prt", "admin", False),
     ):
         q = chapter_mod_access_insert(select(1), s.users[user_key], s.novels[novel_key].novel_id)
         assert (test_db.execute(q).scalar_one_or_none() is not None) is expected, (novel_key, user_key)
@@ -139,7 +139,7 @@ def test_chapter_mod_access_update(test_db: Session, novel_permission_scenario: 
         ("owner_editor", "other", True),
         ("owner_viewer", "other", False),
         ("private", "other", False),
-        ("private", "admin", True),
+        ("private", "admin", False),
     ):
         stmt = chapter_mod_access_update(
             update(Chapter)
@@ -168,26 +168,25 @@ def test_chapter_content_mod_access_select(test_db: Session, novel_permission_sc
     s = novel_permission_scenario
 
     cases = (
-        ("public_v1", None, False, True),
-        ("restricted_v1", None, False, False),
-        ("private_v1", None, False, False),
+        ("public_v1", "owner", False, True),
+        ("public_v1", "other", False, False),
+        ("restricted_v1", "other", False, False),
         ("restricted_v1", "owner", False, True),
         ("private_v1", "owner", False, True),
         ("private_v1", "other", False, False),
-        ("private_v1", "admin", False, True),
-        ("restricted_v1", "admin", False, True),
+        ("private_v1", "admin", False, False),
+        ("restricted_v1", "admin", False, False),
         ("owner_editor_v1", "other", False, True),
         ("owner_viewer_v1", "other", False, True),
         ("owner_editor_v1", "other", True, True),
         ("owner_viewer_v1", "other", True, False),
     )
     for content_key, user_key, edit_only, expected in cases:
-        actor = None if user_key is None else s.users[user_key]
         q = chapter_content_mod_access_select(
             select(ChapterContent).where(
                 ChapterContent.chapter_content_id == s.contents[content_key].chapter_content_id
             ),
-            actor,
+            s.users[user_key],
             edit_only=edit_only,
         )
         assert (test_db.execute(q).scalar_one_or_none() is not None) is expected, (
@@ -215,7 +214,7 @@ def test_chapter_content_mod_access_insert(test_db: Session, novel_permission_sc
         ("owner_editor", "other", True),
         ("owner_viewer", "other", False),
         ("private", "other", False),
-        ("private", "admin", True),
+        ("private", "admin", False),
     ):
         q = chapter_content_mod_access_insert(select(1), s.users[user_key], s.chapters[chapter_key].chapter_id)
         assert (test_db.execute(q).scalar_one_or_none() is not None) is expected, (chapter_key, user_key)

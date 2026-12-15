@@ -1,16 +1,21 @@
 """Tests for auth router endpoints."""
 
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import status
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.auth.config import ALGORITHM, AUTH_COOKIE_NAME, SECRET_KEY
+from src.auth.dependencies import get_current_user, require_admin
 from src.auth.models import InviteCode, User
 from src.auth.utils import create_user_access_token
+from src.main import create_app
 from test_support.test_data.scenarios import DatabaseScenario
 
 
@@ -228,3 +233,36 @@ class TestInviteCodesAndRegistration:
         listed = client.get("/invite-codes", headers=admin_headers)
         assert listed.status_code == status.HTTP_200_OK
         assert len(listed.json()) == 2
+
+
+def test_all_non_public_routes_require_authentication() -> None:
+    public_routes = {
+        ("GET", "/healthz"),
+        ("POST", "/token"),
+        ("POST", "/logout"),
+        ("POST", "/register"),
+    }
+
+    def iter_routes(routes: Sequence[object], prefix: str = "") -> Iterator[tuple[str, APIRoute]]:
+        for route in routes:
+            original_router = getattr(route, "original_router", None)
+            if original_router is not None:
+                include_context = getattr(route, "include_context", None)
+                route_prefix = prefix + getattr(include_context, "prefix", "")
+                yield from iter_routes(original_router.routes, route_prefix)
+            elif isinstance(route, APIRoute):
+                yield prefix + route.path, route
+
+    def has_auth(dependant: Dependant) -> bool:
+        if dependant.call in (get_current_user, require_admin):
+            return True
+        return any(has_auth(sub) for sub in dependant.dependencies)
+
+    app = create_app(enable_docs=False)
+    unauthenticated = {
+        (method, path)
+        for path, route in iter_routes(app.routes)
+        if not has_auth(route.dependant)
+        for method in (route.methods or ())
+    }
+    assert unauthenticated == public_routes

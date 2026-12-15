@@ -23,8 +23,8 @@ from src.memory.plugins.glossary.service import delete_glossary_term
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.service import delete_memory, expire_memory, update_memory
 from src.memory.types import Creator, MemoryType, Scope
-from src.novels.constants import NovelType, Visibility
-from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
+from src.novels.constants import NovelType, Role, Visibility
+from src.novels.models import Chapter, ChapterContent, Novel, NovelContributor, SourceWork
 
 
 async def test_glossary_access_filters_memory_types_and_plugin_ownership(async_test_db: AsyncSession) -> None:
@@ -304,6 +304,8 @@ async def test_memory_and_glossary_deletion_preserve_independent_records(async_t
         language_code=language.language_code,
     )
     async_test_db.add(novel)
+    await async_test_db.flush()
+    async_test_db.add(NovelContributor(user_id=admin.user_id, novel_id=novel.novel_id, contributor_role=Role.OWNER))
     await async_test_db.flush()
 
     chapter_1 = Chapter(chapter_num=1, chapter_title="Chapter 1", chapter_is_public=False, novel_id=novel.novel_id)

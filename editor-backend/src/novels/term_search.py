@@ -26,7 +26,7 @@ def find_occurrences(text: str, term: str) -> list[int]:
 
 
 def _latest_readable_contents(
-    current_user: User | None, novel_id: uuid.UUID, start_chapter_num: int | None, end_chapter_num: int | None
+    current_user: User, novel_id: uuid.UUID, start_chapter_num: int | None, end_chapter_num: int | None
 ) -> Select[uuid.UUID, int, uuid.UUID, str]:
     statement = (
         select(
@@ -49,7 +49,7 @@ def _latest_readable_contents(
 
 async def search_novel(
     db: AsyncSession,
-    current_user: User | None,
+    current_user: User,
     novel_id: uuid.UUID,
     term: str,
     *,
@@ -120,7 +120,7 @@ async def search_novel(
 
 
 async def search_chapter_content(
-    db: AsyncSession, current_user: User | None, chapter_content_id: uuid.UUID, term: str
+    db: AsyncSession, current_user: User, chapter_content_id: uuid.UUID, term: str
 ) -> ChapterContentTermSearch:
     statement = chapter_content_mod_access_select(
         select(ChapterContent.chapter_content_text).where(ChapterContent.chapter_content_id == chapter_content_id),

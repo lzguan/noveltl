@@ -192,7 +192,7 @@ def test_create_autolabels_and_request_cache(
     assert len(payload["autolabels"]) == len(chapter_ids)
     assert dispatcher.submitted == [uuid.UUID(run["runId"])]
 
-    cached_response = client.get(f"/cached/{request_key}")
+    cached_response = client.get(f"/cached/{request_key}", headers=_auth_headers(user))
     assert cached_response.status_code == status.HTTP_200_OK
     cached_payload = cached_response.json()
     assert cached_payload["status"] == "success"
@@ -213,18 +213,19 @@ def test_create_autolabels_scoping_and_permissions(
     public_chapter = s.chapters["public"]
     run_count_before = test_db.query(AutoLabelRun).count()
 
-    denied = client.post(
-        "/auto-labels",
-        json={"novelId": str(public_novel.novel_id), "modelName": "cluener", "params": {}},
-        headers=_auth_headers(s.users["other"]),
-    )
-    assert denied.status_code == status.HTTP_404_NOT_FOUND
-    assert test_db.query(AutoLabelRun).count() == run_count_before
+    for denied_user in (s.users["other"], s.users["admin"]):
+        denied = client.post(
+            "/auto-labels",
+            json={"novelId": str(public_novel.novel_id), "modelName": "cluener", "params": {}},
+            headers=_auth_headers(denied_user),
+        )
+        assert denied.status_code == status.HTTP_404_NOT_FOUND
+        assert test_db.query(AutoLabelRun).count() == run_count_before
 
     scoped = client.post(
         "/auto-labels",
         json={"novelId": str(public_novel.novel_id), "modelName": "cluener", "params": {}},
-        headers=_auth_headers(s.users["admin"]),
+        headers=_auth_headers(s.users["owner"]),
     )
     assert scoped.status_code == status.HTTP_200_OK
     assert scoped.json()["run"]["novelId"] == str(public_novel.novel_id)
@@ -232,6 +233,7 @@ def test_create_autolabels_scoping_and_permissions(
 
     viewer_novel = s.novels["ov"]
     viewer_content = s.contents["owner_viewer_v1"]
+    run_count_before_viewer = test_db.query(AutoLabelRun).count()
     viewer_resp = client.post(
         "/auto-labels",
         json={
@@ -242,8 +244,23 @@ def test_create_autolabels_scoping_and_permissions(
         },
         headers=_auth_headers(s.users["other"]),
     )
-    assert viewer_resp.status_code == status.HTTP_200_OK
-    assert [entry["chapterId"] for entry in viewer_resp.json()["autolabels"]] == [str(viewer_content.chapter_id)]
+    assert viewer_resp.status_code == status.HTTP_404_NOT_FOUND
+    assert test_db.query(AutoLabelRun).count() == run_count_before_viewer
+
+    editor_novel = s.novels["oe"]
+    editor_content = s.contents["owner_editor_v1"]
+    editor_resp = client.post(
+        "/auto-labels",
+        json={
+            "novelId": str(editor_novel.novel_id),
+            "chapterIds": [str(editor_content.chapter_id)],
+            "modelName": "cluener",
+            "params": {},
+        },
+        headers=_auth_headers(s.users["other"]),
+    )
+    assert editor_resp.status_code == status.HTTP_200_OK
+    assert [entry["chapterId"] for entry in editor_resp.json()["autolabels"]] == [str(editor_content.chapter_id)]
 
 
 def test_pause_resume_and_cancel_autolabel_run_endpoints(

@@ -23,7 +23,7 @@ from src.labels import models as label_models
 from src.labels import schemas as label_schemas
 from src.languages.exceptions import LanguageNotFoundException
 from src.novels import models, schemas
-from src.novels.constants import Role, Visibility
+from src.novels.constants import Role
 from src.novels.exceptions import (
     ChapterContentNotFoundException,
     ChapterContentOutdatedException,
@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 
 async def query_source_works_by_title(
-    db: AsyncSession, current_user: User | None, source_work_title: str | None, ret_novels: bool
+    db: AsyncSession, current_user: User, source_work_title: str | None, ret_novels: bool
 ) -> Sequence[tuple[models.SourceWork, list[models.Novel]]]:
     """
     Queries source works with source_work_title as substring.
@@ -85,9 +85,7 @@ async def query_source_works_by_title(
     return [(sw, []) for sw in result_scalars]
 
 
-async def query_source_work_by_id(
-    db: AsyncSession, current_user: User | None, source_work_id: uuid.UUID
-) -> models.SourceWork:
+async def query_source_work_by_id(db: AsyncSession, current_user: User, source_work_id: uuid.UUID) -> models.SourceWork:
     """
     Queries a source work by id.
 
@@ -110,7 +108,7 @@ async def query_source_work_by_id(
 
 
 async def query_novels_by_source_work(
-    db: AsyncSession, current_user: User | None, source_work_id: uuid.UUID
+    db: AsyncSession, current_user: User, source_work_id: uuid.UUID
 ) -> Sequence[models.Novel]:
     """
     Queries novels with a specific source work.
@@ -205,25 +203,22 @@ async def modify_source_work(
 
 
 async def query_novels_by_title(
-    db: AsyncSession, current_user: User | None, novel_title: str | None
+    db: AsyncSession, current_user: User, novel_title: str | None
 ) -> Sequence[models.Novel]:
     """
-    Queries novels with novel_title as substring. Selects only public novels.
+    Queries novels accessible to current_user with novel_title as substring.
 
     Args:
         db: Database from which we are querying.
-        current_user: User that is querying. Can be None for guest access.
+        current_user: Authenticated user that is querying.
         novel_title: Substring we wish to search for.
     """
     if novel_title is None:
         search_term = "%"
     else:
         search_term = f"%{novel_title}%"
-    q = (
-        select(models.Novel)
-        .where(models.Novel.novel_title.ilike(search_term))
-        .where(models.Novel.novel_visibility == Visibility.PUBLIC)
-    )
+    q = select(models.Novel).where(models.Novel.novel_title.ilike(search_term))
+    q = novel_mod_access_select(q, current_user)
     result = await db.execute(q)
     result_scalars = result.scalars().all()
 
@@ -259,7 +254,7 @@ async def query_novels_by_current_user(
     return list(result_scalars)
 
 
-async def query_novel_by_id(db: AsyncSession, current_user: User | None, novel_id: uuid.UUID) -> models.Novel:
+async def query_novel_by_id(db: AsyncSession, current_user: User, novel_id: uuid.UUID) -> models.Novel:
     """
     Queries a novel by id. Will return a novel if the user has permission to view it and throws an exception otherwise.
 
@@ -308,7 +303,7 @@ async def query_novel_and_users_by_id(
 
 
 async def query_chapters_by_novel(
-    db: AsyncSession, current_user: User | None, novel_id: uuid.UUID, start: int | None, end: int | None
+    db: AsyncSession, current_user: User, novel_id: uuid.UUID, start: int | None, end: int | None
 ) -> Sequence[models.Chapter]:
     """
     Query all chapters of a specific novel satisfying certain conditions. Only returns chapters that the user has permission to view.
@@ -342,7 +337,7 @@ async def query_chapters_by_novel(
     return result_scalars
 
 
-async def query_chapter_by_id(db: AsyncSession, current_user: User | None, chapter_id: uuid.UUID) -> models.Chapter:
+async def query_chapter_by_id(db: AsyncSession, current_user: User, chapter_id: uuid.UUID) -> models.Chapter:
     """
     Query a chapter by id.
 
@@ -369,7 +364,7 @@ async def query_chapter_by_id(db: AsyncSession, current_user: User | None, chapt
 
 
 async def query_chapter_content_by_most_recent(
-    db: AsyncSession, current_user: User | None, chapter_id: uuid.UUID
+    db: AsyncSession, current_user: User, chapter_id: uuid.UUID
 ) -> models.ChapterContent:
     """
     Query the most recent version of text of a specific chapter.
@@ -409,7 +404,7 @@ async def query_chapter_content_by_most_recent(
 
 
 async def query_chapter_content_by_id(
-    db: AsyncSession, current_user: User | None, chapter_content_id: uuid.UUID
+    db: AsyncSession, current_user: User, chapter_content_id: uuid.UUID
 ) -> models.ChapterContent:
     """
     Query a specific version of text of a specific chapter by the text's id.
@@ -434,7 +429,7 @@ async def query_chapter_content_by_id(
 
 async def query_chapter_content_status(
     db: AsyncSession,
-    current_user: User | None,
+    current_user: User,
     chapter_id: uuid.UUID,
     chapter_content_id: uuid.UUID,
 ) -> OperationStatus:

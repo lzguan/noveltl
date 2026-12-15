@@ -193,8 +193,6 @@ export * from './readAutoLabelRunsAutoLabelRunsGetParams';
 export * from './readAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetParams';
 export * from './readChaptersByNovelChaptersGetParams';
 export * from './readConventionsMemoryGroupsMemoryGroupIdConventionsGetParams';
-export * from './readEditChapterDataEditChapterDataChapterIdPostParams';
-export * from './readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostParams';
 export * from './readFunctionsFiltersFunctionsGetParams';
 export * from './readGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetParams';
 export * from './readGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetParams';

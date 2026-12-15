@@ -12,13 +12,13 @@ const contributors = [
 ];
 
 describe("deriveNovelRole", () => {
-	it("returns owner for platform admins even when not listed as a contributor", () => {
+	it("does not grant owner role to non-contributor platform admins", () => {
 		expect(
 			deriveNovelRole(
 				{ userId: "admin-1", userName: "admin", userType: UserType.admin },
 				contributors,
 			),
-		).toBe(Role.owner);
+		).toBe(Role.viewer);
 	});
 
 	it("returns the matching contributor role for regular users", () => {

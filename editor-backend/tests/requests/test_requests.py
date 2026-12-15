@@ -31,28 +31,39 @@ class AliasedResponse(BaseModel):
 
 class SpyCache:
     def __init__(self) -> None:
-        self.store: dict[uuid.UUID, CacheEntry] = {}
+        self.store: dict[tuple[uuid.UUID, uuid.UUID], CacheEntry] = {}
 
-    async def aget(self, key: uuid.UUID) -> CacheEntry | None:
-        return self.store.get(key)
+    async def aget(self, user_id: uuid.UUID, key: uuid.UUID) -> CacheEntry | None:
+        return self.store.get((user_id, key))
 
-    async def aset(self, key: uuid.UUID, value: CacheEntry, expire: int) -> None:
-        self.store[key] = value
+    async def aset(self, user_id: uuid.UUID, key: uuid.UUID, value: CacheEntry, expire: int) -> None:
+        self.store[(user_id, key)] = value
 
-    async def ainsert(self, key: uuid.UUID, value: CacheEntry, expire: int) -> bool:
-        if key in self.store:
+    async def ainsert(self, user_id: uuid.UUID, key: uuid.UUID, value: CacheEntry, expire: int) -> bool:
+        scoped_key = (user_id, key)
+        if scoped_key in self.store:
             return False
-        self.store[key] = value
+        self.store[scoped_key] = value
         return True
 
 
 class TestRequestsRouter:
-    def test_get_cached_result_returns_404_when_missing(self, client: TestClient) -> None:
+    def test_get_cached_result_requires_authentication(self, client: TestClient) -> None:
         response = client.get(f"/cached/{uuid.uuid4()}")
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_get_cached_result_returns_404_when_missing(
+        self, client: TestClient, sample_scenario: DatabaseScenario
+    ) -> None:
+        response = client.get(f"/cached/{uuid.uuid4()}", headers=_auth_headers(sample_scenario.users["user"]))
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["detail"] == "Cached result not found."
 
-    def test_get_cached_result_returns_cached_entry(self, client: TestClient) -> None:
+    def test_get_cached_result_is_scoped_to_authenticated_user(
+        self, client: TestClient, sample_scenario: DatabaseScenario
+    ) -> None:
+        owner = sample_scenario.users["user"]
+        other = sample_scenario.users["admin"]
         cached_id = uuid.uuid4()
         expected: CacheEntry = {
             "status": "success",
@@ -60,17 +71,21 @@ class TestRequestsRouter:
             "response": {"value": 3},
             "error": None,
         }
-        asyncio.run(redis_cache.aset(cached_id, expected, expire=60))
+        asyncio.run(redis_cache.aset(owner.user_id, cached_id, expected, expire=60))
 
-        response = client.get(f"/cached/{cached_id}")
+        owner_response = client.get(f"/cached/{cached_id}", headers=_auth_headers(owner))
+        assert owner_response.status_code == status.HTTP_200_OK
+        assert owner_response.json() == expected
 
-        assert response.status_code == status.HTTP_200_OK
-        assert response.json() == expected
+        other_response = client.get(f"/cached/{cached_id}", headers=_auth_headers(other))
+        assert other_response.status_code == status.HTTP_404_NOT_FOUND
+        assert other_response.json()["detail"] == "Cached result not found."
 
     def test_create_label_group_route_records_result(
         self, client: TestClient, sample_scenario: DatabaseScenario
     ) -> None:
         request_key = uuid.uuid4()
+        actor = sample_scenario.users["user"]
 
         response = client.post(
             "/label-groups",
@@ -79,22 +94,26 @@ class TestRequestsRouter:
                 "novelId": str(sample_scenario.novels["novel_2"].novel_id),
                 "labelGroupName": "Request Cache Group",
             },
-            headers=_auth_headers(sample_scenario.users["user"]),
+            headers=_auth_headers(actor),
         )
 
         assert response.status_code == status.HTTP_200_OK
 
-        cached_response = client.get(f"/cached/{request_key}")
+        cached_response = client.get(f"/cached/{request_key}", headers=_auth_headers(actor))
         assert cached_response.status_code == status.HTTP_200_OK
         assert cached_response.json()["status"] == "success"
         assert cached_response.json()["status_code"] == status.HTTP_200_OK
         assert cached_response.json()["response"]["labelGroupName"] == "Request Cache Group"
         assert cached_response.json()["error"] is None
 
+        other_cached = client.get(f"/cached/{request_key}", headers=_auth_headers(sample_scenario.users["admin"]))
+        assert other_cached.status_code == status.HTTP_404_NOT_FOUND
+
     def test_create_label_group_route_records_failure(
         self, client: TestClient, sample_scenario: DatabaseScenario
     ) -> None:
         request_key = uuid.uuid4()
+        actor = sample_scenario.users["user"]
 
         response = client.post(
             "/label-groups",
@@ -103,12 +122,12 @@ class TestRequestsRouter:
                 "novelId": str(uuid.uuid4()),
                 "labelGroupName": "Request Cache Group",
             },
-            headers=_auth_headers(sample_scenario.users["user"]),
+            headers=_auth_headers(actor),
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
-        cached_response = client.get(f"/cached/{request_key}")
+        cached_response = client.get(f"/cached/{request_key}", headers=_auth_headers(actor))
         assert cached_response.status_code == status.HTTP_200_OK
         assert cached_response.json()["status"] == "failure"
         assert cached_response.json()["status_code"] == status.HTTP_404_NOT_FOUND
@@ -144,7 +163,7 @@ class TestRequestsRouter:
         assert response_body["chapterContentId"] != str(chapter_content.chapter_content_id)
         assert len(response_body["labelDataIdMap"]) == 2
 
-        cached_response = client.get(f"/cached/{request_key}")
+        cached_response = client.get(f"/cached/{request_key}", headers=_auth_headers(actor))
         assert cached_response.status_code == status.HTTP_200_OK
         cached_body = cached_response.json()
         assert cached_body["status"] == "success"
@@ -219,7 +238,7 @@ class TestRequestsRouter:
         assert stale_response.status_code == status.HTTP_409_CONFLICT
         assert stale_response.json()["detail"]["cacheConflict"] is False
 
-        cached_response = client.get(f"/cached/{stale_request_key}")
+        cached_response = client.get(f"/cached/{stale_request_key}", headers=_auth_headers(actor))
         assert cached_response.status_code == status.HTTP_200_OK
         assert cached_response.json()["status"] == "failure"
         assert cached_response.json()["status_code"] == status.HTTP_409_CONFLICT
@@ -240,15 +259,17 @@ class TestRequestDecorators:
     async def test_attl_cache_records_success(self) -> None:
         cache = SpyCache()
         request_key = uuid.uuid4()
+        actor = User(user_id=uuid.uuid4(), user_name="alice", user_hashed_password="x")
 
         @attl_cache(cache=cache, ttl=60, success_code=200, serialize_ret=lambda result: result.model_dump())
-        async def create_value(value: int, request_key: uuid.UUID | None = None) -> SampleResponse:
+        async def create_value(value: int, current_user: User, request_key: uuid.UUID | None = None) -> SampleResponse:
+            del current_user
             return SampleResponse(value=value)
 
-        result = await create_value(11, request_key=request_key)
+        result = await create_value(11, current_user=actor, request_key=request_key)
 
         assert result == SampleResponse(value=11)
-        assert cache.store[request_key] == {
+        assert cache.store[(actor.user_id, request_key)] == {
             "status": "success",
             "status_code": 200,
             "response": {"value": 11},
@@ -256,21 +277,41 @@ class TestRequestDecorators:
         }
 
     @pytest.mark.asyncio
+    async def test_attl_cache_isolates_same_request_key_across_users(self) -> None:
+        cache = SpyCache()
+        request_key = uuid.uuid4()
+        alice = User(user_id=uuid.uuid4(), user_name="alice", user_hashed_password="x")
+        bob = User(user_id=uuid.uuid4(), user_name="bob", user_hashed_password="x")
+
+        @attl_cache(cache=cache, ttl=60, success_code=200, serialize_ret=lambda result: result.model_dump())
+        async def create_value(value: int, current_user: User, request_key: uuid.UUID | None = None) -> SampleResponse:
+            del current_user
+            return SampleResponse(value=value)
+
+        await create_value(1, current_user=alice, request_key=request_key)
+        await create_value(2, current_user=bob, request_key=request_key)
+
+        assert cache.store[(alice.user_id, request_key)]["response"] == {"value": 1}
+        assert cache.store[(bob.user_id, request_key)]["response"] == {"value": 2}
+
+    @pytest.mark.asyncio
     async def test_attl_cache_records_http_failure(self) -> None:
         cache = SpyCache()
         request_key = uuid.uuid4()
+        actor = User(user_id=uuid.uuid4(), user_name="alice", user_hashed_password="x")
 
         @attl_cache(cache=cache, ttl=60, success_code=200, serialize_ret=lambda result: result.model_dump())
-        async def fail(request_key: uuid.UUID | None = None) -> SampleResponse:
+        async def fail(current_user: User, request_key: uuid.UUID | None = None) -> SampleResponse:
+            del current_user
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="boom",
             )
 
         with pytest.raises(HTTPException):
-            await fail(request_key=request_key)
+            await fail(current_user=actor, request_key=request_key)
 
-        assert cache.store[request_key] == {
+        assert cache.store[(actor.user_id, request_key)] == {
             "status": "failure",
             "status_code": status.HTTP_409_CONFLICT,
             "response": None,

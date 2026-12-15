@@ -53,6 +53,7 @@ def sample_scenario(test_db: Session, recommended_hash: PasswordHash) -> Databas
         description="Another description.",
         author="Another Author",
     )
+    builder.contributor("admin_novel_1", novel="novel_1", user="admin", role=Role.OWNER)
     builder.contributor("user_novel_2", novel="novel_2", user="user", role=Role.OWNER)
     builder.contributor("user_novel_3", novel="novel_3", user="user", role=Role.EDITOR)
     builder.chapter("chapter_1", novel="novel_1", number=1, title="Chapter 1: The Beginning", is_public=True)

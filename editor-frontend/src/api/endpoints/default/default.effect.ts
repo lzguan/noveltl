@@ -406,6 +406,10 @@ export const GetCachedResultCachedCachedIdGet200Response = S.Struct({
   "status_code": S.Union([S.Number, S.Null])
 })
 
+export const GetCachedResultCachedCachedIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const GetCachedResultCachedCachedIdGet404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -897,23 +901,10 @@ export const ActionPublishChapterChaptersChapterIdPublishPost422Response = S.Str
 })
 
 /**
- * Gets all data associated with a chapter required for editing.
- *
- * Args:
- *     chapter_id: Chapter id of requested chapter
- *     eager: List of label group IDs for which to fetch eager label data
- *
- * Raises:
- *     404: Chapter not found (or insufficient permissions).
- *     403: Insufficient permissions to access data for other user.
  * @summary Read Edit Chapter Data
  */
 export const ReadEditChapterDataEditChapterDataChapterIdPostParams = S.Struct({
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-})
-
-export const ReadEditChapterDataEditChapterDataChapterIdPostQueryParams = S.Struct({
-  "subjectId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
 export const ReadEditChapterDataEditChapterDataChapterIdPostBodyItem = S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
@@ -1002,20 +993,10 @@ export const ReadEditChapterDataEditChapterDataChapterIdPost422Response = S.Stru
 })
 
 /**
- * Fetch label data and labels for specific label groups on a chapter's most
- * recent content version. Used by the reload group operation.
- *
- * Raises:
- *     404: Chapter not found (or insufficient permissions).
- *     403: Insufficient permissions to access data for other user.
  * @summary Read Edit Chapter Label Data
  */
 export const ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostParams = S.Struct({
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-})
-
-export const ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostQueryParams = S.Struct({
-  "subjectId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
 })
 
 export const ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostBodyItem = S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
@@ -1773,6 +1754,10 @@ export const ReadAllLanguagesLanguagesGet200ResponseItem = S.Struct({
 }).annotate({ description: 'Pydantic schema for language.\n\nAttributes:\n    language_code: String code key to language.\n    language_name: String name of language.' })
 export const ReadAllLanguagesLanguagesGet200Response = S.Array(ReadAllLanguagesLanguagesGet200ResponseItem)
 
+export const ReadAllLanguagesLanguagesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 /**
  * Retrieves a language by its code.
  *
@@ -1789,6 +1774,10 @@ export const ReadLanguageByCodeLanguagesLanguageCodeGet200Response = S.Struct({
   "languageCode": S.String,
   "languageName": S.String
 }).annotate({ description: 'Pydantic schema for language.\n\nAttributes:\n    language_code: String code key to language.\n    language_name: String name of language.' })
+
+export const ReadLanguageByCodeLanguagesLanguageCodeGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadLanguageByCodeLanguagesLanguageCodeGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({
@@ -4776,10 +4765,6 @@ export const LoginForAccessTokenTokenPost422Response = S.Struct({
 })
 
 /**
- * Return the current logged in user.
- *
- * Args:
- *     current_user: Current user dependency.
  * @summary Read User Me
  */
 export const ReadUserMeUsersMeGet200Response = S.Struct({

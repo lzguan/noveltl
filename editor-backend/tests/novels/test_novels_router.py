@@ -101,7 +101,7 @@ class TestReadNovelWithContributors:
             (novel_access_scenario.users["other"], Role.EDITOR),
         )
 
-    def test_admin_gets_private_novel_with_contributors(
+    def test_non_contributor_admin_cannot_get_private_novel_with_contributors(
         self, client: TestClient, novel_access_scenario: DatabaseScenario
     ) -> None:
         novel = novel_access_scenario.novels["oe"]
@@ -110,14 +110,7 @@ class TestReadNovelWithContributors:
             _with_contributors_url(novel.novel_id), headers=_auth_headers(novel_access_scenario.users["admin"])
         )
 
-        assert response.status_code == status.HTTP_200_OK
-        payload = response.json()
-        assert payload["novel"]["novelId"] == str(novel.novel_id)
-        assert _contributors(payload) == _expected_contributors(
-            novel,
-            (novel_access_scenario.users["owner"], Role.OWNER),
-            (novel_access_scenario.users["other"], Role.EDITOR),
-        )
+        assert response.status_code == status.HTTP_404_NOT_FOUND
 
     def test_non_contributor_cannot_get_private_novel_with_contributors(
         self, client: TestClient, novel_access_scenario: DatabaseScenario
@@ -198,15 +191,14 @@ class TestCreateChaptersByUpload:
             == []
         )
 
-    def test_admin_upload_to_missing_novel_returns_not_found(
+    def test_non_contributor_admin_cannot_upload_chapters(
         self, client: TestClient, novel_access_scenario: DatabaseScenario
     ) -> None:
-        missing_novel_id = uuid.uuid4()
-        request = _chapter_upload([{"chapterNum": 401, "chapterContentText": "Missing."}])
+        request = _chapter_upload([{"chapterNum": 401, "chapterContentText": "Denied."}])
 
-        response = _post_chapter_upload(client, novel_access_scenario.users["admin"], missing_novel_id, request)
-
-        assert response.status_code == status.HTTP_404_NOT_FOUND
+        for novel_id in (novel_access_scenario.novels["prt"].novel_id, uuid.uuid4()):
+            response = _post_chapter_upload(client, novel_access_scenario.users["admin"], novel_id, request)
+            assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     def test_empty_upload_returns_validation_error(
         self, client: TestClient, novel_access_scenario: DatabaseScenario
@@ -388,7 +380,7 @@ class TestUpdateChaptersVisibility:
             json={"isPublic": False},
             headers=_auth_headers(novel_access_scenario.users["other"]),
         )
-        assert outsider_public.status_code == status.HTTP_401_UNAUTHORIZED
+        assert outsider_public.status_code == status.HTTP_404_NOT_FOUND
 
         outsider_private = client.post(
             f"/novels/{private_novel.novel_id}/chapters/visibility",
@@ -404,7 +396,7 @@ class TestUpdateChaptersVisibility:
         )
         assert missing.status_code == status.HTTP_404_NOT_FOUND
 
-    def test_unpublishing_hides_chapters_from_outsiders(
+    def test_outsiders_cannot_read_chapters_regardless_of_visibility(
         self, client: TestClient, test_db: Session, novel_access_scenario: DatabaseScenario
     ) -> None:
         novel = novel_access_scenario.novels["put"]
@@ -425,8 +417,7 @@ class TestUpdateChaptersVisibility:
             f"/chapters?novelId={novel.novel_id}",
             headers=_auth_headers(novel_access_scenario.users["other"]),
         )
-        assert outsider_chapters.status_code == status.HTTP_200_OK
-        assert [chapter["chapterNum"] for chapter in outsider_chapters.json()] == [1]
+        assert outsider_chapters.status_code == status.HTTP_404_NOT_FOUND
 
         owner_chapters = client.get(
             f"/chapters?novelId={novel.novel_id}",

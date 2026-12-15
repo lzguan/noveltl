@@ -14,7 +14,7 @@ from src.autolabels.constants import MAX_POLLED_PROMOTIONS, AutoLabelProgress
 from src.autolabels.models import AutoLabel, LabelPromotionJobItem
 from src.autolabels.promotions.processing import process_promotion_job
 from src.labels.models import Label, LabelData
-from src.novels.constants import Role, Visibility
+from src.novels.constants import Role
 from src.novels.models import ChapterContent, NovelContributor
 from test_support.autolabels import RecordingPromotionDispatcher
 from test_support.test_data.scenarios import DatabaseScenario
@@ -212,11 +212,8 @@ async def test_listing_reports_progress_counts_and_failures(
     test_db.add(outsider)
     test_db.commit()
     public_failures = client.get(f"/label-promotions/{promotion_id}/failures", headers=_headers(outsider))
-    assert len(public_failures.json()) == 1
-    scenario.novels["novel"].novel_visibility = Visibility.PRIVATE
-    test_db.commit()
-    hidden = client.get(f"/label-promotions/{promotion_id}/failures", headers=_headers(outsider))
-    assert hidden.json() == []
+    assert public_failures.status_code == status.HTTP_200_OK
+    assert public_failures.json() == []
 
 
 def test_listing_by_promotion_ids_returns_only_those_jobs(

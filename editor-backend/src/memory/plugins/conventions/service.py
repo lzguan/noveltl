@@ -25,7 +25,7 @@ from src.memory.types import Creator, ReviewStatus
 
 async def query_conventions(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_group_id: UUID,
     skip: int = 0,
     limit: int = 100,

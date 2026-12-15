@@ -12,7 +12,7 @@ from src.memory.plugins.conventions.models import TranslationConvention
 
 def convention_mod_access_select[T: Select[*tuple[Any, ...]]](
     stmt: T,
-    current_user: User | None,
+    current_user: User,
     aliased_type: type[TranslationConvention] = TranslationConvention,
     *,
     edit_only: bool = False,

@@ -30,7 +30,7 @@ from src.autolabels.ner.exceptions import (
     NerRequestError,
     NerUnavailableError,
 )
-from src.autolabels.permissions import auto_label_mod_access_insert, auto_label_mod_access_select
+from src.autolabels.permissions import auto_label_mod_access_select
 from src.autolabels.promotions.dispatch.dispatcher import PromotionDispatcher
 from src.autolabels.schemas import CreateLabelDataByAutoLabel
 from src.labels.exceptions import LabelGroupNotFoundException
@@ -38,7 +38,11 @@ from src.labels.models import Label, LabelData, LabelGroup
 from src.labels.permissions import label_group_mod_access_select
 from src.novels import models as nm
 from src.novels.exceptions import NovelNotFoundException
-from src.novels.permissions import chapter_mod_access_select, novel_mod_access_select
+from src.novels.permissions import (
+    chapter_content_mod_access_select,
+    chapter_mod_access_select,
+    novel_mod_access_select,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -73,10 +77,7 @@ async def query_auto_label_runs(
 def _can_manage_run_clause(current_user: User):
     run = models.AutoLabelRun
     novel = select(1).select_from(nm.Novel).where(nm.Novel.novel_id == run.novel_id).correlate(run)
-    can_edit = exists(novel_mod_access_select(novel, current_user, edit_only=True))
-    return can_edit | (
-        (run.triggered_by == current_user.user_id) & exists(novel_mod_access_select(novel, current_user))
-    )
+    return exists(novel_mod_access_select(novel, current_user, edit_only=True))
 
 
 async def _load_manageable_run(
@@ -356,8 +357,6 @@ async def insert_auto_labels(
         len(request.chapter_ids) if request.chapter_ids else 0,
     )
 
-    # Starting inference requires membership in the novel, but viewers are
-    # intentionally allowed alongside editors and owners.
     permission_query = (
         select(literal(1))
         .select_from(nm.ChapterContent)
@@ -365,7 +364,7 @@ async def insert_auto_labels(
         .where(nm.Chapter.novel_id == request.novel_id)
         .limit(1)
     )
-    permission_query = auto_label_mod_access_insert(permission_query, current_user)
+    permission_query = chapter_content_mod_access_select(permission_query, current_user, edit_only=True)
     if (await db.execute(permission_query)).scalar_one_or_none() is None:
         raise NovelNotFoundException(f"Novel with ID {request.novel_id} not found or not accessible.")
 
@@ -424,7 +423,7 @@ async def insert_auto_labels(
         q = q.where(nm.Chapter.chapter_num < request.end)
     if request.is_public is not None:
         q = q.where(nm.Chapter.chapter_is_public == request.is_public)
-    q = auto_label_mod_access_insert(q, current_user)
+    q = chapter_content_mod_access_select(q, current_user, edit_only=True)
     stmt = insert(models.AutoLabel).from_select(columns, q).returning(models.AutoLabel)
     try:
         result = await db.execute(stmt)

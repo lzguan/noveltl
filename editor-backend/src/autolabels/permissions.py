@@ -26,12 +26,3 @@ def auto_label_mod_access_select[T: Select[*tuple[Any, ...]]](
     )
     subq = chapter_content_mod_access_select(subq, current_user, edit_only=edit_only)
     return q.where(exists(subq))
-
-
-def auto_label_mod_access_insert[T: Select[*tuple[Any, ...]]](
-    stmt: T,
-    current_user: User,
-    *,
-    edit_only: bool = False,
-) -> T:
-    return chapter_content_mod_access_select(stmt, current_user, edit_only=edit_only)

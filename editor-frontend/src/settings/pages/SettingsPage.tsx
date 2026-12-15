@@ -1,6 +1,10 @@
+import { useAuth } from "@/auth/AuthContext";
+import { InviteCodesSection } from "@/auth/components/InviteCodesSection";
 import { PublishingTargetsSection } from "@/publishing/components/PublishingTargetsSection";
 
 export function SettingsPage() {
+	const { user } = useAuth();
+
 	return (
 		<main className="h-full overflow-y-auto">
 			<section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10">
@@ -12,6 +16,7 @@ export function SettingsPage() {
 				</header>
 
 				<PublishingTargetsSection />
+				{user?.userType === "admin" && <InviteCodesSection />}
 			</section>
 		</main>
 	);

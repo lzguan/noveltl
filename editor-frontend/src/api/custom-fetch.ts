@@ -1,12 +1,7 @@
 export const customFetch = async <T>(url: string, options: RequestInit): Promise<T> => {
-	const token = localStorage.getItem("access_token");
-
 	const res = await fetch(url, {
 		...options,
-		headers: {
-			...options.headers,
-			...(token ? { Authorization: `Bearer ${token}` } : {}),
-		},
+		credentials: "include",
 	});
 
 	const body = [204, 205, 304].includes(res.status) ? null : await res.text();

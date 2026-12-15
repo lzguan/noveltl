@@ -8,7 +8,6 @@
     "/token": {
       "post": {
         "summary": "Login For Access Token",
-        "description": "Verifies a client's login request and returns a token if it succeeds.\n\nArgs:\n    db: Database dependency.\n    form_data: OAuth2PasswordRequestForm dependency.",
         "operationId": "login_for_access_token_token_post",
         "requestBody": {
           "content": {
@@ -32,7 +31,7 @@
             }
           },
           "401": {
-            "description": "Password does not match.",
+            "description": "Invalid username or password.",
             "content": {
               "application/json": {
                 "schema": {
@@ -54,16 +53,44 @@
         }
       }
     },
+    "/logout": {
+      "post": {
+        "summary": "Logout",
+        "operationId": "logout_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/register": {
       "post": {
         "summary": "Register User",
-        "description": "Endpoint for registering a new user. Client with registration request must not be logged in.\n\nArgs:\n    request: Create user request.\n    db: Database dependency.\n    current_user: Optional user dependency. Should be None for this function to succeed.",
         "operationId": "register_user_register_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateUser"
+                "$ref": "#/components/schemas/RegisterUser"
               }
             }
           },
@@ -80,6 +107,36 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid invite code or field too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "User already logged in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Username already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -89,47 +146,77 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
-                }
-              }
-            }
           }
         },
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
     },
-    "/users": {
-      "post": {
-        "summary": "Create User",
-        "description": "Creates a user with metadata request, provided that the current_user has sufficient permissions.\n\nArgs:\n    db: Database dependency.\n    current_user: Current user dependency. Must not be None (e.g. user must be logged in).\n    request: Metadata of user to be added.",
-        "operationId": "create_user_users_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateUser"
-              }
-            }
-          },
-          "required": true
-        },
+    "/invite-codes": {
+      "get": {
+        "summary": "Get Invite Codes",
+        "operationId": "get_invite_codes_invite_codes_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/User"
+                  "items": {
+                    "$ref": "#/components/schemas/InviteCodeSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Invite Codes Invite Codes Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Mint Invite Code",
+        "operationId": "mint_invite_code_invite_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInviteCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedInviteCode"
                 }
               }
             }
@@ -158,8 +245,69 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
+      }
+    },
+    "/invite-codes/{inviteCodeId}": {
+      "delete": {
+        "summary": "Delete Invite Code",
+        "operationId": "delete_invite_code_invite_codes__inviteCodeId__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "inviteCodeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invitecodeid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCodeSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/users/me": {
@@ -192,151 +340,11 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
-      },
-      "delete": {
-        "summary": "Delete User Me",
-        "description": "Delete the user currently logged in.",
-        "operationId": "delete_user_me_users_me_delete",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteUserStatus"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
-      }
-    },
-    "/users/{userName}": {
-      "get": {
-        "summary": "Read User",
-        "description": "Get user by username.\n\nArgs:\n    user_name: Username of user.\n    db: Database dependency.",
-        "operationId": "read_user_users__userName__get",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "userName",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Username"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/User"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/users/{userId}": {
-      "delete": {
-        "summary": "Delete User",
-        "description": "Delete the user with user_id if the current user has sufficient permissions to perform this action. Throw an exception if the user currently logged in has insufficient permissions.",
-        "operationId": "delete_user_users__userId__delete",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Userid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteUserStatus"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/source-works": {
@@ -347,6 +355,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -421,6 +432,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "requestBody": {
@@ -475,6 +489,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -529,6 +546,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -595,6 +615,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -655,6 +678,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -719,6 +745,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "requestBody": {
@@ -773,6 +802,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -849,6 +881,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -903,6 +938,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -969,6 +1007,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1025,6 +1066,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1117,6 +1161,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1171,6 +1218,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1235,6 +1285,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1291,6 +1344,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1357,6 +1413,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1412,6 +1471,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1488,6 +1550,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1542,6 +1607,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1645,6 +1713,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1701,6 +1772,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1827,6 +1901,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1896,6 +1973,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -1956,6 +2036,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2098,6 +2181,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -2110,6 +2196,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2168,6 +2257,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2271,6 +2363,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2325,6 +2420,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2391,6 +2489,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2483,6 +2584,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2537,6 +2641,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2650,6 +2757,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2710,6 +2820,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2766,6 +2879,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2890,6 +3006,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -2902,6 +3021,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -2972,6 +3094,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3064,6 +3189,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3120,6 +3248,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3232,6 +3363,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3317,6 +3451,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3402,6 +3539,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3478,6 +3618,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3564,6 +3707,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3658,6 +3804,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3804,6 +3953,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -3893,6 +4045,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -4039,6 +4194,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -4151,6 +4309,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "requestBody": {
@@ -4218,6 +4379,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -4287,6 +4451,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -4451,6 +4618,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -4518,6 +4688,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -4597,6 +4770,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -4709,6 +4885,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -4884,6 +5063,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -4899,6 +5081,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -5017,6 +5202,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -5086,6 +5274,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -5260,6 +5451,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -5337,6 +5531,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -5434,6 +5631,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -5531,6 +5731,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -5628,6 +5831,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -5725,6 +5931,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -5736,6 +5945,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "requestBody": {
@@ -5797,6 +6009,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -5856,6 +6071,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6002,6 +6220,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6118,6 +6339,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6181,6 +6405,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6239,6 +6466,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6314,6 +6544,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6389,6 +6622,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6464,6 +6700,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6591,6 +6830,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6686,6 +6928,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6771,6 +7016,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6909,6 +7157,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -6994,6 +7245,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7109,6 +7363,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7186,6 +7443,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7275,6 +7535,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7368,6 +7631,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7436,6 +7702,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7521,6 +7790,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7605,6 +7877,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7688,6 +7963,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7756,6 +8034,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7841,6 +8122,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -7952,6 +8236,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8027,6 +8314,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8110,6 +8400,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8178,6 +8471,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8285,6 +8581,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -8296,6 +8595,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "requestBody": {
@@ -8357,6 +8659,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8426,6 +8731,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8489,6 +8797,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8557,6 +8868,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8622,6 +8936,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8687,6 +9004,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8775,6 +9095,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8858,6 +9181,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -8946,6 +9272,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9031,6 +9360,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9096,6 +9428,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9201,6 +9536,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9309,6 +9647,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "requestBody": {
@@ -9363,6 +9704,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9467,6 +9811,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -9523,6 +9870,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -9537,6 +9887,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9618,6 +9971,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9693,6 +10049,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9778,6 +10137,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9846,6 +10208,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9904,6 +10269,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -9962,6 +10330,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10020,6 +10391,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10078,6 +10452,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10136,6 +10513,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10204,6 +10584,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10272,6 +10655,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10340,6 +10726,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10434,6 +10823,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       },
@@ -10488,6 +10880,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ]
       }
@@ -10502,6 +10897,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10560,6 +10958,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10626,6 +11027,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10684,6 +11088,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10744,6 +11151,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10812,6 +11222,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10880,6 +11293,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -10948,6 +11364,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -11016,6 +11435,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -11107,6 +11529,9 @@
         "security": [
           {
             "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
           }
         ],
         "parameters": [
@@ -12130,6 +12555,49 @@
         ],
         "title": "CreateGlossaryTerm"
       },
+      "CreateInviteCode": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "maxUses": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxuses",
+            "default": 1
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiresat"
+          }
+        },
+        "type": "object",
+        "title": "CreateInviteCode"
+      },
       "CreateLabelData": {
         "properties": {
           "chapterContentId": {
@@ -12408,28 +12876,98 @@
         "title": "CreateSourceWork",
         "description": "Pydantic schema to validate forms for creating a source work.\n\nAttributes:\n    source_work_title: Title of the source work to create.\n    source_work_description: Optional description."
       },
-      "CreateUser": {
+      "CreatedInviteCode": {
         "properties": {
-          "userName": {
+          "inviteCodeId": {
             "type": "string",
-            "title": "Username"
+            "format": "uuid",
+            "title": "Invitecodeid"
           },
-          "userPassword": {
+          "codePrefix": {
             "type": "string",
-            "title": "Userpassword"
+            "title": "Codeprefix"
           },
-          "userType": {
-            "$ref": "#/components/schemas/UserType"
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "maxUses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxuses"
+          },
+          "usesCount": {
+            "type": "integer",
+            "title": "Usescount"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiresat"
+          },
+          "revokedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revokedat"
+          },
+          "createdByUserId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdbyuserid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
           }
         },
         "type": "object",
         "required": [
-          "userName",
-          "userPassword",
-          "userType"
+          "inviteCodeId",
+          "codePrefix",
+          "usesCount",
+          "createdAt",
+          "code"
         ],
-        "title": "CreateUser",
-        "description": "Pydantic schema to validate data required to create a user.\n\nAttributes:\n    user_name: Username of user being created.\n    user_password: Unhashed password of user being create.\n    user_type: UserType type of user to be created.\nNotes:"
+        "title": "CreatedInviteCode"
       },
       "CreatedLabelPromotion": {
         "properties": {
@@ -12536,36 +13074,6 @@
         ],
         "title": "DeleteLabelOp",
         "description": "Pydantic schema for a label delete operation. Deletes the label with label_id.\n\nAttributes:\n    op: The string literal 'delete'.\n    label_id: ID of the label to delete."
-      },
-      "DeleteUserStatus": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "success",
-              "fail",
-              "verify"
-            ],
-            "title": "Status"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "status"
-        ],
-        "title": "DeleteUserStatus",
-        "description": "Pydantic schema to return status after deleting a user\n\nAttributes:\n    status: One of 'success', 'fail', 'verify'.\n    detail: String denoting details of operation."
       },
       "DetailHTTPErrorResponse": {
         "properties": {
@@ -13310,6 +13818,94 @@
       },
       "IntegerValue": {
         "type": "integer"
+      },
+      "InviteCodeSummary": {
+        "properties": {
+          "inviteCodeId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invitecodeid"
+          },
+          "codePrefix": {
+            "type": "string",
+            "title": "Codeprefix"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "maxUses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxuses"
+          },
+          "usesCount": {
+            "type": "integer",
+            "title": "Usescount"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiresat"
+          },
+          "revokedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revokedat"
+          },
+          "createdByUserId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdbyuserid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "inviteCodeId",
+          "codePrefix",
+          "usesCount",
+          "createdAt"
+        ],
+        "title": "InviteCodeSummary"
       },
       "JobParams": {
         "oneOf": [
@@ -15507,6 +16103,31 @@
           "toolsets"
         ],
         "title": "RecordMemoriesStageConfig"
+      },
+      "RegisterUser": {
+        "properties": {
+          "userName": {
+            "type": "string",
+            "title": "Username"
+          },
+          "userPassword": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Userpassword"
+          },
+          "inviteCode": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Invitecode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "userName",
+          "userPassword",
+          "inviteCode"
+        ],
+        "title": "RegisterUser"
       },
       "RenameWorkflowRequest": {
         "properties": {
@@ -18268,6 +18889,11 @@
             "tokenUrl": "token"
           }
         }
+      },
+      "APIKeyCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "editor_access_token"
       }
     }
   }

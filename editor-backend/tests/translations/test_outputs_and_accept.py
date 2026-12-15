@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from src.auth.constants import UserType
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.languages.models import Language
 from src.novels.constants import NovelType, Role, Visibility
 from src.novels.models import Chapter, ChapterContent, Novel, NovelContributor, SourceWork
@@ -40,7 +40,7 @@ class OutputsFixture:
 
 
 def _auth_headers(user: User) -> dict[str, str]:
-    return {"Authorization": "Bearer " + create_access_token({"sub": user.user_name}, timedelta(minutes=5))}
+    return {"Authorization": "Bearer " + create_user_access_token(user, timedelta(minutes=5))}
 
 
 async def _seed_outputs_fixture(db: AsyncSession) -> OutputsFixture:

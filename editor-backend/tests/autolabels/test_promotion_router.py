@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from src.auth.constants import UserType
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.autolabels.constants import MAX_POLLED_PROMOTIONS, AutoLabelProgress
 from src.autolabels.models import AutoLabel, LabelPromotionJobItem
 from src.autolabels.promotions.processing import process_promotion_job
@@ -22,7 +22,7 @@ from tests.autolabels.test_promotion_processing import _add_autolabelled_chapter
 
 
 def _headers(user: User) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token({'sub': user.user_name}, timedelta(minutes=30))}"}
+    return {"Authorization": f"Bearer {create_user_access_token(user, timedelta(minutes=30))}"}
 
 
 def _promote(client: TestClient, scenario: DatabaseScenario, user: User, **body: object):

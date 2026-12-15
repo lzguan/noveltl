@@ -167,6 +167,7 @@ services:
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       EDITOR_ENABLE_DOCS: "${EDITOR_ENABLE_DOCS:-true}"
+      EDITOR_COOKIE_SECURE: "${EDITOR_COOKIE_SECURE:-false}"
     # Reload against the bind-mounted source. The image CMD has no --reload,
     # since the same Dockerfile target builds the production image. Watching
     # only src keeps the reloader off the .venv volume; without watchfiles in

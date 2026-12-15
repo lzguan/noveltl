@@ -3,11 +3,11 @@ Pydantic schemas for User models
 """
 
 import uuid
-from typing import Literal
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from src.auth.constants import UserType
+from src.auth.constants import MAX_INVITE_CODE_NOTE_LEN, UserType
 from src.schemas import Model
 
 
@@ -28,45 +28,6 @@ class User(Model):
     user_type: UserType
 
 
-class CreateUser(Model):
-    """
-    Pydantic schema to validate data required to create a user.
-
-    Attributes:
-        user_name: Username of user being created.
-        user_password: Unhashed password of user being create.
-        user_type: UserType type of user to be created.
-    Notes:
-
-    """
-
-    model_config = ConfigDict(use_enum_values=True)
-
-    user_name: str
-    user_password: str
-    user_type: UserType
-
-    @field_validator("user_name")
-    @classmethod
-    def validate_user_name(cls, v: str) -> str:
-        if len(v) < 3:
-            raise ValueError("Username must be at least 3 characters long.")
-        return v
-
-
-class DeleteUserStatus(Model):
-    """
-    Pydantic schema to return status after deleting a user
-
-    Attributes:
-        status: One of 'success', 'fail', 'verify'.
-        detail: String denoting details of operation.
-    """
-
-    status: Literal["success", "fail", "verify"]
-    detail: str | None = None
-
-
 class Token(BaseModel):
     """
     Pydantic schema for a JWT
@@ -78,3 +39,56 @@ class Token(BaseModel):
 
     access_token: str
     token_type: str
+
+
+class RegisterUser(Model):
+    user_name: str
+    user_password: str = Field(min_length=1)
+    invite_code: str = Field(min_length=1)
+
+    @field_validator("user_name")
+    @classmethod
+    def validate_user_name(cls, v: str) -> str:
+        trimmed = v.strip()
+        if len(trimmed) < 3:
+            raise ValueError("Username must be at least 3 characters long.")
+        return trimmed
+
+
+class CreateInviteCode(Model):
+    note: str | None = Field(default=None, max_length=MAX_INVITE_CODE_NOTE_LEN)
+    max_uses: int | None = Field(default=1, ge=1)
+    expires_at: datetime | None = None
+
+    @field_validator("note")
+    @classmethod
+    def normalize_note(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        trimmed = v.strip()
+        return trimmed or None
+
+    @field_validator("expires_at")
+    @classmethod
+    def normalize_expires_at(cls, v: datetime | None) -> datetime | None:
+        if v is not None and v.tzinfo is None:
+            return v.replace(tzinfo=UTC)
+        return v
+
+
+class InviteCodeSummary(Model):
+    model_config = ConfigDict(from_attributes=True)
+
+    invite_code_id: uuid.UUID
+    code_prefix: str
+    note: str | None = None
+    max_uses: int | None = None
+    uses_count: int
+    expires_at: datetime | None = None
+    revoked_at: datetime | None = None
+    created_by_user_id: uuid.UUID | None = None
+    created_at: datetime
+
+
+class CreatedInviteCode(InviteCodeSummary):
+    code: str

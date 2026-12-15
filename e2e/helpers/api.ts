@@ -73,11 +73,17 @@ export async function loginByApi(
 	credentials: Credentials = readSeed().user,
 ): Promise<string> {
 	const body = await loginToken(request, credentials);
+	const frontendUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 
-	await page.addInitScript((token) => {
-		window.localStorage.setItem("access_token", token.access_token);
-		window.localStorage.setItem("token_type", token.token_type);
-	}, body);
+	await page.context().addCookies([
+		{
+			name: "editor_access_token",
+			value: body.access_token,
+			url: frontendUrl,
+			httpOnly: true,
+			sameSite: "Lax",
+		},
+	]);
 
 	return body.access_token;
 }

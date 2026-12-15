@@ -15,3 +15,11 @@ class UserAuthenticationFailedException(Exception):
 
 class UserNameDuplicateException(DuplicateException):
     pass
+
+
+class InvalidInviteCodeException(Exception):
+    pass
+
+
+class InviteCodeNotFoundException(NotFoundException):
+    pass

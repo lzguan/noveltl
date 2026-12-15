@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Effect } from "effect";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
+import { useAuth } from "@/auth/AuthContext";
 import { UserMenu } from "@/components/navigation/AppShell";
 import { routeTo } from "@/routes";
 import {
@@ -10,7 +11,7 @@ import {
 	readLabelGroupsLabelGroupsGet,
 	readNovelWithContributorsNovelsNovelIdWithContributorsGet,
 } from "@/api/endpoints/default/default";
-import type { Chapter, LabelGroup, Novel, Visibility } from "@/api/models";
+import type { Chapter, LabelGroup, Novel, NovelContributor, User, Visibility } from "@/api/models";
 import type { SelectedAutoLabelRun } from "@/autolabels/runs/autoLabelRunsState";
 import { buildController } from "../controller/controller";
 import type { NovelData } from "../controller/novelDataManager";
@@ -57,6 +58,15 @@ function makeProvChapter(chapter: Chapter, chapterId: ProvChapter["chapterId"]):
 	});
 }
 
+export function deriveNovelRole(user: User | null, contributors: NovelContributor[]): Role {
+	if (!user) return Role.viewer;
+	if (user.userType === "admin") return Role.owner;
+	return (
+		contributors.find((contributor) => contributor.userId === user.userId)?.contributorRole ??
+		Role.viewer
+	);
+}
+
 export function EditNovelPage() {
 	const { novelId } = useParams<{ novelId: string }>();
 	if (!novelId) return null;
@@ -64,6 +74,7 @@ export function EditNovelPage() {
 }
 
 function EditNovelPageContent({ novelId }: { novelId: string }) {
+	const { user } = useAuth();
 	const [novel, setNovel] = useState<{ novel: Novel; role: Role } | null>(null);
 	const [novelVisibility, setNovelVisibility] = useState<Visibility | null>(null);
 	const [chapters, setChapters] = useState<Chapter[] | null>(null);
@@ -162,7 +173,10 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 					throw new Error(`Failed to load chapters: ${chaptersResp.status}`);
 				if (labelGroupsResp.status !== 200)
 					throw new Error(`Failed to load label groups: ${labelGroupsResp.status}`);
-				setNovel({ novel: novelResp.data.novel, role: "owner" }); // temporarily owner, will change to role of user with id equal to current logged in user once user state in global store
+				setNovel({
+					novel: novelResp.data.novel,
+					role: deriveNovelRole(user, novelResp.data.users),
+				});
 				setNovelVisibility(novelResp.data.novel.novelVisibility);
 				setChapters(chaptersResp.data);
 				setLabelGroups(labelGroupsResp.data);

@@ -1,20 +1,30 @@
 import asyncio
 import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
 
 from psycopg.errors import StringDataRightTruncation, UniqueViolation
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import DataError, IntegrityError, NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import models, schemas
 from src.auth.constants import UserType
 from src.auth.exceptions import (
+    InvalidInviteCodeException,
+    InviteCodeNotFoundException,
     UserAuthenticationFailedException,
     UserNameDuplicateException,
     UserNotFoundException,
 )
-from src.auth.utils import hash_password, verify_password
-from src.exceptions import DataTooLongException, InsufficientPermissionsException
+from src.auth.utils import (
+    DUMMY_PASSWORD_HASH,
+    generate_invite_code,
+    hash_invite_code,
+    hash_password,
+    verify_password,
+)
+from src.exceptions import DataTooLongException
 
 
 async def query_user_by_user_name(db: AsyncSession, user_name: str) -> models.User:
@@ -58,53 +68,57 @@ async def query_user_by_id(db: AsyncSession, user_id: uuid.UUID) -> models.User:
 
 
 async def authenticate_user(db: AsyncSession, user_name: str, password: str) -> models.User:
-    """
-    Authenticates a user login and returns a User object if successful.
-
-    Args:
-        db: Database holding user info.
-        user_name: Username of user to authenticate.
-        password: Unhashed password of user to authenticate.
-
-    Raises:
-        UserNotFoundException: No user with user_name found in database.
-        UserAuthenticationFailedException: Password does not match required password.
-    """
-    db_user = await query_user_by_user_name(db, user_name)
+    try:
+        db_user = await query_user_by_user_name(db, user_name)
+    except UserNotFoundException as e:
+        await asyncio.to_thread(verify_password, password, DUMMY_PASSWORD_HASH)
+        raise UserAuthenticationFailedException from e
     if not await asyncio.to_thread(verify_password, password, db_user.user_hashed_password):
         raise UserAuthenticationFailedException
     return db_user
 
 
-async def insert_user(db: AsyncSession, current_user: models.User | None, request: schemas.CreateUser) -> models.User:
-    """
-    Inserts a new user into the database, under the assumption that the current_user is doing the insertion.
+async def bump_user_token_version(db: AsyncSession, user: models.User) -> int:
+    stmt = (
+        update(models.User)
+        .where(models.User.user_id == user.user_id)
+        .values(token_version=models.User.token_version + 1)
+        .returning(models.User.token_version)
+    )
+    new_version = (await db.execute(stmt)).scalar_one()
+    await db.commit()
+    user.token_version = new_version
+    return new_version
 
-    Args:
-        db: Database into which we are inserting.
-        current_user: User that is performing the insert. If None, then guest is creating an account.
-        request: Metadata about user to create.
 
-    Raises:
-        InsufficientPermissionsException: Guest cannot create ADMIN account. If a regular user is logged in, they should not be allowed to create a new user.
-        UserNameDuplicateException: Duplicate user name.
-        DataTooLongException: Some field is too long.
-    """
-    # validate
-    if current_user is None:
-        if request.user_type == UserType.ADMIN:
-            raise InsufficientPermissionsException
-    elif current_user.user_type == UserType.USER:  # if user logged in, should not allow to create
-        raise InsufficientPermissionsException
-
-    # add new user into db
+async def register_user_with_invite(db: AsyncSession, request: schemas.RegisterUser) -> models.User:
     hashed_password = await asyncio.to_thread(hash_password, request.user_password)
+    code_hash = hash_invite_code(request.invite_code)
+    now = datetime.now(UTC)
+
+    consume_stmt = (
+        update(models.InviteCode)
+        .where(models.InviteCode.code_hash == code_hash)
+        .where(models.InviteCode.revoked_at.is_(None))
+        .where(or_(models.InviteCode.expires_at.is_(None), models.InviteCode.expires_at > now))
+        .where(or_(models.InviteCode.max_uses.is_(None), models.InviteCode.uses_count < models.InviteCode.max_uses))
+        .values(uses_count=models.InviteCode.uses_count + 1)
+        .returning(models.InviteCode.invite_code_id)
+    )
+    consumed_id = (await db.execute(consume_stmt)).scalar_one_or_none()
+    if consumed_id is None:
+        await db.rollback()
+        raise InvalidInviteCodeException
+
     new_user = models.User(
-        user_name=request.user_name, user_hashed_password=hashed_password, user_type=request.user_type
+        user_name=request.user_name,
+        user_hashed_password=hashed_password,
+        user_type=UserType.USER,
     )
     try:
         db.add(new_user)
         await db.commit()
+        await db.refresh(new_user)
     except IntegrityError as e:
         await db.rollback()
         if isinstance(e.orig, UniqueViolation):
@@ -118,26 +132,37 @@ async def insert_user(db: AsyncSession, current_user: models.User | None, reques
     return new_user
 
 
-async def remove_user(db: AsyncSession, current_user: models.User, user_id: uuid.UUID) -> schemas.DeleteUserStatus:
-    """
-    Removes a user with user_id from the database. The user performing the remove is current_user.
+async def create_invite_code(
+    db: AsyncSession, created_by: models.User, request: schemas.CreateInviteCode
+) -> tuple[models.InviteCode, str]:
+    raw_code, code_prefix, code_hash = generate_invite_code()
+    invite = models.InviteCode(
+        code_prefix=code_prefix,
+        code_hash=code_hash,
+        note=request.note,
+        max_uses=request.max_uses,
+        expires_at=request.expires_at,
+        created_by_user_id=created_by.user_id,
+    )
+    db.add(invite)
+    await db.commit()
+    await db.refresh(invite)
+    return invite, raw_code
 
-    Args:
-        db: Database to remove from.
-        current_user: User performing the remove operation.
-        user_id: id of user being removed.
 
-    Raises:
-        UserNotFoundException: If user_id not found in db
-        InsufficientPermissionsException: If a regular user tries to delete someone that is not themself.
-    """
-    delete_user = await query_user_by_id(db, user_id)
-    if current_user.user_type != UserType.ADMIN and user_id != current_user.user_id:
-        raise InsufficientPermissionsException
-    try:
-        await db.delete(delete_user)
+async def list_invite_codes(db: AsyncSession) -> Sequence[models.InviteCode]:
+    q = select(models.InviteCode).order_by(models.InviteCode.created_at.desc())
+    result = await db.execute(q)
+    return result.scalars().all()
+
+
+async def revoke_invite_code(db: AsyncSession, invite_code_id: uuid.UUID) -> models.InviteCode:
+    q = select(models.InviteCode).where(models.InviteCode.invite_code_id == invite_code_id)
+    invite = (await db.execute(q)).scalar_one_or_none()
+    if invite is None:
+        raise InviteCodeNotFoundException
+    if invite.revoked_at is None:
+        invite.revoked_at = datetime.now(UTC)
         await db.commit()
-    except Exception:
-        await db.rollback()
-        raise
-    return schemas.DeleteUserStatus(status="success", detail=f"Delete user {user_id} success")
+        await db.refresh(invite)
+    return invite

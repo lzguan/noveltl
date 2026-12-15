@@ -10,7 +10,7 @@ from sqlalchemy import event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
 
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.translations.actions import translate
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import resume_step
@@ -244,7 +244,7 @@ def test_router_controls_and_permissions(
 ) -> None:
     headers = {
         "Authorization": "Bearer "
-        + create_access_token({"sub": sample_scenario.users["admin"].user_name}, timedelta(minutes=5))
+        + create_user_access_token(sample_scenario.users["admin"], timedelta(minutes=5))
     }
     body = {
         "novelId": str(sample_scenario.novels["novel_1"].novel_id),
@@ -273,7 +273,7 @@ def test_router_controls_and_permissions(
     assert client.post(f"/translation-jobs/{job_id}/batches/{uuid4()}/cancel", headers=headers).status_code == 404
     viewer_headers = {
         "Authorization": "Bearer "
-        + create_access_token({"sub": sample_scenario.users["user"].user_name}, timedelta(minutes=5))
+        + create_user_access_token(sample_scenario.users["user"], timedelta(minutes=5))
     }
     assert client.post(f"/translation-jobs/{job_id}/cancel-all", headers=viewer_headers).status_code == 404
 

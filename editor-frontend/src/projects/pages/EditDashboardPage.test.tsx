@@ -6,6 +6,7 @@ import {
 	readNovelsMineNovelsMineGet,
 } from "@/api/endpoints/default/default";
 import { NovelType, type Novel } from "@/api/models";
+import { LanguagesProvider } from "@/languages/LanguagesContext";
 import { EditDashboardPage } from "./EditDashboardPage";
 
 vi.mock("@/api/endpoints/default/default", () => ({
@@ -27,7 +28,9 @@ const novel: Novel = {
 function renderDashboard() {
 	return render(
 		<MemoryRouter>
-			<EditDashboardPage />
+			<LanguagesProvider>
+				<EditDashboardPage />
+			</LanguagesProvider>
 		</MemoryRouter>,
 	);
 }

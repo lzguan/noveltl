@@ -1,11 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import {
-	readAllLanguagesLanguagesGet,
-	readNovelsMineNovelsMineGet,
-} from "@/api/endpoints/default/default";
-import type { Language, Novel } from "@/api/models";
+import { readNovelsMineNovelsMineGet } from "@/api/endpoints/default/default";
+import type { Novel } from "@/api/models";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +14,8 @@ import {
 	EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { routeTo } from "@/routes";
 import { BookOpenIcon, PencilLineIcon, PlusIcon, UploadIcon } from "lucide-react";
 import { CreateNovelDialog } from "../components/CreateNovelDialog";
@@ -80,59 +79,27 @@ function EditDashboardPage() {
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<unknown>(null);
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
-	const [languages, setLanguages] = useState<Language[]>([]);
-	const [languagesError, setLanguagesError] = useState(false);
-	const [loadingLanguages, setLoadingLanguages] = useState(true);
 	const [newNovelId, setNewNovelId] = useState<string | null>(null);
 	const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+	const novelsRequest = useLatestRequest();
 
-	useEffect(() => {
-		let ignore = false;
-
-		readNovelsMineNovelsMineGet({ editable: true })
-			.then((res) => {
-				if (ignore) return;
+	useLoadEffect(() =>
+		novelsRequest.run(async (signal, isLatest) => {
+			try {
+				const res = await readNovelsMineNovelsMineGet({ editable: true }, { signal });
+				if (signal.aborted) return;
 				if (res.status === 200) {
 					setNovels(res.data);
 				} else {
 					setError(res.data ?? new Error("Failed to load novels."));
 				}
-			})
-			.catch((err) => {
-				if (!ignore) setError(err);
-			})
-			.finally(() => {
-				if (!ignore) setLoading(false);
-			});
-
-		return () => {
-			ignore = true;
-		};
-	}, []);
-
-	useEffect(() => {
-		let ignore = false;
-
-		readAllLanguagesLanguagesGet()
-			.then((response) => {
-				if (ignore) return;
-				if (response.status === 200) {
-					setLanguages(response.data);
-				} else {
-					setLanguagesError(true);
-				}
-			})
-			.catch(() => {
-				if (!ignore) setLanguagesError(true);
-			})
-			.finally(() => {
-				if (!ignore) setLoadingLanguages(false);
-			});
-
-		return () => {
-			ignore = true;
-		};
-	}, []);
+			} catch (err) {
+				if (!signal.aborted) setError(err);
+			} finally {
+				if (isLatest()) setLoading(false);
+			}
+		}),
+	);
 
 	return (
 		<main className="h-full overflow-y-auto">
@@ -215,9 +182,6 @@ function EditDashboardPage() {
 				</Card>
 
 				<CreateNovelDialog
-					languages={languages}
-					languagesError={languagesError}
-					loadingLanguages={loadingLanguages}
 					onCreated={(novel) => {
 						setNovels((current) => [
 							novel,

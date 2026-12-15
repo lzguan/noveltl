@@ -10,10 +10,7 @@ import {
 	Plus,
 	Unlink2,
 } from "lucide-react";
-import {
-	createNovelNovelsPost,
-	readAllLanguagesLanguagesGet,
-} from "@/api/endpoints/default/default";
+import { createNovelNovelsPost } from "@/api/endpoints/default/default";
 import {
 	acceptOutputsTranslationJobsJobIdAcceptPost,
 	listOutputsTranslationJobsJobIdOutputsGet,
@@ -37,6 +34,7 @@ import type {
 } from "@/api/models";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useLanguages } from "@/languages/LanguagesContext";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
@@ -103,37 +101,12 @@ function NewTranslatedNovelForm({
 	onCreated: (novel: TranslationTargetNovel) => void;
 	onCancel: () => void;
 }) {
-	const [languagesState, setLanguagesState] = useState<Loadable<Language[]>>({
-		status: "loading",
-	});
+	const { languages: languagesState, reloadLanguages } = useLanguages();
 	const [title, setTitle] = useState("");
 	const [author, setAuthor] = useState("");
 	const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
-
-	const languagesRequest = useLatestRequest();
-
-	useLoadEffect(() =>
-		languagesRequest.run(async (signal) => {
-			try {
-				const response = await readAllLanguagesLanguagesGet({ signal });
-				if (signal.aborted) return;
-				if (response.status === 200) {
-					setLanguagesState({ status: "ready", data: response.data });
-				} else {
-					setLanguagesState({
-						status: "error",
-						message: apiErrorMessage(response.data, "Could not load languages."),
-					});
-				}
-			} catch (error: unknown) {
-				if (!signal.aborted) {
-					setLanguagesState({ status: "error", message: requestErrorMessage(error) });
-				}
-			}
-		}),
-	);
 
 	const languages = languagesState.status === "ready" ? languagesState.data : [];
 	const matchedLanguage = findMatchingLanguageCode(languages, preferredLanguage);
@@ -249,7 +222,16 @@ function NewTranslatedNovelForm({
 			</div>
 			{languagesState.status === "error" && (
 				<p role="alert" className="text-xs text-destructive">
-					{languagesState.message}
+					{languagesState.message}{" "}
+					<Button
+						type="button"
+						variant="link"
+						size="sm"
+						className="h-auto p-0 text-xs"
+						onClick={() => void reloadLanguages()}
+					>
+						Retry
+					</Button>
 				</p>
 			)}
 			{submitError && (

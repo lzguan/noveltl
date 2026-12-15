@@ -10,6 +10,7 @@ import {
 	readMemoryGroupsMemoryGroupsGet,
 } from "@/api/endpoints/default/default";
 import type { GlossaryMemory, GlossaryTermSummary, Memory, MemoryGroup } from "@/api/models";
+import { LanguagesProvider } from "@/languages/LanguagesContext";
 import { MemoryGroupsProvider } from "@/memory/context/MemoryGroupsContext";
 import {
 	fireEvent,
@@ -103,7 +104,9 @@ function openMenu(label: string) {
 
 function render(element: ReactElement) {
 	return renderWithTestingLibrary(
-		<MemoryGroupsProvider novelId="novel-1">{element}</MemoryGroupsProvider>,
+		<LanguagesProvider>
+			<MemoryGroupsProvider novelId="novel-1">{element}</MemoryGroupsProvider>
+		</LanguagesProvider>,
 	);
 }
 

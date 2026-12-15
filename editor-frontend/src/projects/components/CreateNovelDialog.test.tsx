@@ -4,14 +4,17 @@ import { MemoryRouter } from "react-router-dom";
 import {
 	createChaptersByUploadChaptersUploadPost,
 	createNovelNovelsPost,
+	readAllLanguagesLanguagesGet,
 	readSourceWorksSourceWorksGet,
 } from "@/api/endpoints/default/default";
 import { NovelType, type Language, type Novel } from "@/api/models";
+import { LanguagesProvider } from "@/languages/LanguagesContext";
 import { CreateNovelDialog } from "./CreateNovelDialog";
 
 vi.mock("@/api/endpoints/default/default", () => ({
 	createChaptersByUploadChaptersUploadPost: vi.fn(),
 	createNovelNovelsPost: vi.fn(),
+	readAllLanguagesLanguagesGet: vi.fn(),
 	readSourceWorksSourceWorksGet: vi.fn(),
 }));
 
@@ -49,14 +52,9 @@ function fileWithText(contents: string, name = "chapters.json") {
 function renderDialog(onCreated = vi.fn(), onOpenChange = vi.fn()) {
 	return render(
 		<MemoryRouter>
-			<CreateNovelDialog
-				languages={languages}
-				languagesError={false}
-				loadingLanguages={false}
-				onCreated={onCreated}
-				onOpenChange={onOpenChange}
-				open
-			/>
+			<LanguagesProvider>
+				<CreateNovelDialog onCreated={onCreated} onOpenChange={onOpenChange} open />
+			</LanguagesProvider>
 		</MemoryRouter>,
 	);
 }
@@ -70,6 +68,11 @@ async function openSelect(name: string) {
 describe("CreateNovelDialog", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.mocked(readAllLanguagesLanguagesGet).mockResolvedValue({
+			data: languages,
+			headers: new Headers(),
+			status: 200,
+		});
 		vi.mocked(readSourceWorksSourceWorksGet).mockResolvedValue({
 			data: [
 				{

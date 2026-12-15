@@ -17,10 +17,10 @@ from src.novels.permissions import chapter_mod_access_insert
 from src.schemas import Model
 
 _COPY_CHAPTERS_SQL = (
-    "COPY chapters (chapter_id, novel_id, chapter_num, chapter_title, chapter_is_public, created_at, updated_at) "
+    "COPY chapters (chapter_id, novel_id, chapter_num, chapter_title, created_at, updated_at) "
     "FROM STDIN (FORMAT BINARY)"
 )
-_COPY_CHAPTERS_TYPES = ["uuid", "uuid", "int4", "varchar", "bool", "timestamp", "timestamp"]
+_COPY_CHAPTERS_TYPES = ["uuid", "uuid", "int4", "varchar", "timestamp", "timestamp"]
 
 _COPY_CONTENTS_SQL = (
     "COPY chapter_contents (chapter_id, chapter_content_text, chapter_content_version, created_at, updated_at) "
@@ -33,7 +33,6 @@ class ChapterUpload(Model):
     chapter_num: int
     chapter_title: str | None = Field(default=None, max_length=MAX_CHAPTER_TITLE_LEN)
     chapter_content_text: str
-    chapter_is_public: bool = Field(default=False)
 
 
 class BulkChapterUploadV1(Model):
@@ -69,7 +68,6 @@ async def upload_v1(
             novel_id=novel_id,
             chapter_num=u.chapter_num,
             chapter_title=u.chapter_title if u.chapter_title is not None else f"Chapter {u.chapter_num}",
-            chapter_is_public=u.chapter_is_public,
         )
         for u in request.chapters
     ]
@@ -91,7 +89,6 @@ async def upload_v1(
                             novel_id,
                             chapter.chapter_num,
                             chapter.chapter_title,
-                            chapter.chapter_is_public,
                             now,
                             now,
                         )

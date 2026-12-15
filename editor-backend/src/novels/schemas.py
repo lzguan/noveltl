@@ -3,11 +3,11 @@ Pydantic models for novels and chapters.
 """
 
 import uuid
-from typing import Literal, Self
+from typing import Literal
 
-from pydantic import ConfigDict, model_validator
+from pydantic import ConfigDict
 
-from src.novels.constants import NovelType, Role, Visibility
+from src.novels.constants import NovelType, Role
 from src.schemas import Model
 
 
@@ -62,7 +62,6 @@ class Novel(Model):
         novel_title: String title of novel.
         novel_description: String summary or description of novel.
         novel_author: String author or description of novel.
-        novel_visibility: Visibility enum of novel.
         novel_type: NovelType enum of novel.
         language_code: String code key to language of the novel.
         source_work_id: UUID foreign key to source work of the novel.
@@ -73,7 +72,6 @@ class Novel(Model):
     novel_title: str
     novel_description: str | None = None
     novel_author: str | None = None
-    novel_visibility: Visibility
     novel_type: NovelType
 
     language_code: str
@@ -117,7 +115,6 @@ class CreateNovel(Model):
         novel_title: Novel title to create.
         novel_description: Description of novel we are creating.
         novel_author: Author of novel we are creating.
-        novel_visibility: Visibility level of novel we are creating.
         novel_type: Type of novel we are creating.
         language_code: String code key to language of novel we are creating.
         source_work_id: Optional source work to attach to. If None, a new source work is auto-created.
@@ -126,7 +123,6 @@ class CreateNovel(Model):
     novel_title: str
     novel_description: str | None = None
     novel_author: str | None = None
-    novel_visibility: Visibility
     novel_type: NovelType
 
     language_code: str
@@ -141,14 +137,12 @@ class UpdateNovel(Model):
         novel_title: Updated title to novel we are updating. If None, then do not update.
         novel_description: Updated description of novel we are updating. If None, then do not update.
         novel_author: Author of novel we are creating. If None, then do not update.
-        novel_visibility: Updated visibility level of novel we are updating. If None, then do not update.
         novel_type: Updated novel type. If None, then do not update.
     """
 
     novel_title: str | None = None
     novel_description: str | None = None
     novel_author: str | None = None
-    novel_visibility: Visibility | None = None
     novel_type: NovelType | None = None
 
 
@@ -179,7 +173,6 @@ class Chapter(Model):
     chapter_id: uuid.UUID
     chapter_num: int
     chapter_title: str
-    chapter_is_public: bool
 
     novel_id: uuid.UUID
 
@@ -191,12 +184,10 @@ class CreateChapter(Model):
     Attributes:
         chapter_num: The chapter number to create.
         chapter_title: Title of the chapter. Defaults to empty string.
-        chapter_is_public: Whether the chapter is publicly visible. Defaults to False.
     """
 
     chapter_num: int
     chapter_title: str = ""
-    chapter_is_public: bool = False
 
 
 class ChapterContent(Model):
@@ -251,23 +242,6 @@ class UpdateChapter(Model):
     """
 
     chapter_title: str
-
-
-class UpdateChaptersVisibility(Model):
-    start: int | None = None
-    end: int | None = None
-    is_public: bool
-
-    @model_validator(mode="after")
-    def check_range(self) -> Self:
-        if self.start is not None and self.end is not None and self.start > self.end:
-            raise ValueError("start must be less than or equal to end")
-        return self
-
-
-class UpdatedChaptersVisibility(Model):
-    updated_chapter_nums: list[int]
-    is_public: bool
 
 
 class TextOp(Model):

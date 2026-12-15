@@ -214,7 +214,7 @@ async def test_loader_snapshots_usable_terms_for_pinned_text_and_global_conventi
     source.chapter_content_text = "Alpha Approved RejectedTerm RejectedMapping Unmapped"
     chapter_id = source.chapter_id
     other_group = MemoryGroup(novel_id=group.novel_id, memory_group_name="Other", memory_language="en")
-    second = Chapter(novel_id=group.novel_id, chapter_num=100, chapter_title="No matches", chapter_is_public=False)
+    second = Chapter(novel_id=group.novel_id, chapter_num=100, chapter_title="No matches")
     async_test_db.add_all([other_group, second])
     await async_test_db.flush()
     second_id = second.chapter_id

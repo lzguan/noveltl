@@ -3,11 +3,8 @@ Database models for novels and chapters.
 """
 
 import uuid
-from typing import Any
 
 from sqlalchemy import (
-    Boolean,
-    Dialect,
     Enum,
     ForeignKey,
     Integer,
@@ -17,7 +14,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy.types import UUID, TypeDecorator
+from sqlalchemy.types import UUID
 
 from src.model_base import Base
 from src.novels.constants import (
@@ -26,37 +23,7 @@ from src.novels.constants import (
     MAX_NOVEL_TITLE_LEN,
     NovelType,
     Role,
-    Visibility,
 )
-
-
-class EnumAsInteger(TypeDecorator):
-    """
-    Custom SQLAlchemy type to store Python Enums as integers in the database.
-
-    Copied off stackoverflow.
-    https://stackoverflow.com/questions/32287299/sqlalchemy-database-int-to-python-enum
-    """
-
-    impl = Integer
-    cache_ok = True
-
-    def __init__(self, enum_type):
-        super().__init__()
-        self.enum_type = enum_type
-
-    def process_bind_param(self, value: Any | None, dialect: Dialect) -> Any:
-        if value is not None and isinstance(value, self.enum_type):
-            return value.value
-        raise ValueError(f"Invalid value {value} for enum {self.enum_type}")
-
-    def process_result_value(self, value: Any | None, dialect: Dialect) -> Any | None:
-        if value is None:
-            return None
-        return self.enum_type(value)
-
-    def copy(self, **kwargs):
-        return EnumAsInteger(self.enum_type)
 
 
 class SourceWork(Base):
@@ -80,7 +47,6 @@ class Novel(Base):
         novel_title: Title of novel.
         novel_description: Description/summary of novel.
         novel_author: Author of novel.
-        novel_visibility: Visibility level of novel. Encoded as a Visibility enum.
         novel_type: Type of novel. Encoded as a NovelType enum.
         novel_parent_id: Integer foreign key identifier to parent novel, for example if this novel is a translation of another novel.
         language_code: String foreign key for the language the novel is written in.
@@ -97,7 +63,6 @@ class Novel(Base):
     novel_title: Mapped[str] = mapped_column(String(MAX_NOVEL_TITLE_LEN), nullable=False)
     novel_description: Mapped[str | None] = mapped_column(Text, nullable=True)
     novel_author: Mapped[str | None] = mapped_column(String(MAX_AUTHOR_LENGTH), nullable=True)
-    novel_visibility: Mapped[Visibility] = mapped_column(EnumAsInteger(Visibility), nullable=False)
     novel_type: Mapped[NovelType] = mapped_column(
         Enum(NovelType, native_enum=False, length=16, values_callable=lambda x: [str(e.value) for e in x]),
         nullable=False,
@@ -144,7 +109,6 @@ class Chapter(Base):
         chapter_id: Integer primary key identifier.
         chapter_num: Integer chapter numbering. For example, a value of 5 would correspond to chapter 5.
         chapter_title: String chapter title.
-        chapter_is_public: Boolean flag indicating if the chapter is public.
         novel_id: Integer foreign key identifier to the novel this chapter belongs to.
 
     Note:
@@ -157,7 +121,6 @@ class Chapter(Base):
     chapter_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
     chapter_num: Mapped[int] = mapped_column(Integer, nullable=False)
     chapter_title: Mapped[str] = mapped_column(String(MAX_CHAPTER_TITLE_LEN), nullable=False)
-    chapter_is_public: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
     novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id", ondelete="CASCADE"), nullable=False)
 

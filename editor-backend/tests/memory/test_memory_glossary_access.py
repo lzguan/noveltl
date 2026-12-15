@@ -23,7 +23,7 @@ from src.memory.plugins.glossary.service import delete_glossary_term
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.service import delete_memory, expire_memory, update_memory
 from src.memory.types import Creator, MemoryType, Scope
-from src.novels.constants import NovelType, Role, Visibility
+from src.novels.constants import NovelType, Role
 from src.novels.models import Chapter, ChapterContent, Novel, NovelContributor, SourceWork
 
 
@@ -37,7 +37,6 @@ async def test_glossary_access_filters_memory_types_and_plugin_ownership(async_t
         novel_title="Memory test novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -45,7 +44,7 @@ async def test_glossary_access_filters_memory_types_and_plugin_ownership(async_t
     async_test_db.add(novel)
     await async_test_db.flush()
 
-    chapter = Chapter(chapter_num=1, chapter_title="Chapter 1", chapter_is_public=False, novel_id=novel.novel_id)
+    chapter = Chapter(chapter_num=1, chapter_title="Chapter 1", novel_id=novel.novel_id)
     async_test_db.add(chapter)
     await async_test_db.flush()
 
@@ -54,7 +53,7 @@ async def test_glossary_access_filters_memory_types_and_plugin_ownership(async_t
         chapter_content_version=1,
         chapter_id=chapter.chapter_id,
     )
-    next_chapter = Chapter(chapter_num=2, chapter_title="Chapter 2", chapter_is_public=False, novel_id=novel.novel_id)
+    next_chapter = Chapter(chapter_num=2, chapter_title="Chapter 2", novel_id=novel.novel_id)
     async_test_db.add(next_chapter)
     await async_test_db.flush()
     next_chapter_content = ChapterContent(
@@ -298,7 +297,6 @@ async def test_memory_and_glossary_deletion_preserve_independent_records(async_t
         novel_title="Memory deletion novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -308,8 +306,8 @@ async def test_memory_and_glossary_deletion_preserve_independent_records(async_t
     async_test_db.add(NovelContributor(user_id=admin.user_id, novel_id=novel.novel_id, contributor_role=Role.OWNER))
     await async_test_db.flush()
 
-    chapter_1 = Chapter(chapter_num=1, chapter_title="Chapter 1", chapter_is_public=False, novel_id=novel.novel_id)
-    chapter_2 = Chapter(chapter_num=2, chapter_title="Chapter 2", chapter_is_public=False, novel_id=novel.novel_id)
+    chapter_1 = Chapter(chapter_num=1, chapter_title="Chapter 1", novel_id=novel.novel_id)
+    chapter_2 = Chapter(chapter_num=2, chapter_title="Chapter 2", novel_id=novel.novel_id)
     async_test_db.add_all([chapter_1, chapter_2])
     await async_test_db.flush()
     content_1 = ChapterContent(

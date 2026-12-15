@@ -11,7 +11,7 @@ from src.auth.constants import UserType
 from src.auth.models import User
 from src.auth.utils import create_user_access_token
 from src.languages.models import Language
-from src.novels.constants import NovelType, Role, Visibility
+from src.novels.constants import NovelType, Role
 from src.novels.models import Chapter, ChapterContent, Novel, NovelContributor, SourceWork
 from src.translations.models import (
     TranslationBatch,
@@ -55,35 +55,30 @@ async def _seed_outputs_fixture(db: AsyncSession) -> OutputsFixture:
 
     source_novel = Novel(
         novel_title="Source Novel",
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=sw_main.source_work_id,
         language_code="zh",
     )
     target_a = Novel(
         novel_title="Target Alpha",
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.TRANSLATION,
         source_work_id=sw_main.source_work_id,
         language_code="en",
     )
     target_b = Novel(
         novel_title="Target Beta",
-        novel_visibility=Visibility.UNLISTED,
         novel_type=NovelType.TRANSLATION,
         source_work_id=sw_main.source_work_id,
         language_code="en",
     )
     viewer_only_target = Novel(
         novel_title="Target Viewer Only",
-        novel_visibility=Visibility.PUBLIC,
         novel_type=NovelType.TRANSLATION,
         source_work_id=sw_main.source_work_id,
         language_code="en",
     )
     other_work_novel = Novel(
         novel_title="Other Work Novel",
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.TRANSLATION,
         source_work_id=sw_other.source_work_id,
         language_code="en",
@@ -107,7 +102,6 @@ async def _seed_outputs_fixture(db: AsyncSession) -> OutputsFixture:
         Chapter(
             chapter_num=n,
             chapter_title=f"Source Title {n}",
-            chapter_is_public=True,
             novel_id=source_novel.novel_id,
         )
         for n in (1, 2, 3, 4)
@@ -360,11 +354,10 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         "chapterNums": [2],
     }
 
-    # Verify created chapter has copied title, chapter_is_public=False, version=1.
+    # Verify created chapter has copied title, version=1.
     ch2 = test_db.scalar(select(Chapter).where(Chapter.novel_id == target_a.novel_id, Chapter.chapter_num == 2))
     assert ch2 is not None
     assert ch2.chapter_title == "Source Title 2"
-    assert ch2.chapter_is_public is False
     ch2_contents = list(
         test_db.scalars(
             select(ChapterContent)

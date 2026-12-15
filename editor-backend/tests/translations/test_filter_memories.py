@@ -223,7 +223,7 @@ async def test_filter_memories_stage_reads_db_associations_caps_summaries_and_pr
     async_test_db.add(group)
     await async_test_db.flush()
 
-    ch3 = Chapter(novel_id=novel.novel_id, chapter_num=3, chapter_title="Chapter 3", chapter_is_public=True)
+    ch3 = Chapter(novel_id=novel.novel_id, chapter_num=3, chapter_title="Chapter 3")
     async_test_db.add(ch3)
     await async_test_db.flush()
     ch3_content = ChapterContent(

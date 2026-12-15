@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from src.languages.models import Language
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.models import Novel, SourceWork
 from src.translations.models import TranslationBatch, TranslationJob, TranslationStage, TranslationTask
 from src.translations.tasks.claims import (
@@ -30,7 +30,6 @@ def task_id(test_db: Session) -> UUID:
     test_db.flush()
     novel = Novel(
         novel_title="Claim test",
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source.source_work_id,
         language_code=language.language_code,

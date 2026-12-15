@@ -25,7 +25,7 @@ async def test_batch_candidates_respect_boundaries_filters_and_use_one_query(
     novel = sample_scenario.novels["novel_1"]
     chapter = sample_scenario.chapters["chapter_1"]
     chapter.chapter_num = 10
-    second = Chapter(novel_id=novel.novel_id, chapter_num=11, chapter_title="Next", chapter_is_public=False)
+    second = Chapter(novel_id=novel.novel_id, chapter_num=11, chapter_title="Next")
     test_db.add(second)
     test_db.flush()
     test_db.add(

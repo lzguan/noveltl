@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from src.auth.models import User
 from src.autolabels.constants import AutoLabelProgress, AutoLabelRunStatus
 from src.autolabels.models import AutoLabel, AutoLabelRun
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
 
 from .domain import NovelDataset
@@ -38,7 +38,6 @@ def make_novel(dataset: NovelDataset, source_work: SourceWork) -> Novel:
         novel_author=dataset.author,
         language_code=dataset.language_code,
         novel_type=NovelType(dataset.novel_type),
-        novel_visibility=Visibility[dataset.visibility.upper()],
         source_work_id=source_work.source_work_id,
     )
 
@@ -51,7 +50,6 @@ def materialize_novel_contents(db: Session, dataset: NovelDataset, novel: Novel)
         chapter = Chapter(
             chapter_num=chapter_data.number,
             chapter_title=chapter_data.title,
-            chapter_is_public=chapter_data.is_public,
             novel_id=novel.novel_id,
         )
         db.add(chapter)

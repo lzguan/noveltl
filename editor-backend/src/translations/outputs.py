@@ -327,7 +327,6 @@ async def accept_translation_outputs(
                 literal(target_novel.novel_id),
                 TranslationJobChapter.chapter_num,
                 src_chapter.chapter_title,
-                literal(False),
                 func.now(),
                 func.now(),
             )
@@ -348,7 +347,7 @@ async def accept_translation_outputs(
             await db.execute(
                 pg_insert(Chapter)
                 .from_select(
-                    ["novel_id", "chapter_num", "chapter_title", "chapter_is_public", "created_at", "updated_at"],
+                    ["novel_id", "chapter_num", "chapter_title", "created_at", "updated_at"],
                     insert_chapters_select,
                 )
                 .on_conflict_do_nothing(index_elements=[Chapter.chapter_num, Chapter.novel_id])

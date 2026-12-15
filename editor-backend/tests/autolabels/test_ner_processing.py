@@ -51,7 +51,7 @@ async def _seed_pending_run(
     contents: list[ChapterContent] = [next(iter(scenario.contents.values()))]
 
     for num in range(2, chapter_count + 1):
-        chapter = Chapter(chapter_num=num, chapter_title=f"Ch {num}", chapter_is_public=True, novel_id=novel.novel_id)
+        chapter = Chapter(chapter_num=num, chapter_title=f"Ch {num}", novel_id=novel.novel_id)
         db.add(chapter)
         await db.flush()
         content = ChapterContent(

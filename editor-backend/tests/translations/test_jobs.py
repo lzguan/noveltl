@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.languages.models import Language
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
 from src.translations.models import (
     TranslationBatch,
@@ -25,7 +25,6 @@ async def test_create_job_builds_batched_pipeline_from_latest_chapter_contents(a
     await async_test_db.flush()
     novel = Novel(
         novel_title="Source novel",
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -37,7 +36,6 @@ async def test_create_job_builds_batched_pipeline_from_latest_chapter_contents(a
         Chapter(
             chapter_num=chapter_num,
             chapter_title=f"Chapter {chapter_num}",
-            chapter_is_public=False,
             novel_id=novel.novel_id,
         )
         for chapter_num in range(1, 6)

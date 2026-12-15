@@ -347,13 +347,12 @@ async def insert_auto_labels(
     """
     model_name = request.model_name
     logger.info(
-        "Creating autolabel run novel_id=%s user_id=%s model_name=%s start=%s end=%s is_public=%s chapter_ids=%s",
+        "Creating autolabel run novel_id=%s user_id=%s model_name=%s start=%s end=%s chapter_ids=%s",
         request.novel_id,
         current_user.user_id,
         model_name,
         request.start,
         request.end,
-        request.is_public,
         len(request.chapter_ids) if request.chapter_ids else 0,
     )
 
@@ -421,8 +420,6 @@ async def insert_auto_labels(
         q = q.where(nm.Chapter.chapter_num >= request.start)
     if request.end is not None:
         q = q.where(nm.Chapter.chapter_num < request.end)
-    if request.is_public is not None:
-        q = q.where(nm.Chapter.chapter_is_public == request.is_public)
     q = chapter_content_mod_access_select(q, current_user, edit_only=True)
     stmt = insert(models.AutoLabel).from_select(columns, q).returning(models.AutoLabel)
     try:

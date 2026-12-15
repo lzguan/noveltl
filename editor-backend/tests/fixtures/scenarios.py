@@ -15,7 +15,7 @@ from src.autolabels.promotions.processing import process_promotion_job
 from src.autolabels.schemas import CreateLabelDataByAutoLabel
 from src.autolabels.service import create_promotion_job, query_promotion_failures
 from src.labels.models import Label, LabelData
-from src.novels.constants import Role, Visibility
+from src.novels.constants import Role
 from test_support.autolabels import RecordingPromotionDispatcher
 from test_support.datasets import Catalog, NovelDataset, load_config
 from test_support.datasets.materializer import materialize_latest_autolabels
@@ -56,8 +56,8 @@ def sample_scenario(test_db: Session, recommended_hash: PasswordHash) -> Databas
     builder.contributor("admin_novel_1", novel="novel_1", user="admin", role=Role.OWNER)
     builder.contributor("user_novel_2", novel="novel_2", user="user", role=Role.OWNER)
     builder.contributor("user_novel_3", novel="novel_3", user="user", role=Role.EDITOR)
-    builder.chapter("chapter_1", novel="novel_1", number=1, title="Chapter 1: The Beginning", is_public=True)
-    builder.chapter("chapter_2", novel="novel_1", number=2, title="Chapter 2", is_public=True)
+    builder.chapter("chapter_1", novel="novel_1", number=1, title="Chapter 1: The Beginning")
+    builder.chapter("chapter_2", novel="novel_1", number=2, title="Chapter 2")
     builder.content("chapter_1_v1", chapter="chapter_1", version=1, text="Alice went to the market.")
     builder.content("chapter_1_v2", chapter="chapter_1", version=2, text="This is a draft text.")
     builder.label_group("official", novel="novel_1", name="Official Labels")
@@ -82,34 +82,31 @@ def novel_access_scenario(test_db: Session, no_hash: PasswordHash) -> DatabaseSc
     builder.user("admin", "admin", "adminpass", UserType.ADMIN)
     builder.source_work("access", "Test Source Work")
     novels = (
-        ("put", "pt", Visibility.PUBLIC, (("owner", Role.OWNER),)),
-        ("pus", "ps", Visibility.PUBLIC, (("other", Role.OWNER),)),
-        ("ut", "ut", Visibility.UNLISTED, (("owner", Role.OWNER),)),
-        ("us", "us", Visibility.UNLISTED, (("other", Role.OWNER),)),
-        ("rt", "rt", Visibility.RESTRICTED, (("owner", Role.OWNER),)),
-        ("rs", "rs", Visibility.RESTRICTED, (("other", Role.OWNER),)),
-        ("prt", "prt", Visibility.PRIVATE, (("owner", Role.OWNER),)),
-        ("prs", "prs", Visibility.PRIVATE, (("other", Role.OWNER),)),
+        ("put", "pt", (("owner", Role.OWNER),)),
+        ("pus", "ps", (("other", Role.OWNER),)),
+        ("ut", "ut", (("owner", Role.OWNER),)),
+        ("us", "us", (("other", Role.OWNER),)),
+        ("rt", "rt", (("owner", Role.OWNER),)),
+        ("rs", "rs", (("other", Role.OWNER),)),
+        ("prt", "prt", (("owner", Role.OWNER),)),
+        ("prs", "prs", (("other", Role.OWNER),)),
         (
             "oe",
             "oe",
-            Visibility.PRIVATE,
             (("owner", Role.OWNER), ("other", Role.EDITOR)),
         ),
         (
             "ov",
             "ov",
-            Visibility.PRIVATE,
             (("owner", Role.OWNER), ("other", Role.VIEWER)),
         ),
     )
-    for novel_key, title, visibility, contributors in novels:
+    for novel_key, title, contributors in novels:
         builder.novel(
             novel_key,
             title=title,
             language="zh",
             source_work="access",
-            visibility=visibility,
         )
         for user_key, role in contributors:
             builder.contributor(
@@ -129,14 +126,14 @@ def novel_permission_scenario(
 ) -> DatabaseScenario:
     builder = ScenarioBuilder(test_db, no_hash, novel_access_scenario)
     chapter_specs = (
-        ("public", "put", "Public Ch1", True, "Public chapter text."),
-        ("restricted", "rt", "Restricted Ch1", True, "Restricted novel text."),
-        ("private", "prt", "Private Ch1", False, "Private novel text."),
-        ("owner_editor", "oe", "OE Ch1", False, "Owner-editor novel text."),
-        ("owner_viewer", "ov", "OV Ch1", False, "Owner-viewer novel text."),
+        ("public", "put", "Public Ch1", "Public chapter text."),
+        ("restricted", "rt", "Restricted Ch1", "Restricted novel text."),
+        ("private", "prt", "Private Ch1", "Private novel text."),
+        ("owner_editor", "oe", "OE Ch1", "Owner-editor novel text."),
+        ("owner_viewer", "ov", "OV Ch1", "Owner-viewer novel text."),
     )
-    for key, novel_key, title, is_public, text in chapter_specs:
-        builder.chapter(key, novel=novel_key, number=1, title=title, is_public=is_public)
+    for key, novel_key, title, text in chapter_specs:
+        builder.chapter(key, novel=novel_key, number=1, title=title)
         builder.content(f"{key}_v1", chapter=key, version=1, text=text)
     builder.content(
         "public_v2",
@@ -164,7 +161,6 @@ def label_access_scenario(test_db: Session, no_hash: PasswordHash) -> DatabaseSc
         title="LP Private Novel",
         language="en",
         source_work="labels",
-        visibility=Visibility.PRIVATE,
     )
     builder.contributor("public_owner", novel="public", user="owner", role=Role.OWNER)
     builder.contributor("public_editor", novel="public", user="editor", role=Role.EDITOR)
@@ -172,14 +168,14 @@ def label_access_scenario(test_db: Session, no_hash: PasswordHash) -> DatabaseSc
     builder.contributor("private_owner", novel="private", user="owner", role=Role.OWNER)
     builder.contributor("private_editor", novel="private", user="editor", role=Role.EDITOR)
     builder.contributor("private_viewer", novel="private", user="viewer", role=Role.VIEWER)
-    builder.chapter("public", novel="public", number=1, title="Chapter 1", is_public=True)
+    builder.chapter("public", novel="public", number=1, title="Chapter 1")
     builder.content(
         "public_v1",
         chapter="public",
         version=1,
         text="This is test content for the public novel chapter.",
     )
-    builder.chapter("private", novel="private", number=1, title="Chapter 1", is_public=False)
+    builder.chapter("private", novel="private", number=1, title="Chapter 1")
     builder.content(
         "private_v1",
         chapter="private",
@@ -221,7 +217,7 @@ def editing_scenario(test_db: Session, no_hash: PasswordHash) -> DatabaseScenari
     builder.source_work("editing", "TextOps Source Work")
     builder.novel("novel", title="TextOps Test Novel", language="en", source_work="editing")
     builder.contributor("owner", novel="novel", user="owner", role=Role.OWNER)
-    builder.chapter("chapter", novel="novel", number=1, title="Test Chapter", is_public=True)
+    builder.chapter("chapter", novel="novel", number=1, title="Test Chapter")
     builder.content(
         "content_v1",
         chapter="chapter",
@@ -233,7 +229,6 @@ def editing_scenario(test_db: Session, no_hash: PasswordHash) -> DatabaseScenari
         novel="novel",
         number=2,
         title="Unlabeled Chapter",
-        is_public=True,
     )
     builder.content(
         "unlabeled_content_v1",
@@ -282,35 +277,35 @@ def filter_scenario(test_db: Session, no_hash: PasswordHash) -> DatabaseScenario
     builder.source_work("filters", "SF Source Work")
     builder.novel("novel", title="SF Test Novel", language="en", source_work="filters")
     builder.contributor("owner", novel="novel", user="owner", role=Role.OWNER)
-    builder.chapter("chapter", novel="novel", number=1, title="Test Chapter", is_public=True)
+    builder.chapter("chapter", novel="novel", number=1, title="Test Chapter")
     builder.content(
         "content_v1",
         chapter="chapter",
         version=1,
         text="Hello world. This is a test sentence. Another sentence here.",
     )
-    builder.chapter("chapter_2", novel="novel", number=2, title="Second Test Chapter", is_public=True)
+    builder.chapter("chapter_2", novel="novel", number=2, title="Second Test Chapter")
     builder.content(
         "content_2_v1",
         chapter="chapter_2",
         version=1,
         text="Moonlight guides another traveler toward the quiet city.",
     )
-    builder.chapter("chapter_3", novel="novel", number=3, title="Crossing the World", is_public=True)
+    builder.chapter("chapter_3", novel="novel", number=3, title="Crossing the World")
     builder.content(
         "content_3_v1",
         chapter="chapter_3",
         version=1,
         text="A traveler crossed the world and entered the city before dawn.",
     )
-    builder.chapter("chapter_4", novel="novel", number=4, title="Market Gates", is_public=True)
+    builder.chapter("chapter_4", novel="novel", number=4, title="Market Gates")
     builder.content(
         "content_4_v1",
         chapter="chapter_4",
         version=1,
         text="The world traders greeted the traveler beside the market gates.",
     )
-    builder.chapter("chapter_5", novel="novel", number=5, title="Leaving the City", is_public=True)
+    builder.chapter("chapter_5", novel="novel", number=5, title="Leaving the City")
     builder.content(
         "content_5_v1",
         chapter="chapter_5",

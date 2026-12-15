@@ -13,7 +13,7 @@ from src.memory.models import MemoryGroup
 from src.memory.plugins.glossary import access as glossary_access
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.types import Creator, MemoryType
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
 
 
@@ -34,7 +34,6 @@ async def seed_memory_novel(
         novel_title=f"{name} novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -53,7 +52,6 @@ async def seed_memory_novel(
         chapter = Chapter(
             chapter_num=chapter_num,
             chapter_title=f"Ch{chapter_num}",
-            chapter_is_public=False,
             novel_id=novel.novel_id,
         )
         db.add(chapter)

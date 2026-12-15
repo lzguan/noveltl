@@ -19,7 +19,7 @@ from src.memory.plugins.glossary.access import (
 from src.memory.plugins.glossary.models import GlossaryAssociation
 from src.memory.plugins.glossary.types import TermKind
 from src.memory.types import Creator, MemoryType, ReviewStatus, Scope
-from src.novels.constants import NovelType, Visibility
+from src.novels.constants import NovelType
 from src.novels.models import Chapter, ChapterContent, Novel, SourceWork
 
 TRANSFORMATION_MARK = "gender.event.transformation"
@@ -36,7 +36,6 @@ async def test_transformation_retention_bounds_agent_occurrences_without_touchin
         novel_title="Transformation retention novel",
         novel_description=None,
         novel_author=None,
-        novel_visibility=Visibility.PRIVATE,
         novel_type=NovelType.ORIGINAL,
         source_work_id=source_work.source_work_id,
         language_code=language.language_code,
@@ -48,7 +47,6 @@ async def test_transformation_retention_bounds_agent_occurrences_without_touchin
         Chapter(
             chapter_num=number,
             chapter_title=f"Chapter {number}",
-            chapter_is_public=False,
             novel_id=novel.novel_id,
         )
         for number in range(1, 9)

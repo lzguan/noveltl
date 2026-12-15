@@ -12,7 +12,7 @@ from src.auth.utils import hash_password
 from src.labels.models import Label, LabelData, LabelGroup
 from src.languages.models import Language
 from src.models import Base
-from src.novels.constants import NovelType, Role, Visibility
+from src.novels.constants import NovelType, Role
 from src.novels.models import (
     Chapter,
     ChapterContent,
@@ -81,7 +81,6 @@ def main() -> None:
             novel_author="E2E Author",
             language_code=en.language_code,
             novel_type=NovelType.ORIGINAL,
-            novel_visibility=Visibility.PUBLIC,
             source_work_id=source_work.source_work_id,
         )
         db.add(novel)
@@ -92,7 +91,6 @@ def main() -> None:
             novel_id=novel.novel_id,
             chapter_num=1,
             chapter_title="The Beginning",
-            chapter_is_public=True,
         )
         db.add(chapter)
         db.commit()
@@ -106,7 +104,6 @@ def main() -> None:
             novel_id=novel.novel_id,
             chapter_num=2,
             chapter_title="The Return",
-            chapter_is_public=True,
         )
         db.add(second_chapter)
         db.commit()

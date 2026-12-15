@@ -99,7 +99,6 @@ class CreateAutoLabels(Model):
         chapter_ids: Optional. Restrict to specific chapter UUIDs.
         start: Optional. Restrict to chapters with number >= start.
         end: Optional. Restrict to chapters with number < end.
-        is_public: Optional. Restrict to chapters with this specific public flag.
     """
 
     novel_id: uuid.UUID
@@ -108,7 +107,6 @@ class CreateAutoLabels(Model):
     chapter_ids: list[uuid.UUID] | None = None
     start: int | None = None
     end: int | None = None
-    is_public: bool | None = None
 
 
 class CreateAutoLabelsResponse(Model):

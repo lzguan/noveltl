@@ -16,6 +16,7 @@ from src.filters.models import (
     GroupingStatus,
     Instance,
     Workflow,
+    WorkflowNovel,
     WorkflowStatus,
 )
 from src.schemas import Model
@@ -31,7 +32,9 @@ def _dump(value: Model) -> dict[str, object]:
     return value.model_dump(mode="json", by_alias=True, exclude_computed_fields=True)
 
 
-def _create_router_data(db: Session) -> tuple[Workflow, tuple[Instance, ...], Grouping, FunctionDefinition]:
+def _create_router_data(
+    db: Session, novel_id: uuid.UUID
+) -> tuple[Workflow, tuple[Instance, ...], Grouping, FunctionDefinition]:
     schema = Schema(fields={"name": StringField(), "score": IntField()})
     workflow = Workflow(
         workflow_name="Router workflow",
@@ -45,6 +48,7 @@ def _create_router_data(db: Session) -> tuple[Workflow, tuple[Instance, ...], Gr
     )
     db.add_all([workflow, function_definition])
     db.flush()
+    db.add(WorkflowNovel(workflow_id=workflow.workflow_id, novel_id=novel_id))
 
     instances = tuple(
         Instance(
@@ -85,7 +89,9 @@ def test_filter_read_endpoints_return_locked_contract(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    workflow, instances, grouping, function_definition = _create_router_data(test_db)
+    workflow, instances, grouping, function_definition = _create_router_data(
+        test_db, sample_scenario.novels["novel_1"].novel_id
+    )
     headers = _auth_headers(sample_scenario.users["admin"])
 
     functions_response = client.get("/filters/functions?namespace=router", headers=headers)
@@ -134,7 +140,7 @@ def test_filter_read_endpoints_return_locked_contract(
     assert "novelIds" not in workflow_summary
     assert workflow_response.status_code == status.HTTP_200_OK
     assert workflow_response.json()["instanceCount"] == 3
-    assert workflow_response.json()["novelIds"] == []
+    assert workflow_response.json()["novelIds"] == [str(sample_scenario.novels["novel_1"].novel_id)]
 
     assert first_instances_response.status_code == status.HTTP_200_OK
     assert [entry["instanceId"] for entry in first_instances_response.json()] == [
@@ -166,7 +172,7 @@ def test_filter_router_maps_permissions_readiness_and_invalid_query_errors(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    workflow, _, grouping, _ = _create_router_data(test_db)
+    workflow, _, grouping, _ = _create_router_data(test_db, sample_scenario.novels["novel_1"].novel_id)
     admin_headers = _auth_headers(sample_scenario.users["admin"])
     user_headers = _auth_headers(sample_scenario.users["user"])
 

@@ -4,7 +4,6 @@ from sqlalchemy import Delete, Select, Update, and_, exists, select
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
-from src.auth.constants import UserType
 from src.auth.models import User
 from src.filters.models import Grouping, Instance, Workflow, WorkflowLabelGroup, WorkflowNovel
 from src.labels.models import LabelGroup
@@ -81,8 +80,6 @@ def workflow_mod_access_select[T: Select[*tuple[Any, ...]]](
     workflow_type: type[Workflow] = Workflow,
 ) -> T:
     """Restrict a workflow select to workflows accessible to the user."""
-    if current_user.user_type == UserType.ADMIN:
-        return stmt
     return stmt.where(workflow_access_condition(current_user, workflow_type))
 
 
@@ -92,8 +89,6 @@ def workflow_mod_access_update[T: Update](
     workflow_type: type[Workflow] = Workflow,
 ) -> T:
     """Restrict a workflow update to workflows accessible to the user."""
-    if current_user.user_type == UserType.ADMIN:
-        return stmt
     return stmt.where(workflow_access_condition(current_user, workflow_type))
 
 
@@ -103,8 +98,6 @@ def workflow_mod_access_delete[T: Delete](
     workflow_type: type[Workflow] = Workflow,
 ) -> T:
     """Restrict a workflow deletion to workflows accessible to the user."""
-    if current_user.user_type == UserType.ADMIN:
-        return stmt
     return stmt.where(workflow_access_condition(current_user, workflow_type))
 
 
@@ -112,8 +105,6 @@ def instance_mod_access_select[T: Select[*tuple[Any, ...]]](
     stmt: T, current_user: User, instance_type: type[Instance] = Instance
 ) -> T:
     """Restrict an instance select to instances accessible to the user."""
-    if current_user.user_type == UserType.ADMIN:
-        return stmt
     wf_alias = aliased(Workflow)
     return stmt.where(
         exists(
@@ -130,8 +121,6 @@ def grouping_mod_access_select[T: Select[*tuple[Any, ...]]](
     stmt: T, current_user: User, grouping_type: type[Grouping] = Grouping
 ) -> T:
     """Restrict a grouping select through the grouping's workflow scope."""
-    if current_user.user_type == UserType.ADMIN:
-        return stmt
     workflow_alias = aliased(Workflow)
     return stmt.where(
         exists(

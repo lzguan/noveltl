@@ -239,14 +239,20 @@ class TestWorkflowSelectPermissions:
 
         assert select_workflow(test_db, label_access_scenario, workflow, "owner") is None
 
-    def test_admin_bypasses_scope_checks(
+    def test_admin_does_not_bypass_scope_checks(
         self,
         test_db: Session,
         label_access_scenario: DatabaseScenario,
     ) -> None:
-        workflow = add_workflow(test_db)
+        unscoped = add_workflow(test_db)
+        private_workflow = add_workflow(
+            test_db,
+            novels=[label_access_scenario.novels["private"]],
+            label_groups=[label_access_scenario.label_groups["private"]],
+        )
 
-        assert select_workflow(test_db, label_access_scenario, workflow, "admin") is not None
+        assert select_workflow(test_db, label_access_scenario, unscoped, "admin") is None
+        assert select_workflow(test_db, label_access_scenario, private_workflow, "admin") is None
 
     def test_select_supports_workflow_alias(
         self,

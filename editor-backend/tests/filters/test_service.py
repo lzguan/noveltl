@@ -69,7 +69,7 @@ class AdvancedQueryData:
     groupings: dict[str, Grouping]
 
 
-def _create_advanced_query_data(db: Session) -> AdvancedQueryData:
+def _create_advanced_query_data(db: Session, novel_id: uuid.UUID) -> AdvancedQueryData:
     schema = Schema(
         fields={
             "name": StringField(),
@@ -86,6 +86,7 @@ def _create_advanced_query_data(db: Session) -> AdvancedQueryData:
     )
     db.add(workflow)
     db.flush()
+    db.add(WorkflowNovel(workflow_id=workflow.workflow_id, novel_id=novel_id))
 
     raw_instances = (
         ("beta", 1, "A", 1, True),
@@ -162,7 +163,7 @@ def _create_advanced_query_data(db: Session) -> AdvancedQueryData:
     return AdvancedQueryData(workflow=workflow, instances=instances, groupings=groupings)
 
 
-def _create_scalar_sort_data(db: Session) -> AdvancedQueryData:
+def _create_scalar_sort_data(db: Session, novel_id: uuid.UUID) -> AdvancedQueryData:
     schema = Schema(
         fields={
             "word": StringField(),
@@ -179,6 +180,7 @@ def _create_scalar_sort_data(db: Session) -> AdvancedQueryData:
     )
     db.add(workflow)
     db.flush()
+    db.add(WorkflowNovel(workflow_id=workflow.workflow_id, novel_id=novel_id))
 
     groupings: dict[str, Grouping] = {}
     for field_name, type_name in (("word", "string"), ("start", "int"), ("low_score", "bool")):
@@ -346,7 +348,7 @@ def test_function_query_selects_metadata_without_loading_definition(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
 
     results = query_functions(test_db, sample_scenario.users["admin"], "group", "test", 10, None)
 
@@ -357,17 +359,14 @@ def test_workflow_queries_include_scope_and_instance_count(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
     novel = sample_scenario.novels["novel_1"]
     label_group = sample_scenario.label_groups["official"]
-    test_db.add_all(
-        [
-            WorkflowNovel(workflow_id=data.workflow.workflow_id, novel_id=novel.novel_id),
-            WorkflowLabelGroup(
-                workflow_id=data.workflow.workflow_id,
-                label_group_id=label_group.label_group_id,
-            ),
-        ]
+    test_db.add(
+        WorkflowLabelGroup(
+            workflow_id=data.workflow.workflow_id,
+            label_group_id=label_group.label_group_id,
+        )
     )
     test_db.commit()
     admin = sample_scenario.users["admin"]
@@ -386,7 +385,7 @@ def test_grouping_queries_return_metadata_and_aggregated_values(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
     admin = sample_scenario.users["admin"]
 
     groupings = query_groupings(test_db, admin, data.workflow.workflow_id, GroupingStatus.COMPLETE, 2, None)
@@ -415,7 +414,7 @@ def test_grouping_values_allow_active_groupings_and_reject_unreadable_groupings(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
     admin = sample_scenario.users["admin"]
 
     with pytest.raises(InvalidInstanceQueryException, match="only for string"):
@@ -443,6 +442,8 @@ def test_empty_simple_instance_query_distinguishes_accessible_and_inaccessible_w
         workflow_status=WorkflowStatus.COMPLETE,
     )
     test_db.add(workflow)
+    test_db.flush()
+    test_db.add(WorkflowNovel(workflow_id=workflow.workflow_id, novel_id=sample_scenario.novels["novel_1"].novel_id))
     test_db.commit()
 
     assert query_instances_of_workflow(test_db, sample_scenario.users["admin"], workflow.workflow_id, 50, None) == []
@@ -454,7 +455,7 @@ def test_instance_queries_allow_active_workflows_and_reject_unreadable_workflows
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
     admin = sample_scenario.users["admin"]
     for active_status in (WorkflowStatus.PENDING, WorkflowStatus.PROCESSING):
         data.workflow.workflow_status = active_status
@@ -477,7 +478,7 @@ def test_advanced_query_combines_groupings_with_and_and_values_with_or(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
 
     results = _query(
         test_db,
@@ -514,7 +515,7 @@ def test_empty_group_values_project_without_filtering(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
 
     results = _query(
         test_db,
@@ -533,7 +534,7 @@ def test_advanced_query_paginates_lexicographically_with_mixed_directions(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
     sort_keys = [
         SortKey(field_name="score", direction=SortDirection.ASCENDING),
         SortKey(field_name="name", direction=SortDirection.DESCENDING),
@@ -567,7 +568,7 @@ def test_instances_paginate_across_all_scalar_sort_types(
     sample_scenario: DatabaseScenario,
 ) -> None:
     admin = sample_scenario.users["admin"]
-    data = _create_scalar_sort_data(test_db)
+    data = _create_scalar_sort_data(test_db, sample_scenario.novels["novel_1"].novel_id)
     parsed = _data_by_instance(data)
     group_filters = [
         GroupFilter(grouping_id=data.groupings[field_name].grouping_id, values=[])
@@ -648,7 +649,7 @@ def test_advanced_query_validation_access_and_error_cases(
     test_db: Session,
     sample_scenario: DatabaseScenario,
 ) -> None:
-    data = _create_advanced_query_data(test_db)
+    data = _create_advanced_query_data(test_db, sample_scenario.novels["novel_1"].novel_id)
     admin = sample_scenario.users["admin"]
 
     with pytest.raises(GroupingValueTypeMismatchException, match="different type"):

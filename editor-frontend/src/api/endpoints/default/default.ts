@@ -72,8 +72,6 @@ import type {
   ReadAutoLabelsByRunAutoLabelRunsRunIdAutoLabelsGetParams,
   ReadChaptersByNovelChaptersGetParams,
   ReadConventionsMemoryGroupsMemoryGroupIdConventionsGetParams,
-  ReadEditChapterDataEditChapterDataChapterIdPostParams,
-  ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostParams,
   ReadGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChaptersChapterIdMemoriesGetParams,
   ReadGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGetParams,
   ReadGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGetParams,
@@ -1371,39 +1369,21 @@ export type readEditChapterDataEditChapterDataChapterIdPostResponseError = (read
 
 export type readEditChapterDataEditChapterDataChapterIdPostResponse = (readEditChapterDataEditChapterDataChapterIdPostResponseSuccess | readEditChapterDataEditChapterDataChapterIdPostResponseError)
 
-export const getReadEditChapterDataEditChapterDataChapterIdPostUrl = (chapterId: string,
-    params?: ReadEditChapterDataEditChapterDataChapterIdPostParams,) => {
-  const normalizedParams = new URLSearchParams();
+export const getReadEditChapterDataEditChapterDataChapterIdPostUrl = (chapterId: string,) => {
 
-  Object.entries(params || {}).forEach(([key, value]) => {
 
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
 
-  const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/edit-chapter-data/${chapterId}?${stringifiedParams}` : `/api/edit-chapter-data/${chapterId}`
+  return `/api/edit-chapter-data/${chapterId}`
 }
 
 /**
- * Gets all data associated with a chapter required for editing.
- *
- * Args:
- *     chapter_id: Chapter id of requested chapter
- *     eager: List of label group IDs for which to fetch eager label data
- *
- * Raises:
- *     404: Chapter not found (or insufficient permissions).
- *     403: Insufficient permissions to access data for other user.
  * @summary Read Edit Chapter Data
  */
 export const readEditChapterDataEditChapterDataChapterIdPost = async (chapterId: string,
-    readEditChapterDataEditChapterDataChapterIdPostBody: string[],
-    params?: ReadEditChapterDataEditChapterDataChapterIdPostParams, options?: Parameters<typeof customFetch>[1]): Promise<readEditChapterDataEditChapterDataChapterIdPostResponse> => {
+    readEditChapterDataEditChapterDataChapterIdPostBody: string[], options?: Parameters<typeof customFetch>[1]): Promise<readEditChapterDataEditChapterDataChapterIdPostResponse> => {
 
-  return customFetch<readEditChapterDataEditChapterDataChapterIdPostResponse>(getReadEditChapterDataEditChapterDataChapterIdPostUrl(chapterId,params),
+  return customFetch<readEditChapterDataEditChapterDataChapterIdPostResponse>(getReadEditChapterDataEditChapterDataChapterIdPostUrl(chapterId),
   {
     ...options,
     ...jsonRequestOptions('POST', readEditChapterDataEditChapterDataChapterIdPostBody, options?.headers)
@@ -1435,36 +1415,21 @@ export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostRespons
 
 export type readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse = (readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponseSuccess | readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponseError)
 
-export const getReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostUrl = (chapterId: string,
-    params?: ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostParams,) => {
-  const normalizedParams = new URLSearchParams();
+export const getReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostUrl = (chapterId: string,) => {
 
-  Object.entries(params || {}).forEach(([key, value]) => {
 
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
 
-  const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/edit-chapter-data/${chapterId}/label-data?${stringifiedParams}` : `/api/edit-chapter-data/${chapterId}/label-data`
+  return `/api/edit-chapter-data/${chapterId}/label-data`
 }
 
 /**
- * Fetch label data and labels for specific label groups on a chapter's most
- * recent content version. Used by the reload group operation.
- *
- * Raises:
- *     404: Chapter not found (or insufficient permissions).
- *     403: Insufficient permissions to access data for other user.
  * @summary Read Edit Chapter Label Data
  */
 export const readEditChapterLabelDataEditChapterDataChapterIdLabelDataPost = async (chapterId: string,
-    readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostBody: string[],
-    params?: ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostParams, options?: Parameters<typeof customFetch>[1]): Promise<readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse> => {
+    readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostBody: string[], options?: Parameters<typeof customFetch>[1]): Promise<readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse> => {
 
-  return customFetch<readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse>(getReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostUrl(chapterId,params),
+  return customFetch<readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostResponse>(getReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPostUrl(chapterId),
   {
     ...options,
     ...jsonRequestOptions('POST', readEditChapterLabelDataEditChapterDataChapterIdLabelDataPostBody, options?.headers)
@@ -5847,10 +5812,6 @@ export const getReadUserMeUsersMeGetUrl = () => {
 }
 
 /**
- * Return the current logged in user.
- *
- * Args:
- *     current_user: Current user dependency.
  * @summary Read User Me
  */
 export const readUserMeUsersMeGet = async ( options?: Parameters<typeof customFetch>[1]): Promise<readUserMeUsersMeGetResponse> => {

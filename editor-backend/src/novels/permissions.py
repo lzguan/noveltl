@@ -1,11 +1,11 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import Delete, Select, Update, exists, or_, select
+from sqlalchemy import Delete, Select, Update, exists, select
 from sqlalchemy.orm import aliased
 
 from src.auth.models import User
-from src.novels.constants import Role, Visibility
+from src.novels.constants import Role
 from src.novels.models import Chapter, ChapterContent, Novel, NovelContributor, SourceWork
 
 
@@ -31,32 +31,18 @@ def novel_mod_access_select[T: Select[*tuple[Any, ...]]](
     stmt = novel_mod_access_select(stmt, current_user, alias)
     ```
 
-    Set ``edit_only`` to require an authenticated owner or editor instead of
-    ordinary visibility or contributor access.
+    Set ``edit_only`` to require an owner or editor instead of any contributor.
     """
     nc_alias = aliased(NovelContributor)
-
-    if edit_only:
-        return q.where(
-            exists(
-                select(1)
-                .select_from(nc_alias)
-                .where(nc_alias.novel_id == aliased_type.novel_id)
-                .where(nc_alias.user_id == current_user.user_id)
-                .where(nc_alias.contributor_role.in_([Role.OWNER, Role.EDITOR]))
-            )
-        )
-    return q.where(
-        or_(
-            aliased_type.novel_visibility >= Visibility.UNLISTED,
-            exists(
-                select(1)
-                .select_from(nc_alias)
-                .where(nc_alias.novel_id == aliased_type.novel_id)
-                .where(nc_alias.user_id == current_user.user_id)
-            ),
-        )
+    contributor_q = (
+        select(1)
+        .select_from(nc_alias)
+        .where(nc_alias.novel_id == aliased_type.novel_id)
+        .where(nc_alias.user_id == current_user.user_id)
     )
+    if edit_only:
+        contributor_q = contributor_q.where(nc_alias.contributor_role.in_([Role.OWNER, Role.EDITOR]))
+    return q.where(exists(contributor_q))
 
 
 def novel_mod_access_update[T: Update](stmt: T, current_user: User, aliased_type: type[Novel] = Novel) -> T:
@@ -131,33 +117,11 @@ def chapter_mod_access_select[T: Select[*tuple[Any, ...]]](
     Takes a select statement on chapters and returns a select statement that restricts permissions on chapters.
     """
     novel_alias = aliased(Novel)
-    nc_alias = aliased(NovelContributor)
-
-    if edit_only:
-        sub_q = (
-            select(1)
-            .select_from(novel_alias)
-            .where(aliased_type.novel_id == novel_alias.novel_id)
-            .correlate(aliased_type)
-        )
-        sub_q = novel_mod_access_select(sub_q, current_user, novel_alias, edit_only=True)
-        return q.where(exists(sub_q))
-
     sub_q = (
         select(1).select_from(novel_alias).where(aliased_type.novel_id == novel_alias.novel_id).correlate(aliased_type)
     )
-    sub_q = novel_mod_access_select(sub_q, current_user, novel_alias)
-    return q.where(exists(sub_q)).where(
-        or_(
-            aliased_type.chapter_is_public.is_(True),
-            exists(
-                select(1)
-                .select_from(nc_alias)
-                .where(nc_alias.novel_id == aliased_type.novel_id)
-                .where(nc_alias.user_id == current_user.user_id)
-            ),
-        )
-    )
+    sub_q = novel_mod_access_select(sub_q, current_user, novel_alias, edit_only=edit_only)
+    return q.where(exists(sub_q))
 
 
 def chapter_mod_access_update[T: Update](stmt: T, current_user: User, aliased_type: type[Chapter] = Chapter) -> T:

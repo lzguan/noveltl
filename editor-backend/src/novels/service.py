@@ -23,7 +23,7 @@ from src.labels import models as label_models
 from src.labels import schemas as label_schemas
 from src.languages.exceptions import LanguageNotFoundException
 from src.novels import models, schemas
-from src.novels.constants import Role, Visibility
+from src.novels.constants import Role
 from src.novels.exceptions import (
     ChapterContentNotFoundException,
     ChapterContentOutdatedException,
@@ -206,22 +206,19 @@ async def query_novels_by_title(
     db: AsyncSession, current_user: User, novel_title: str | None
 ) -> Sequence[models.Novel]:
     """
-    Queries novels with novel_title as substring. Selects only public novels.
+    Queries novels accessible to current_user with novel_title as substring.
 
     Args:
         db: Database from which we are querying.
-        current_user: User that is querying. Can be None for guest access.
+        current_user: Authenticated user that is querying.
         novel_title: Substring we wish to search for.
     """
     if novel_title is None:
         search_term = "%"
     else:
         search_term = f"%{novel_title}%"
-    q = (
-        select(models.Novel)
-        .where(models.Novel.novel_title.ilike(search_term))
-        .where(models.Novel.novel_visibility == Visibility.PUBLIC)
-    )
+    q = select(models.Novel).where(models.Novel.novel_title.ilike(search_term))
+    q = novel_mod_access_select(q, current_user)
     result = await db.execute(q)
     result_scalars = result.scalars().all()
 

@@ -365,11 +365,7 @@ async def insert_auto_labels(
         .where(nm.Chapter.novel_id == request.novel_id)
         .limit(1)
     )
-    permission_query = auto_label_mod_access_insert(
-        permission_query,
-        current_user,
-        contributor_only=True,
-    )
+    permission_query = auto_label_mod_access_insert(permission_query, current_user)
     if (await db.execute(permission_query)).scalar_one_or_none() is None:
         raise NovelNotFoundException(f"Novel with ID {request.novel_id} not found or not accessible.")
 
@@ -428,7 +424,7 @@ async def insert_auto_labels(
         q = q.where(nm.Chapter.chapter_num < request.end)
     if request.is_public is not None:
         q = q.where(nm.Chapter.chapter_is_public == request.is_public)
-    q = auto_label_mod_access_insert(q, current_user, contributor_only=True)
+    q = auto_label_mod_access_insert(q, current_user)
     stmt = insert(models.AutoLabel).from_select(columns, q).returning(models.AutoLabel)
     try:
         result = await db.execute(stmt)

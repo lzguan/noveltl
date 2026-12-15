@@ -25,19 +25,24 @@ from test_support.test_data.scenarios import DatabaseScenario
 
 async def test_query_novels_by_title(async_test_db: AsyncSession, novel_access_scenario: DatabaseScenario) -> None:
     s = novel_access_scenario
-    for actor in (s.users["owner"], s.users["other"], s.users["admin"]):
-        results = await query_novels_by_title(async_test_db, actor, "")
-        assert {n.novel_title for n in results} == {"pt", "ps"}
+    owner_results = await query_novels_by_title(async_test_db, s.users["owner"], "")
+    assert {n.novel_title for n in owner_results} == {"pt", "ut", "rt", "prt", "oe", "ov"}
 
-    filtered = await query_novels_by_title(async_test_db, s.users["other"], "t")
+    other_results = await query_novels_by_title(async_test_db, s.users["other"], "")
+    assert {n.novel_title for n in other_results} == {"ps", "us", "rs", "prs", "oe", "ov"}
+
+    admin_results = await query_novels_by_title(async_test_db, s.users["admin"], "")
+    assert admin_results == []
+
+    filtered = await query_novels_by_title(async_test_db, s.users["owner"], "pt")
     assert [n.novel_title for n in filtered] == ["pt"]
 
 
 async def test_query_novel_by_id(async_test_db: AsyncSession, novel_access_scenario: DatabaseScenario) -> None:
     s = novel_access_scenario
 
-    us = await query_novel_by_id(async_test_db, s.users["other"], s.novels["us"].novel_id)
-    assert (us.novel_title, us.novel_visibility, us.novel_type) == ("us", Visibility.UNLISTED, NovelType.ORIGINAL)
+    ut = await query_novel_by_id(async_test_db, s.users["owner"], s.novels["ut"].novel_id)
+    assert (ut.novel_title, ut.novel_visibility, ut.novel_type) == ("ut", Visibility.UNLISTED, NovelType.ORIGINAL)
 
     rt = await query_novel_by_id(async_test_db, s.users["owner"], s.novels["rt"].novel_id)
     assert (rt.novel_title, rt.novel_visibility) == ("rt", Visibility.RESTRICTED)
@@ -45,7 +50,16 @@ async def test_query_novel_by_id(async_test_db: AsyncSession, novel_access_scena
     oe_editor = await query_novel_by_id(async_test_db, s.users["other"], s.novels["oe"].novel_id)
     assert oe_editor.novel_title == "oe"
 
-    for actor, novel_key in ((s.users["other"], "rt"), (s.users["other"], "prt"), (s.users["admin"], "prt")):
+    for actor, novel_key in (
+        (s.users["owner"], "pus"),
+        (s.users["owner"], "us"),
+        (s.users["other"], "put"),
+        (s.users["other"], "ut"),
+        (s.users["other"], "rt"),
+        (s.users["other"], "prt"),
+        (s.users["admin"], "put"),
+        (s.users["admin"], "prt"),
+    ):
         with pytest.raises(NovelNotFoundException):
             await query_novel_by_id(async_test_db, actor, s.novels[novel_key].novel_id)
 
@@ -97,16 +111,20 @@ async def test_query_chapter_content_by_most_recent(
     public_ch = s.chapters["public"]
     private_ch = s.chapters["private"]
 
-    # Public chapter has v1 and v2; must return the latest version.
-    latest = await query_chapter_content_by_most_recent(async_test_db, s.users["other"], public_ch.chapter_id)
+    # Public chapter has v1 and v2; must return the latest version for contributors and hide from non-contributors.
+    latest = await query_chapter_content_by_most_recent(async_test_db, s.users["owner"], public_ch.chapter_id)
     assert latest.chapter_content_id == s.contents["public_v2"].chapter_content_id
 
     owner_private = await query_chapter_content_by_most_recent(async_test_db, s.users["owner"], private_ch.chapter_id)
     assert owner_private.chapter_content_id == s.contents["private_v1"].chapter_content_id
 
-    for actor in (s.users["other"], s.users["admin"]):
+    for actor, chapter in (
+        (s.users["other"], public_ch),
+        (s.users["other"], private_ch),
+        (s.users["admin"], private_ch),
+    ):
         with pytest.raises(ChapterNotFoundException):
-            await query_chapter_content_by_most_recent(async_test_db, actor, private_ch.chapter_id)
+            await query_chapter_content_by_most_recent(async_test_db, actor, chapter.chapter_id)
 
 
 async def test_insert_chapter_permissions(async_test_db: AsyncSession, novel_access_scenario: DatabaseScenario) -> None:

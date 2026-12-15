@@ -27,14 +27,14 @@ def test_novel_mod_access_select(test_db: Session, novel_permission_scenario: Da
     other_ids = {
         n.novel_id for n in test_db.execute(novel_mod_access_select(select(Novel), s.users["other"])).scalars().all()
     }
-    assert {s.novels["put"].novel_id, s.novels["ut"].novel_id} <= other_ids
-    assert s.novels["rt"].novel_id not in other_ids
-    assert s.novels["prt"].novel_id not in other_ids
+    assert other_ids == {s.novels[key].novel_id for key in ("pus", "us", "rs", "prs", "oe", "ov")}
 
     cases = (
-        ("put", "other", False, True),
+        ("put", "other", False, False),
+        ("ut", "other", False, False),
         ("rt", "other", False, False),
         ("prt", "other", False, False),
+        ("put", "owner", False, True),
         ("rt", "owner", False, True),
         ("prt", "owner", False, True),
         ("prt", "admin", False, False),
@@ -95,7 +95,8 @@ def test_chapter_mod_access_select(test_db: Session, novel_permission_scenario: 
     s = novel_permission_scenario
 
     cases = (
-        ("public", "other", False, True),
+        ("public", "owner", False, True),
+        ("public", "other", False, False),
         ("restricted", "other", False, False),
         ("restricted", "owner", False, True),
         ("private", "other", False, False),
@@ -167,7 +168,8 @@ def test_chapter_content_mod_access_select(test_db: Session, novel_permission_sc
     s = novel_permission_scenario
 
     cases = (
-        ("public_v1", "other", False, True),
+        ("public_v1", "owner", False, True),
+        ("public_v1", "other", False, False),
         ("restricted_v1", "other", False, False),
         ("restricted_v1", "owner", False, True),
         ("private_v1", "owner", False, True),

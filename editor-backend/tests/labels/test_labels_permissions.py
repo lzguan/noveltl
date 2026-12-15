@@ -42,10 +42,10 @@ def test_label_group_mod_access_select(test_db: Session, label_access_scenario: 
         ("viewer", "owner_only", True, False),
         ("viewer", "private", False, True),
         ("viewer", "private", True, False),
-        ("outsider", "owner_only", False, True),
+        ("outsider", "owner_only", False, False),
         ("outsider", "owner_only", True, False),
         ("outsider", "private", False, False),
-        ("admin", "owner_only", False, True),
+        ("admin", "owner_only", False, False),
         ("admin", "owner_only", True, False),
         ("admin", "private", False, False),
         ("admin", "private", True, False),
@@ -142,12 +142,12 @@ def test_label_data_mod_access_select(test_db: Session, label_access_scenario: D
 
     outsider = s.users["outsider"]
     for non_contributor in (outsider, s.users["admin"]):
-        for data_id, expected in ((public_data_id, True), (draft_data.label_data_id, False), (private_data_id, False)):
+        for data_id in (public_data_id, draft_data.label_data_id, private_data_id):
             q = label_data_mod_access_select(
                 select(label_models.LabelData).where(label_models.LabelData.label_data_id == data_id),
                 non_contributor,
             )
-            assert (test_db.execute(q).scalar_one_or_none() is not None) is expected
+            assert test_db.execute(q).scalar_one_or_none() is None
 
     label_data_alias = aliased(label_models.LabelData)
     base = (

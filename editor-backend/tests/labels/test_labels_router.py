@@ -91,7 +91,7 @@ class TestReadLabel:
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["labelId"] == str(label.label_id)
 
-    def test_outsider_can_read_public_novel_label(
+    def test_outsider_cannot_read_public_novel_label(
         self, client: TestClient, label_access_scenario: DatabaseScenario
     ) -> None:
         actor = label_access_scenario.users["outsider"]
@@ -99,8 +99,8 @@ class TestReadLabel:
 
         response = client.get(_label_url(label.label_id), headers=_auth_headers(actor))
 
-        assert response.status_code == status.HTTP_200_OK
-        assert response.json()["labelId"] == str(label.label_id)
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["detail"] == "Label not found."
 
     def test_outsider_cannot_read_private_novel_label(
         self, client: TestClient, label_access_scenario: DatabaseScenario
@@ -126,7 +126,7 @@ class TestReadLabel:
 
 
 class TestReadLabelDatas:
-    def test_outsider_sees_only_public_chapter_label_datas_without_duplicates(
+    def test_contributors_see_all_chapter_label_datas_while_outsider_sees_none(
         self,
         client: TestClient,
         test_db: Session,
@@ -166,9 +166,7 @@ class TestReadLabelDatas:
         )
 
         assert outsider_response.status_code == status.HTTP_200_OK
-        assert [entry["labelDataId"] for entry in outsider_response.json()] == [
-            str(label_access_scenario.label_datas["owner_only_data"].label_data_id)
-        ]
+        assert outsider_response.json() == []
         assert viewer_response.status_code == status.HTTP_200_OK
         assert {entry["labelDataId"] for entry in viewer_response.json()} == {
             str(label_access_scenario.label_datas["owner_only_data"].label_data_id),
@@ -204,7 +202,7 @@ class TestReadLabelGroups:
                 "Private Novel Group",
             }
 
-    def test_outsider_and_non_contributor_admin_read_public_groups_only(
+    def test_outsider_and_non_contributor_admin_cannot_read_any_groups(
         self,
         client: TestClient,
         label_access_scenario: DatabaseScenario,
@@ -222,10 +220,6 @@ class TestReadLabelGroups:
             )
 
             assert public_response.status_code == status.HTTP_200_OK
-            assert {entry["labelGroupName"] for entry in public_response.json()} == {
-                "Owner Only Group",
-                "With Editor Group",
-                "With Viewer Group",
-            }
+            assert public_response.json() == []
             assert private_response.status_code == status.HTTP_200_OK
             assert private_response.json() == []

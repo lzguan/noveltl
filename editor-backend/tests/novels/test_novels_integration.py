@@ -6,10 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.exceptions import InsufficientPermissionsException
 from src.labels.models import Label as LabelModel
 from src.labels.models import LabelData, LabelGroup
-from src.novels.exceptions import ChapterContentOutdatedException
+from src.novels.exceptions import ChapterContentNotFoundException, ChapterContentOutdatedException
 from src.novels.models import Chapter, ChapterContent
 from src.novels.schemas import TextOp
 from src.novels.service import modify_chapter_content
@@ -355,10 +354,8 @@ class TestPermissions:
         actor = _text_ops_user(editing_scenario, "other")
         chapter = _text_ops_chapter(editing_scenario)
         chapter_content = _text_ops_chapter_content(editing_scenario)
-        # Select passes (public novel) but insert fails (not a contributor).
-        # The error handler calls query_chapter_content_status which passes (public),
-        # then falls through to InsufficientPermissionsException.
-        with pytest.raises(InsufficientPermissionsException):
+        # Non-contributors have no read or write access even on novels marked public.
+        with pytest.raises(ChapterContentNotFoundException):
             await modify_chapter_content(
                 async_test_db,
                 actor,
@@ -395,7 +392,7 @@ class TestPermissions:
         actor = _text_ops_user(editing_scenario, "admin")
         chapter = _text_ops_chapter(editing_scenario)
         chapter_content = _text_ops_chapter_content(editing_scenario)
-        with pytest.raises(InsufficientPermissionsException):
+        with pytest.raises(ChapterContentNotFoundException):
             await modify_chapter_content(
                 async_test_db,
                 actor,

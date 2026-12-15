@@ -93,15 +93,13 @@ def test_novel_search_only_reads_chapters_the_user_can_read(
     client: TestClient, test_db: Session, novel_permission_scenario: DatabaseScenario
 ) -> None:
     public_novel = novel_permission_scenario.chapters["public"].novel_id
-    public_chapter = novel_permission_scenario.chapters["public"]
     _add_chapter(test_db, public_novel, 2, "A private text.", public=False)
     owner = _auth_headers(novel_permission_scenario.users["owner"])
     outsider = _auth_headers(novel_permission_scenario.users["other"])
     url = f"/novels/{public_novel}/term-search"
 
     assert client.get(url, params={"term": "text"}).status_code == status.HTTP_401_UNAUTHORIZED
-    outsider_body = client.get(url, params={"term": "text"}, headers=outsider).json()
-    assert [chapter["chapterId"] for chapter in outsider_body["chapters"]] == [str(public_chapter.chapter_id)]
+    assert client.get(url, params={"term": "text"}, headers=outsider).status_code == status.HTTP_404_NOT_FOUND
     assert client.get(url, params={"term": "text"}, headers=owner).json()["totalChapters"] == 2
 
     private_novel = novel_permission_scenario.novels["prt"].novel_id

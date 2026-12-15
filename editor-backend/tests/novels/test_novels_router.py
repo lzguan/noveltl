@@ -380,7 +380,7 @@ class TestUpdateChaptersVisibility:
             json={"isPublic": False},
             headers=_auth_headers(novel_access_scenario.users["other"]),
         )
-        assert outsider_public.status_code == status.HTTP_401_UNAUTHORIZED
+        assert outsider_public.status_code == status.HTTP_404_NOT_FOUND
 
         outsider_private = client.post(
             f"/novels/{private_novel.novel_id}/chapters/visibility",
@@ -396,7 +396,7 @@ class TestUpdateChaptersVisibility:
         )
         assert missing.status_code == status.HTTP_404_NOT_FOUND
 
-    def test_unpublishing_hides_chapters_from_outsiders(
+    def test_outsiders_cannot_read_chapters_regardless_of_visibility(
         self, client: TestClient, test_db: Session, novel_access_scenario: DatabaseScenario
     ) -> None:
         novel = novel_access_scenario.novels["put"]
@@ -417,8 +417,7 @@ class TestUpdateChaptersVisibility:
             f"/chapters?novelId={novel.novel_id}",
             headers=_auth_headers(novel_access_scenario.users["other"]),
         )
-        assert outsider_chapters.status_code == status.HTTP_200_OK
-        assert [chapter["chapterNum"] for chapter in outsider_chapters.json()] == [1]
+        assert outsider_chapters.status_code == status.HTTP_404_NOT_FOUND
 
         owner_chapters = client.get(
             f"/chapters?novelId={novel.novel_id}",

@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { AlertCircleIcon, Trash2Icon, UserPlusIcon } from "lucide-react";
 
 import {
@@ -33,6 +33,8 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 
 function targetRoleFromValue(value: string): TargetRole {
 	return value === TargetRole.owner ? TargetRole.owner : TargetRole.publisher;
@@ -88,36 +90,33 @@ export function TargetMembersDialog({
 	const [removingUserId, setRemovingUserId] = useState<string | null>(null);
 
 	const form = useAddMemberForm();
+	const membersRequest = useLatestRequest();
 
-	useEffect(() => {
-		const controller = new AbortController();
-		let ignore = false;
-
-		readPublishingTargetMembersPublishingTargetsTargetIdMembersGet(target.targetId, {
-			signal: controller.signal,
-		})
-			.then((resp) => {
-				if (ignore) return;
+	useLoadEffect(() =>
+		membersRequest.run(async (signal, isLatest) => {
+			try {
+				const resp = await readPublishingTargetMembersPublishingTargetsTargetIdMembersGet(
+					target.targetId,
+					{ signal },
+				);
+				if (signal.aborted) return;
 				if (resp.status !== 200) {
 					setLoadError(apiErrorMessage(resp.data, "Could not load target members."));
 					return;
 				}
 				setMembers(resp.data);
 				setLoadError(null);
-			})
-			.catch((err: unknown) => {
-				if (ignore || controller.signal.aborted) return;
-				setLoadError(requestErrorMessage(err));
-			})
-			.finally(() => {
-				if (!ignore) setLoading(false);
-			});
-
-		return () => {
-			ignore = true;
-			controller.abort();
-		};
-	}, [target.targetId]);
+			} catch (err: unknown) {
+				if (!signal.aborted) {
+					setLoadError(requestErrorMessage(err));
+				}
+			} finally {
+				if (isLatest()) {
+					setLoading(false);
+				}
+			}
+		}),
+	);
 
 	async function handleAddMember(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();

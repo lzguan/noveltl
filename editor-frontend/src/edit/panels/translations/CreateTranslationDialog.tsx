@@ -26,6 +26,8 @@ import {
 } from "@/api/endpoints/translations/translations";
 import { useMemoryGroupsContext } from "@/memory/context/MemoryGroupsContext";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import type { Loadable } from "@/lib/loadable";
 
 type Props = {
@@ -41,12 +43,14 @@ export function CreateTranslationDialog(props: Props) {
 	const [catalog, setCatalog] = useState<Loadable<TranslationActionMetadata[]>>({
 		status: "loading",
 	});
-	const [attempt, setAttempt] = useState(0);
-	useEffect(() => {
-		const controller = new AbortController();
-		void listActionsTranslationJobsActionsGet({ signal: controller.signal })
-			.then((response) => {
-				if (!controller.signal.aborted)
+	const actionsRequest = useLatestRequest();
+
+	function loadActions() {
+		return actionsRequest.run(async (signal) => {
+			setCatalog({ status: "loading" });
+			try {
+				const response = await listActionsTranslationJobsActionsGet({ signal });
+				if (!signal.aborted) {
 					setCatalog(
 						response.status === 200
 							? { status: "ready", data: response.data.actions }
@@ -58,13 +62,16 @@ export function CreateTranslationDialog(props: Props) {
 									),
 								},
 					);
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted)
+				}
+			} catch (error: unknown) {
+				if (!signal.aborted) {
 					setCatalog({ status: "error", message: requestErrorMessage(error) });
-			});
-		return () => controller.abort();
-	}, [attempt]);
+				}
+			}
+		});
+	}
+
+	useLoadEffect(loadActions);
 	if (catalog.status === "ready")
 		return (
 			<CreateTranslationForm
@@ -91,14 +98,7 @@ export function CreateTranslationDialog(props: Props) {
 				{catalog.status === "error" ? (
 					<>
 						<p role="alert">{catalog.message}</p>
-						<Button
-							onClick={() => {
-								setCatalog({ status: "loading" });
-								setAttempt((value) => value + 1);
-							}}
-						>
-							Retry loading
-						</Button>
+						<Button onClick={() => void loadActions()}>Retry loading</Button>
 					</>
 				) : (
 					<p role="status">Loading actions…</p>
@@ -261,36 +261,45 @@ function CreateTranslationForm({
 	};
 	// The backend type-checks the draft; this component only renders its answer.
 	const [check, setCheck] = useState<TranslationPipelineCheck | null>(null);
+	const checkRequest = useLatestRequest();
 	const stageActions = stages.map((stage) => stage.action.id).join(",");
 	useEffect(() => {
-		const controller = new AbortController();
-		void checkTranslationJobsCheckPost(
-			{
-				novelId,
-				// Types do not depend on the chapter range, which may be mid-edit.
-				config: { batchSize: 1 },
-				inputs: {
-					...(memoryGroup
-						? { memories: { type: "memories", memoryGroupId: memoryGroup } }
-						: {}),
-					...(termsGroup ? { terms: { type: "terms", memoryGroupId: termsGroup } } : {}),
-					...(conventionsGroup
-						? { conventions: { type: "conventions", memoryGroupId: conventionsGroup } }
-						: {}),
-				},
-				stages: stageActions ? stageActions.split(",").map((action) => ({ action })) : [],
-			},
-			{ signal: controller.signal },
-		)
-			.then((response) => {
-				if (!controller.signal.aborted)
-					setCheck(response.status === 200 ? response.data : null);
-			})
-			.catch(() => {
-				if (!controller.signal.aborted) setCheck(null);
-			});
-		return () => controller.abort();
-	}, [novelId, memoryGroup, termsGroup, conventionsGroup, stageActions]);
+		void checkRequest.run(async (signal) => {
+			try {
+				const response = await checkTranslationJobsCheckPost(
+					{
+						novelId,
+						// Types do not depend on the chapter range, which may be mid-edit.
+						config: { batchSize: 1 },
+						inputs: {
+							...(memoryGroup
+								? { memories: { type: "memories", memoryGroupId: memoryGroup } }
+								: {}),
+							...(termsGroup
+								? { terms: { type: "terms", memoryGroupId: termsGroup } }
+								: {}),
+							...(conventionsGroup
+								? {
+										conventions: {
+											type: "conventions",
+											memoryGroupId: conventionsGroup,
+										},
+									}
+								: {}),
+						},
+						stages: stageActions
+							? stageActions.split(",").map((action) => ({ action }))
+							: [],
+					},
+					{ signal },
+				);
+				if (!signal.aborted) setCheck(response.status === 200 ? response.data : null);
+			} catch {
+				if (!signal.aborted) setCheck(null);
+			}
+		});
+		return checkRequest.abort;
+	}, [checkRequest, novelId, memoryGroup, termsGroup, conventionsGroup, stageActions]);
 	const addable = new Map(check?.addable.map((item) => [item.action, item.warning]));
 	const validRange =
 		[start, end, batchSize].every(

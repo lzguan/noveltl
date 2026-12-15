@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Loadable } from "../loadable";
 import { requestErrorMessage } from "../apiErrors";
+import { useLatestRequest } from "./useLatestRequest";
 
 export const ASYNC_SEARCH_DEBOUNCE_MS = 250;
 
@@ -28,37 +29,39 @@ export function useAsyncSearch<T>(
 		completedSearch?.fetchResults === fetchResults &&
 		completedSearch.keyword === normalizedKeyword;
 
+	const request = useLatestRequest();
+
 	useEffect(() => {
 		if (!enabled || isCompleted) return;
 
-		const controller = new AbortController();
 		const timeout = window.setTimeout(() => {
-			void fetchResults(normalizedKeyword, controller.signal)
-				.then((items) => {
-					if (!controller.signal.aborted) {
+			void request.run(async (signal) => {
+				try {
+					const items = await fetchResults(normalizedKeyword, signal);
+					if (!signal.aborted) {
 						setCompletedSearch({
 							fetchResults,
 							keyword: normalizedKeyword,
 							result: { status: "ready", data: items },
 						});
 					}
-				})
-				.catch((error: unknown) => {
-					if (!controller.signal.aborted) {
+				} catch (error: unknown) {
+					if (!signal.aborted) {
 						setCompletedSearch({
 							fetchResults,
 							keyword: normalizedKeyword,
 							result: { status: "error", message: requestErrorMessage(error) },
 						});
 					}
-				});
+				}
+			});
 		}, ASYNC_SEARCH_DEBOUNCE_MS);
 
 		return () => {
 			window.clearTimeout(timeout);
-			controller.abort();
+			request.abort();
 		};
-	}, [enabled, fetchResults, isCompleted, normalizedKeyword]);
+	}, [enabled, fetchResults, isCompleted, normalizedKeyword, request]);
 
 	const results: Loadable<readonly T[]> = !enabled
 		? { status: "idle" }

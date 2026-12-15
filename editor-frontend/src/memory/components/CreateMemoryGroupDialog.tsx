@@ -23,8 +23,10 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { AlertCircleIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 export function CreateMemoryGroupDialog({
@@ -48,22 +50,23 @@ export function CreateMemoryGroupDialog({
 		defaultValues: { memoryGroupName: "", memoryLanguage: "" },
 	});
 
-	useEffect(() => {
-		const controller = new AbortController();
-		void readAllLanguagesLanguagesGet({ signal: controller.signal })
-			.then((response) => {
-				if (controller.signal.aborted) return;
+	const languagesRequest = useLatestRequest();
+
+	useLoadEffect(() =>
+		languagesRequest.run(async (signal) => {
+			try {
+				const response = await readAllLanguagesLanguagesGet({ signal });
+				if (signal.aborted) return;
 				if (response.status === 200) {
 					setLanguages(response.data);
 				} else {
 					setLanguagesError(apiErrorMessage(response.data, "Could not load languages."));
 				}
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted) setLanguagesError(requestErrorMessage(error));
-			});
-		return () => controller.abort();
-	}, []);
+			} catch (error: unknown) {
+				if (!signal.aborted) setLanguagesError(requestErrorMessage(error));
+			}
+		}),
+	);
 
 	function handleOpenChange(nextOpen: boolean) {
 		if (!nextOpen && !isSubmitting) closeDialog();

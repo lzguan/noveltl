@@ -192,7 +192,7 @@ def test_create_autolabels_and_request_cache(
     assert len(payload["autolabels"]) == len(chapter_ids)
     assert dispatcher.submitted == [uuid.UUID(run["runId"])]
 
-    cached_response = client.get(f"/cached/{request_key}")
+    cached_response = client.get(f"/cached/{request_key}", headers=_auth_headers(user))
     assert cached_response.status_code == status.HTTP_200_OK
     cached_payload = cached_response.json()
     assert cached_payload["status"] == "success"

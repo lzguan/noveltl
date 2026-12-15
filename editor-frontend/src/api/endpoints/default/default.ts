@@ -626,6 +626,11 @@ export type getCachedResultCachedCachedIdGetResponse200 = {
   status: 200
 }
 
+export type getCachedResultCachedCachedIdGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type getCachedResultCachedCachedIdGetResponse404 = {
   data: DetailHTTPErrorResponse
   status: 404
@@ -639,7 +644,7 @@ export type getCachedResultCachedCachedIdGetResponse422 = {
 export type getCachedResultCachedCachedIdGetResponseSuccess = (getCachedResultCachedCachedIdGetResponse200) & {
   headers: Headers;
 };
-export type getCachedResultCachedCachedIdGetResponseError = (getCachedResultCachedCachedIdGetResponse404 | getCachedResultCachedCachedIdGetResponse422) & {
+export type getCachedResultCachedCachedIdGetResponseError = (getCachedResultCachedCachedIdGetResponse401 | getCachedResultCachedCachedIdGetResponse404 | getCachedResultCachedCachedIdGetResponse422) & {
   headers: Headers;
 };
 
@@ -2268,12 +2273,19 @@ export type readAllLanguagesLanguagesGetResponse200 = {
   status: 200
 }
 
+export type readAllLanguagesLanguagesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readAllLanguagesLanguagesGetResponseSuccess = (readAllLanguagesLanguagesGetResponse200) & {
   headers: Headers;
 };
-;
+export type readAllLanguagesLanguagesGetResponseError = (readAllLanguagesLanguagesGetResponse401) & {
+  headers: Headers;
+};
 
-export type readAllLanguagesLanguagesGetResponse = (readAllLanguagesLanguagesGetResponseSuccess)
+export type readAllLanguagesLanguagesGetResponse = (readAllLanguagesLanguagesGetResponseSuccess | readAllLanguagesLanguagesGetResponseError)
 
 export const getReadAllLanguagesLanguagesGetUrl = () => {
 
@@ -2307,6 +2319,11 @@ export type readLanguageByCodeLanguagesLanguageCodeGetResponse200 = {
   status: 200
 }
 
+export type readLanguageByCodeLanguagesLanguageCodeGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
 export type readLanguageByCodeLanguagesLanguageCodeGetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -2315,7 +2332,7 @@ export type readLanguageByCodeLanguagesLanguageCodeGetResponse422 = {
 export type readLanguageByCodeLanguagesLanguageCodeGetResponseSuccess = (readLanguageByCodeLanguagesLanguageCodeGetResponse200) & {
   headers: Headers;
 };
-export type readLanguageByCodeLanguagesLanguageCodeGetResponseError = (readLanguageByCodeLanguagesLanguageCodeGetResponse422) & {
+export type readLanguageByCodeLanguagesLanguageCodeGetResponseError = (readLanguageByCodeLanguagesLanguageCodeGetResponse401 | readLanguageByCodeLanguagesLanguageCodeGetResponse422) & {
   headers: Headers;
 };
 

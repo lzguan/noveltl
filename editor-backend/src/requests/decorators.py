@@ -6,6 +6,7 @@ from typing import Any, cast
 from fastapi import HTTPException
 from pydantic import BaseModel
 
+from src.auth.models import User
 from src.requests.cache import TTLCache
 
 
@@ -31,8 +32,13 @@ def attl_cache[**P, R: BaseModel](
             request_key = cast(uuid.UUID | None, kwargs["request_key"])
             if request_key is None:
                 return await func(*args, **kwargs)
+            current_user = cast(User, kwargs["current_user"])
+            user_id = current_user.user_id
             if not await cache.ainsert(
-                request_key, {"status": "pending", "status_code": None, "response": None, "error": None}, expire=ttl
+                user_id,
+                request_key,
+                {"status": "pending", "status_code": None, "response": None, "error": None},
+                expire=ttl,
             ):
                 raise HTTPException(
                     status_code=409,
@@ -41,6 +47,7 @@ def attl_cache[**P, R: BaseModel](
             try:
                 result = await func(*args, **kwargs)
                 await cache.aset(
+                    user_id,
                     request_key,
                     {
                         "status": "success",
@@ -53,6 +60,7 @@ def attl_cache[**P, R: BaseModel](
                 return result
             except HTTPException as e:
                 await cache.aset(
+                    user_id,
                     request_key,
                     {
                         "status": "failure",
@@ -70,6 +78,7 @@ def attl_cache[**P, R: BaseModel](
                 raise
             except Exception as e:
                 await cache.aset(
+                    user_id,
                     request_key,
                     {
                         "status": "failure",

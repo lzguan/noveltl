@@ -406,6 +406,10 @@ export const GetCachedResultCachedCachedIdGet200Response = S.Struct({
   "status_code": S.Union([S.Number, S.Null])
 })
 
+export const GetCachedResultCachedCachedIdGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const GetCachedResultCachedCachedIdGet404Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
@@ -1750,6 +1754,10 @@ export const ReadAllLanguagesLanguagesGet200ResponseItem = S.Struct({
 }).annotate({ description: 'Pydantic schema for language.\n\nAttributes:\n    language_code: String code key to language.\n    language_name: String name of language.' })
 export const ReadAllLanguagesLanguagesGet200Response = S.Array(ReadAllLanguagesLanguagesGet200ResponseItem)
 
+export const ReadAllLanguagesLanguagesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 /**
  * Retrieves a language by its code.
  *
@@ -1766,6 +1774,10 @@ export const ReadLanguageByCodeLanguagesLanguageCodeGet200Response = S.Struct({
   "languageCode": S.String,
   "languageName": S.String
 }).annotate({ description: 'Pydantic schema for language.\n\nAttributes:\n    language_code: String code key to language.\n    language_name: String name of language.' })
+
+export const ReadLanguageByCodeLanguagesLanguageCodeGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 export const ReadLanguageByCodeLanguagesLanguageCodeGet422Response = S.Struct({
   "detail": S.optional(S.Array(S.Struct({

@@ -5642,6 +5642,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/CacheEntry'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '404':
           content:
             application/json:
@@ -5654,6 +5660,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Get Cached Result
   /chapter-contents/{chapterContentId}:
     get:
@@ -8017,6 +8026,15 @@ paths:
                 title: Response Read All Languages Languages Get
                 type: array
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read All Languages
   /languages/{languageCode}:
     get:
@@ -8037,12 +8055,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/Language'
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
         '422':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Language By Code
   /logout:
     post:

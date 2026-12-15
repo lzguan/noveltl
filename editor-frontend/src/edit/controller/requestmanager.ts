@@ -134,7 +134,7 @@ export const buildRequestManager = (
 					return yield* Effect.fail(
 						new NoCacheEntryException({ requestKey: request.requestKey }),
 					);
-				} else if (response.status === 422) {
+				} else if (response.status !== 200) {
 					return yield* Effect.fail(new FatalException({ orig: response }));
 				} else {
 					if (response.data.error && response.data.error.cacheConflict) {

@@ -3886,6 +3886,14 @@
         "summary": "Read Language By Code",
         "description": "Retrieves a language by its code.\n\nArgs:\n    language_code: The code of the language to retrieve.\n    db: Database session.",
         "operationId": "read_language_by_code_languages__languageCode__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "languageCode",
@@ -3917,6 +3925,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3940,8 +3958,26 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
       }
     },
     "/edit-chapter-data/{chapterId}": {
@@ -4100,6 +4136,14 @@
       "get": {
         "summary": "Get Cached Result",
         "operationId": "get_cached_result_cached__cachedId__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "cachedId",
@@ -4139,6 +4183,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
                 }
               }
             }

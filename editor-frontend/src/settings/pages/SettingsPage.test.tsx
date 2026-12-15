@@ -7,6 +7,7 @@ import {
 	type PublishingTargetRead,
 	type PublishingTargetTestResult,
 } from "@/api/models";
+import { AuthProvider } from "@/auth/AuthContext";
 import { SettingsPage } from "./SettingsPage";
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -49,7 +50,9 @@ const publisherTarget: PublishingTargetRead = {
 function renderSettings() {
 	return render(
 		<MemoryRouter>
-			<SettingsPage />
+			<AuthProvider>
+				<SettingsPage />
+			</AuthProvider>
 		</MemoryRouter>,
 	);
 }

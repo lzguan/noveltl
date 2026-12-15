@@ -386,7 +386,7 @@ class TestPermissions:
         )
         assert v2 is None
 
-    async def test_admin_can_modify(
+    async def test_non_contributor_admin_cannot_modify(
         self,
         test_db: Session,
         async_test_db: AsyncSession,
@@ -395,10 +395,11 @@ class TestPermissions:
         actor = _text_ops_user(editing_scenario, "admin")
         chapter = _text_ops_chapter(editing_scenario)
         chapter_content = _text_ops_chapter_content(editing_scenario)
-        await modify_chapter_content(
-            async_test_db,
-            actor,
-            chapter.chapter_id,
-            chapter_content.chapter_content_id,
-            [TextOp(op="insert", start=0, text="Admin ")],
-        )
+        with pytest.raises(InsufficientPermissionsException):
+            await modify_chapter_content(
+                async_test_db,
+                actor,
+                chapter.chapter_id,
+                chapter_content.chapter_content_id,
+                [TextOp(op="insert", start=0, text="Admin ")],
+            )

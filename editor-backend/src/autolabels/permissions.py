@@ -7,7 +7,6 @@ from typing import Any
 from sqlalchemy import Select, exists, select
 from sqlalchemy.orm import aliased
 
-from src.auth.constants import UserType
 from src.auth.models import User
 from src.autolabels.models import AutoLabel
 from src.novels import models as novel_models
@@ -35,7 +34,7 @@ def auto_label_mod_access_select[T: Select[*tuple[Any, ...]]](
         .correlate(aliased_type)
     )
     subq = chapter_content_mod_access_select(subq, current_user, edit_only=edit_only)
-    if contributor_only and current_user.user_type != UserType.ADMIN:
+    if contributor_only:
         chapter_alias = aliased(novel_models.Chapter)
         contributor_alias = aliased(novel_models.NovelContributor)
         subq = subq.where(
@@ -65,7 +64,7 @@ def auto_label_mod_access_insert[T: Select[*tuple[Any, ...]]](
         current_user: The user for whom to check permissions.
     """
     stmt = chapter_content_mod_access_select(stmt, current_user, edit_only=edit_only)
-    if contributor_only and current_user.user_type != UserType.ADMIN:
+    if contributor_only:
         chapter_alias = aliased(novel_models.Chapter)
         contributor_alias = aliased(novel_models.NovelContributor)
         stmt = stmt.where(

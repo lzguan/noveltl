@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.dependencies import get_current_user, get_optional_user
+from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from src.database import get_async_db
 from src.memory.exceptions import ConventionNotFoundException, MemoryGroupNotFoundException
@@ -28,7 +28,7 @@ router = APIRouter(prefix="/memory-groups/{memoryGroupId}/conventions")
 async def read_conventions(
     memory_group_id: Annotated[UUID, Path(alias="memoryGroupId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     category: ConventionCategory | None = None,

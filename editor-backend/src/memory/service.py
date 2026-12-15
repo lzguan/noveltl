@@ -29,7 +29,7 @@ class RowCount[T]:
     rows: list[T]
 
 
-async def query_memory_groups(db: AsyncSession, user: User | None, novel_id: UUID):
+async def query_memory_groups(db: AsyncSession, user: User, novel_id: UUID):
     """Read all memory groups for a given novel."""
     query = select(MemoryGroup).where(MemoryGroup.novel_id == novel_id)
     query = memory_group_mod_access_select(query, user)
@@ -69,7 +69,7 @@ async def create_memory_group(
 
 async def query_memories_at_chapter(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_group_id: UUID,
     chapter_id: UUID,
     skip: int = 0,
@@ -120,7 +120,7 @@ async def query_memories_at_chapter(
 
 async def query_memories(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_group_id: UUID,
     skip: int = 0,
     limit: int = 100,
@@ -158,7 +158,7 @@ async def query_memories(
 
 async def query_one_memory(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_id: UUID,
 ):
     """Read a single memory by its ID."""

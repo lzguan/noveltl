@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.dependencies import get_current_user, get_optional_user
+from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from src.database import get_async_db
 from src.memory.exceptions import (
@@ -30,7 +30,7 @@ async def read_term_translations(
     memory_group_id: Annotated[UUID, Path(alias="memoryGroupId")],
     term_ids: Annotated[list[UUID], Query(alias="termIds", min_length=1, max_length=100)],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     try:
         return await query_term_translations(db, current_user, memory_group_id, term_ids)

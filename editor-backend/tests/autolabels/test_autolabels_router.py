@@ -213,18 +213,19 @@ def test_create_autolabels_scoping_and_permissions(
     public_chapter = s.chapters["public"]
     run_count_before = test_db.query(AutoLabelRun).count()
 
-    denied = client.post(
-        "/auto-labels",
-        json={"novelId": str(public_novel.novel_id), "modelName": "cluener", "params": {}},
-        headers=_auth_headers(s.users["other"]),
-    )
-    assert denied.status_code == status.HTTP_404_NOT_FOUND
-    assert test_db.query(AutoLabelRun).count() == run_count_before
+    for denied_user in (s.users["other"], s.users["admin"]):
+        denied = client.post(
+            "/auto-labels",
+            json={"novelId": str(public_novel.novel_id), "modelName": "cluener", "params": {}},
+            headers=_auth_headers(denied_user),
+        )
+        assert denied.status_code == status.HTTP_404_NOT_FOUND
+        assert test_db.query(AutoLabelRun).count() == run_count_before
 
     scoped = client.post(
         "/auto-labels",
         json={"novelId": str(public_novel.novel_id), "modelName": "cluener", "params": {}},
-        headers=_auth_headers(s.users["admin"]),
+        headers=_auth_headers(s.users["owner"]),
     )
     assert scoped.status_code == status.HTTP_200_OK
     assert scoped.json()["run"]["novelId"] == str(public_novel.novel_id)

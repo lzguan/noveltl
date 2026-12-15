@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.dependencies import get_current_user, get_optional_user
+from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from src.database import get_async_db
 from src.memory.exceptions import (
@@ -54,7 +54,7 @@ async def read_glossary_memories_at_chapter(
     memory_group_id: Annotated[UUID, Path(alias="memoryGroupId")],
     chapter_id: Annotated[UUID, Path(alias="chapterId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     created_exactly_at_chapter: Annotated[bool, Query(alias="createdExactlyAtChapter")] = False,
@@ -79,7 +79,7 @@ async def read_glossary_memories_at_chapter(
 async def read_glossary_memories(
     memory_group_id: Annotated[UUID, Path(alias="memoryGroupId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     memory_types: Annotated[list[MemoryType] | None, Query(alias="memoryTypes")] = None,
@@ -102,7 +102,7 @@ async def read_glossary_memories(
 async def read_glossary_terms(
     memory_group_id: Annotated[UUID, Path(alias="memoryGroupId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     chapter_id: Annotated[UUID | None, Query(alias="chapterId")] = None,
@@ -136,7 +136,7 @@ async def read_memories_for_term(
     memory_group_id: Annotated[UUID, Path(alias="memoryGroupId")],
     term_id: Annotated[UUID, Path(alias="termId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     chapter_id: Annotated[UUID | None, Query(alias="chapterId")] = None,
@@ -166,7 +166,7 @@ async def read_terms_for_memory(
     memory_group_id: Annotated[UUID, Path(alias="memoryGroupId")],
     memory_id: Annotated[UUID, Path(alias="memoryId")],
     db: Annotated[AsyncSession, Depends(get_async_db)],
-    current_user: Annotated[User | None, Depends(get_optional_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     try:
         return await query_terms_for_memory(db, current_user, memory_group_id, memory_id)

@@ -177,12 +177,12 @@ class TestReadLabelDatas:
 
 
 class TestReadLabelGroups:
-    def test_contributors_and_admin_read_public_and_private_groups(
+    def test_contributors_read_public_and_private_groups(
         self,
         client: TestClient,
         label_access_scenario: DatabaseScenario,
     ) -> None:
-        for user_key in ("owner", "editor", "viewer", "admin"):
+        for user_key in ("owner", "editor", "viewer"):
             actor = label_access_scenario.users[user_key]
             public_response = client.get(
                 _label_groups_url(label_access_scenario.novels["public"].novel_id),
@@ -204,27 +204,28 @@ class TestReadLabelGroups:
                 "Private Novel Group",
             }
 
-    def test_outsider_reads_public_groups_only(
+    def test_outsider_and_non_contributor_admin_read_public_groups_only(
         self,
         client: TestClient,
         label_access_scenario: DatabaseScenario,
     ) -> None:
-        actor = label_access_scenario.users["outsider"]
+        for user_key in ("outsider", "admin"):
+            actor = label_access_scenario.users[user_key]
 
-        public_response = client.get(
-            _label_groups_url(label_access_scenario.novels["public"].novel_id),
-            headers=_auth_headers(actor),
-        )
-        private_response = client.get(
-            _label_groups_url(label_access_scenario.novels["private"].novel_id),
-            headers=_auth_headers(actor),
-        )
+            public_response = client.get(
+                _label_groups_url(label_access_scenario.novels["public"].novel_id),
+                headers=_auth_headers(actor),
+            )
+            private_response = client.get(
+                _label_groups_url(label_access_scenario.novels["private"].novel_id),
+                headers=_auth_headers(actor),
+            )
 
-        assert public_response.status_code == status.HTTP_200_OK
-        assert {entry["labelGroupName"] for entry in public_response.json()} == {
-            "Owner Only Group",
-            "With Editor Group",
-            "With Viewer Group",
-        }
-        assert private_response.status_code == status.HTTP_200_OK
-        assert private_response.json() == []
+            assert public_response.status_code == status.HTTP_200_OK
+            assert {entry["labelGroupName"] for entry in public_response.json()} == {
+                "Owner Only Group",
+                "With Editor Group",
+                "With Viewer Group",
+            }
+            assert private_response.status_code == status.HTTP_200_OK
+            assert private_response.json() == []

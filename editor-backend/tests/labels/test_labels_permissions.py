@@ -45,8 +45,10 @@ def test_label_group_mod_access_select(test_db: Session, label_access_scenario: 
         ("outsider", "owner_only", False, True),
         ("outsider", "owner_only", True, False),
         ("outsider", "private", False, False),
-        ("admin", "owner_only", True, True),
-        ("admin", "private", True, True),
+        ("admin", "owner_only", False, True),
+        ("admin", "owner_only", True, False),
+        ("admin", "private", False, False),
+        ("admin", "private", True, False),
     )
     for user_key, group_key, edit_only, expected in cases:
         group = s.label_groups[group_key]
@@ -63,7 +65,7 @@ def test_label_group_mod_access_insert(test_db: Session, label_access_scenario: 
     for user_key, novel_key, expected in (
         ("owner", "private", True),
         ("editor", "private", True),
-        ("admin", "private", True),
+        ("admin", "private", False),
         ("viewer", "public", False),
         ("outsider", "public", False),
     ):
@@ -122,7 +124,7 @@ def test_label_data_mod_access_select(test_db: Session, label_access_scenario: D
     editor_data_id = _label_data(s, s.label_groups["with_editor"]).label_data_id
     private_data_id = _label_data(s, private_group).label_data_id
 
-    for user_key in ("owner", "editor", "viewer", "admin"):
+    for user_key in ("owner", "editor", "viewer"):
         for data_id in (public_data_id, private_data_id):
             q = label_data_mod_access_select(
                 select(label_models.LabelData).where(label_models.LabelData.label_data_id == data_id),
@@ -130,7 +132,7 @@ def test_label_data_mod_access_select(test_db: Session, label_access_scenario: D
             )
             assert test_db.execute(q).scalar_one_or_none() is not None
 
-    for user_key, expected in (("editor", True), ("viewer", False), ("outsider", False)):
+    for user_key, expected in (("editor", True), ("viewer", False), ("outsider", False), ("admin", False)):
         q = label_data_mod_access_select(
             select(label_models.LabelData).where(label_models.LabelData.label_data_id == editor_data_id),
             s.users[user_key],
@@ -139,12 +141,13 @@ def test_label_data_mod_access_select(test_db: Session, label_access_scenario: D
         assert (test_db.execute(q).scalar_one_or_none() is not None) is expected
 
     outsider = s.users["outsider"]
-    for data_id, expected in ((public_data_id, True), (draft_data.label_data_id, False), (private_data_id, False)):
-        q = label_data_mod_access_select(
-            select(label_models.LabelData).where(label_models.LabelData.label_data_id == data_id),
-            outsider,
-        )
-        assert (test_db.execute(q).scalar_one_or_none() is not None) is expected
+    for non_contributor in (outsider, s.users["admin"]):
+        for data_id, expected in ((public_data_id, True), (draft_data.label_data_id, False), (private_data_id, False)):
+            q = label_data_mod_access_select(
+                select(label_models.LabelData).where(label_models.LabelData.label_data_id == data_id),
+                non_contributor,
+            )
+            assert (test_db.execute(q).scalar_one_or_none() is not None) is expected
 
     label_data_alias = aliased(label_models.LabelData)
     base = (
@@ -164,7 +167,7 @@ def test_label_data_mod_access_insert(test_db: Session, label_access_scenario: D
     for user_key, group_key, expected in (
         ("owner", "private", True),
         ("editor", "private", True),
-        ("admin", "private", True),
+        ("admin", "private", False),
         ("viewer", "with_editor", False),
         ("outsider", "with_editor", False),
     ):
@@ -218,7 +221,7 @@ def test_label_mod_access_delete(test_db: Session, label_access_scenario: Databa
         ("outsider", "owner_only", False),
         ("owner", "owner_only", True),
         ("editor", "private", True),
-        ("admin", "private", True),
+        ("admin", "private", False),
     ):
         label_ids = [label.label_id for label in _labels(s, s.label_groups[group_key])]
         stmt = label_mod_access_delete(

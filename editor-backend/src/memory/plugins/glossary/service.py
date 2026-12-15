@@ -78,7 +78,7 @@ async def _enrich_memories(db: AsyncSession, memories: list[Memory], count: int)
 
 async def query_glossary_memories_at_chapter(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_group_id: UUID,
     chapter_id: UUID,
     skip: int = 0,
@@ -103,7 +103,7 @@ async def query_glossary_memories_at_chapter(
 
 async def query_glossary_memories(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_group_id: UUID,
     skip: int = 0,
     limit: int = 100,
@@ -124,7 +124,7 @@ async def query_glossary_memories(
 
 async def query_glossary_terms(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_group_id: UUID,
     contains_query: ContainsQuery,
     skip: int = 0,
@@ -219,7 +219,7 @@ async def query_glossary_terms(
 
 async def query_memories_for_term(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_group_id: UUID,
     term_id: UUID,
     skip: int = 0,
@@ -284,7 +284,7 @@ async def query_memories_for_term(
 
 async def query_terms_for_memory(
     db: AsyncSession,
-    user: User | None,
+    user: User,
     memory_group_id: UUID,
     memory_id: UUID,
 ) -> list[GlossaryTerm]:

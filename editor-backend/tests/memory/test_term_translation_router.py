@@ -58,7 +58,8 @@ def test_batch_read_is_scoped_and_includes_rejected_mappings_for_review(
     assert [(row["termId"], row["translation"], row["reviewStatus"]) for row in response.json()] == [
         (str(terms[0].term_id), "Existing", "rejected")
     ]
-    assert client.get(url, params=params).status_code == 404
+    assert client.get(url, params=params).status_code == 401
+    assert client.get(url, params=params, headers=auth(scenario.users["admin"])).status_code == 404
     assert client.get(url, headers=auth(scenario.users["owner"])).status_code == 422
     assert (
         client.get(url, params={"termIds": [str(uuid4())] * 101}, headers=auth(scenario.users["owner"])).status_code

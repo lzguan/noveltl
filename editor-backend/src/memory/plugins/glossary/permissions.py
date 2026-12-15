@@ -12,7 +12,7 @@ from src.memory.plugins.glossary.models import GlossaryTerm
 
 def glossary_term_mod_access_select[T: Select[*tuple[Any, ...]]](
     stmt: T,
-    current_user: User | None,
+    current_user: User,
     aliased_type: type[GlossaryTerm] = GlossaryTerm,
     *,
     edit_only: bool = False,

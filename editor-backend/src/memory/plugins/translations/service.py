@@ -23,7 +23,7 @@ from src.memory.types import Creator, ReviewStatus
 
 
 async def query_term_translations(
-    db: AsyncSession, user: User | None, memory_group_id: UUID, term_ids: Sequence[UUID]
+    db: AsyncSession, user: User, memory_group_id: UUID, term_ids: Sequence[UUID]
 ) -> list[TermTranslationRead]:
     group = memory_group_mod_access_select(
         select(MemoryGroup.memory_group_id).where(MemoryGroup.memory_group_id == memory_group_id), user

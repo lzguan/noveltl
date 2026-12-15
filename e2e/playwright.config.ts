@@ -74,6 +74,7 @@ export default defineConfig({
 				EDITOR_REDIS_HOST: redisHost,
 				EDITOR_REDIS_PORT: redisPort,
 				EDITOR_SECRET_KEY: secretKey,
+				EDITOR_COOKIE_SECURE: "false",
 			},
 			url: new URL("/healthz", backendUrl).toString(),
 			reuseExistingServer: !process.env.CI,

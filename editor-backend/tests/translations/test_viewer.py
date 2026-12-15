@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.translations.models import TranslationBatch, TranslationJob, TranslationStage, TranslationTask
 from src.translations.service import TranslationNotFoundError
 from src.translations.types import TranslationTaskStatus as State
@@ -107,7 +107,7 @@ def test_viewer_routes_and_batch_control_scope(
     novel_id = sample_scenario.novels["novel_1"].novel_id
     job, tasks = seed_job(test_db, novel_id)
     foreign, foreign_tasks = seed_job(test_db, novel_id)
-    headers = {"Authorization": "Bearer " + create_access_token({"sub": user.user_name}, timedelta(minutes=5))}
+    headers = {"Authorization": "Bearer " + create_user_access_token(user, timedelta(minutes=5))}
     url = f"/translation-jobs/{job.job_id}/batches"
     assert client.get(url).status_code == 401
     assert (

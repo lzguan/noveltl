@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.memory.models import MemoryGroup
 from src.memory.plugins.conventions.models import TranslationConvention
 from src.memory.plugins.conventions.types import ConventionCategory
@@ -14,7 +14,7 @@ from test_support.test_data.scenarios import DatabaseScenario
 
 
 def auth(user: User):
-    return {"Authorization": "Bearer " + create_access_token({"sub": user.user_name}, timedelta(minutes=30))}
+    return {"Authorization": "Bearer " + create_user_access_token(user, timedelta(minutes=30))}
 
 
 def group(db: Session, scenario: DatabaseScenario, novel_key: str = "oe"):

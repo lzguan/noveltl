@@ -9,14 +9,14 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.requests.cache import CacheEntry, redis_cache
 from src.requests.decorators import attl_cache, serialize_response_model
 from test_support.test_data.scenarios import DatabaseScenario
 
 
 def _auth_headers(user: User) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token({'sub': user.user_name}, timedelta(minutes=30))}"}
+    return {"Authorization": f"Bearer {create_user_access_token(user, timedelta(minutes=30))}"}
 
 
 class SampleResponse(BaseModel):

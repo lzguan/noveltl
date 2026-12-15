@@ -1077,6 +1077,106 @@ export const ReadEditChapterLabelDataEditChapterDataChapterIdLabelDataPost422Res
 })
 
 /**
+ * @summary Get Invite Codes
+ */
+export const GetInviteCodesInviteCodesGet200ResponseItem = S.Struct({
+  "codePrefix": S.String,
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "createdByUserId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
+  "expiresAt": S.optional(S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null])),
+  "inviteCodeId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "maxUses": S.optional(S.Union([S.Number, S.Null])),
+  "note": S.optional(S.Union([S.String, S.Null])),
+  "revokedAt": S.optional(S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null])),
+  "usesCount": S.Number
+})
+export const GetInviteCodesInviteCodesGet200Response = S.Array(GetInviteCodesInviteCodesGet200ResponseItem)
+
+export const GetInviteCodesInviteCodesGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+/**
+ * @summary Mint Invite Code
+ */
+export const mintInviteCodeInviteCodesPostBodyMaxUsesDefault = 1;
+export const mintInviteCodeInviteCodesPostBodyMaxUsesOneMin = 1;
+
+export const mintInviteCodeInviteCodesPostBodyNoteOneMax = 128;
+
+
+
+export const MintInviteCodeInviteCodesPostBody = S.Struct({
+  "expiresAt": S.optional(S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null])),
+  "maxUses": S.Union([S.Number.check(S.isGreaterThanOrEqualTo(mintInviteCodeInviteCodesPostBodyMaxUsesOneMin)), S.Null]).pipe(S.withDecodingDefaultType(Effect.succeed(mintInviteCodeInviteCodesPostBodyMaxUsesDefault))),
+  "note": S.optional(S.Union([S.String.check(S.isMaxLength(mintInviteCodeInviteCodesPostBodyNoteOneMax)), S.Null]))
+})
+
+export const MintInviteCodeInviteCodesPost201Response = S.Struct({
+  "code": S.String,
+  "codePrefix": S.String,
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "createdByUserId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
+  "expiresAt": S.optional(S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null])),
+  "inviteCodeId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "maxUses": S.optional(S.Union([S.Number, S.Null])),
+  "note": S.optional(S.Union([S.String, S.Null])),
+  "revokedAt": S.optional(S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null])),
+  "usesCount": S.Number
+})
+
+export const MintInviteCodeInviteCodesPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const MintInviteCodeInviteCodesPost422Response = S.Struct({
+  "detail": S.optional(S.Array(S.Struct({
+  "ctx": S.optional(S.StructWithRest(S.Struct({
+
+}), [S.Record(S.String, S.Unknown)])),
+  "input": S.optional(S.Unknown),
+  "loc": S.Array(S.Union([S.String, S.Number])),
+  "msg": S.String,
+  "type": S.String
+})))
+})
+
+/**
+ * @summary Delete Invite Code
+ */
+export const DeleteInviteCodeInviteCodesInviteCodeIdDeleteParams = S.Struct({
+  "inviteCodeId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})
+
+export const DeleteInviteCodeInviteCodesInviteCodeIdDelete200Response = S.Struct({
+  "codePrefix": S.String,
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "createdByUserId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
+  "expiresAt": S.optional(S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null])),
+  "inviteCodeId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "maxUses": S.optional(S.Union([S.Number, S.Null])),
+  "note": S.optional(S.Union([S.String, S.Null])),
+  "revokedAt": S.optional(S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null])),
+  "usesCount": S.Number
+})
+
+export const DeleteInviteCodeInviteCodesInviteCodeIdDelete401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const DeleteInviteCodeInviteCodesInviteCodeIdDelete422Response = S.Struct({
+  "detail": S.optional(S.Array(S.Struct({
+  "ctx": S.optional(S.StructWithRest(S.Struct({
+
+}), [S.Record(S.String, S.Unknown)])),
+  "input": S.optional(S.Unknown),
+  "loc": S.Array(S.Union([S.String, S.Number])),
+  "msg": S.String,
+  "type": S.String
+})))
+})
+
+/**
  * Gets all label datas in a label group, optionally filtered by chapter range.
  * @summary Read Label Datas By Group Chapters
  */
@@ -1701,6 +1801,13 @@ export const ReadLanguageByCodeLanguagesLanguageCodeGet422Response = S.Struct({
   "type": S.String
 })))
 })
+
+/**
+ * @summary Logout
+ */
+export const LogoutLogoutPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 /**
  * @summary Remove Memory
@@ -4396,19 +4503,19 @@ export const ReadNovelWithContributorsNovelsNovelIdWithContributorsGet422Respons
 })
 
 /**
- * Endpoint for registering a new user. Client with registration request must not be logged in.
- *
- * Args:
- *     request: Create user request.
- *     db: Database dependency.
- *     current_user: Optional user dependency. Should be None for this function to succeed.
  * @summary Register User
  */
+export const registerUserRegisterPostBodyInviteCodeMin = 1;
+
+export const registerUserRegisterPostBodyUserPasswordMin = 1;
+
+
+
 export const RegisterUserRegisterPostBody = S.Struct({
+  "inviteCode": S.String.check(S.isMinLength(registerUserRegisterPostBodyInviteCodeMin)),
   "userName": S.String,
-  "userPassword": S.String,
-  "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
-}).annotate({ description: 'Pydantic schema to validate data required to create a user.\n\nAttributes:\n    user_name: Username of user being created.\n    user_password: Unhashed password of user being create.\n    user_type: UserType type of user to be created.\nNotes:' })
+  "userPassword": S.String.check(S.isMinLength(registerUserRegisterPostBodyUserPasswordMin))
+})
 
 export const RegisterUserRegisterPost200Response = S.Struct({
   "userId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -4416,7 +4523,15 @@ export const RegisterUserRegisterPost200Response = S.Struct({
   "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
 }).annotate({ description: 'Pydantic model for user information.\n\nAttributes:\n    user_id: id of this user.\n    user_name: Username for this user.\n    user_type: A value in UserType (e.g. \'admin\', or \'user\')' })
 
+export const RegisterUserRegisterPost400Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
 export const RegisterUserRegisterPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const RegisterUserRegisterPost409Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
@@ -4625,11 +4740,6 @@ export const ReadNovelsBySourceWorkSourceWorksSourceWorkIdNovelsGet422Response =
 })
 
 /**
- * Verifies a client's login request and returns a token if it succeeds.
- *
- * Args:
- *     db: Database dependency.
- *     form_data: OAuth2PasswordRequestForm dependency.
  * @summary Login For Access Token
  */
 export const loginForAccessTokenTokenPostBodyGrantTypeOneRegExp = new RegExp('^password$');
@@ -4666,56 +4776,6 @@ export const LoginForAccessTokenTokenPost422Response = S.Struct({
 })
 
 /**
- * Creates a user with metadata request, provided that the current_user has sufficient permissions.
- *
- * Args:
- *     db: Database dependency.
- *     current_user: Current user dependency. Must not be None (e.g. user must be logged in).
- *     request: Metadata of user to be added.
- * @summary Create User
- */
-export const CreateUserUsersPostBody = S.Struct({
-  "userName": S.String,
-  "userPassword": S.String,
-  "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
-}).annotate({ description: 'Pydantic schema to validate data required to create a user.\n\nAttributes:\n    user_name: Username of user being created.\n    user_password: Unhashed password of user being create.\n    user_type: UserType type of user to be created.\nNotes:' })
-
-export const CreateUserUsersPost200Response = S.Struct({
-  "userId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "userName": S.String,
-  "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
-}).annotate({ description: 'Pydantic model for user information.\n\nAttributes:\n    user_id: id of this user.\n    user_name: Username for this user.\n    user_type: A value in UserType (e.g. \'admin\', or \'user\')' })
-
-export const CreateUserUsersPost401Response = S.Struct({
-  "detail": S.String
-}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-export const CreateUserUsersPost422Response = S.Struct({
-  "detail": S.optional(S.Array(S.Struct({
-  "ctx": S.optional(S.StructWithRest(S.Struct({
-
-}), [S.Record(S.String, S.Unknown)])),
-  "input": S.optional(S.Unknown),
-  "loc": S.Array(S.Union([S.String, S.Number])),
-  "msg": S.String,
-  "type": S.String
-})))
-})
-
-/**
- * Delete the user currently logged in.
- * @summary Delete User Me
- */
-export const DeleteUserMeUsersMeDelete200Response = S.Struct({
-  "detail": S.optional(S.Union([S.String, S.Null])),
-  "status": S.Literals(['success', 'fail', 'verify'])
-}).annotate({ description: 'Pydantic schema to return status after deleting a user\n\nAttributes:\n    status: One of \'success\', \'fail\', \'verify\'.\n    detail: String denoting details of operation.' })
-
-export const DeleteUserMeUsersMeDelete401Response = S.Struct({
-  "detail": S.String
-}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-/**
  * Return the current logged in user.
  *
  * Args:
@@ -4731,67 +4791,4 @@ export const ReadUserMeUsersMeGet200Response = S.Struct({
 export const ReadUserMeUsersMeGet401Response = S.Struct({
   "detail": S.String
 }).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-/**
- * Delete the user with user_id if the current user has sufficient permissions to perform this action. Throw an exception if the user currently logged in has insufficient permissions.
- * @summary Delete User
- */
-export const DeleteUserUsersUserIdDeleteParams = S.Struct({
-  "userId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
-})
-
-export const DeleteUserUsersUserIdDelete200Response = S.Struct({
-  "detail": S.optional(S.Union([S.String, S.Null])),
-  "status": S.Literals(['success', 'fail', 'verify'])
-}).annotate({ description: 'Pydantic schema to return status after deleting a user\n\nAttributes:\n    status: One of \'success\', \'fail\', \'verify\'.\n    detail: String denoting details of operation.' })
-
-export const DeleteUserUsersUserIdDelete401Response = S.Struct({
-  "detail": S.String
-}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-export const DeleteUserUsersUserIdDelete422Response = S.Struct({
-  "detail": S.optional(S.Array(S.Struct({
-  "ctx": S.optional(S.StructWithRest(S.Struct({
-
-}), [S.Record(S.String, S.Unknown)])),
-  "input": S.optional(S.Unknown),
-  "loc": S.Array(S.Union([S.String, S.Number])),
-  "msg": S.String,
-  "type": S.String
-})))
-})
-
-/**
- * Get user by username.
- *
- * Args:
- *     user_name: Username of user.
- *     db: Database dependency.
- * @summary Read User
- */
-export const ReadUserUsersUserNameGetParams = S.Struct({
-  "userName": S.String
-})
-
-export const ReadUserUsersUserNameGet200Response = S.Struct({
-  "userId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "userName": S.String,
-  "userType": S.Literals(['user', 'admin']).annotate({ description: 'Enum of possible user types.' })
-}).annotate({ description: 'Pydantic model for user information.\n\nAttributes:\n    user_id: id of this user.\n    user_name: Username for this user.\n    user_type: A value in UserType (e.g. \'admin\', or \'user\')' })
-
-export const ReadUserUsersUserNameGet401Response = S.Struct({
-  "detail": S.String
-}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-export const ReadUserUsersUserNameGet422Response = S.Struct({
-  "detail": S.optional(S.Array(S.Struct({
-  "ctx": S.optional(S.StructWithRest(S.Struct({
-
-}), [S.Record(S.String, S.Unknown)])),
-  "input": S.optional(S.Unknown),
-  "loc": S.Array(S.Union([S.String, S.Number])),
-  "msg": S.String,
-  "type": S.String
-})))
-})
 

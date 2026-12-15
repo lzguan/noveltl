@@ -7,13 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.memory.models import MemoryGroup
 from test_support.test_data.scenarios import DatabaseScenario
 
 
 def _auth_headers(user: User) -> dict[str, str]:
-    token = create_access_token({"sub": user.user_name}, timedelta(minutes=30))
+    token = create_user_access_token(user, timedelta(minutes=30))
     return {"Authorization": f"Bearer {token}"}
 
 

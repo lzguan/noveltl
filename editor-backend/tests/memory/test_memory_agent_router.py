@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.main import app
 from src.memory.agent.types import MODEL_NAMES, TOOLSET_NAMES
 from src.memory.exceptions import MemoryAgentEnqueueFailedException
@@ -16,7 +16,7 @@ from test_support.test_data.scenarios import DatabaseScenario
 
 
 def _auth_headers(user: User) -> dict[str, str]:
-    token = create_access_token({"sub": user.user_name}, timedelta(minutes=30))
+    token = create_user_access_token(user, timedelta(minutes=30))
     return {"Authorization": f"Bearer {token}"}
 
 

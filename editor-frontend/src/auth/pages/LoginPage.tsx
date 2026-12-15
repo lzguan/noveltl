@@ -1,80 +1,74 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import { loginForAccessTokenTokenPost } from "@/api/endpoints/default/default";
+import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { AppRoutes } from "@/routes";
-
-function formatLoginError(error: unknown): string {
-	if (typeof error === "string") {
-		return error;
-	}
-	if (error instanceof Error) {
-		return error.message;
-	}
-	if (typeof error === "object" && error !== null) {
-		const detail = (error as { detail?: unknown }).detail;
-		if (typeof detail === "string") {
-			return detail;
-		}
-	}
-	return "Login failed. Check your username and password and try again.";
-}
 
 export function LoginPage() {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
+	const { status, refreshUser } = useAuth();
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
-	const [checkingToken, setCheckingToken] = useState(true);
 
 	const redirectTarget = useMemo(() => {
 		const redirect = searchParams.get("redirect");
-		if (!redirect || !redirect.startsWith("/")) {
+		if (!redirect || !redirect.startsWith("/") || redirect.startsWith("//")) {
 			return AppRoutes.EDIT.DASHBOARD;
 		}
 		return redirect;
 	}, [searchParams]);
 
-	useEffect(() => {
-		const token = window.localStorage.getItem("access_token");
-		if (token) {
-			navigate(redirectTarget, { replace: true });
-			return;
-		}
-		requestAnimationFrame(() => setCheckingToken(false));
-	}, [navigate, redirectTarget]);
+	if (status === "loading") {
+		return null;
+	}
+
+	if (status === "authenticated") {
+		return <Navigate to={redirectTarget} replace />;
+	}
 
 	const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		setIsSubmitting(true);
 		setErrorMessage(null);
 
-		const response = await loginForAccessTokenTokenPost({
-			username,
-			password,
-		});
+		try {
+			const response = await loginForAccessTokenTokenPost({
+				username: username.trim(),
+				password,
+			});
 
-		setIsSubmitting(false);
+			if (response.status !== 200) {
+				setErrorMessage(
+					apiErrorMessage(
+						response.data,
+						"Login failed. Check your username and password and try again.",
+					),
+				);
+				return;
+			}
 
-		if (response.status !== 200 || !response.data?.access_token) {
-			setErrorMessage(formatLoginError(response.data));
-			return;
+			const user = await refreshUser();
+			if (!user) {
+				setErrorMessage("Signed in, but failed to load your account. Please try again.");
+				return;
+			}
+
+			navigate(redirectTarget, { replace: true });
+		} catch (err: unknown) {
+			setErrorMessage(requestErrorMessage(err));
+		} finally {
+			setIsSubmitting(false);
 		}
-
-		window.localStorage.setItem("access_token", response.data.access_token);
-		window.localStorage.setItem("token_type", response.data.token_type);
-		navigate(redirectTarget, { replace: true });
 	};
-
-	if (checkingToken) {
-		return null;
-	}
 
 	return (
 		<main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
@@ -128,6 +122,16 @@ export function LoginPage() {
 						>
 							{isSubmitting ? "Signing In..." : "Sign In"}
 						</Button>
+
+						<p className="text-center text-sm text-muted-foreground">
+							Have an invite code?{" "}
+							<Link
+								to={AppRoutes.REGISTER}
+								className="font-medium text-foreground underline underline-offset-4 hover:opacity-80"
+							>
+								Create an account
+							</Link>
+						</p>
 					</form>
 				</CardContent>
 			</Card>

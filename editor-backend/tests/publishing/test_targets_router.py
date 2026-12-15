@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.main import app
 from src.publishing.client import ReaderClient
 from src.publishing.config import publishing_settings
@@ -17,7 +17,7 @@ from test_support.test_data.scenarios import DatabaseScenario, PasswordHash, Sce
 
 
 def _headers(user: User) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token({'sub': user.user_name}, timedelta(minutes=30))}"}
+    return {"Authorization": f"Bearer {create_user_access_token(user, timedelta(minutes=30))}"}
 
 
 @pytest.fixture

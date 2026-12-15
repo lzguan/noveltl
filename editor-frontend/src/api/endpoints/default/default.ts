@@ -23,6 +23,7 @@ import type {
   CreateChapter,
   CreateGlossaryMemory,
   CreateGlossaryTerm,
+  CreateInviteCode,
   CreateLabelData,
   CreateLabelDataByAutoLabel,
   CreateLabelDataLabelGroupsLabelGroupIdLabelDatasPostParams,
@@ -32,9 +33,8 @@ import type {
   CreateMemoryJob,
   CreateNovel,
   CreateSourceWork,
-  CreateUser,
+  CreatedInviteCode,
   CreatedLabelPromotion,
-  DeleteUserStatus,
   DetailHTTPErrorResponse,
   EagerEntry,
   EditChapterData,
@@ -42,6 +42,7 @@ import type {
   GlossaryMemory,
   GlossaryTerm,
   HTTPValidationError,
+  InviteCodeSummary,
   Label,
   LabelData,
   LabelGroup,
@@ -92,6 +93,7 @@ import type {
   ReadNovelsNovelsGetParams,
   ReadSourceWorksSourceWorksGetParams,
   ReadTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGetParams,
+  RegisterUser,
   RemoveMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDeleteParams,
   ReplaceGlossaryAssociations,
   RequestConflictErrorResponse,
@@ -1470,6 +1472,140 @@ export const readEditChapterLabelDataEditChapterDataChapterIdLabelDataPost = asy
 );}
 
 
+export type getInviteCodesInviteCodesGetResponse200 = {
+  data: InviteCodeSummary[]
+  status: 200
+}
+
+export type getInviteCodesInviteCodesGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
+export type getInviteCodesInviteCodesGetResponseSuccess = (getInviteCodesInviteCodesGetResponse200) & {
+  headers: Headers;
+};
+export type getInviteCodesInviteCodesGetResponseError = (getInviteCodesInviteCodesGetResponse401) & {
+  headers: Headers;
+};
+
+export type getInviteCodesInviteCodesGetResponse = (getInviteCodesInviteCodesGetResponseSuccess | getInviteCodesInviteCodesGetResponseError)
+
+export const getGetInviteCodesInviteCodesGetUrl = () => {
+
+
+
+
+  return `/api/invite-codes`
+}
+
+/**
+ * @summary Get Invite Codes
+ */
+export const getInviteCodesInviteCodesGet = async ( options?: Parameters<typeof customFetch>[1]): Promise<getInviteCodesInviteCodesGetResponse> => {
+
+  return customFetch<getInviteCodesInviteCodesGetResponse>(getGetInviteCodesInviteCodesGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type mintInviteCodeInviteCodesPostResponse201 = {
+  data: CreatedInviteCode
+  status: 201
+}
+
+export type mintInviteCodeInviteCodesPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
+export type mintInviteCodeInviteCodesPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type mintInviteCodeInviteCodesPostResponseSuccess = (mintInviteCodeInviteCodesPostResponse201) & {
+  headers: Headers;
+};
+export type mintInviteCodeInviteCodesPostResponseError = (mintInviteCodeInviteCodesPostResponse401 | mintInviteCodeInviteCodesPostResponse422) & {
+  headers: Headers;
+};
+
+export type mintInviteCodeInviteCodesPostResponse = (mintInviteCodeInviteCodesPostResponseSuccess | mintInviteCodeInviteCodesPostResponseError)
+
+export const getMintInviteCodeInviteCodesPostUrl = () => {
+
+
+
+
+  return `/api/invite-codes`
+}
+
+/**
+ * @summary Mint Invite Code
+ */
+export const mintInviteCodeInviteCodesPost = async (createInviteCode: CreateInviteCode, options?: Parameters<typeof customFetch>[1]): Promise<mintInviteCodeInviteCodesPostResponse> => {
+
+  return customFetch<mintInviteCodeInviteCodesPostResponse>(getMintInviteCodeInviteCodesPostUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createInviteCode, options?.headers)
+  }
+);}
+
+
+export type deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse200 = {
+  data: InviteCodeSummary
+  status: 200
+}
+
+export type deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
+export type deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteInviteCodeInviteCodesInviteCodeIdDeleteResponseSuccess = (deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse200) & {
+  headers: Headers;
+};
+export type deleteInviteCodeInviteCodesInviteCodeIdDeleteResponseError = (deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse401 | deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse = (deleteInviteCodeInviteCodesInviteCodeIdDeleteResponseSuccess | deleteInviteCodeInviteCodesInviteCodeIdDeleteResponseError)
+
+export const getDeleteInviteCodeInviteCodesInviteCodeIdDeleteUrl = (inviteCodeId: string,) => {
+
+
+
+
+  return `/api/invite-codes/${inviteCodeId}`
+}
+
+/**
+ * @summary Delete Invite Code
+ */
+export const deleteInviteCodeInviteCodesInviteCodeIdDelete = async (inviteCodeId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse> => {
+
+  return customFetch<deleteInviteCodeInviteCodesInviteCodeIdDeleteResponse>(getDeleteInviteCodeInviteCodesInviteCodeIdDeleteUrl(inviteCodeId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
 export type readLabelDatasByGroupChaptersLabelDatasGetResponse200 = {
   data: LabelData[]
   status: 200
@@ -2242,6 +2378,48 @@ export const readLanguageByCodeLanguagesLanguageCodeGet = async (languageCode: s
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+export type logoutLogoutPostResponse204 = {
+  data: void
+  status: 204
+}
+
+export type logoutLogoutPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
+export type logoutLogoutPostResponseSuccess = (logoutLogoutPostResponse204) & {
+  headers: Headers;
+};
+export type logoutLogoutPostResponseError = (logoutLogoutPostResponse401) & {
+  headers: Headers;
+};
+
+export type logoutLogoutPostResponse = (logoutLogoutPostResponseSuccess | logoutLogoutPostResponseError)
+
+export const getLogoutLogoutPostUrl = () => {
+
+
+
+
+  return `/api/logout`
+}
+
+/**
+ * @summary Logout
+ */
+export const logoutLogoutPost = async ( options?: Parameters<typeof customFetch>[1]): Promise<logoutLogoutPostResponse> => {
+
+  return customFetch<logoutLogoutPostResponse>(getLogoutLogoutPostUrl(),
+  {
+    ...options,
+    method: 'POST'
 
 
   }
@@ -5271,9 +5449,19 @@ export type registerUserRegisterPostResponse200 = {
   status: 200
 }
 
+export type registerUserRegisterPostResponse400 = {
+  data: DetailHTTPErrorResponse
+  status: 400
+}
+
 export type registerUserRegisterPostResponse401 = {
   data: DetailHTTPErrorResponse
   status: 401
+}
+
+export type registerUserRegisterPostResponse409 = {
+  data: DetailHTTPErrorResponse
+  status: 409
 }
 
 export type registerUserRegisterPostResponse422 = {
@@ -5284,7 +5472,7 @@ export type registerUserRegisterPostResponse422 = {
 export type registerUserRegisterPostResponseSuccess = (registerUserRegisterPostResponse200) & {
   headers: Headers;
 };
-export type registerUserRegisterPostResponseError = (registerUserRegisterPostResponse401 | registerUserRegisterPostResponse422) & {
+export type registerUserRegisterPostResponseError = (registerUserRegisterPostResponse400 | registerUserRegisterPostResponse401 | registerUserRegisterPostResponse409 | registerUserRegisterPostResponse422) & {
   headers: Headers;
 };
 
@@ -5299,20 +5487,14 @@ export const getRegisterUserRegisterPostUrl = () => {
 }
 
 /**
- * Endpoint for registering a new user. Client with registration request must not be logged in.
- *
- * Args:
- *     request: Create user request.
- *     db: Database dependency.
- *     current_user: Optional user dependency. Should be None for this function to succeed.
  * @summary Register User
  */
-export const registerUserRegisterPost = async (createUser: CreateUser, options?: Parameters<typeof customFetch>[1]): Promise<registerUserRegisterPostResponse> => {
+export const registerUserRegisterPost = async (registerUser: RegisterUser, options?: Parameters<typeof customFetch>[1]): Promise<registerUserRegisterPostResponse> => {
 
   return customFetch<registerUserRegisterPostResponse>(getRegisterUserRegisterPostUrl(),
   {
     ...options,
-    ...jsonRequestOptions('POST', createUser, options?.headers)
+    ...jsonRequestOptions('POST', registerUser, options?.headers)
   }
 );}
 
@@ -5608,11 +5790,6 @@ export const getLoginForAccessTokenTokenPostUrl = () => {
 }
 
 /**
- * Verifies a client's login request and returns a token if it succeeds.
- *
- * Args:
- *     db: Database dependency.
- *     form_data: OAuth2PasswordRequestForm dependency.
  * @summary Login For Access Token
  */
 export const loginForAccessTokenTokenPost = async (bodyLoginForAccessTokenTokenPost: BodyLoginForAccessTokenTokenPost, options?: Parameters<typeof customFetch>[1]): Promise<loginForAccessTokenTokenPostResponse> => {
@@ -5638,100 +5815,6 @@ formUrlEncoded.append(`username`, bodyLoginForAccessTokenTokenPost.username);
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers),
     body: formUrlEncoded
-  }
-);}
-
-
-export type createUserUsersPostResponse200 = {
-  data: User
-  status: 200
-}
-
-export type createUserUsersPostResponse401 = {
-  data: DetailHTTPErrorResponse
-  status: 401
-}
-
-export type createUserUsersPostResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type createUserUsersPostResponseSuccess = (createUserUsersPostResponse200) & {
-  headers: Headers;
-};
-export type createUserUsersPostResponseError = (createUserUsersPostResponse401 | createUserUsersPostResponse422) & {
-  headers: Headers;
-};
-
-export type createUserUsersPostResponse = (createUserUsersPostResponseSuccess | createUserUsersPostResponseError)
-
-export const getCreateUserUsersPostUrl = () => {
-
-
-
-
-  return `/api/users`
-}
-
-/**
- * Creates a user with metadata request, provided that the current_user has sufficient permissions.
- *
- * Args:
- *     db: Database dependency.
- *     current_user: Current user dependency. Must not be None (e.g. user must be logged in).
- *     request: Metadata of user to be added.
- * @summary Create User
- */
-export const createUserUsersPost = async (createUser: CreateUser, options?: Parameters<typeof customFetch>[1]): Promise<createUserUsersPostResponse> => {
-
-  return customFetch<createUserUsersPostResponse>(getCreateUserUsersPostUrl(),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', createUser, options?.headers)
-  }
-);}
-
-
-export type deleteUserMeUsersMeDeleteResponse200 = {
-  data: DeleteUserStatus
-  status: 200
-}
-
-export type deleteUserMeUsersMeDeleteResponse401 = {
-  data: DetailHTTPErrorResponse
-  status: 401
-}
-
-export type deleteUserMeUsersMeDeleteResponseSuccess = (deleteUserMeUsersMeDeleteResponse200) & {
-  headers: Headers;
-};
-export type deleteUserMeUsersMeDeleteResponseError = (deleteUserMeUsersMeDeleteResponse401) & {
-  headers: Headers;
-};
-
-export type deleteUserMeUsersMeDeleteResponse = (deleteUserMeUsersMeDeleteResponseSuccess | deleteUserMeUsersMeDeleteResponseError)
-
-export const getDeleteUserMeUsersMeDeleteUrl = () => {
-
-
-
-
-  return `/api/users/me`
-}
-
-/**
- * Delete the user currently logged in.
- * @summary Delete User Me
- */
-export const deleteUserMeUsersMeDelete = async ( options?: Parameters<typeof customFetch>[1]): Promise<deleteUserMeUsersMeDeleteResponse> => {
-
-  return customFetch<deleteUserMeUsersMeDeleteResponse>(getDeleteUserMeUsersMeDeleteUrl(),
-  {
-    ...options,
-    method: 'DELETE'
-
-
   }
 );}
 
@@ -5773,106 +5856,6 @@ export const getReadUserMeUsersMeGetUrl = () => {
 export const readUserMeUsersMeGet = async ( options?: Parameters<typeof customFetch>[1]): Promise<readUserMeUsersMeGetResponse> => {
 
   return customFetch<readUserMeUsersMeGetResponse>(getReadUserMeUsersMeGetUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-export type deleteUserUsersUserIdDeleteResponse200 = {
-  data: DeleteUserStatus
-  status: 200
-}
-
-export type deleteUserUsersUserIdDeleteResponse401 = {
-  data: DetailHTTPErrorResponse
-  status: 401
-}
-
-export type deleteUserUsersUserIdDeleteResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type deleteUserUsersUserIdDeleteResponseSuccess = (deleteUserUsersUserIdDeleteResponse200) & {
-  headers: Headers;
-};
-export type deleteUserUsersUserIdDeleteResponseError = (deleteUserUsersUserIdDeleteResponse401 | deleteUserUsersUserIdDeleteResponse422) & {
-  headers: Headers;
-};
-
-export type deleteUserUsersUserIdDeleteResponse = (deleteUserUsersUserIdDeleteResponseSuccess | deleteUserUsersUserIdDeleteResponseError)
-
-export const getDeleteUserUsersUserIdDeleteUrl = (userId: string,) => {
-
-
-
-
-  return `/api/users/${userId}`
-}
-
-/**
- * Delete the user with user_id if the current user has sufficient permissions to perform this action. Throw an exception if the user currently logged in has insufficient permissions.
- * @summary Delete User
- */
-export const deleteUserUsersUserIdDelete = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteUserUsersUserIdDeleteResponse> => {
-
-  return customFetch<deleteUserUsersUserIdDeleteResponse>(getDeleteUserUsersUserIdDeleteUrl(userId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-export type readUserUsersUserNameGetResponse200 = {
-  data: User
-  status: 200
-}
-
-export type readUserUsersUserNameGetResponse401 = {
-  data: DetailHTTPErrorResponse
-  status: 401
-}
-
-export type readUserUsersUserNameGetResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type readUserUsersUserNameGetResponseSuccess = (readUserUsersUserNameGetResponse200) & {
-  headers: Headers;
-};
-export type readUserUsersUserNameGetResponseError = (readUserUsersUserNameGetResponse401 | readUserUsersUserNameGetResponse422) & {
-  headers: Headers;
-};
-
-export type readUserUsersUserNameGetResponse = (readUserUsersUserNameGetResponseSuccess | readUserUsersUserNameGetResponseError)
-
-export const getReadUserUsersUserNameGetUrl = (userName: string,) => {
-
-
-
-
-  return `/api/users/${userName}`
-}
-
-/**
- * Get user by username.
- *
- * Args:
- *     user_name: Username of user.
- *     db: Database dependency.
- * @summary Read User
- */
-export const readUserUsersUserNameGet = async (userName: string, options?: Parameters<typeof customFetch>[1]): Promise<readUserUsersUserNameGetResponse> => {
-
-  return customFetch<readUserUsersUserNameGetResponse>(getReadUserUsersUserNameGetUrl(userName),
   {
     ...options,
     method: 'GET'

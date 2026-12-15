@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.main import app
 from src.novels.constants import Role
 from src.novels.models import Chapter, ChapterContent, Novel
@@ -25,7 +25,7 @@ STARFALL_UPLOAD_ARTIFACT = (
 
 
 def _auth_headers(user: User) -> dict[str, str]:
-    token = create_access_token({"sub": user.user_name}, timedelta(minutes=30))
+    token = create_user_access_token(user, timedelta(minutes=30))
     return {"Authorization": f"Bearer {token}"}
 
 

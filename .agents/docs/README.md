@@ -10,6 +10,7 @@ they describe changes.
 | Task | Read |
 | --- | --- |
 | Change editor synchronization, content revisions, or label porting | [Editor persistence](editor-persistence.md) |
+| Change editor auth cookies, token revocation, invite codes, or route guards | [Editor auth and access](editor-auth.md) |
 | Change chapter-translation actions, artifacts, staging, or recovery | [Chapter translation](chapter-translation.md) |
 | Find worker entry points or change object storage | [Background services and files](background-services.md) |
 | Change memory-job configuration, ordering, claims, or retries | [Memory jobs](memory-jobs.md) |

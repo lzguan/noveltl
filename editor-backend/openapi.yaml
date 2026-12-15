@@ -723,6 +723,29 @@ components:
       - term
       title: CreateGlossaryTerm
       type: object
+    CreateInviteCode:
+      properties:
+        expiresAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Expiresat
+        maxUses:
+          anyOf:
+          - minimum: 1.0
+            type: integer
+          - type: 'null'
+          default: 1
+          title: Maxuses
+        note:
+          anyOf:
+          - maxLength: 128
+            type: string
+          - type: 'null'
+          title: Note
+      title: CreateInviteCode
+      type: object
     CreateLabelData:
       description: "Pydantic schema for validating create requests for label data.\n\
         \nAttributes:\n    chapter_content_id: UUID of chapter content being labelled."
@@ -919,25 +942,60 @@ components:
       - sourceWorkTitle
       title: CreateSourceWork
       type: object
-    CreateUser:
-      description: "Pydantic schema to validate data required to create a user.\n\n\
-        Attributes:\n    user_name: Username of user being created.\n    user_password:\
-        \ Unhashed password of user being create.\n    user_type: UserType type of\
-        \ user to be created.\nNotes:"
+    CreatedInviteCode:
       properties:
-        userName:
-          title: Username
+        code:
+          title: Code
           type: string
-        userPassword:
-          title: Userpassword
+        codePrefix:
+          title: Codeprefix
           type: string
-        userType:
-          $ref: '#/components/schemas/UserType'
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        createdByUserId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Createdbyuserid
+        expiresAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Expiresat
+        inviteCodeId:
+          format: uuid
+          title: Invitecodeid
+          type: string
+        maxUses:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Maxuses
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        revokedAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Revokedat
+        usesCount:
+          title: Usescount
+          type: integer
       required:
-      - userName
-      - userPassword
-      - userType
-      title: CreateUser
+      - inviteCodeId
+      - codePrefix
+      - usesCount
+      - createdAt
+      - code
+      title: CreatedInviteCode
       type: object
     CreatedLabelPromotion:
       properties:
@@ -1012,27 +1070,6 @@ components:
       - op
       - labelId
       title: DeleteLabelOp
-      type: object
-    DeleteUserStatus:
-      description: "Pydantic schema to return status after deleting a user\n\nAttributes:\n\
-        \    status: One of 'success', 'fail', 'verify'.\n    detail: String denoting\
-        \ details of operation."
-      properties:
-        detail:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Detail
-        status:
-          enum:
-          - success
-          - fail
-          - verify
-          title: Status
-          type: string
-      required:
-      - status
-      title: DeleteUserStatus
       type: object
     DetailHTTPErrorResponse:
       description: "Generic error payload for HTTPException responses that only return\
@@ -1581,6 +1618,57 @@ components:
       type: object
     IntegerValue:
       type: integer
+    InviteCodeSummary:
+      properties:
+        codePrefix:
+          title: Codeprefix
+          type: string
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        createdByUserId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Createdbyuserid
+        expiresAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Expiresat
+        inviteCodeId:
+          format: uuid
+          title: Invitecodeid
+          type: string
+        maxUses:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Maxuses
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        revokedAt:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Revokedat
+        usesCount:
+          title: Usescount
+          type: integer
+      required:
+      - inviteCodeId
+      - codePrefix
+      - usesCount
+      - createdAt
+      title: InviteCodeSummary
+      type: object
     JobParams:
       discriminator:
         mapping:
@@ -3183,6 +3271,25 @@ components:
       - modelName
       - toolsets
       title: RecordMemoriesStageConfig
+      type: object
+    RegisterUser:
+      properties:
+        inviteCode:
+          minLength: 1
+          title: Invitecode
+          type: string
+        userName:
+          title: Username
+          type: string
+        userPassword:
+          minLength: 1
+          title: Userpassword
+          type: string
+      required:
+      - userName
+      - userPassword
+      - inviteCode
+      title: RegisterUser
       type: object
     RenameWorkflowRequest:
       additionalProperties: false
@@ -5120,6 +5227,10 @@ components:
       title: WorkflowUseCase
       type: string
   securitySchemes:
+    APIKeyCookie:
+      in: cookie
+      name: editor_access_token
+      type: apiKey
     OAuth2PasswordBearer:
       flows:
         password:
@@ -5149,6 +5260,7 @@ paths:
           description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Autolabel Models
   /auto-label-runs:
     get:
@@ -5195,6 +5307,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Auto Label Runs
   /auto-label-runs/{runId}/auto-labels:
     get:
@@ -5251,6 +5364,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Auto Labels By Run
   /auto-label-runs/{runId}/cancel:
     post:
@@ -5296,6 +5410,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Cancel Autolabel Run
   /auto-label-runs/{runId}/pause:
     post:
@@ -5347,6 +5462,7 @@ paths:
           description: NER service unavailable.
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Pause Autolabel Run
   /auto-label-runs/{runId}/resume:
     post:
@@ -5398,6 +5514,7 @@ paths:
           description: NER service unavailable.
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Resume Autolabel Run
   /auto-labels:
     post:
@@ -5469,6 +5586,7 @@ paths:
           description: NER catalog unavailable.
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Autolabels
   /auto-labels/{autoLabelId}:
     get:
@@ -5504,6 +5622,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Autolabel By Id
   /cached/{cachedId}:
     get:
@@ -5571,6 +5690,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Chapter Content By Id
   /chapter-contents/{chapterContentId}/term-search:
     get:
@@ -5617,6 +5737,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Search Chapter Content Term
   /chapters:
     get:
@@ -5671,6 +5792,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Chapters By Novel
   /chapters/upload:
     post:
@@ -5729,6 +5851,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Chapters By Upload
   /chapters/{chapterId}:
     delete:
@@ -5765,6 +5888,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Delete Chapter
     get:
       description: "Endpoint for retrieving chapter by id.\n\nRaises:\n    404: Chapter\
@@ -5799,6 +5923,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Chapter By Id
     patch:
       description: "Update chapter metadata.\n\nRaises:\n    404: Chapter not found.\n\
@@ -5839,6 +5964,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Update Chapter
   /chapters/{chapterId}/content:
     get:
@@ -5874,6 +6000,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Chapter Content
     patch:
       description: "Apply text operations to the most recent content of a chapter.\
@@ -5939,6 +6066,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Update Chapter Content
   /chapters/{chapterId}/content-status/{chapterContentId}:
     get:
@@ -5982,6 +6110,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Chapter Content Status
   /chapters/{chapterId}/content-versions:
     get:
@@ -6022,6 +6151,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Chapter Content Versions
   /chapters/{chapterId}/publish:
     post:
@@ -6057,6 +6187,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Action Publish Chapter
   /edit-chapter-data/{chapterId}:
     post:
@@ -6116,6 +6247,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Edit Chapter Data
   /edit-chapter-data/{chapterId}/label-data:
     post:
@@ -6177,6 +6309,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Edit Chapter Label Data
   /filters/functions:
     get:
@@ -6241,6 +6374,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Functions
       tags:
       - filters
@@ -6280,6 +6414,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Filter Function
       tags:
       - filters
@@ -6315,6 +6450,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Validate Filter Function
       tags:
       - filters
@@ -6357,6 +6493,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Function
       tags:
       - filters
@@ -6399,6 +6536,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Grouping
       tags:
       - filters
@@ -6482,6 +6620,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Grouping Values
       tags:
       - filters
@@ -6537,6 +6676,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Instances Advanced
       tags:
       - filters
@@ -6597,6 +6737,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Update Filter Instance
       tags:
       - filters
@@ -6655,6 +6796,7 @@ paths:
           description: Service Unavailable
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Run Python Annotation
       tags:
       - filters
@@ -6713,6 +6855,7 @@ paths:
           description: Service Unavailable
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Run Python Filter
       tags:
       - filters
@@ -6771,6 +6914,7 @@ paths:
           description: Service Unavailable
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Run Python Group
       tags:
       - filters
@@ -6817,6 +6961,7 @@ paths:
           description: Service Unavailable
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Run Python Label Source
       tags:
       - filters
@@ -6875,6 +7020,7 @@ paths:
           description: Service Unavailable
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Run Python Map
       tags:
       - filters
@@ -6967,6 +7113,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Workflows
       tags:
       - filters
@@ -7009,6 +7156,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Workflow
       tags:
       - filters
@@ -7056,6 +7204,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Rename Filter Workflow
       tags:
       - filters
@@ -7128,6 +7277,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Workflow Groupings
       tags:
       - filters
@@ -7198,9 +7348,98 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Workflow Instances
       tags:
       - filters
+  /invite-codes:
+    get:
+      operationId: get_invite_codes_invite_codes_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/InviteCodeSummary'
+                title: Response Get Invite Codes Invite Codes Get
+                type: array
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
+      summary: Get Invite Codes
+    post:
+      operationId: mint_invite_code_invite_codes_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInviteCode'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedInviteCode'
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
+      summary: Mint Invite Code
+  /invite-codes/{inviteCodeId}:
+    delete:
+      operationId: delete_invite_code_invite_codes__inviteCodeId__delete
+      parameters:
+      - in: path
+        name: inviteCodeId
+        required: true
+        schema:
+          format: uuid
+          title: Invitecodeid
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteCodeSummary'
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
+      summary: Delete Invite Code
   /label-datas:
     get:
       description: Gets all label datas in a label group, optionally filtered by chapter
@@ -7254,6 +7493,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Label Datas By Group Chapters
   /label-datas/{labelDataId}:
     get:
@@ -7289,6 +7529,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Label Data
     patch:
       description: "Applies a stream of edit operations to labels.\n\nRaises:\n  \
@@ -7360,6 +7601,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Update Label Data Stream
   /label-datas/{labelDataId}/labels:
     get:
@@ -7398,6 +7640,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Labels By Label Data
   /label-groups:
     get:
@@ -7435,6 +7678,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Label Groups
     post:
       description: "Creates a new label group.\n\nRaises:\n    404: Novel not found.\n\
@@ -7495,6 +7739,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Label Group
   /label-groups/{labelGroupId}:
     get:
@@ -7530,6 +7775,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Label Group
     patch:
       description: "Updates a label group (e.g. rename).\n\nRaises:\n    404: Label\
@@ -7570,6 +7816,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Update Label Group
   /label-groups/{labelGroupId}/label-datas:
     post:
@@ -7634,6 +7881,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Label Data
   /label-groups/{labelGroupId}/label-promotions:
     post:
@@ -7687,6 +7935,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Label Promotion
   /label-promotions/{promotionId}/failures:
     get:
@@ -7743,6 +7992,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Label Promotion Failures
   /labels/{labelId}:
     get:
@@ -7777,6 +8027,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Label
   /languages:
     get:
@@ -7820,6 +8071,22 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Read Language By Code
+  /logout:
+    post:
+      operationId: logout_logout_post
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
+      summary: Logout
   /memories/{memoryId}:
     delete:
       operationId: remove_memory_memories__memoryId__delete
@@ -7854,6 +8121,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Remove Memory
     get:
       operationId: read_memory_memories__memoryId__get
@@ -7892,6 +8160,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory
   /memories/{memoryId}/content:
     patch:
@@ -7937,6 +8206,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Edit Memory Content
   /memories/{memoryId}/expiration:
     patch:
@@ -7982,6 +8252,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Edit Memory Expiration
   /memories/{memoryId}/review-status:
     patch:
@@ -8027,6 +8298,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Edit Memory Review Status
   /memory-agent/config:
     get:
@@ -8046,6 +8318,7 @@ paths:
           description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory Agent Config
   /memory-agent/job-summaries:
     get:
@@ -8085,6 +8358,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory Job Summaries
   /memory-agent/job-summaries/{memoryJobId}:
     get:
@@ -8124,6 +8398,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory Job Summary
   /memory-agent/jobs:
     get:
@@ -8166,6 +8441,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory Jobs
     post:
       operationId: add_memory_job_memory_agent_jobs_post
@@ -8202,6 +8478,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Add Memory Job
   /memory-agent/jobs/{memoryJobId}:
     delete:
@@ -8243,6 +8520,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Remove Memory Job
     get:
       operationId: read_memory_job_memory_agent_jobs__memoryJobId__get
@@ -8281,6 +8559,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory Job
   /memory-agent/jobs/{memoryJobId}/abort:
     post:
@@ -8320,6 +8599,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Abort Memory Job
   /memory-agent/jobs/{memoryJobId}/start:
     post:
@@ -8371,6 +8651,7 @@ paths:
           description: Service Unavailable
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Start Memory Job
   /memory-agent/jobs/{memoryJobId}/tasks:
     get:
@@ -8427,6 +8708,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory Tasks
   /memory-agent/jobs/{memoryJobId}/tasks/{chapterId}:
     delete:
@@ -8482,6 +8764,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Remove Memory Task
     get:
       operationId: read_memory_task_memory_agent_jobs__memoryJobId__tasks__chapterId__get
@@ -8534,6 +8817,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory Task
   /memory-agent/jobs/{memoryJobId}/tasks/{chapterId}/retry:
     post:
@@ -8599,6 +8883,7 @@ paths:
           description: Service Unavailable
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Retry Memory Task
   /memory-agent/jobs/{memoryJobId}/tasks/{chapterId}/start:
     post:
@@ -8664,6 +8949,7 @@ paths:
           description: Service Unavailable
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Start Memory Task
   /memory-groups:
     get:
@@ -8700,6 +8986,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memory Groups
     post:
       operationId: add_memory_group_memory_groups_post
@@ -8736,6 +9023,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Add Memory Group
   /memory-groups/{memoryGroupId}/chapters/{chapterId}/memories:
     get:
@@ -8826,6 +9114,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memories At Chapter
   /memory-groups/{memoryGroupId}/conventions:
     get:
@@ -8894,6 +9183,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Conventions
     post:
       operationId: add_convention_memory_groups__memoryGroupId__conventions_post
@@ -8938,6 +9228,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Add Convention
   /memory-groups/{memoryGroupId}/conventions/{conventionId}:
     delete:
@@ -8980,6 +9271,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Remove Convention
     put:
       operationId: put_convention_memory_groups__memoryGroupId__conventions__conventionId__put
@@ -9031,6 +9323,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Put Convention
   /memory-groups/{memoryGroupId}/conventions/{conventionId}/review-status:
     patch:
@@ -9083,6 +9376,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Edit Convention Review Status
   /memory-groups/{memoryGroupId}/glossary/chapters/{chapterId}/memories:
     get:
@@ -9163,6 +9457,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Glossary Memories At Chapter
   /memory-groups/{memoryGroupId}/glossary/memories:
     get:
@@ -9223,6 +9518,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Glossary Memories
     post:
       operationId: add_glossary_memory_memory_groups__memoryGroupId__glossary_memories_post
@@ -9273,6 +9569,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Add Glossary Memory
   /memory-groups/{memoryGroupId}/glossary/memories/{memoryId}/terms:
     get:
@@ -9323,6 +9620,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Terms For Memory
     put:
       operationId: replace_glossary_memory_terms_memory_groups__memoryGroupId__glossary_memories__memoryId__terms_put
@@ -9378,6 +9676,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Replace Glossary Memory Terms
   /memory-groups/{memoryGroupId}/glossary/terms:
     get:
@@ -9461,6 +9760,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Glossary Terms
     post:
       operationId: add_glossary_term_memory_groups__memoryGroupId__glossary_terms_post
@@ -9511,6 +9811,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Add Glossary Term
   /memory-groups/{memoryGroupId}/glossary/terms/{termId}:
     delete:
@@ -9553,6 +9854,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Remove Glossary Term
     patch:
       operationId: edit_glossary_term_memory_groups__memoryGroupId__glossary_terms__termId__patch
@@ -9610,6 +9912,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Edit Glossary Term
   /memory-groups/{memoryGroupId}/glossary/terms/{termId}/memories:
     get:
@@ -9682,6 +9985,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memories For Term
   /memory-groups/{memoryGroupId}/glossary/terms/{termId}/review-status:
     patch:
@@ -9734,6 +10038,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Edit Glossary Term Review Status
   /memory-groups/{memoryGroupId}/memories:
     get:
@@ -9804,6 +10109,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Memories
   /memory-groups/{memoryGroupId}/translations:
     get:
@@ -9858,6 +10164,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Term Translations
   /memory-groups/{memoryGroupId}/translations/{termId}:
     delete:
@@ -9900,6 +10207,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Remove Term Translation
     put:
       operationId: put_term_translation_memory_groups__memoryGroupId__translations__termId__put
@@ -9951,6 +10259,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Put Term Translation
   /memory-groups/{memoryGroupId}/translations/{termId}/review-status:
     patch:
@@ -10003,6 +10312,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Edit Term Translation Review Status
   /novels:
     get:
@@ -10041,6 +10351,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Novels
     post:
       description: "Add a new novel to the database.\n\nRaises:\n    404: Language\
@@ -10073,6 +10384,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Novel
   /novels/mine:
     get:
@@ -10119,6 +10431,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Novels Mine
   /novels/{novelId}:
     get:
@@ -10154,6 +10467,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Novel
     patch:
       description: "Update the novel with novel_id.\n\nRaises:\n    404: Novel not\
@@ -10195,6 +10509,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Update Novel
   /novels/{novelId}/chapters:
     post:
@@ -10238,6 +10553,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Chapter
   /novels/{novelId}/chapters/visibility:
     post:
@@ -10283,6 +10599,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Action Update Chapters Visibility
   /novels/{novelId}/label-promotions:
     get:
@@ -10348,6 +10665,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Label Promotions
   /novels/{novelId}/publish:
     post:
@@ -10387,6 +10705,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Start Novel Publish
       tags:
       - publishing
@@ -10444,6 +10763,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Novel Publish Jobs
       tags:
       - publishing
@@ -10486,6 +10806,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Novel Publish Job
       tags:
       - publishing
@@ -10528,6 +10849,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Novel Publish Status
       tags:
       - publishing
@@ -10612,6 +10934,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Search Novel Term
   /novels/{novelId}/with-contributors:
     get:
@@ -10647,6 +10970,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Novel With Contributors
   /publishing/targets:
     get:
@@ -10669,6 +10993,7 @@ paths:
           description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Publishing Targets
       tags:
       - publishing
@@ -10701,6 +11026,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Publishing Target
       tags:
       - publishing
@@ -10736,6 +11062,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Delete Publishing Target
       tags:
       - publishing
@@ -10776,6 +11103,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Update Publishing Target
       tags:
       - publishing
@@ -10815,6 +11143,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Publishing Target Members
       tags:
       - publishing
@@ -10855,6 +11184,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Upsert Publishing Target Member
       tags:
       - publishing
@@ -10897,6 +11227,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Delete Publishing Target Member
       tags:
       - publishing
@@ -10932,21 +11263,18 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Test Publishing Target
       tags:
       - publishing
   /register:
     post:
-      description: "Endpoint for registering a new user. Client with registration\
-        \ request must not be logged in.\n\nArgs:\n    request: Create user request.\n\
-        \    db: Database dependency.\n    current_user: Optional user dependency.\
-        \ Should be None for this function to succeed."
       operationId: register_user_register_post
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateUser'
+              $ref: '#/components/schemas/RegisterUser'
         required: true
       responses:
         '200':
@@ -10955,12 +11283,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: Successful Response
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Invalid invite code or field too long.
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Unauthorized
+          description: User already logged in.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Username already exists.
         '422':
           content:
             application/json:
@@ -10969,6 +11309,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Register User
   /source-works:
     get:
@@ -11015,6 +11356,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Source Works
     post:
       description: "Create a new source work.\n\nRaises:\n    400: Data in some field\
@@ -11047,6 +11389,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create Source Work
   /source-works/{sourceWorkId}:
     get:
@@ -11082,6 +11425,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Source Work
     patch:
       description: "Update a source work's metadata.\n\nRaises:\n    404: Source work\
@@ -11123,6 +11467,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Update Source Work
   /source-works/{sourceWorkId}/novels:
     get:
@@ -11162,12 +11507,10 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Novels By Source Work
   /token:
     post:
-      description: "Verifies a client's login request and returns a token if it succeeds.\n\
-        \nArgs:\n    db: Database dependency.\n    form_data: OAuth2PasswordRequestForm\
-        \ dependency."
       operationId: login_for_access_token_token_post
       requestBody:
         content:
@@ -11187,7 +11530,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Password does not match.
+          description: Invalid username or password.
         '422':
           content:
             application/json:
@@ -11244,6 +11587,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: List Jobs
       tags:
       - translations
@@ -11276,6 +11620,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Create
       tags:
       - translations
@@ -11298,6 +11643,7 @@ paths:
           description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: List Actions
       tags:
       - translations
@@ -11331,6 +11677,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Check
       tags:
       - translations
@@ -11366,6 +11713,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read
       tags:
       - translations
@@ -11407,6 +11755,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Accept Outputs
       tags:
       - translations
@@ -11459,6 +11808,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: List Batches
       tags:
       - translations
@@ -11501,6 +11851,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Cancel
       tags:
       - translations
@@ -11543,6 +11894,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Resume Batch
       tags:
       - translations
@@ -11585,6 +11937,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Retry
       tags:
       - translations
@@ -11627,6 +11980,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Start Batch
       tags:
       - translations
@@ -11662,6 +12016,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Cancel All
       tags:
       - translations
@@ -11706,6 +12061,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: List Outputs
       tags:
       - translations
@@ -11757,6 +12113,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read Output
       tags:
       - translations
@@ -11792,6 +12149,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Resume All
       tags:
       - translations
@@ -11827,6 +12185,7 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Retry All
       tags:
       - translations
@@ -11862,64 +12221,11 @@ paths:
           description: Validation Error
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Start
       tags:
       - translations
-  /users:
-    post:
-      description: "Creates a user with metadata request, provided that the current_user\
-        \ has sufficient permissions.\n\nArgs:\n    db: Database dependency.\n   \
-        \ current_user: Current user dependency. Must not be None (e.g. user must\
-        \ be logged in).\n    request: Metadata of user to be added."
-      operationId: create_user_users_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateUser'
-        required: true
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/User'
-          description: Successful Response
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Unauthorized
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      security:
-      - OAuth2PasswordBearer: []
-      summary: Create User
   /users/me:
-    delete:
-      description: Delete the user currently logged in.
-      operationId: delete_user_me_users_me_delete
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteUserStatus'
-          description: Successful Response
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Unauthorized
-      security:
-      - OAuth2PasswordBearer: []
-      summary: Delete User Me
     get:
       description: "Return the current logged in user.\n\nArgs:\n    current_user:\
         \ Current user dependency."
@@ -11939,74 +12245,5 @@ paths:
           description: Unauthorized
       security:
       - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
       summary: Read User Me
-  /users/{userId}:
-    delete:
-      description: Delete the user with user_id if the current user has sufficient
-        permissions to perform this action. Throw an exception if the user currently
-        logged in has insufficient permissions.
-      operationId: delete_user_users__userId__delete
-      parameters:
-      - in: path
-        name: userId
-        required: true
-        schema:
-          format: uuid
-          title: Userid
-          type: string
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteUserStatus'
-          description: Successful Response
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Unauthorized
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      security:
-      - OAuth2PasswordBearer: []
-      summary: Delete User
-  /users/{userName}:
-    get:
-      description: "Get user by username.\n\nArgs:\n    user_name: Username of user.\n\
-        \    db: Database dependency."
-      operationId: read_user_users__userName__get
-      parameters:
-      - in: path
-        name: userName
-        required: true
-        schema:
-          title: Username
-          type: string
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/User'
-          description: Successful Response
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Unauthorized
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      security:
-      - OAuth2PasswordBearer: []
-      summary: Read User

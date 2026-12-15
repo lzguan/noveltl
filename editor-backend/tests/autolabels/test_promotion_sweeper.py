@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from src.auth.models import User
-from src.auth.utils import create_access_token
+from src.auth.utils import create_user_access_token
 from src.autolabels.constants import AutoLabelProgress, PromotionItemOutcome
 from src.autolabels.exceptions import EnqueueFailedException
 from src.autolabels.models import AutoLabel, LabelPromotionJob, LabelPromotionJobItem
@@ -27,7 +27,7 @@ from tests.autolabels.test_promotion_processing import _add_autolabelled_chapter
 
 
 def _headers(user: User) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token({'sub': user.user_name}, timedelta(minutes=30))}"}
+    return {"Authorization": f"Bearer {create_user_access_token(user, timedelta(minutes=30))}"}
 
 
 def _add_label_group(db: Session, scenario: DatabaseScenario, name: str) -> uuid.UUID:

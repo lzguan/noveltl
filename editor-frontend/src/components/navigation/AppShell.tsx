@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
 import { Link, Outlet, useNavigate } from "react-router-dom";
 
-import { readUserMeUsersMeGet } from "@/api/endpoints/default/default";
-import type { User } from "@/api/models";
+import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -15,64 +13,19 @@ import {
 import { AppRoutes, routeTo } from "@/routes";
 import { ChevronDownIcon, LogInIcon, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react";
 
-function clearStoredAuth() {
-	window.localStorage.removeItem("access_token");
-	window.localStorage.removeItem("token_type");
-	window.sessionStorage.removeItem("access_token");
-	window.sessionStorage.removeItem("token_type");
-}
-
-function useAuth() {
-	const [user, setUser] = useState<User | null>(null);
-
-	useEffect(() => {
-		const token = window.localStorage.getItem("access_token");
-		if (!token) {
-			return;
-		}
-		let ignore = false;
-		readUserMeUsersMeGet()
-			.then((res) => {
-				if (ignore) return;
-				if (res.status === 200) {
-					setUser(res.data);
-				} else if (res.status === 401) {
-					clearStoredAuth();
-					setUser(null);
-				}
-			})
-			.catch((err) => {
-				console.error("Failed to fetch user data", err);
-			})
-			.finally(() => {});
-		return () => {
-			ignore = true;
-		};
-	}, []);
-
-	function logout() {
-		clearStoredAuth();
-		setUser(null);
-	}
-
-	return { user, logout };
-}
-
 function UserMenu() {
 	const { user, logout } = useAuth();
 	const navigate = useNavigate();
 
-	function handleLogout() {
-		logout();
-		navigate("/login", { replace: true })?.catch((err) => {
-			console.error("Failed to navigate after logout", err);
-		});
+	async function handleLogout() {
+		await logout();
+		navigate(AppRoutes.LOGIN, { replace: true });
 	}
 
 	if (!user) {
 		return (
 			<Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
-				<Link to="/login">
+				<Link to={AppRoutes.LOGIN}>
 					<LogInIcon data-icon="inline-start" className="size-3.5" />
 					Login
 				</Link>
@@ -99,7 +52,7 @@ function UserMenu() {
 					</Link>
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />
-				<DropdownMenuItem onClick={handleLogout}>
+				<DropdownMenuItem onClick={() => void handleLogout()}>
 					<LogOutIcon className="size-4" />
 					Log Out
 				</DropdownMenuItem>

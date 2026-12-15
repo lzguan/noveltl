@@ -20,10 +20,8 @@ describe("parseChapterUploadV1", () => {
 			ok: true,
 			summary: {
 				chapterCount: 4,
-				draftCount: 0,
 				maxChapterNum: 4,
 				minChapterNum: 1,
-				publicCount: 4,
 			},
 		});
 	});
@@ -47,10 +45,8 @@ describe("parseChapterUploadV1", () => {
 			ok: true,
 			summary: {
 				chapterCount: 2,
-				draftCount: 1,
 				maxChapterNum: 4,
 				minChapterNum: 1,
-				publicCount: 1,
 			},
 		});
 	});

@@ -116,7 +116,7 @@ function UploadSummary({ file, summary }: { file: File; summary: ChapterUploadSu
 				<CardDescription>V1 JSON chapter upload</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+				<dl className="grid grid-cols-2 gap-4 text-sm">
 					<div className="flex flex-col gap-1">
 						<dt className="text-muted-foreground">Chapters</dt>
 						<dd className="font-medium">{summary.chapterCount}</dd>
@@ -126,14 +126,6 @@ function UploadSummary({ file, summary }: { file: File; summary: ChapterUploadSu
 						<dd className="font-medium">
 							{summary.minChapterNum}–{summary.maxChapterNum}
 						</dd>
-					</div>
-					<div className="flex flex-col gap-1">
-						<dt className="text-muted-foreground">Public</dt>
-						<dd className="font-medium">{summary.publicCount}</dd>
-					</div>
-					<div className="flex flex-col gap-1">
-						<dt className="text-muted-foreground">Draft</dt>
-						<dd className="font-medium">{summary.draftCount}</dd>
 					</div>
 				</dl>
 			</CardContent>

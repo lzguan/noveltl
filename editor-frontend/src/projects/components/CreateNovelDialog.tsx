@@ -127,7 +127,6 @@ function CreateNovelDialog({
 			novelDescription: values.novelDescription.trim() || null,
 			novelTitle: values.novelTitle.trim(),
 			novelType: values.novelType,
-			novelVisibility: values.novelVisibility,
 			sourceWorkId: values.sourceWorkId,
 		};
 

@@ -364,7 +364,6 @@ export function useAutoLabelRuns({
 					params,
 					start: filter.start ?? null,
 					end: filter.end ?? null,
-					isPublic: filter.isPublic ?? null,
 					chapterIds: null,
 				});
 				if (generationRef.current !== generation) {

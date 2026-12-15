@@ -3,7 +3,6 @@ import type { AutoLabelMetaWithCid, AutoLabelProgress, AutoLabelRun } from "@/ap
 export type ChapterFilter = {
 	readonly start?: number;
 	readonly end?: number;
-	readonly isPublic?: boolean;
 };
 
 export type ChapterMatchStatus = "match" | "outdated";

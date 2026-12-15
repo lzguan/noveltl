@@ -9,7 +9,6 @@ const CHAPTERS: ProvChapter[] = [3, 7].map((chapterNum) =>
 		chapterId: CProvId(`00000000-0000-0000-0000-00000000000${chapterNum}`),
 		chapterNum,
 		chapterTitle: `Title ${chapterNum}`,
-		chapterIsPublic: false,
 		novelId: "novel-1",
 	}),
 );

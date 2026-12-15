@@ -47,12 +47,10 @@ export type NovelDataManager = DataManager<
 		/**
 		 * @param chapterNum - Must be unique across the novel.
 		 * @param chapterTitle - Display title.
-		 * @param chapterIsPublic - Visibility flag.
 		 */
 		addChapter: (
 			chapterNum: number,
 			chapterTitle: string,
-			chapterIsPublic: boolean,
 		) => Effect.Effect<RequestEvent[], UnknownError | DuplicateChapterNumException>;
 
 		/**

@@ -1,11 +1,9 @@
 import { memo, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Eye, Pencil, Tag, Upload, type LucideIcon } from "lucide-react";
-import type { Visibility } from "@/api/models";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { EditorMode } from "../managers/editorManager";
-import { getVisibilityMeta, NovelVisibilityDialog } from "./NovelVisibilityDialog";
 import { PublishNovelDialog } from "./PublishNovelDialog";
 
 const MODES: { mode: EditorMode; label: string; icon: LucideIcon }[] = [
@@ -19,10 +17,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 	trailing,
 	novelId,
 	novelTitle,
-	novelVisibility,
 	canPublish = false,
-	publicChapterCount,
-	totalChapterCount,
 	currentChapterNum,
 	hasPreviousChapter,
 	hasNextChapter,
@@ -31,16 +26,12 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 	onPreviousChapter,
 	onNextChapter,
 	onSetMode,
-	onVisibilityUpdated,
 }: {
 	brand?: ReactNode;
 	trailing?: ReactNode;
 	novelId: string;
 	novelTitle: string;
-	novelVisibility: Visibility;
 	canPublish?: boolean;
-	publicChapterCount: number;
-	totalChapterCount: number;
 	currentChapterNum: number | null;
 	hasPreviousChapter: boolean;
 	hasNextChapter: boolean;
@@ -49,12 +40,8 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 	onPreviousChapter: () => void;
 	onNextChapter: () => void;
 	onSetMode: (m: EditorMode) => void;
-	onVisibilityUpdated: (visibility: Visibility) => void;
 }) {
-	const [showVisibility, setShowVisibility] = useState(false);
 	const [showPublish, setShowPublish] = useState(false);
-	const visibilityMeta = getVisibilityMeta(novelVisibility);
-	const VisibilityIcon = visibilityMeta.icon;
 	const canGoPrevious = currentChapterNum !== null && hasPreviousChapter;
 	const canGoNext = currentChapterNum !== null && hasNextChapter;
 
@@ -136,18 +123,6 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 						Publish
 					</Button>
 				)}
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					className="h-7 shrink-0 gap-1.5 px-2.5 text-xs font-medium"
-					aria-label={`Novel visibility: ${visibilityMeta.label}`}
-					title="Change novel visibility"
-					onClick={() => setShowVisibility(true)}
-				>
-					<VisibilityIcon className="size-3" aria-hidden="true" />
-					{visibilityMeta.label}
-				</Button>
 				<div
 					role="group"
 					aria-label="Editor mode"
@@ -181,16 +156,6 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 					</>
 				)}
 			</div>
-			{showVisibility && (
-				<NovelVisibilityDialog
-					novelId={novelId}
-					currentVisibility={novelVisibility}
-					publicChapterCount={publicChapterCount}
-					totalChapterCount={totalChapterCount}
-					onUpdated={onVisibilityUpdated}
-					onClose={() => setShowVisibility(false)}
-				/>
-			)}
 			{canPublish && showPublish && (
 				<PublishNovelDialog
 					novelId={novelId}

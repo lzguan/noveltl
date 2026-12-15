@@ -45,7 +45,6 @@ describe("useOpenChapterContents", () => {
 							novelId: "novel-1",
 							chapterNum: 1,
 							chapterTitle: "Chapter 1",
-							chapterIsPublic: true,
 						}),
 					},
 					data: {

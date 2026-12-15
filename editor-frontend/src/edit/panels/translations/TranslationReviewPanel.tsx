@@ -25,7 +25,6 @@ import {
 	TranslationAcceptJobScopeMode,
 	TranslationAcceptRangeScopeMode,
 	TranslationAcceptRequestOnExisting,
-	Visibility,
 } from "@/api/models";
 import type {
 	Language,
@@ -158,7 +157,6 @@ function NewTranslatedNovelForm({
 				novelAuthor: author.trim() || null,
 				novelDescription: null,
 				novelType: NovelType.translation,
-				novelVisibility: Visibility.NUMBER_0,
 				sourceWorkId,
 			});
 			if (response.status !== 200) {
@@ -172,7 +170,6 @@ function NewTranslatedNovelForm({
 				novelTitle: response.data.novelTitle,
 				languageCode: response.data.languageCode,
 				novelType: response.data.novelType,
-				novelVisibility: response.data.novelVisibility,
 			});
 		} catch (error: unknown) {
 			setSubmitError(requestErrorMessage(error));

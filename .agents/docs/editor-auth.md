@@ -8,7 +8,7 @@
   - Tokens carry `sub = str(user.user_id)` and `ver = user.token_version`. `POST /logout` bumps `users.token_version` and clears the cookie, invalidating all previously minted tokens for that user.
 - **Access control invariants:**
   - `UserType.ADMIN` only gates platform admin routes via `require_admin` ([dependencies.py](../../editor-backend/src/auth/dependencies.py), currently `/invite-codes`). Admins have no read/write bypass on novels, chapters, labels, autolabels, or filters, and cannot impersonate other users via editing endpoints.
-  - All Editor resource access (`novel_mod_access_select`, `chapter_mod_access_select`, and downstream label/autolabel/filter/memory checks) is strictly contributor-only via `NovelContributor` membership; `novel_visibility` and `chapter_is_public` no longer grant non-contributor read access.
+  - All Editor resource access (`novel_mod_access_select`, `chapter_mod_access_select`, and downstream label/autolabel/filter/memory checks) is strictly contributor-only via `NovelContributor` membership. Legacy `novel_visibility` and `chapter_is_public` columns, endpoints, and UI dialogs have been removed.
 - **DB-backed invite codes:**
   - `InviteCode` ([models.py](../../editor-backend/src/auth/models.py)) stores `code_prefix` and a unique SHA-256 `code_hash` (never plaintext), plus `note`, `max_uses`, `uses_count`, `expires_at`, and `revoked_at`.
   - Admin endpoints (`POST /invite-codes`, `GET /invite-codes`, `DELETE /invite-codes/{inviteCodeId}`) require `require_admin` (`403` for non-admins).
@@ -22,5 +22,4 @@
 
 ## Follow-up proposals (not yet implemented)
 
-- **Drop legacy visibility columns & UI:** Remove the now-unused `novel_visibility` and `chapter_is_public` columns (Alembic migration), visibility update endpoints, and frontend visibility dialogs.
 - **Arbitrary file upload → chapter parser (post-deploy):** Expand chapter ingestion beyond structured uploads to parse `.txt`, `.epub`, and eventually `.pdf` files into chapters under mild constraints (e.g., heading heuristics / TOC extraction plus a user confirmation preview step before creating chapters).

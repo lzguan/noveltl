@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import { Visibility, type Novel } from "@/api/models";
+import type { Novel } from "@/api/models";
 import type { Role } from "@/api/models/role";
 import type { readEditChapterDataEditChapterDataChapterIdPostResponse } from "@/api/endpoints/default/default";
 import { buildIdRepository } from "./idRepository";
@@ -19,7 +19,6 @@ const mockNovel: Novel = {
 	novelId: NOVEL_ID,
 	novelTitle: "Test Novel",
 	novelType: "original",
-	novelVisibility: Visibility.NUMBER_0,
 	languageCode: "en",
 	sourceWorkId: SOURCE_WORK_ID,
 };
@@ -33,7 +32,6 @@ function makeNovelDataWithoutLabelGroups(): NovelData {
 				chapterId: UUID1,
 				chapterNum: 1,
 				chapterTitle: "Chapter 1",
-				chapterIsPublic: false,
 				novelId: NOVEL_ID,
 			},
 		],

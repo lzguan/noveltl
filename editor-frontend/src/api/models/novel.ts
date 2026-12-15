@@ -5,7 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NovelType } from './novelType';
-import type { Visibility } from './visibility';
 
 /**
  * Pydantic schema for novel.
@@ -15,7 +14,6 @@ import type { Visibility } from './visibility';
  *     novel_title: String title of novel.
  *     novel_description: String summary or description of novel.
  *     novel_author: String author or description of novel.
- *     novel_visibility: Visibility enum of novel.
  *     novel_type: NovelType enum of novel.
  *     language_code: String code key to language of the novel.
  *     source_work_id: UUID foreign key to source work of the novel.
@@ -27,6 +25,5 @@ export interface Novel {
   novelId: string;
   novelTitle: string;
   novelType: NovelType;
-  novelVisibility: Visibility;
   sourceWorkId: string;
 }

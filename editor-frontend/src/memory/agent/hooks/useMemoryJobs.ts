@@ -6,7 +6,8 @@ import type { MemoryJobSummary } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import type { Loadable } from "@/lib/loadable";
 import { useLatestRequest, useLatestRequestMap } from "@/lib/hooks/useLatestRequest";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePollEffect } from "@/lib/hooks/usePollEffect";
+import { useCallback, useRef, useState } from "react";
 
 const JOB_POLL_INTERVAL_MS = 2_500;
 const DISPATCH_WATCH_MS = 15_000;
@@ -150,17 +151,18 @@ export function useMemoryJobs(memoryGroupId: string) {
 
 	const hasActiveJob = jobs.status === "ready" && jobs.data.some((summary) => isClaimed(summary));
 
-	useEffect(() => {
-		if ((!hasActiveJob && !watchingDispatch) || refreshing) return;
-		const timeout = window.setTimeout(() => {
-			const now = Date.now();
-			if (watchingDispatch && now >= dispatchWatchUntil.current) {
+	usePollEffect(
+		async () => {
+			if (watchingDispatch && Date.now() >= dispatchWatchUntil.current) {
 				setWatchingDispatch(false);
 			}
-			void reloadJobs();
-		}, JOB_POLL_INTERVAL_MS);
-		return () => window.clearTimeout(timeout);
-	}, [hasActiveJob, refreshing, reloadJobs, watchingDispatch]);
+			await reloadJobs();
+		},
+		{
+			enabled: (hasActiveJob || watchingDispatch) && !refreshing,
+			intervalMs: JOB_POLL_INTERVAL_MS,
+		},
+	);
 
 	return {
 		jobs,

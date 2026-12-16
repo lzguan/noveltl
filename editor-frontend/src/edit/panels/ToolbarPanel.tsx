@@ -46,7 +46,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 	const canGoNext = currentChapterNum !== null && hasNextChapter;
 
 	return (
-		<header className="grid h-11 min-w-0 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background px-3">
+		<header className="grid h-11 min-w-0 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-sidebar px-3">
 			<div className="flex min-w-0 items-center gap-2">
 				{brand && (
 					<>
@@ -70,13 +70,13 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 			<div
 				role="group"
 				aria-label="Chapter navigation"
-				className="inline-flex h-7 shrink-0 items-center justify-self-center rounded-md border bg-background shadow-xs"
+				className="inline-flex h-7 shrink-0 items-center justify-self-center gap-0.5"
 			>
 				<Button
 					type="button"
 					variant="ghost"
 					size="icon-xs"
-					className="h-full w-7 rounded-r-none border-r"
+					className="size-7 text-muted-foreground hover:text-foreground"
 					aria-label="Previous chapter"
 					title="Previous chapter"
 					disabled={!canGoPrevious}
@@ -86,7 +86,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 				</Button>
 				<span
 					className={cn(
-						"min-w-14 px-2 text-center text-xs font-medium tabular-nums select-none",
+						"min-w-14 px-1.5 text-center text-xs font-medium tabular-nums select-none",
 						currentChapterNum === null && "text-muted-foreground",
 					)}
 					title={
@@ -101,7 +101,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 					type="button"
 					variant="ghost"
 					size="icon-xs"
-					className="h-full w-7 rounded-l-none border-l"
+					className="size-7 text-muted-foreground hover:text-foreground"
 					aria-label="Next chapter"
 					title="Next chapter"
 					disabled={!canGoNext}
@@ -114,9 +114,9 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 				{canPublish && (
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						size="sm"
-						className="h-7 shrink-0 gap-1.5 px-2.5 text-xs font-medium"
+						className="h-7 shrink-0 gap-1.5 px-2.5 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
 						onClick={() => setShowPublish(true)}
 					>
 						<Upload className="size-3" aria-hidden="true" />
@@ -126,7 +126,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 				<div
 					role="group"
 					aria-label="Editor mode"
-					className="inline-flex shrink-0 items-center rounded-md border bg-muted p-0.5"
+					className="inline-flex shrink-0 items-center rounded-md bg-muted/80 p-0.5"
 				>
 					{MODES.map(({ mode: m, label, icon: Icon }) => {
 						const active = mode === m;
@@ -136,9 +136,9 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 								type="button"
 								aria-pressed={active}
 								className={cn(
-									"inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
+									"inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors",
 									active
-										? "bg-background text-foreground shadow-xs"
+										? "bg-background text-primary"
 										: "text-muted-foreground hover:text-foreground",
 								)}
 								onClick={() => onSetMode(m)}

@@ -77,8 +77,8 @@ export function ChapterPanel({
 					key={c.chapterId}
 					className={`flex items-center gap-1 px-1.5 py-1 rounded text-xs [content-visibility:auto] [contain-intrinsic-size:auto_28px] ${
 						c.chapterId === currentChapterId
-							? "bg-accent font-medium"
-							: "hover:bg-accent/50 text-muted-foreground"
+							? "bg-primary/10 font-medium text-primary"
+							: "hover:bg-sidebar-accent text-muted-foreground hover:text-foreground"
 					}`}
 				>
 					<button

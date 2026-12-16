@@ -41,20 +41,25 @@ function LabelGroupRow({
 	return (
 		<div
 			className={cn(
-				"flex items-center gap-2 p-1.5 rounded cursor-pointer text-sm",
-				activeId === id && "bg-accent",
+				"group flex items-center gap-2 px-1.5 py-1 rounded cursor-pointer text-xs",
+				activeId === id
+					? "bg-primary/10 font-medium text-primary"
+					: "text-foreground/80 hover:bg-sidebar-accent hover:text-foreground",
 			)}
 			onClick={() => onSetActive(id)}
 		>
 			<div
-				className={cn("w-3 h-3 rounded-full shrink-0", statusClass)}
+				className={cn("w-2.5 h-2.5 rounded-full shrink-0", statusClass)}
 				style={{ backgroundColor: `#${view.color.toString(16).padStart(6, "0")}` }}
 			/>
 			<span className="flex-1 truncate">{view.labelGroup.labelGroupName}</span>
 			<Button
 				variant="ghost"
 				size="icon-sm"
-				className="h-6 w-6 shrink-0"
+				className={cn(
+					"h-5 w-5 shrink-0 transition-opacity hover:opacity-100",
+					view.visible ? "opacity-30 group-hover:opacity-80" : "opacity-80",
+				)}
 				onClick={(e) => {
 					e.stopPropagation();
 					onToggleVisibility(id);
@@ -70,7 +75,7 @@ function LabelGroupRow({
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="h-6 w-6 shrink-0"
+					className="h-5 w-5 shrink-0 opacity-0 transition-opacity group-hover:opacity-80 hover:opacity-100"
 					onClick={(e) => {
 						e.stopPropagation();
 						onReloadLabelData(id);

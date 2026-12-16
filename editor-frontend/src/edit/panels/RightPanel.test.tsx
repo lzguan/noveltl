@@ -1,5 +1,6 @@
 import { expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { RightPanel, type RightPanelTab } from "./RightPanel";
 
@@ -21,12 +22,14 @@ describe("RightPanel", () => {
 		{
 			value: "first",
 			label: "First tab",
+			icon: Sparkles,
 			content: <div>First content</div>,
 			mountMode: "unmount",
 		},
 		{
 			value: "second",
 			label: "Second tab",
+			icon: Sparkles,
 			content: <div>Second content</div>,
 			mountMode: "unmount",
 		},
@@ -80,12 +83,14 @@ describe("RightPanel", () => {
 					{
 						value: "persistent",
 						label: "Persistent tab",
+						icon: Sparkles,
 						content: <StatefulContent />,
 						mountMode: "activity",
 					},
 					{
 						value: "lazy",
 						label: "Lazy tab",
+						icon: Sparkles,
 						content: <EffectProbe onSetup={hiddenSetup} onCleanup={hiddenCleanup} />,
 						mountMode: "activity",
 					},
@@ -121,12 +126,14 @@ describe("RightPanel", () => {
 					{
 						value: "always",
 						label: "Always tab",
+						icon: Sparkles,
 						content: <EffectProbe onSetup={setup} onCleanup={cleanup} />,
 						mountMode: "always",
 					},
 					{
 						value: "other",
 						label: "Other tab",
+						icon: Sparkles,
 						content: <div>Other content</div>,
 						mountMode: "unmount",
 					},

@@ -37,18 +37,24 @@ export const LeftPanel = memo(function LeftPanel({
 }) {
 	const [tab, setTab] = useState("chapters");
 	return (
-		<Tabs value={tab} onValueChange={setTab} className="h-full flex flex-col">
+		<Tabs value={tab} onValueChange={setTab} className="h-full flex flex-col gap-0">
 			<TabsList
 				variant="line"
-				className="w-full shrink-0 justify-start overflow-x-auto overflow-y-hidden px-1 pt-1 group-data-horizontal/tabs:h-auto"
+				className="h-9 w-full shrink-0 items-center justify-start gap-0.5 rounded-none border-b bg-sidebar px-2 py-0"
 			>
-				<TabsTrigger value="chapters" className="flex-none">
+				<TabsTrigger
+					value="chapters"
+					className="h-full flex-none rounded-none px-2 text-xs"
+				>
 					Chapters
 				</TabsTrigger>
-				<TabsTrigger value="label-groups" className="flex-none">
+				<TabsTrigger
+					value="label-groups"
+					className="h-full flex-none rounded-none px-2 text-xs"
+				>
 					Labels
 				</TabsTrigger>
-				<TabsTrigger value="search" className="flex-none">
+				<TabsTrigger value="search" className="h-full flex-none rounded-none px-2 text-xs">
 					Search
 				</TabsTrigger>
 			</TabsList>

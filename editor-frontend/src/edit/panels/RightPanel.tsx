@@ -1,6 +1,8 @@
 import { Activity, memo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { RightPanelTabActiveContext } from "./rightPanelTabActive";
 
 const DEFAULT_RIGHT_PANEL_WIDTH = 448;
@@ -14,7 +16,8 @@ function clampRightPanelWidth(width: number) {
 
 export type RightPanelTab = Readonly<{
 	value: string;
-	label: ReactNode;
+	label: string;
+	icon: LucideIcon;
 	content: ReactNode;
 	mountMode: "unmount" | "activity" | "always";
 }>;
@@ -82,17 +85,42 @@ export const RightPanel = memo(function RightPanel({
 				onPointerCancel={stopResize}
 				onKeyDown={resizeWithKeyboard}
 			/>
-			<Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-				<TabsList
-					variant="line"
-					className="w-full shrink-0 justify-start overflow-x-auto overflow-y-hidden px-1 pt-1 pb-2 group-data-horizontal/tabs:h-auto"
-				>
-					{tabs.map((tab) => (
-						<TabsTrigger key={tab.value} value={tab.value} className="flex-none">
-							{tab.label}
-						</TabsTrigger>
-					))}
-				</TabsList>
+			<Tabs
+				value={activeTab}
+				onValueChange={setActiveTab}
+				className="h-full flex flex-col gap-0"
+			>
+				<TooltipProvider delayDuration={300}>
+					<TabsList
+						variant="line"
+						className="h-9 w-full shrink-0 items-center justify-start gap-0.5 rounded-none border-b bg-sidebar px-2 py-0"
+					>
+						{tabs.map((tab) => {
+							const active = activeTab === tab.value;
+							const Icon = tab.icon;
+							const trigger = (
+								<TabsTrigger
+									key={tab.value}
+									value={tab.value}
+									aria-label={active ? undefined : tab.label}
+									className="h-full flex-none rounded-none px-2 text-xs [&_svg:not([class*='size-'])]:size-3.5"
+								>
+									<Icon aria-hidden="true" />
+									{active && <span>{tab.label}</span>}
+								</TabsTrigger>
+							);
+							if (active) return trigger;
+							return (
+								<Tooltip key={tab.value}>
+									<TooltipTrigger asChild>{trigger}</TooltipTrigger>
+									<TooltipContent side="bottom" sideOffset={4}>
+										{tab.label}
+									</TooltipContent>
+								</Tooltip>
+							);
+						})}
+					</TabsList>
+				</TooltipProvider>
 				{tabs.map((tab) => {
 					const active = activeTab === tab.value;
 					const content = (

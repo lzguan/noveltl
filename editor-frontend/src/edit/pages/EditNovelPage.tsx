@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Effect } from "effect";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
+import { BookOpen, Bot, Filter, Languages, Sparkles } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { UserMenu } from "@/components/navigation/AppShell";
 import { routeTo } from "@/routes";
@@ -362,6 +363,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			{
 				value: "auto-labels",
 				label: "Auto Labels",
+				icon: Sparkles,
 				mountMode: "always",
 				content: (
 					<AutoLabelPanel
@@ -383,6 +385,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			{
 				value: "filters",
 				label: "Filters",
+				icon: Filter,
 				mountMode: "activity",
 				content: (
 					<FiltersPanel key={novelServerId} novelId={novelServerId} gotoText={gotoText} />
@@ -391,6 +394,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			{
 				value: "memories",
 				label: "Memories",
+				icon: BookOpen,
 				mountMode: "activity",
 				content: (
 					<MemoryPanel
@@ -405,12 +409,14 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			{
 				value: "memory-agent",
 				label: "Agent Jobs",
+				icon: Bot,
 				mountMode: "activity",
 				content: <MemoryAgentPanel novelId={novelServerId} />,
 			},
 			{
 				value: "translations",
 				label: "Translations",
+				icon: Languages,
 				mountMode: "activity",
 				content: (
 					<TranslationsPanel
@@ -507,7 +513,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 				onDismiss={editorErrors.dismiss}
 			/>
 			<div className="flex flex-1 min-h-0 overflow-hidden">
-				<div className="w-56 border-r shrink-0 flex flex-col min-h-0">
+				<div className="w-56 border-r bg-sidebar shrink-0 flex flex-col min-h-0">
 					<LeftPanel
 						novelId={novel.novel.novelId}
 						gotoText={gotoText}
@@ -542,7 +548,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 						onScrollElementChange={setEditorScrollElement}
 					/>
 				</div>
-				<div className="shrink-0 flex flex-col min-h-0">
+				<div className="shrink-0 bg-sidebar flex flex-col min-h-0">
 					<MemoryGroupsProvider key={novel.novel.novelId} novelId={novel.novel.novelId}>
 						<RightPanel tabs={rightPanelTabs} />
 					</MemoryGroupsProvider>

@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { readNovelsMineNovelsMineGet } from "@/api/endpoints/default/default";
 import type { Novel } from "@/api/models";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Empty,
 	EmptyContent,
@@ -13,11 +12,12 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { routeTo } from "@/routes";
-import { BookOpenIcon, PencilLineIcon, PlusIcon, UploadIcon } from "lucide-react";
+import { ArrowRightIcon, PlusIcon, SearchIcon, UploadIcon } from "lucide-react";
 import { CreateNovelDialog } from "../components/CreateNovelDialog";
 import { UploadChaptersDialog } from "../components/UploadChaptersDialog";
 
@@ -29,44 +29,66 @@ function formatLabel(value: string) {
 }
 
 function NovelEditCard({ novel, isNew = false }: { novel: Novel; isNew?: boolean }) {
+	const author = novel.novelAuthor?.trim() || null;
+	const description = novel.novelDescription?.trim() || null;
+
 	return (
 		<Link
 			to={routeTo.edit.novel(novel.novelId)}
-			className="group flex items-start justify-between gap-4 rounded-lg border bg-background p-4 transition-colors hover:bg-muted/50"
+			className="group flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/35"
 		>
-			<div className="flex min-w-0 items-start gap-3">
-				<div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-					<BookOpenIcon className="size-4" />
-				</div>
-				<div className="min-w-0">
-					<div className="flex items-center gap-2">
-						<div className="truncate font-medium">{novel.novelTitle}</div>
-						{isNew && <Badge>New</Badge>}
-					</div>
-					<div className="mt-1 flex flex-wrap items-center gap-1.5">
-						<Badge variant="secondary" className="text-[10px]">
-							{formatLabel(novel.novelType)}
+			<div className="space-y-1.5">
+				<div className="flex items-start justify-between gap-2">
+					<h2 className="line-clamp-2 text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-primary">
+						{novel.novelTitle}
+					</h2>
+					{isNew && (
+						<Badge variant="secondary" className="shrink-0 text-[10px]">
+							New
 						</Badge>
-						<Badge variant="outline" className="text-[10px]">
-							{novel.languageCode.toUpperCase()}
-						</Badge>
-					</div>
+					)}
 				</div>
+				{author && <p className="truncate text-xs text-muted-foreground">{author}</p>}
+				{description && (
+					<p className="line-clamp-2 pt-0.5 text-xs leading-relaxed text-muted-foreground/90">
+						{description}
+					</p>
+				)}
 			</div>
-			<PencilLineIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+
+			<div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-muted-foreground">
+				<div className="flex items-center gap-1.5">
+					<span className="rounded bg-muted px-1.5 py-0.5 font-medium uppercase tracking-wide text-foreground/80">
+						{novel.languageCode}
+					</span>
+					<span aria-hidden="true">·</span>
+					<span>{formatLabel(novel.novelType)}</span>
+				</div>
+				<ArrowRightIcon
+					aria-hidden="true"
+					className="size-3.5 shrink-0 text-primary opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
+				/>
+			</div>
 		</Link>
 	);
 }
 
 function EditDashboardSkeleton() {
 	return (
-		<div className="space-y-3">
-			{Array.from({ length: 4 }).map((_, i) => (
-				<div key={i} className="flex items-center gap-4 rounded-lg border p-4">
-					<Skeleton className="size-9 shrink-0 rounded-md" />
-					<div className="flex-1 space-y-2">
-						<Skeleton className="h-4 w-2/3" />
+		<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+			{Array.from({ length: 6 }).map((_, i) => (
+				<div
+					key={i}
+					className="flex flex-col justify-between gap-5 rounded-xl border bg-card p-4"
+				>
+					<div className="space-y-2">
+						<Skeleton className="h-4 w-3/4" />
 						<Skeleton className="h-3 w-1/3" />
+						<Skeleton className="h-3 w-full" />
+					</div>
+					<div className="flex items-center gap-2">
+						<Skeleton className="h-4 w-8" />
+						<Skeleton className="h-3 w-16" />
 					</div>
 				</div>
 			))}
@@ -78,6 +100,7 @@ function EditDashboardPage() {
 	const [novels, setNovels] = useState<Novel[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<unknown>(null);
+	const [query, setQuery] = useState("");
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const [newNovelId, setNewNovelId] = useState<string | null>(null);
 	const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
@@ -101,18 +124,30 @@ function EditDashboardPage() {
 		}),
 	);
 
+	const filteredNovels = useMemo(() => {
+		const trimmed = query.trim().toLowerCase();
+		if (!trimmed) return novels;
+		return novels.filter(
+			(novel) =>
+				novel.novelTitle.toLowerCase().includes(trimmed) ||
+				(novel.novelAuthor?.toLowerCase().includes(trimmed) ?? false) ||
+				novel.languageCode.toLowerCase().includes(trimmed),
+		);
+	}, [novels, query]);
+
 	return (
 		<main className="h-full overflow-y-auto">
-			<section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10">
-				<header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-					<div className="flex flex-col gap-2">
-						<h1 className="text-4xl font-semibold tracking-tight">Edit workspace</h1>
-						<p className="max-w-3xl text-base text-muted-foreground">
-							Select a novel to start editing chapter content and managing labels.
+			<section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8">
+				<header className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
+					<div className="flex flex-col gap-1">
+						<h1 className="text-2xl font-semibold tracking-tight">Your Novels</h1>
+						<p className="text-sm text-muted-foreground">
+							Open a novel to edit chapters, review glossaries, and run translations.
 						</p>
 					</div>
-					<div className="flex flex-wrap gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						<Button
+							size="sm"
 							variant="outline"
 							disabled={loading || novels.length === 0}
 							onClick={() => setUploadDialogOpen(true)}
@@ -120,56 +155,92 @@ function EditDashboardPage() {
 							<UploadIcon data-icon="inline-start" />
 							Upload chapters
 						</Button>
-						<Button disabled={loading} onClick={() => setCreateDialogOpen(true)}>
+						<Button
+							size="sm"
+							disabled={loading}
+							onClick={() => setCreateDialogOpen(true)}
+						>
 							<PlusIcon data-icon="inline-start" />
 							Create novel
 						</Button>
 					</div>
 				</header>
 
-				<Card>
-					<CardHeader>
-						<CardTitle>Your novels</CardTitle>
-						<CardDescription>
-							Novels you can edit or manage.
-							{!loading && novels.length > 0 ? ` (${novels.length})` : ""}
-						</CardDescription>
-					</CardHeader>
-					<CardContent>
-						{loading && <EditDashboardSkeleton />}
+				{loading && <EditDashboardSkeleton />}
 
-						{!loading && error !== null && (
+				{!loading && error !== null && (
+					<Empty>
+						<EmptyHeader>
+							<EmptyTitle>Could not load novels</EmptyTitle>
+							<EmptyDescription>
+								Something went wrong while fetching your novels.
+							</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
+				)}
+
+				{!loading && !error && novels.length === 0 && (
+					<Empty>
+						<EmptyHeader>
+							<EmptyTitle>No novels yet</EmptyTitle>
+							<EmptyDescription>
+								Create your first novel to start uploading chapters and translating.
+							</EmptyDescription>
+						</EmptyHeader>
+						<EmptyContent>
+							<Button size="sm" onClick={() => setCreateDialogOpen(true)}>
+								<PlusIcon data-icon="inline-start" />
+								Create novel
+							</Button>
+						</EmptyContent>
+					</Empty>
+				)}
+
+				{!loading && !error && novels.length > 0 && (
+					<div className="flex flex-col gap-4">
+						<div className="flex flex-wrap items-center justify-between gap-3">
+							<div className="relative w-full max-w-xs">
+								<SearchIcon
+									aria-hidden="true"
+									className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+								/>
+								<Input
+									type="search"
+									value={query}
+									onChange={(event) => setQuery(event.target.value)}
+									placeholder="Filter novels..."
+									aria-label="Filter novels"
+									className="h-8 pl-8 text-xs"
+								/>
+							</div>
+							<span className="text-xs text-muted-foreground tabular-nums">
+								{filteredNovels.length === novels.length
+									? `${novels.length} ${novels.length === 1 ? "novel" : "novels"}`
+									: `${filteredNovels.length} of ${novels.length} novels`}
+							</span>
+						</div>
+
+						{filteredNovels.length === 0 ? (
 							<Empty>
 								<EmptyHeader>
-									<EmptyTitle>Could not load novels</EmptyTitle>
+									<EmptyTitle>No matching novels</EmptyTitle>
 									<EmptyDescription>
-										Something went wrong while fetching your novels.
-									</EmptyDescription>
-								</EmptyHeader>
-							</Empty>
-						)}
-
-						{!loading && !error && novels.length === 0 && (
-							<Empty>
-								<EmptyHeader>
-									<EmptyTitle>No novels found</EmptyTitle>
-									<EmptyDescription>
-										You don&apos;t have any novels to edit yet. Create a new one
-										to get started.
+										No novels matched &ldquo;{query.trim()}&rdquo;.
 									</EmptyDescription>
 								</EmptyHeader>
 								<EmptyContent>
-									<Button onClick={() => setCreateDialogOpen(true)}>
-										<PlusIcon data-icon="inline-start" />
-										Create novel
+									<Button
+										size="sm"
+										variant="outline"
+										onClick={() => setQuery("")}
+									>
+										Clear filter
 									</Button>
 								</EmptyContent>
 							</Empty>
-						)}
-
-						{!loading && !error && novels.length > 0 && (
-							<div className="space-y-2">
-								{novels.map((novel) => (
+						) : (
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+								{filteredNovels.map((novel) => (
 									<NovelEditCard
 										key={novel.novelId}
 										isNew={novel.novelId === newNovelId}
@@ -178,8 +249,8 @@ function EditDashboardPage() {
 								))}
 							</div>
 						)}
-					</CardContent>
-				</Card>
+					</div>
+				)}
 
 				<CreateNovelDialog
 					onCreated={(novel) => {

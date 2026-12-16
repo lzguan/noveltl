@@ -72,6 +72,11 @@ async def prepare(context: ActionTaskContext) -> None:
             chapter, memories = inputs["chapter"], inputs["memories"]
             if not isinstance(chapter, ChapterRecord) or not isinstance(memories, MemoriesRecord):
                 raise ValueError("Memory pruning requires chapter and memories records in their respective streams")
+            chapter_section = (
+                f"Chapter title: {chapter.title}\n\nChapter:\n{chapter.payload}"
+                if chapter.title
+                else f"Chapter:\n{chapter.payload}"
+            )
             item = BatchItem(
                 key=memories.key,
                 request=InferenceRequest(
@@ -80,7 +85,7 @@ async def prepare(context: ActionTaskContext) -> None:
                         InferenceMessage(role="system", content=instructions),
                         InferenceMessage(
                             role="user",
-                            content=f"Candidate memories:\n{format_memories(memories.payload)}\n\nChapter:\n{chapter.payload}",
+                            content=f"Candidate memories:\n{format_memories(memories.payload)}\n\n{chapter_section}",
                         ),
                     ),
                     temperature=config.temperature,

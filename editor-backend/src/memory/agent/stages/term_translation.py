@@ -14,6 +14,8 @@ async def run_term_translation_stage(
     chapter_num: int,
     language_name: str,
     config: TranslateTermsStageConfig,
+    *,
+    chapter_title: str | None = None,
 ) -> AgentRunResult[TermTranslationOutput] | None:
     glossary_context = await term_translation_context(
         deps.db, deps.mem_access_context, include_conventions=config.include_conventions
@@ -27,6 +29,8 @@ async def run_term_translation_stage(
     )
     async with agent:
         return await agent.run(
-            term_translation_request_prompt(chapter_text, chapter_num, language_name, glossary_context),
+            term_translation_request_prompt(
+                chapter_text, chapter_num, language_name, glossary_context, chapter_title=chapter_title
+            ),
             deps=deps,
         )

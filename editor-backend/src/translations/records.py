@@ -20,6 +20,7 @@ class ChapterRecord(Model):
     stream: str
     data_name: Literal["chapter"] = "chapter"
     payload: str
+    title: str | None = None
 
     @property
     def key(self) -> TranslationDataKey:

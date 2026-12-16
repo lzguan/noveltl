@@ -244,7 +244,12 @@ async def _run_single_task(
     # fetch chapter content and language
     cc_alias = aliased(ChapterContent)
     q = (
-        select(ChapterContent.chapter_content_id, ChapterContent.chapter_content_text, Chapter.chapter_num)
+        select(
+            ChapterContent.chapter_content_id,
+            ChapterContent.chapter_content_text,
+            Chapter.chapter_num,
+            Chapter.chapter_title,
+        )
         .select_from(Chapter)
         .where(Chapter.chapter_id == task.chapter_id)
         .join(ChapterContent, Chapter.chapter_id == ChapterContent.chapter_id)
@@ -258,7 +263,7 @@ async def _run_single_task(
         )
     )
     async with session_factory.begin() as db:
-        ccid, cctext, cnum = (await db.execute(q)).one()
+        ccid, cctext, cnum, ctitle = (await db.execute(q)).one()
         workspace = MemoryWorkspace(
             memory_job_id=task.memory_job_id, chapter_id=task.chapter_id, stage_num=task.stage_num
         )
@@ -282,11 +287,13 @@ async def _run_single_task(
             with ToolManager.parallel_execution_mode("sequential"):
                 match stage:
                     case RecordMemoriesStageConfig():
-                        result = await run_recording_stage(deps, cctext, cnum, lang_name, stage)
+                        result = await run_recording_stage(deps, cctext, cnum, lang_name, stage, chapter_title=ctitle)
                     case SummarizeConventionsStageConfig():
                         result = await run_conventions_stage(deps, cnum, lang_name, stage)
                     case TranslateTermsStageConfig():
-                        result = await run_term_translation_stage(deps, cctext, cnum, lang_name, stage)
+                        result = await run_term_translation_stage(
+                            deps, cctext, cnum, lang_name, stage, chapter_title=ctitle
+                        )
             await db.commit()
         return CompletedMemoryTask(
             memory_job_id=task.memory_job_id,

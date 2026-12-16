@@ -8,11 +8,17 @@ from src.memory.agent.prompts.recording import recording_request_prompt
 
 
 async def run_recording_stage(
-    deps: MemAgentDeps, chapter_text: str, chapter_num: int, language_name: str, config: RecordMemoriesStageConfig
+    deps: MemAgentDeps,
+    chapter_text: str,
+    chapter_num: int,
+    language_name: str,
+    config: RecordMemoriesStageConfig,
+    *,
+    chapter_title: str | None = None,
 ) -> AgentRunResult[str | ContinuitySummaryOutput]:
     agent = create_recording_agent(config.model_name, config.parse_toolsets())
     async with agent:
         return await agent.run(
-            recording_request_prompt(chapter_text, chapter_num, language_name),
+            recording_request_prompt(chapter_text, chapter_num, language_name, chapter_title=chapter_title),
             deps=deps,
         )

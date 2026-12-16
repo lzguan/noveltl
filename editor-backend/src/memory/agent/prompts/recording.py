@@ -88,8 +88,16 @@ needed.
 """.strip()
 
 
-def recording_request_prompt(chapter_text: str, chapter_num: int, language_name: str) -> str:
+def recording_request_prompt(
+    chapter_text: str,
+    chapter_num: int,
+    language_name: str,
+    *,
+    chapter_title: str | None = None,
+) -> str:
+    trimmed_title = chapter_title.strip() if chapter_title else ""
+    chapter_label = f"chapter {chapter_num}: {trimmed_title}" if trimmed_title else f"chapter {chapter_num}"
     return (
         f"Record memories with content written in {language_name} from the following chapter text "
-        f"(chapter {chapter_num}):\n\n{chapter_text}"
+        f"({chapter_label}):\n\n{chapter_text}"
     )

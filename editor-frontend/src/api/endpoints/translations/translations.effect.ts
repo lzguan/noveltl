@@ -609,7 +609,8 @@ export const ListOutputsTranslationJobsJobIdOutputsGet200Response = S.Struct({
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "chapterNum": S.Number,
   "chapterTitle": S.String,
-  "stagedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+  "stagedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "translatedTitle": S.optional(S.Union([S.String, S.Null]))
 })),
   "lastTargetNovelId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
   "selectedStageId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
@@ -666,7 +667,8 @@ export const ReadOutputTranslationJobsJobIdOutputsChapterIdGet200Response = S.St
   "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "stageNum": S.Number,
   "stagedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
-  "translatedText": S.String
+  "translatedText": S.String,
+  "translatedTitle": S.optional(S.Union([S.String, S.Null]))
 })
 
 export const ReadOutputTranslationJobsJobIdOutputsChapterIdGet401Response = S.Struct({

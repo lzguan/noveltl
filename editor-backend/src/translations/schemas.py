@@ -232,6 +232,7 @@ class TranslationOutputChapterSummary(Model):
     chapter_id: uuid.UUID
     chapter_num: int
     chapter_title: str
+    translated_title: str | None = None
     batch_id: uuid.UUID
     batch_num: int
     staged_at: datetime
@@ -252,6 +253,7 @@ class TranslationOutputChapterDetail(Model):
     chapter_id: uuid.UUID
     chapter_num: int
     chapter_title: str
+    translated_title: str | None = None
     batch_id: uuid.UUID
     batch_num: int
     source_chapter_content_id: uuid.UUID

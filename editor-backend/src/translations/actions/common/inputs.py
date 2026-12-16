@@ -48,15 +48,21 @@ async def iter_initial_records(
     db, batch_id = context.db, context.task.batch_id
     chapters = list(
         await db.execute(
-            select(TranslationJobChapter.chapter_id, ChapterContent.chapter_content_text)
+            select(TranslationJobChapter.chapter_id, Chapter.chapter_title, ChapterContent.chapter_content_text)
             .join(ChapterContent, ChapterContent.chapter_content_id == TranslationJobChapter.source_chapter_content_id)
             .join(Chapter, Chapter.chapter_id == TranslationJobChapter.chapter_id)
             .where(TranslationJobChapter.job_id == stage.job_id, TranslationJobChapter.batch_id == batch_id)
             .order_by(Chapter.chapter_num, Chapter.chapter_id)
         )
     )
-    for chapter_id, content in chapters:
-        yield ChapterRecord(chapter_id=chapter_id, stream="chapter", payload=content)
+    for chapter_id, title, content in chapters:
+        trimmed_title = title.strip() if title else ""
+        yield ChapterRecord(
+            chapter_id=chapter_id,
+            stream="chapter",
+            payload=content,
+            title=trimmed_title or None,
+        )
     for name, source in inputs.items():
         group = await db.scalar(
             select(MemoryGroup.memory_group_id)
@@ -81,11 +87,15 @@ async def iter_initial_records(
                     yield record
             case TermsInput():
                 translations = await read_term_translation_map(db, source.memory_group_id)
-                for chapter_id, content in chapters:
+                for chapter_id, title, content in chapters:
                     yield TermsRecord(
                         chapter_id=chapter_id,
                         stream=name,
-                        payload={term: translation for term, translation in translations.items() if term in content},
+                        payload={
+                            term: translation
+                            for term, translation in translations.items()
+                            if term in content or (title and term in title)
+                        },
                     )
             case ConventionsInput():
                 conventions = [
@@ -99,7 +109,7 @@ async def iter_initial_records(
                         db, source.memory_group_id, review_statuses=[ReviewStatus.PENDING, ReviewStatus.APPROVED]
                     )
                 ]
-                for chapter_id, _ in chapters:
+                for chapter_id, _, _ in chapters:
                     yield ConventionsRecord(chapter_id=chapter_id, stream=name, payload=conventions)
 
 

@@ -537,3 +537,132 @@ async def test_finalize_publishes_only_the_complete_state_after_translation(
             for chapter_id in chapter_ids
         ),
     ]
+
+
+async def test_prepare_and_finalize_translate_chapter_titles(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    worker: MemoryObjectStore,
+    recording_codec: RecordingCodec,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.novels.constants import MAX_CHAPTER_TITLE_LEN
+    from src.translations.actions.translate import _parse_translated_chapter
+
+    # Parser unit cases: standard tag, case-insensitive tag, overlong clamping, missing tag fallback.
+    assert _parse_translated_chapter("<title>Snowy Night</title>\n\nBody text.") == ("Snowy Night", "Body text.")
+    assert _parse_translated_chapter("  <TITLE>  Extra   Spaces  </TITLE>\r\n\r\nLine 1") == (
+        "Extra Spaces",
+        "Line 1",
+    )
+    long_title, body = _parse_translated_chapter(f"<title>{'A' * 300}</title>\n\nBody")
+    assert long_title == "A" * MAX_CHAPTER_TITLE_LEN
+    assert body == "Body"
+    assert _parse_translated_chapter("Plain body without tag") == (None, "Plain body without tag")
+
+    # End-to-end prepare includes title prompt only when ChapterRecord.title is present.
+    task_id, records = await make_job(async_test_db, sample_scenario, worker)
+    chapter_ids = [record.chapter_id for record in records if isinstance(record, ChapterRecord)]
+    titled_records = [
+        ChapterRecord(
+            chapter_id=record.chapter_id,
+            stream="chapter",
+            payload=record.payload,
+            title="雪夜初遇" if index == 0 else None,
+        )
+        for index, record in enumerate(records)
+        if isinstance(record, ChapterRecord)
+    ]
+    loader_task = (
+        await async_test_db.scalars(
+            select(TranslationTask)
+            .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
+            .where(TranslationStage.stage_num == 0)
+        )
+    ).one()
+    uploaded = await upload_file(
+        worker,
+        BytesIO(b"".join(encode_translation_record(record) for record in titled_records)),
+        storage_name="test",
+        bucket="test",
+        namespace="translations",
+        content_type="application/jsonl",
+    )
+    loader_task.output_file_id = await insert_file(async_test_db, uploaded)
+    await async_test_db.commit()
+
+    await prepare(task_id)
+    assert len(recording_codec.items) == len(chapter_ids)
+    by_chapter = {item.key.chapter_id: item.request for item in recording_codec.items}
+    titled_req = by_chapter[chapter_ids[0]]
+    assert "<title>...</title>" in titled_req.messages[0].content
+    assert "Chapter title: 雪夜初遇" in titled_req.messages[1].content
+    if len(chapter_ids) > 1:
+        untitled_req = by_chapter[chapter_ids[1]]
+        assert "<title>...</title>" not in untitled_req.messages[0].content
+        assert "Chapter title:" not in untitled_req.messages[1].content
+
+    # Finalize splits <title> into ChapterRecord.title and stores translated_title in staged outputs.
+    async_test_db.expunge_all()
+    task = await async_test_db.get(TranslationTask, task_id)
+    assert task is not None
+    task.status = State.PROCESSED
+    task.provider_output_id = "provider-output-titled"
+    await async_test_db.commit()
+
+    from pydantic import TypeAdapter
+
+    from src.translations.codecs.openai_chat import OpenAIChatBatchCodec
+    from src.translations.models import TranslationChapterOutput
+
+    real_codec = OpenAIChatBatchCodec(TypeAdapter(TranslationDataKey), max_tokens_field="max_tokens")
+    monkeypatch.setitem(MODEL_CODECS, "qwen-plus", lambda: real_codec)
+
+    def result_line(chapter_id: UUID, content: str) -> bytes:
+        custom_id = json.loads(
+            real_codec.encode_request(
+                BatchItem(key=TranslationDataKey(chapter_id, "chapter"), request=titled_req)
+            )
+        )["custom_id"]
+        return json.dumps(
+            {
+                "custom_id": custom_id,
+                "response": {
+                    "status_code": 200,
+                    "body": {
+                        "choices": [
+                            {"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}
+                        ]
+                    },
+                },
+            },
+            ensure_ascii=False,
+        ).encode()
+
+    output_lines = b"\n".join(
+        [
+            result_line(
+                chapter_id,
+                "<title>First Meeting on a Snowy Night</title>\n\nTranslated body."
+                if index == 0
+                else "Untitled body.",
+            )
+            for index, chapter_id in enumerate(chapter_ids)
+        ]
+    )
+
+    class TitledOutputClient(FakeBatchClient):
+        async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
+            yield output_lines
+
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", TitledOutputClient)
+    await finalize(task_id)
+
+    async_test_db.expunge_all()
+    staged_rows = {
+        row.chapter_id: (row.translated_title, row.translated_text)
+        for row in await async_test_db.scalars(select(TranslationChapterOutput))
+    }
+    assert staged_rows[chapter_ids[0]] == ("First Meeting on a Snowy Night", "Translated body.")
+    if len(chapter_ids) > 1:
+        assert staged_rows[chapter_ids[1]] == (None, "Untitled body.")

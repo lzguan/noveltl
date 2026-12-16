@@ -629,3 +629,77 @@ async def test_multistage_outputs_selection_and_accept(
     ).json()
     assert stage1_after["items"][0]["acceptedNovelIds"] == [str(fx.target_a.novel_id)]
     assert stage2_after["items"][0]["acceptedNovelIds"] == []
+
+
+async def test_accept_uses_translated_title_and_updates_on_overwrite(
+    client: TestClient, async_test_db: AsyncSession, test_db: Session
+) -> None:
+    fx = await _seed_outputs_fixture(async_test_db)
+    headers = _auth_headers(fx.editor)
+    stage = (
+        await async_test_db.scalars(
+            select(TranslationStage).where(
+                TranslationStage.job_id == fx.job_id,
+                TranslationStage.stage_num == 1,
+            )
+        )
+    ).one()
+
+    # Set translated_title on chapter 1 only; leave chapter 2 as None to test fallback.
+    ch1_output = await async_test_db.get(TranslationChapterOutput, (stage.stage_id, fx.chapters[0].chapter_id))
+    assert ch1_output is not None
+    ch1_output.translated_title = "Translated Dawn"
+    await async_test_db.commit()
+
+    # Outputs list and detail expose translatedTitle.
+    outputs_body = client.get(f"/translation-jobs/{fx.job_id}/outputs", headers=headers).json()
+    assert outputs_body["items"][0]["translatedTitle"] == "Translated Dawn"
+    assert outputs_body["items"][1]["translatedTitle"] is None
+    detail_body = client.get(
+        f"/translation-jobs/{fx.job_id}/outputs/{fx.chapters[0].chapter_id}", headers=headers
+    ).json()
+    assert detail_body["translatedTitle"] == "Translated Dawn"
+
+    # Initial accept creates chapter 1 with translatedTitle and chapter 2 falling back to source title.
+    resp = client.post(
+        f"/translation-jobs/{fx.job_id}/accept",
+        json={
+            "targetNovelId": str(fx.target_a.novel_id),
+            "scope": {"mode": "range", "startChapterNum": 1, "endChapterNum": 2},
+            "onExisting": "skip",
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["createdChapters"] == 2
+
+    test_db.expire_all()
+    titles = {
+        chapter.chapter_num: chapter.chapter_title
+        for chapter in test_db.scalars(select(Chapter).where(Chapter.novel_id == fx.target_a.novel_id))
+    }
+    assert titles == {1: "Translated Dawn", 2: "Source Title 2"}
+
+    # Updating staged translated_title and re-accepting with overwrite updates chapter 1's title
+    # while leaving chapter 2's title intact (since its translated_title is None).
+    ch1_output.translated_title = "Revised Dawn"
+    await async_test_db.commit()
+
+    overwrite_resp = client.post(
+        f"/translation-jobs/{fx.job_id}/accept",
+        json={
+            "targetNovelId": str(fx.target_a.novel_id),
+            "scope": {"mode": "range", "startChapterNum": 1, "endChapterNum": 2},
+            "onExisting": "overwrite",
+        },
+        headers=headers,
+    )
+    assert overwrite_resp.status_code == 200
+    assert overwrite_resp.json()["updatedChapters"] == 2
+
+    test_db.expire_all()
+    titles_after = {
+        chapter.chapter_num: chapter.chapter_title
+        for chapter in test_db.scalars(select(Chapter).where(Chapter.novel_id == fx.target_a.novel_id))
+    }
+    assert titles_after == {1: "Revised Dawn", 2: "Source Title 2"}

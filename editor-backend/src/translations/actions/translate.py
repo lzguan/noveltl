@@ -2,10 +2,12 @@
 
 import json
 import logging
+import re
 from collections.abc import AsyncIterator
 
 from src.files.access import fetch_file, get_file
 from src.files.dependencies import get_async_object_store
+from src.novels.constants import MAX_CHAPTER_TITLE_LEN
 from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, PollSpec, StepSpec, register_steps
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
@@ -45,7 +47,26 @@ from src.translations.types import TranslationTaskStatus
 _PREPARE_LEASE_SECONDS = 300
 _SUBMIT_LEASE_SECONDS = 300
 _FINALIZE_LEASE_SECONDS = 300
+_TITLE_LINE_RE = re.compile(r"^\s*<title>(.*?)</title>\s*(?:\r?\n|$)", re.IGNORECASE)
 logger = logging.getLogger(__name__)
+
+
+def _normalize_translated_title(raw: str) -> str | None:
+    normalized = " ".join(raw.split())
+    if not normalized:
+        return None
+    if len(normalized) > MAX_CHAPTER_TITLE_LEN:
+        return normalized[:MAX_CHAPTER_TITLE_LEN].rstrip()
+    return normalized
+
+
+def _parse_translated_chapter(text: str) -> tuple[str | None, str]:
+    match = _TITLE_LINE_RE.match(text)
+    if match is None:
+        return None, text
+    title = _normalize_translated_title(match.group(1))
+    body = text[match.end() :].lstrip("\r\n")
+    return title, body
 
 
 async def _stage(context: ActionTaskContext) -> tuple[TranslationStage, TranslateConfig]:
@@ -63,6 +84,15 @@ async def prepare(context: ActionTaskContext) -> None:
         f"Translate the supplied novel chapter into {config.target_language}. "
         "Preserve its meaning, narrative voice, dialogue, and paragraph structure. "
         "Return only the translated chapter, without commentary or Markdown fences."
+    )
+    title_instructions = (
+        " Translate the supplied chapter title as well, using the same tone, canonical term translations, "
+        "and conventions as the chapter body. Output the translated title on the very first line wrapped "
+        "in <title>...</title>, followed by a blank line and the translated chapter body. Keep the title "
+        f"concise and natural in {config.target_language}, without surrounding quotes, Markdown formatting, "
+        'or a redundant chapter-number prefix (omit "Chapter N:" since chapter numbers are displayed '
+        "separately; if the source title is only a chapter number with no subtitle, translate it normally). "
+        "Do not repeat the chapter title at the start of the chapter body."
     )
     memory_instructions = (
         " Use the context memories for consistent names and continuity; translate only the supplied chapter."
@@ -102,6 +132,10 @@ async def prepare(context: ActionTaskContext) -> None:
                     "Translation conventions:\n"
                     + json.dumps([rule.model_dump(mode="json") for rule in conventions.payload], ensure_ascii=False)
                 )
+            source_title = chapter.title.strip() if chapter.title else ""
+            if source_title:
+                system += title_instructions
+                sections.append(f"Chapter title: {source_title}")
             prompt = (
                 "\n\n".join([*sections, f"Chapter to translate:\n{chapter.payload}"]) if sections else chapter.payload
             )
@@ -184,7 +218,13 @@ async def finalize(context: ActionTaskContext) -> None:
             result = codec.decode_result(line)
             if isinstance(result, BatchItemFailure):
                 raise ValueError(f"Translation result failed for {result.key}: {result.error}")
-            yield ChapterRecord(chapter_id=result.key.chapter_id, stream=result.key.stream, payload=result.text)
+            translated_title, translated_body = _parse_translated_chapter(result.text)
+            yield ChapterRecord(
+                chapter_id=result.key.chapter_id,
+                stream=result.key.stream,
+                payload=translated_body,
+                title=translated_title,
+            )
 
     output = output_records(context, store, stage, records(), await stage_types(context.db, stage))
     encoded = (encode_translation_record(record) async for record in output)

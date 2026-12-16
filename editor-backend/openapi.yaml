@@ -4347,6 +4347,11 @@ components:
         translatedText:
           title: Translatedtext
           type: string
+        translatedTitle:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Translatedtitle
       required:
       - stageId
       - stageNum
@@ -4390,6 +4395,11 @@ components:
           format: date-time
           title: Stagedat
           type: string
+        translatedTitle:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Translatedtitle
       required:
       - chapterId
       - chapterNum

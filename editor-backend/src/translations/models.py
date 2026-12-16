@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import UUID
 
 from src.model_base import Base
+from src.novels.constants import MAX_CHAPTER_TITLE_LEN
 from src.translations.types import TranslationTaskStatus
 
 
@@ -124,6 +125,7 @@ class TranslationChapterOutput(Base):
     stage_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True)
     chapter_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True)
     job_id: Mapped[uuid.UUID] = mapped_column(UUID, nullable=False, index=True)
+    translated_title: Mapped[str | None] = mapped_column(String(MAX_CHAPTER_TITLE_LEN), nullable=True)
     translated_text: Mapped[str] = mapped_column(Text, nullable=False)
 
     __table_args__ = (

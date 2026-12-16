@@ -1,7 +1,16 @@
 import "./App.css";
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AppRoutes } from "./routes";
 import { AppShell } from "./components/navigation/AppShell";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Button } from "./components/ui/button";
+import {
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyTitle,
+} from "./components/ui/empty";
 import { Suspense, lazy } from "react";
 import { AuthProvider, RequireAuth } from "./auth/AuthContext";
 import { LoginPage } from "./auth/pages/LoginPage";
@@ -20,54 +29,77 @@ const SettingsPage = lazy(() =>
 	import("./settings/pages/SettingsPage").then((mod) => ({ default: mod.SettingsPage })),
 );
 
+function NotFoundPage() {
+	return (
+		<main className="flex min-h-screen items-center justify-center bg-background p-6">
+			<Empty className="max-w-md border">
+				<EmptyHeader>
+					<EmptyTitle>Page not found</EmptyTitle>
+					<EmptyDescription>
+						The page you&apos;re looking for doesn&apos;t exist or may have moved.
+					</EmptyDescription>
+				</EmptyHeader>
+				<EmptyContent>
+					<Button asChild size="sm">
+						<Link to={AppRoutes.EDIT.DASHBOARD}>Back to novels</Link>
+					</Button>
+				</EmptyContent>
+			</Empty>
+		</main>
+	);
+}
+
 function App() {
 	return (
-		<AuthProvider>
-			<Routes>
-				<Route
-					path={AppRoutes.ROOT}
-					element={<Navigate to={AppRoutes.EDIT.DASHBOARD} replace />}
-				/>
-				<Route path={AppRoutes.LOGIN} element={<LoginPage />} />
-				<Route path={AppRoutes.REGISTER} element={<RegisterPage />} />
-				<Route element={<RequireAuth />}>
+		<ErrorBoundary>
+			<AuthProvider>
+				<Routes>
 					<Route
-						element={
-							<LanguagesProvider>
-								<Outlet />
-							</LanguagesProvider>
-						}
-					>
-						<Route element={<AppShell />}>
+						path={AppRoutes.ROOT}
+						element={<Navigate to={AppRoutes.EDIT.DASHBOARD} replace />}
+					/>
+					<Route path={AppRoutes.LOGIN} element={<LoginPage />} />
+					<Route path={AppRoutes.REGISTER} element={<RegisterPage />} />
+					<Route element={<RequireAuth />}>
+						<Route
+							element={
+								<LanguagesProvider>
+									<Outlet />
+								</LanguagesProvider>
+							}
+						>
+							<Route element={<AppShell />}>
+								<Route
+									path={AppRoutes.EDIT.DASHBOARD}
+									element={
+										<Suspense fallback={<div>Loading...</div>}>
+											<EditDashboardPage />
+										</Suspense>
+									}
+								/>
+								<Route
+									path={AppRoutes.SETTINGS}
+									element={
+										<Suspense fallback={<div>Loading...</div>}>
+											<SettingsPage />
+										</Suspense>
+									}
+								/>
+							</Route>
 							<Route
-								path={AppRoutes.EDIT.DASHBOARD}
+								path={AppRoutes.EDIT.NOVEL}
 								element={
 									<Suspense fallback={<div>Loading...</div>}>
-										<EditDashboardPage />
-									</Suspense>
-								}
-							/>
-							<Route
-								path={AppRoutes.SETTINGS}
-								element={
-									<Suspense fallback={<div>Loading...</div>}>
-										<SettingsPage />
+										<EditNovelPage />
 									</Suspense>
 								}
 							/>
 						</Route>
-						<Route
-							path={AppRoutes.EDIT.NOVEL}
-							element={
-								<Suspense fallback={<div>Loading...</div>}>
-									<EditNovelPage />
-								</Suspense>
-							}
-						/>
 					</Route>
-				</Route>
-			</Routes>
-		</AuthProvider>
+					<Route path="*" element={<NotFoundPage />} />
+				</Routes>
+			</AuthProvider>
+		</ErrorBoundary>
 	);
 }
 

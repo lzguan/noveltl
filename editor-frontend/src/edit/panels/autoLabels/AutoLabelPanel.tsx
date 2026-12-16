@@ -20,7 +20,13 @@ import {
 	type CreateAutoLabelRunResult,
 	useAutoLabelRuns,
 } from "@/autolabels/runs/useAutoLabelRuns";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
 import type { LGProvId } from "../../controller/types/idTypes";
 import type { LabelGroupView } from "../../hooks/useTrackedLabelGroups";
 import { PromoteAutoLabelDialog } from "./PromoteAutoLabelDialog";
@@ -38,12 +44,6 @@ const CREATE_ERRORS: Record<Exclude<CreateAutoLabelRunResult, { ok: true }>["rea
 	unavailable: "The NER service is currently unavailable.",
 	failed: "Could not start the autolabel run.",
 };
-
-type AutoLabelView = "runs" | "create";
-
-function isAutoLabelView(value: string): value is AutoLabelView {
-	return value === "runs" || value === "create";
-}
 
 export function AutoLabelPanel({
 	novelId,
@@ -70,7 +70,7 @@ export function AutoLabelPanel({
 	previewLoading: boolean;
 	onSelectedRunChange: (selection: SelectedAutoLabelRun) => void;
 }) {
-	const [view, setView] = useState<AutoLabelView>("runs");
+	const [createOpen, setCreateOpen] = useState(false);
 	const [promotingRun, setPromotingRun] = useState<AutoLabelRun | null>(null);
 	const [detailRunId, setDetailRunId] = useState<string | null>(null);
 	const [runActionError, setRunActionError] = useState<string | null>(null);
@@ -138,118 +138,101 @@ export function AutoLabelPanel({
 		});
 	};
 
+	const openCreateDialog = () => {
+		setCreateOpen(true);
+		if (models.state.status === "idle") {
+			void models.load();
+		}
+	};
+
 	return (
-		<Tabs
-			value={view}
-			onValueChange={(value) => {
-				if (!isAutoLabelView(value)) return;
-				setView(value);
-				if (value === "create" && models.state.status === "idle") {
-					void models.load();
-				}
-			}}
-			className="h-full min-h-0 gap-0"
-		>
-			<TabsList
-				variant="line"
-				className="w-full shrink-0 justify-start border-b px-2 group-data-horizontal/tabs:h-auto"
-			>
-				<TabsTrigger value="runs" className="flex-none">
-					Runs
-				</TabsTrigger>
-				<TabsTrigger value="create" className="flex-none">
-					Create
-				</TabsTrigger>
-			</TabsList>
-			<TabsContent
-				value="runs"
-				forceMount
-				hidden={view !== "runs"}
-				className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
-			>
-				<AutoLabelRunsList
-					runs={runs.runs}
-					selectedRunId={runs.selectedRunId}
-					refreshing={runs.refreshing}
-					previewLoading={previewLoading}
-					pendingAction={runs.pendingAction}
-					actionError={runActionError}
-					openChapterContentIds={openChapterContentIds}
-					currentChapterId={currentChapterId}
-					onSelectRun={runs.selectRun}
-					onDeselectRun={runs.deselectRun}
-					onRefreshAllRuns={runs.refreshAll}
-					onReloadRun={runs.reloadRun}
-					onInspectRun={inspectRun}
-					onControlRun={controlRun}
-					canPromote={labelGroups.length > 0}
-					onPromoteRun={setPromotingRun}
-				/>
-				<PromotionJobsList
-					jobs={promotions.jobs}
-					runNames={runNames}
-					labelGroupNames={labelGroupNames}
-				/>
-				{detailEntry !== null && (
-					<AutoLabelRunDetailDialog
-						key={detailEntry.run.runId}
-						entry={detailEntry}
-						openChapterContentIds={openChapterContentIds}
-						chapterNumById={chapterNumByServerId}
-						pendingAction={runs.pendingAction}
-						actionError={runActionError}
-						canPromote={labelGroups.length > 0}
-						onReloadRun={runs.reloadRun}
-						onControlRun={controlRun}
-						onPromote={() => {
-							setDetailRunId(null);
-							setPromotingRun(detailEntry.run);
-						}}
-						onClose={() => setDetailRunId(null)}
-					/>
-				)}
-				{promotingRun !== null && (
-					<PromoteAutoLabelDialog
-						run={promotingRun}
-						labelGroups={labelGroups}
-						defaultLabelGroupId={activeId}
-						submitting={promotions.submitting}
-						onPromote={async (labelGroupId, filter, skipExistingLabels) => {
-							const error = await promote(
-								promotingRun,
-								labelGroupId,
-								filter,
-								skipExistingLabels,
-							);
-							if (error !== null) return error;
-							// The chosen group becomes active so its promoted labels are shown.
-							setActive(labelGroupId);
-							setPromotingRun(null);
+		<div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3">
+			<AutoLabelRunsList
+				runs={runs.runs}
+				selectedRunId={runs.selectedRunId}
+				refreshing={runs.refreshing}
+				previewLoading={previewLoading}
+				pendingAction={runs.pendingAction}
+				actionError={runActionError}
+				openChapterContentIds={openChapterContentIds}
+				currentChapterId={currentChapterId}
+				onSelectRun={runs.selectRun}
+				onDeselectRun={runs.deselectRun}
+				onRefreshAllRuns={runs.refreshAll}
+				onCreateRun={openCreateDialog}
+				onReloadRun={runs.reloadRun}
+				onInspectRun={inspectRun}
+				onControlRun={controlRun}
+				canPromote={labelGroups.length > 0}
+				onPromoteRun={setPromotingRun}
+			/>
+			<PromotionJobsList
+				jobs={promotions.jobs}
+				runNames={runNames}
+				labelGroupNames={labelGroupNames}
+			/>
+			<Dialog open={createOpen} onOpenChange={setCreateOpen}>
+				<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+					<DialogHeader>
+						<DialogTitle>Create autolabel run</DialogTitle>
+						<DialogDescription>
+							Select an NER model and optional chapter range to generate label
+							suggestions.
+						</DialogDescription>
+					</DialogHeader>
+					<CreateAutoLabelPanel
+						modelsState={models.state}
+						onReloadModels={() => void models.load()}
+						submitting={runs.creating}
+						onCreateRun={async (modelName, params, filter) => {
+							const result = await runs.createRun(modelName, params, filter);
+							if (!result.ok) return CREATE_ERRORS[result.reason];
+							setCreateOpen(false);
 							return null;
 						}}
-						onClose={() => setPromotingRun(null)}
 					/>
-				)}
-			</TabsContent>
-			{/* Kept mounted so the form keeps its values when switching tabs. */}
-			<TabsContent
-				value="create"
-				forceMount
-				hidden={view !== "create"}
-				className="min-h-0 flex-1 overflow-y-auto p-3"
-			>
-				<CreateAutoLabelPanel
-					modelsState={models.state}
-					onReloadModels={() => void models.load()}
-					submitting={runs.creating}
-					onCreateRun={async (modelName, params, filter) => {
-						const result = await runs.createRun(modelName, params, filter);
-						if (!result.ok) return CREATE_ERRORS[result.reason];
-						setView("runs");
+				</DialogContent>
+			</Dialog>
+			{detailEntry !== null && (
+				<AutoLabelRunDetailDialog
+					key={detailEntry.run.runId}
+					entry={detailEntry}
+					openChapterContentIds={openChapterContentIds}
+					chapterNumById={chapterNumByServerId}
+					pendingAction={runs.pendingAction}
+					actionError={runActionError}
+					canPromote={labelGroups.length > 0}
+					onReloadRun={runs.reloadRun}
+					onControlRun={controlRun}
+					onPromote={() => {
+						setDetailRunId(null);
+						setPromotingRun(detailEntry.run);
+					}}
+					onClose={() => setDetailRunId(null)}
+				/>
+			)}
+			{promotingRun !== null && (
+				<PromoteAutoLabelDialog
+					run={promotingRun}
+					labelGroups={labelGroups}
+					defaultLabelGroupId={activeId}
+					submitting={promotions.submitting}
+					onPromote={async (labelGroupId, filter, skipExistingLabels) => {
+						const error = await promote(
+							promotingRun,
+							labelGroupId,
+							filter,
+							skipExistingLabels,
+						);
+						if (error !== null) return error;
+						// The chosen group becomes active so its promoted labels are shown.
+						setActive(labelGroupId);
+						setPromotingRun(null);
 						return null;
 					}}
+					onClose={() => setPromotingRun(null)}
 				/>
-			</TabsContent>
-		</Tabs>
+			)}
+		</div>
 	);
 }

@@ -68,6 +68,7 @@ function Harness({
 				onDeselectRun();
 			}}
 			onRefreshAllRuns={() => undefined}
+			onCreateRun={() => undefined}
 			onReloadRun={onReloadRun}
 			onInspectRun={onInspectRun}
 			onControlRun={onControlRun}

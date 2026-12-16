@@ -285,31 +285,31 @@ function setup({
 	};
 }
 
-it("snaps to the currently open editor chapter when staged and collapses header/accept controls by default", async () => {
+it("snaps to the currently open editor chapter when staged and keeps chapter controls visible", async () => {
 	setup({ currentChapterId: "ch-2", currentChapterContentId: "cc-2" });
 	await screen.findByText("Second translated chapter");
 	expect(screen.queryByText("Second source chapter")).not.toBeInTheDocument();
-	expect(screen.queryByLabelText("Staged chapter")).not.toBeInTheDocument();
+	expect(screen.queryByRole("button", { name: "View snapshot" })).not.toBeInTheDocument();
+	expect(screen.getByLabelText("Staged chapter")).toHaveValue("ch-2");
 	expect(screen.queryByLabelText("Target novel")).not.toBeInTheDocument();
 	expect(screen.queryByText(/Current editor chapter is not staged/)).not.toBeInTheDocument();
-
-	fireEvent.click(screen.getByRole("button", { name: "Toggle review controls" }));
-	expect(screen.getByLabelText("Staged chapter")).toHaveValue("ch-2");
-
-	fireEvent.click(screen.getByRole("button", { name: "Show source snapshot" }));
-	expect(screen.getByText("Second source chapter")).toBeInTheDocument();
 });
 
-it("warns when the open source chapter changed since the job snapshot", async () => {
+it("warns when the open source chapter changed since the job snapshot and lets the user view it", async () => {
 	setup({ currentChapterId: "ch-2", currentChapterContentId: "cc-newer" });
 	await screen.findByText("Second translated chapter");
 	expect(screen.getByText(/Source chapter changed since this job ran/)).toBeInTheDocument();
+
+	fireEvent.click(screen.getByRole("button", { name: "View snapshot" }));
+	expect(screen.getByText("Second source chapter")).toBeInTheDocument();
+
+	fireEvent.click(screen.getByRole("button", { name: "Hide snapshot" }));
+	expect(screen.queryByText("Second source chapter")).not.toBeInTheDocument();
 });
 
 it("falls back to the first staged chapter with a note when the open chapter is not staged", async () => {
 	setup({ currentChapterId: "ch-missing" });
 	await screen.findByText(/Translated line 1/);
-	fireEvent.click(screen.getByRole("button", { name: "Toggle review controls" }));
 	expect(screen.getByLabelText("Staged chapter")).toHaveValue("ch-1");
 	expect(
 		screen.getByText(/Current editor chapter is not staged in this job; starting at Ch\. 1\./),
@@ -320,8 +320,7 @@ it("switches chapters with prev/next buttons, notifies editor, and aborts stale 
 	const { detailSignals, releaseDelayedDetail, onSelectChapter } = setup({
 		delayChapterId: "ch-1",
 	});
-	await screen.findByText(/Job job-1 · Review · Ch\. 1/);
-	fireEvent.click(screen.getByRole("button", { name: "Toggle review controls" }));
+	await screen.findByLabelText("Staged chapter");
 	expect(screen.getByRole("button", { name: "Previous staged chapter" })).toBeDisabled();
 	expect(screen.getByRole("button", { name: "Next staged chapter" })).toBeEnabled();
 
@@ -370,6 +369,12 @@ it("scroll-locks the translated pane with the editor scroll element and supports
 	editorScroller.scrollTop = 900;
 	fireEvent.scroll(editorScroller);
 	expect(translatedPane.scrollTop).toBe(1000);
+
+	// Re-locking preserves the manual offset instead of snapping back to absolute percentage.
+	fireEvent.click(screen.getByRole("button", { name: "Sync scroll with source" }));
+	editorScroller.scrollTop = 700;
+	fireEvent.scroll(editorScroller);
+	expect(translatedPane.scrollTop).toBe(600);
 });
 
 it("renders an empty state and back button when no staged outputs are available", async () => {
@@ -387,11 +392,11 @@ it("renders an empty state and back button when no staged outputs are available"
 	expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-it("creates a translated novel inline with matched target language and selects it", async () => {
+it("creates a translated novel inside the accept dialog with matched target language and selects it", async () => {
 	const { createNovelPayloads } = setup({ sourceWorkId: "work-42" });
 	await screen.findByText(/Translated line 1/);
 
-	fireEvent.click(screen.getByRole("button", { name: "Toggle accept controls" }));
+	fireEvent.click(screen.getByRole("button", { name: "Accept" }));
 	fireEvent.click(screen.getByRole("button", { name: "New translated novel" }));
 	const languageSelect = await screen.findByLabelText("Language");
 	await waitFor(() => expect(languageSelect).toHaveValue("ja"));
@@ -419,7 +424,7 @@ it("accepts the currently viewed chapter and refreshes outputs metadata", async 
 	const { acceptPayloads, outputListRequests, onAccepted } = setup({ currentChapterId: "ch-2" });
 	await screen.findByText("Second translated chapter");
 
-	fireEvent.click(screen.getByRole("button", { name: "Toggle accept controls" }));
+	fireEvent.click(screen.getByRole("button", { name: "Accept" }));
 	expect(screen.getByLabelText("Target novel")).toHaveValue("target-2");
 
 	fireEvent.click(screen.getByRole("button", { name: "Accept Ch. 2" }));
@@ -437,6 +442,7 @@ it("accepts the currently viewed chapter and refreshes outputs metadata", async 
 	]);
 	await waitFor(() => expect(outputListRequests).toHaveLength(2));
 	expect(onAccepted).toHaveBeenCalledTimes(1);
+	fireEvent.click(screen.getByRole("button", { name: "Done" }));
 	expect(screen.getByText("Accepted")).toBeInTheDocument();
 });
 
@@ -444,8 +450,8 @@ it("supports bulk accept for job, batch, and range scopes with skip or overwrite
 	const { acceptPayloads } = setup();
 	await screen.findByText(/Translated line 1/);
 
-	fireEvent.click(screen.getByRole("button", { name: "Toggle accept controls" }));
-	fireEvent.click(screen.getByRole("button", { name: "Bulk accept options" }));
+	fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+	fireEvent.change(screen.getByLabelText("Scope"), { target: { value: "job" } });
 
 	fireEvent.click(screen.getByRole("button", { name: "Accept chapters" }));
 	await waitFor(() =>
@@ -504,14 +510,13 @@ it("shows a stage switcher when multiple stages have staged outputs and forwards
 		},
 	});
 	await screen.findByText(/\[stage-2\] Translated line 1/);
-	fireEvent.click(screen.getByRole("button", { name: "Toggle review controls" }));
 	const stageSelect = screen.getByLabelText("Staged stage");
 	expect(stageSelect).toHaveValue("stage-2");
 
 	fireEvent.change(stageSelect, { target: { value: "stage-1" } });
 	await screen.findByText(/^Translated line 1/);
 
-	fireEvent.click(screen.getByRole("button", { name: "Toggle accept controls" }));
+	fireEvent.click(screen.getByRole("button", { name: "Accept" }));
 	fireEvent.click(screen.getByRole("button", { name: "Accept Ch. 1" }));
 	await waitFor(() => expect(acceptPayloads).toHaveLength(1));
 	expect(acceptPayloads[0]).toMatchObject({

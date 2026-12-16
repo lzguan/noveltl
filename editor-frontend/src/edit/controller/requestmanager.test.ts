@@ -5,7 +5,7 @@ import { Effect, Fiber, Scheduler } from "effect";
 import { buildRequestManager } from "./requestmanager";
 import { buildIdRepository } from "./idRepository";
 import { IdempotentCallable } from "./types/helperTypes";
-import { CacheConflictException, FatalException } from "./types/errors";
+import { CacheConflictException, ConnectionException, FatalException } from "./types/errors";
 import type { TriggerEvent } from "./types/controllerTypes";
 import type { RequestEvent, RequestKey, ReserveList } from "./types/requestTypes";
 import { CCServId } from "./types/idTypes";
@@ -314,10 +314,15 @@ describe("buildRequestManager", () => {
 		await Effect.runPromise(Fiber.interrupt(managerFiber));
 	});
 
-	it("removes an exhausted request before running its failure handler", async () => {
+	it("removes an exhausted request before running its failure handler and emits errorOccured", async () => {
 		let failureCalls = 0;
+		const events: TriggerEvent[] = [];
 		const requestManager = Effect.runSync(
-			buildRequestManager(buildIdRepository(), () => Effect.succeed(void 0)),
+			buildRequestManager(buildIdRepository(), (event) =>
+				Effect.sync(() => {
+					events.push(event);
+				}),
+			),
 		);
 		const request: RequestEvent = {
 			cached: true,
@@ -344,8 +349,89 @@ describe("buildRequestManager", () => {
 
 		expect(failureCalls).toBe(1);
 		expect(requestManager.isQueueEmpty()).toBe(true);
+		expect(events).toHaveLength(1);
+		expect(events[0]).toMatchObject({
+			eventType: "errorOccured",
+			from: "requestManager",
+		});
+		if (events[0].eventType === "errorOccured" && events[0].from === "requestManager") {
+			expect(events[0].data).toHaveLength(1);
+			expect(events[0].data[0].request.variant).toBe("textOp");
+			expect(events[0].data[0].error).toBeInstanceOf(CacheConflictException);
+		}
 		await Effect.runPromise(requestManager.waitFlush());
 		expect(failureCalls).toBe(1);
+	});
+
+	it("emits errorOccured with the last error when connection retries or status polls exhaust", async () => {
+		vi.useFakeTimers();
+		const events: TriggerEvent[] = [];
+		const requestManager = Effect.runSync(
+			buildRequestManager(buildIdRepository(), (event) =>
+				Effect.sync(() => {
+					events.push(event);
+				}),
+			),
+		);
+		const connectionFailure = new ConnectionException({ orig: new Error("offline") });
+		const connRequest: RequestEvent = {
+			cached: false,
+			variant: "openChapter",
+			active: false,
+			retries: 0,
+			reservationRequest: {
+				reserveList: IdempotentCallable(() => emptyReserveList),
+				skip: () => false,
+				wait: () => Effect.succeed(false),
+			},
+			onFailure: () => Effect.succeed(void 0),
+			onFatalError: () => Effect.succeed(void 0),
+			preSend: () => Effect.succeed(void 0),
+			send: () => Effect.fail(connectionFailure),
+			postSend: () => Effect.succeed(void 0),
+		};
+		const timeoutRequest: RequestEvent = {
+			cached: true,
+			variant: "labelOp",
+			active: true,
+			retries: 0,
+			reservationRequest: {
+				reserveList: IdempotentCallable(() => emptyReserveList),
+				skip: () => false,
+				wait: () => Effect.succeed(false),
+			},
+			onFailure: () => Effect.succeed(void 0),
+			onFatalError: () => Effect.succeed(void 0),
+			preSend: () => Effect.succeed(void 0),
+			send: () => Effect.never,
+			postSend: () => Effect.succeed(void 0),
+		};
+
+		requestManager.enqueueRequest(connRequest);
+		requestManager.enqueueRequest(timeoutRequest);
+		const managerFiber = Effect.runFork(
+			Effect.gen(function* () {
+				yield* requestManager.start();
+				yield* Effect.never;
+			}),
+			{ scheduler: new Scheduler.MixedScheduler("sync") },
+		);
+
+		await vi.advanceTimersByTimeAsync(11_001);
+		await vi.advanceTimersByTimeAsync(1_000);
+
+		expect(requestManager.isQueueEmpty()).toBe(true);
+		const emitted = events.flatMap((event) =>
+			event.eventType === "errorOccured" && event.from === "requestManager" ? event.data : [],
+		);
+		expect(emitted).toHaveLength(2);
+		expect(emitted.find((item) => item.request.variant === "openChapter")?.error).toBe(
+			connectionFailure,
+		);
+		expect(emitted.find((item) => item.request.variant === "labelOp")?.error.name).toBe(
+			"TimeoutError",
+		);
+		await Effect.runPromise(Fiber.interrupt(managerFiber));
 	});
 
 	it("skips a request without sending it", async () => {

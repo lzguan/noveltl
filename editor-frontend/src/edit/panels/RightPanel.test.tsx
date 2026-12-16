@@ -35,43 +35,45 @@ describe("RightPanel", () => {
 		},
 	];
 
-	it("renders every tab and selects the first by default", () => {
+	it("starts collapsed by default and opens when a tab is clicked", () => {
 		render(<RightPanel tabs={tabs} />);
 
+		expect(screen.getByRole("tab", { name: "First tab" })).toHaveAttribute(
+			"aria-selected",
+			"false",
+		);
+		expect(screen.getByRole("tab", { name: "Second tab" })).toHaveAttribute(
+			"aria-selected",
+			"false",
+		);
+		expect(screen.queryByText("First content")).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("tab", { name: "First tab" }));
 		expect(screen.getByRole("separator").parentElement).toHaveClass("h-full", "min-h-0");
 		expect(screen.getByRole("tab", { name: "First tab" })).toHaveAttribute(
 			"aria-selected",
 			"true",
 		);
-		expect(screen.getByRole("tab", { name: "Second tab" })).toBeInTheDocument();
 		expect(screen.getByText("First content")).toBeVisible();
 		expect(screen.queryByText("Second content")).not.toBeInTheDocument();
 	});
 
-	it("shows the content for the selected tab", () => {
+	it("switches content when clicking another tab and collapses when clicking the active tab", () => {
 		render(<RightPanel tabs={tabs} />);
+		const firstTab = screen.getByRole("tab", { name: "First tab" });
+		const secondTab = screen.getByRole("tab", { name: "Second tab" });
 
-		fireEvent.mouseDown(screen.getByRole("tab", { name: "Second tab" }), {
-			button: 0,
-			ctrlKey: false,
-		});
-
-		expect(screen.getByRole("tab", { name: "Second tab" })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
+		fireEvent.click(secondTab);
+		expect(secondTab).toHaveAttribute("aria-selected", "true");
 		expect(screen.getByText("Second content")).toBeVisible();
-		expect(screen.queryByText("First content")).not.toBeInTheDocument();
-	});
 
-	it("honors an explicit default tab", () => {
-		render(<RightPanel tabs={tabs} defaultValue="second" />);
+		fireEvent.click(secondTab);
+		expect(secondTab).toHaveAttribute("aria-selected", "false");
+		expect(screen.queryByText("Second content")).not.toBeInTheDocument();
 
-		expect(screen.getByRole("tab", { name: "Second tab" })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-		expect(screen.getByText("Second content")).toBeVisible();
+		fireEvent.click(firstTab);
+		expect(firstTab).toHaveAttribute("aria-selected", "true");
+		expect(screen.getByText("First content")).toBeVisible();
 	});
 
 	it("preserves state and pauses effects for activity-mounted tabs", () => {
@@ -100,19 +102,14 @@ describe("RightPanel", () => {
 
 		expect(hiddenSetup).not.toHaveBeenCalled();
 
+		fireEvent.click(screen.getByRole("tab", { name: "Persistent tab" }));
 		fireEvent.click(screen.getByRole("button", { name: "Count 0" }));
-		fireEvent.mouseDown(screen.getByRole("tab", { name: "Lazy tab" }), {
-			button: 0,
-			ctrlKey: false,
-		});
+		fireEvent.click(screen.getByRole("tab", { name: "Lazy tab" }));
 		expect(hiddenSetup).toHaveBeenCalledTimes(1);
 		expect(hiddenCleanup).not.toHaveBeenCalled();
 		expect(screen.getByText("Count 1")).not.toBeVisible();
 
-		fireEvent.mouseDown(screen.getByRole("tab", { name: "Persistent tab" }), {
-			button: 0,
-			ctrlKey: false,
-		});
+		fireEvent.click(screen.getByRole("tab", { name: "Persistent tab" }));
 		expect(hiddenCleanup).toHaveBeenCalledTimes(1);
 		expect(screen.getByRole("button", { name: "Count 1" })).toBeVisible();
 	});
@@ -142,15 +139,13 @@ describe("RightPanel", () => {
 		);
 
 		expect(setup).toHaveBeenCalledTimes(1);
-		fireEvent.mouseDown(screen.getByRole("tab", { name: "Other tab" }), {
-			button: 0,
-			ctrlKey: false,
-		});
+		fireEvent.click(screen.getByRole("tab", { name: "Other tab" }));
 		expect(cleanup).not.toHaveBeenCalled();
 	});
 
 	it("defaults to a wider panel and resizes with the keyboard", () => {
 		render(<RightPanel tabs={tabs} />);
+		fireEvent.click(screen.getByRole("tab", { name: "First tab" }));
 		const separator = screen.getByRole("separator", { name: "Resize right sidebar" });
 
 		expect(separator.parentElement).toHaveStyle({ width: "448px" });
@@ -170,6 +165,7 @@ describe("RightPanel", () => {
 			releasePointerCapture: { configurable: true, value: vi.fn() },
 		});
 		render(<RightPanel tabs={tabs} />);
+		fireEvent.click(screen.getByRole("tab", { name: "First tab" }));
 		const separator = screen.getByRole("separator");
 
 		fireEvent.pointerDown(separator, { pointerId: 1, clientX: 700 });

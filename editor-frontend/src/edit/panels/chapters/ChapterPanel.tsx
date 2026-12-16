@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import type { CProvId, ProvChapter } from "../../controller/types/idTypes";
 
 export function ChapterPanel({
@@ -18,6 +18,27 @@ export function ChapterPanel({
 	const [showAdd, setShowAdd] = useState(false);
 	const [newNum, setNewNum] = useState("");
 	const [newTitle, setNewTitle] = useState("");
+	const [query, setQuery] = useState("");
+
+	const filteredChapters = useMemo(() => {
+		const trimmed = query.trim();
+		if (!trimmed) return chapters;
+		const lower = trimmed.toLowerCase();
+		const exactNum = /^\d+$/.test(trimmed) ? Number.parseInt(trimmed, 10) : null;
+		const matches = chapters.filter(
+			(chapter) =>
+				String(chapter.chapterNum).includes(trimmed) ||
+				chapter.chapterTitle.toLowerCase().includes(lower) ||
+				`ch.${chapter.chapterNum}`.includes(lower) ||
+				`ch ${chapter.chapterNum}`.includes(lower),
+		);
+		if (exactNum === null) return matches;
+		return [...matches].sort((a, b) => {
+			if (a.chapterNum === exactNum && b.chapterNum !== exactNum) return -1;
+			if (b.chapterNum === exactNum && a.chapterNum !== exactNum) return 1;
+			return a.chapterNum - b.chapterNum;
+		});
+	}, [chapters, query]);
 
 	const handleAdd = () => {
 		const num = parseInt(newNum, 10);
@@ -28,23 +49,47 @@ export function ChapterPanel({
 		setShowAdd(false);
 	};
 
+	const handleFilterKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+		if (e.key === "Escape") {
+			setQuery("");
+			return;
+		}
+		if (e.key === "Enter" && filteredChapters.length > 0) {
+			onSwitchChapter(filteredChapters[0].chapterId);
+		}
+	};
+
 	return (
 		<div className="flex flex-col gap-1 p-2">
-			<div className="flex items-center gap-1 px-1.5 py-1">
-				<span className="text-xs font-medium text-muted-foreground flex-1">Chapters</span>
+			<div className="flex items-center gap-1 pb-1">
+				<div className="relative flex-1">
+					<Search
+						aria-hidden="true"
+						className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground"
+					/>
+					<Input
+						type="search"
+						value={query}
+						onChange={(e) => setQuery(e.target.value)}
+						onKeyDown={handleFilterKeyDown}
+						placeholder="Jump to # or filter…"
+						aria-label="Filter chapters"
+						className="h-7 pl-6.5 text-xs"
+					/>
+				</div>
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="h-5 w-5"
+					className="h-7 w-7 shrink-0"
 					aria-label="Add chapter"
 					title="Add chapter"
 					onClick={() => setShowAdd(!showAdd)}
 				>
-					<Plus className="h-3 w-3" />
+					<Plus className="h-3.5 w-3.5" />
 				</Button>
 			</div>
 			{showAdd && (
-				<div className="flex flex-col gap-1 px-1.5 pb-1">
+				<div className="flex flex-col gap-1 pb-1">
 					<div className="flex gap-1">
 						<Input
 							className="h-7 text-xs w-16"
@@ -72,7 +117,7 @@ export function ChapterPanel({
 					</Button>
 				</div>
 			)}
-			{chapters.map((c) => (
+			{filteredChapters.map((c) => (
 				<div
 					key={c.chapterId}
 					className={`flex items-center gap-1 px-1.5 py-1 rounded text-xs [content-visibility:auto] [contain-intrinsic-size:auto_28px] ${
@@ -92,6 +137,11 @@ export function ChapterPanel({
 			))}
 			{chapters.length === 0 && (
 				<div className="px-1.5 py-1 text-xs text-muted-foreground">No chapters yet.</div>
+			)}
+			{chapters.length > 0 && filteredChapters.length === 0 && (
+				<div className="px-1.5 py-1 text-xs text-muted-foreground">
+					No matching chapters.
+				</div>
 			)}
 		</div>
 	);

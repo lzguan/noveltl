@@ -1,8 +1,8 @@
 import { Activity, memo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { RightPanelTabActiveContext } from "./rightPanelTabActive";
 
 const DEFAULT_RIGHT_PANEL_WIDTH = 448;
@@ -24,14 +24,15 @@ export type RightPanelTab = Readonly<{
 
 export const RightPanel = memo(function RightPanel({
 	tabs,
-	defaultValue = tabs[0].value,
 }: {
 	tabs: readonly [RightPanelTab, ...RightPanelTab[]];
-	defaultValue?: string;
 }) {
 	const dragStart = useRef<{ pointerX: number; panelWidth: number } | null>(null);
 	const [panelWidth, setPanelWidth] = useState(DEFAULT_RIGHT_PANEL_WIDTH);
-	const [activeTab, setActiveTab] = useState(defaultValue);
+	const [activeTab, setActiveTab] = useState<string | null>(null);
+
+	const open = activeTab !== null;
+	const activeTabMeta = tabs.find((tab) => tab.value === activeTab) ?? null;
 
 	function resizePanel(width: number) {
 		setPanelWidth(clampRightPanelWidth(width));
@@ -65,86 +66,108 @@ export const RightPanel = memo(function RightPanel({
 		resizePanel(nextWidth);
 	}
 
+	function handleSelectTab(value: string) {
+		setActiveTab((current) => (current === value ? null : value));
+	}
+
 	return (
-		<div
-			className="relative flex h-full min-h-0 shrink-0 flex-col border-l"
-			style={{ width: panelWidth }}
-		>
+		<div className="flex h-full min-h-0 shrink-0">
 			<div
-				role="separator"
-				aria-label="Resize right sidebar"
-				aria-orientation="vertical"
-				aria-valuemin={MIN_RIGHT_PANEL_WIDTH}
-				aria-valuemax={MAX_RIGHT_PANEL_WIDTH}
-				aria-valuenow={panelWidth}
-				tabIndex={0}
-				className="absolute inset-y-0 left-0 z-10 w-2 -translate-x-1 cursor-col-resize touch-none outline-none hover:bg-accent focus-visible:bg-accent"
-				onPointerDown={startResize}
-				onPointerMove={continueResize}
-				onPointerUp={stopResize}
-				onPointerCancel={stopResize}
-				onKeyDown={resizeWithKeyboard}
-			/>
-			<Tabs
-				value={activeTab}
-				onValueChange={setActiveTab}
-				className="h-full flex flex-col gap-0"
+				hidden={!open}
+				className={cn(
+					"relative flex h-full min-h-0 shrink-0 flex-col border-l bg-sidebar",
+					!open && "hidden",
+				)}
+				style={{ width: panelWidth }}
 			>
-				<TooltipProvider delayDuration={300}>
-					<TabsList
-						variant="line"
-						className="h-9 w-full shrink-0 items-center justify-start gap-0.5 rounded-none border-b bg-sidebar px-2 py-0"
-					>
-						{tabs.map((tab) => {
-							const active = activeTab === tab.value;
-							const Icon = tab.icon;
-							const trigger = (
-								<TabsTrigger
-									key={tab.value}
-									value={tab.value}
-									aria-label={active ? undefined : tab.label}
-									className="h-full flex-none rounded-none px-2 text-xs [&_svg:not([class*='size-'])]:size-3.5"
-								>
-									<Icon aria-hidden="true" />
-									{active && <span>{tab.label}</span>}
-								</TabsTrigger>
-							);
-							if (active) return trigger;
-							return (
-								<Tooltip key={tab.value}>
-									<TooltipTrigger asChild>{trigger}</TooltipTrigger>
-									<TooltipContent side="bottom" sideOffset={4}>
-										{tab.label}
-									</TooltipContent>
-								</Tooltip>
-							);
-						})}
-					</TabsList>
-				</TooltipProvider>
+				<div
+					role="separator"
+					aria-label="Resize right sidebar"
+					aria-orientation="vertical"
+					aria-valuemin={MIN_RIGHT_PANEL_WIDTH}
+					aria-valuemax={MAX_RIGHT_PANEL_WIDTH}
+					aria-valuenow={panelWidth}
+					tabIndex={0}
+					className="absolute inset-y-0 left-0 z-10 w-2 -translate-x-1 cursor-col-resize touch-none outline-none hover:bg-accent focus-visible:bg-accent"
+					onPointerDown={startResize}
+					onPointerMove={continueResize}
+					onPointerUp={stopResize}
+					onPointerCancel={stopResize}
+					onKeyDown={resizeWithKeyboard}
+				/>
+				<div className="flex h-9 shrink-0 items-center border-b px-3 text-xs font-medium text-foreground">
+					{activeTabMeta?.label}
+				</div>
 				{tabs.map((tab) => {
 					const active = activeTab === tab.value;
+					if (tab.mountMode === "unmount" && !active) return null;
 					const content = (
 						<RightPanelTabActiveContext value={active}>
 							{tab.content}
 						</RightPanelTabActiveContext>
 					);
 					return (
-						<TabsContent
+						<div
 							key={tab.value}
-							value={tab.value}
-							forceMount={tab.mountMode !== "unmount" ? true : undefined}
+							role="tabpanel"
 							hidden={!active}
-							className="min-h-0 flex-1 overflow-hidden p-0"
+							className={cn(
+								"min-h-0 flex-1 overflow-hidden p-0",
+								!active && "hidden",
+							)}
 						>
 							{tab.mountMode === "activity" ? (
 								<Activity mode={active ? "visible" : "hidden"}>{content}</Activity>
 							) : (
 								content
 							)}
-						</TabsContent>
+						</div>
 					);
 				})}
-			</Tabs>
+			</div>
+			<TooltipProvider delayDuration={300}>
+				<div
+					role="tablist"
+					aria-label="Right sidebar"
+					aria-orientation="vertical"
+					className="flex w-10 shrink-0 flex-col items-center gap-1 border-l bg-sidebar py-1.5"
+				>
+					{tabs.map((tab) => {
+						const selected = activeTab === tab.value;
+						const Icon = tab.icon;
+						return (
+							<Tooltip key={tab.value}>
+								<TooltipTrigger asChild>
+									<button
+										type="button"
+										role="tab"
+										aria-selected={selected}
+										aria-label={tab.label}
+										onClick={() => handleSelectTab(tab.value)}
+										className={cn(
+											"relative flex size-8 cursor-pointer items-center justify-center rounded-md transition-colors",
+											selected
+												? "bg-primary/10 text-primary"
+												: "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+										)}
+									>
+										{selected && (
+											<span
+												aria-hidden="true"
+												className="absolute inset-y-1.5 -right-1 w-0.5 rounded-l bg-primary"
+											/>
+										)}
+										<Icon className="size-4" aria-hidden="true" />
+									</button>
+								</TooltipTrigger>
+								<TooltipContent side="left" sideOffset={6}>
+									{tab.label}
+								</TooltipContent>
+							</Tooltip>
+						);
+					})}
+				</div>
+			</TooltipProvider>
 		</div>
 	);
 });

@@ -2,8 +2,8 @@ import type { ComponentProps } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ToolbarPanel } from "./ToolbarPanel";
 
-function renderToolbar(overrides: Partial<ComponentProps<typeof ToolbarPanel>> = {}) {
-	return render(
+function toolbarElement(overrides: Partial<ComponentProps<typeof ToolbarPanel>> = {}) {
+	return (
 		<ToolbarPanel
 			novelId="novel-1"
 			novelTitle="Test Novel"
@@ -12,12 +12,18 @@ function renderToolbar(overrides: Partial<ComponentProps<typeof ToolbarPanel>> =
 			hasNextChapter={false}
 			mode="view"
 			loading={false}
+			saveStatus={null}
+			erroredChapterNums={[]}
 			onPreviousChapter={vi.fn()}
 			onNextChapter={vi.fn()}
 			onSetMode={vi.fn()}
 			{...overrides}
-		/>,
+		/>
 	);
+}
+
+function renderToolbar(overrides: Partial<ComponentProps<typeof ToolbarPanel>> = {}) {
+	return render(toolbarElement(overrides));
 }
 
 describe("ToolbarPanel", () => {
@@ -86,18 +92,11 @@ describe("ToolbarPanel", () => {
 		expect(nav.getByRole("button", { name: "Next chapter" })).toBeEnabled();
 
 		rerender(
-			<ToolbarPanel
-				novelId="novel-1"
-				novelTitle="Test Novel"
-				currentChapterNum={5}
-				hasPreviousChapter={true}
-				hasNextChapter={false}
-				mode="view"
-				loading={false}
-				onPreviousChapter={vi.fn()}
-				onNextChapter={vi.fn()}
-				onSetMode={vi.fn()}
-			/>,
+			toolbarElement({
+				currentChapterNum: 5,
+				hasPreviousChapter: true,
+				hasNextChapter: false,
+			}),
 		);
 
 		expect(nav.getByText("Ch. 5")).toBeVisible();
@@ -109,21 +108,7 @@ describe("ToolbarPanel", () => {
 		const { rerender } = renderToolbar({ canPublish: false });
 		expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
 
-		rerender(
-			<ToolbarPanel
-				novelId="novel-1"
-				novelTitle="Test Novel"
-				canPublish={true}
-				currentChapterNum={null}
-				hasPreviousChapter={false}
-				hasNextChapter={false}
-				mode="view"
-				loading={false}
-				onPreviousChapter={vi.fn()}
-				onNextChapter={vi.fn()}
-				onSetMode={vi.fn()}
-			/>,
-		);
+		rerender(toolbarElement({ canPublish: true }));
 		expect(screen.getByRole("button", { name: "Publish" })).toBeVisible();
 	});
 });

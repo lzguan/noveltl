@@ -86,8 +86,19 @@ const editorTheme = EditorView.theme({
 	"&": {
 		height: "100%",
 		fontSize: "1.05rem",
+		color: "var(--foreground)",
 	},
-	".cm-content": { lineHeight: "1.75", padding: "1rem" },
+	".cm-content": {
+		lineHeight: "1.75",
+		padding: "1rem",
+		caretColor: "var(--foreground)",
+	},
+	".cm-cursor, .cm-dropCursor": {
+		borderLeftColor: "var(--foreground)",
+	},
+	"&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
+		backgroundColor: "color-mix(in oklab, var(--primary) 18%, transparent)",
+	},
 	".cm-scroller": { overflow: "auto", fontFamily: "var(--font-reading)" },
 	"&.cm-focused": { outline: "none" },
 	".cm-autolabel-preview": {

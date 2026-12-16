@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Effect } from "effect";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
+import { BookOpen, Bot, Filter, Languages, Sparkles } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { UserMenu } from "@/components/navigation/AppShell";
 import { routeTo } from "@/routes";
@@ -21,6 +22,8 @@ import { generateRandomColor } from "@/edit/lib/text-model/builtin/colors";
 import { useEditorState } from "../hooks/useEditorState";
 import { useChapters } from "../hooks/useChapters";
 import { useTrackedLabelGroups } from "../hooks/useTrackedLabelGroups";
+import { useEditorErrors } from "../hooks/useEditorErrors";
+import { createSaveStatusSubscriber, useSaveStatus } from "../hooks/useSaveStatus";
 import { useAutoLabelPreview } from "@/autolabels/preview/useAutoLabelPreview";
 import {
 	createOpenChapterContentsSubscriber,
@@ -31,6 +34,7 @@ import { createChapterManager } from "../managers/chapterManager";
 import { createLabelGroupManager } from "../managers/labelGroupManager";
 import { createEditorManager } from "../managers/editorManager";
 import { createErrorManager } from "../managers/errorManager";
+import { EditorErrorNotifications } from "../components/EditorErrorNotifications";
 import { makeActiveGroupLabelSource } from "../labeling/activeGroupLabelSource";
 import type { LabelEditing, LabelSink } from "../labeling/types";
 import { AutoLabelPanel } from "../panels/autoLabels/AutoLabelPanel";
@@ -83,6 +87,8 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const chapterState = useChapters();
 	const openChapterContents = useOpenChapterContents();
 	const trackedLabelGroups = useTrackedLabelGroups();
+	const editorErrors = useEditorErrors();
+	const saveStatus = useSaveStatus();
 	const [selectedAutoLabelRun, setSelectedAutoLabelRun] = useState<SelectedAutoLabelRun>({
 		runId: null,
 	});
@@ -194,7 +200,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			chapters: chapters,
 		};
 		const ctrl = Effect.runSync(buildController(novelData));
-		const errorMgr = createErrorManager();
+		const errorMgr = createErrorManager({ onError: editorErrors.push });
 
 		const controllerUserEvent = (event: Parameters<typeof ctrl.handleUserEvent>[0]) => {
 			setTimeout(() => {
@@ -230,6 +236,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			ctrl.subscribe(labelGroupMgr.handleControllerEvent),
 			ctrl.subscribe(editorMgr.handleControllerEvent, 0),
 			ctrl.subscribe(createOpenChapterContentsSubscriber(openChapterContents)),
+			ctrl.subscribe(createSaveStatusSubscriber(saveStatus)),
 			ctrl.subscribe(errorMgr.handleTriggerEvent),
 		];
 
@@ -350,6 +357,19 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		() => chapterState.chapterList.map((chapter) => chapter.chapterNum),
 		[chapterState.chapterList],
 	);
+	const activeChapterSaveStatus =
+		currentChapterId === null
+			? null
+			: (saveStatus.statusByChapterId.get(currentChapterId) ?? null);
+	const erroredChapterNums = useMemo(
+		() =>
+			chapterState.chapterList
+				.filter(
+					(chapter) => saveStatus.statusByChapterId.get(chapter.chapterId) === "error",
+				)
+				.map((chapter) => chapter.chapterNum),
+		[chapterState.chapterList, saveStatus.statusByChapterId],
+	);
 
 	const novelServerId = novel?.novel.novelId ?? null;
 	const sourceWorkId = novel?.novel.sourceWorkId ?? null;
@@ -359,6 +379,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			{
 				value: "auto-labels",
 				label: "Auto Labels",
+				icon: Sparkles,
 				mountMode: "always",
 				content: (
 					<AutoLabelPanel
@@ -380,6 +401,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			{
 				value: "filters",
 				label: "Filters",
+				icon: Filter,
 				mountMode: "activity",
 				content: (
 					<FiltersPanel key={novelServerId} novelId={novelServerId} gotoText={gotoText} />
@@ -388,6 +410,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			{
 				value: "memories",
 				label: "Memories",
+				icon: BookOpen,
 				mountMode: "activity",
 				content: (
 					<MemoryPanel
@@ -402,12 +425,14 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			{
 				value: "memory-agent",
 				label: "Agent Jobs",
+				icon: Bot,
 				mountMode: "activity",
 				content: <MemoryAgentPanel novelId={novelServerId} />,
 			},
 			{
 				value: "translations",
 				label: "Translations",
+				icon: Languages,
 				mountMode: "activity",
 				content: (
 					<TranslationsPanel
@@ -495,28 +520,32 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 				hasNextChapter={nextChapterId !== null}
 				mode={editorState.mode}
 				loading={!editorState.data.empty && editorState.data.loading}
+				saveStatus={activeChapterSaveStatus}
+				erroredChapterNums={erroredChapterNums}
 				onPreviousChapter={handlePreviousChapter}
 				onNextChapter={handleNextChapter}
 				onSetMode={editorState.setMode}
 			/>
+			<EditorErrorNotifications
+				errors={editorErrors.errors}
+				onDismiss={editorErrors.dismiss}
+			/>
 			<div className="flex flex-1 min-h-0 overflow-hidden">
-				<div className="w-56 border-r shrink-0 flex flex-col min-h-0">
-					<LeftPanel
-						novelId={novel.novel.novelId}
-						gotoText={gotoText}
-						chapters={chapterState.chapterList}
-						currentChapterId={currentChapterId}
-						onSwitchChapter={managers.chapterMgr.switchChapter}
-						onAddChapter={managers.chapterMgr.addChapter}
-						labelGroups={trackedLabelGroups.labelGroups}
-						chapterOpen={!editorState.data.empty && !editorState.data.loading}
-						onToggleVisibility={managers.labelGroupMgr.toggleVisibility}
-						onSetActive={managers.labelGroupMgr.setActive}
-						onAddLabelGroup={managers.labelGroupMgr.addLabelGroup}
-						onReloadLabelData={managers.labelGroupMgr.reloadLabelData}
-						activeId={trackedLabelGroups.activeLabelGroupId}
-					/>
-				</div>
+				<LeftPanel
+					novelId={novel.novel.novelId}
+					gotoText={gotoText}
+					chapters={chapterState.chapterList}
+					currentChapterId={currentChapterId}
+					onSwitchChapter={managers.chapterMgr.switchChapter}
+					onAddChapter={managers.chapterMgr.addChapter}
+					labelGroups={trackedLabelGroups.labelGroups}
+					chapterOpen={!editorState.data.empty && !editorState.data.loading}
+					onToggleVisibility={managers.labelGroupMgr.toggleVisibility}
+					onSetActive={managers.labelGroupMgr.setActive}
+					onAddLabelGroup={managers.labelGroupMgr.addLabelGroup}
+					onReloadLabelData={managers.labelGroupMgr.reloadLabelData}
+					activeId={trackedLabelGroups.activeLabelGroupId}
+				/>
 				<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
 					<ChapterTabs
 						tabs={chapterState.tabs}
@@ -535,11 +564,9 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 						onScrollElementChange={setEditorScrollElement}
 					/>
 				</div>
-				<div className="shrink-0 flex flex-col min-h-0">
-					<MemoryGroupsProvider key={novel.novel.novelId} novelId={novel.novel.novelId}>
-						<RightPanel tabs={rightPanelTabs} />
-					</MemoryGroupsProvider>
-				</div>
+				<MemoryGroupsProvider key={novel.novel.novelId} novelId={novel.novel.novelId}>
+					<RightPanel tabs={rightPanelTabs} />
+				</MemoryGroupsProvider>
 			</div>
 		</div>
 	);

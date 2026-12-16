@@ -11,7 +11,9 @@ import {
 	retryTranslationJobsJobIdBatchesBatchIdRetryPost,
 } from "@/api/endpoints/translations/translations";
 import type { TranslationJobSummary } from "@/api/models";
+import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { CreateTranslationDialog } from "./CreateTranslationDialog";
 import { BatchDialog, JobCard, Pagination } from "./TranslationJobViewer";
@@ -35,7 +37,9 @@ function JobList({
 	novelId,
 	page,
 	revision,
+	notice,
 	onPage,
+	onCreateJob,
 	onDetails,
 	onOpenReview,
 	...controls
@@ -43,7 +47,9 @@ function JobList({
 	novelId: string;
 	page: number;
 	revision: number;
+	notice: string;
 	onPage: (page: number) => void;
+	onCreateJob: () => void;
 	onDetails: (id: string) => void;
 	onOpenReview: (job: TranslationJobSummary) => void;
 }) {
@@ -60,14 +66,85 @@ function JobList({
 		[novelId, page],
 	);
 	const { data, error, refreshing, refresh } = useTranslationRead(load, revision);
+	const isEmptyState = data !== undefined && data.items.length === 0 && data.total === 0;
+
+	if (isEmptyState) {
+		return (
+			<div className="flex flex-1 flex-col gap-3">
+				{notice && (
+					<p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+						{notice}
+					</p>
+				)}
+				{error && (
+					<p role="alert" className="text-xs text-destructive">
+						{error}
+					</p>
+				)}
+				<Empty>
+					<EmptyHeader>
+						<EmptyTitle>No translation jobs yet</EmptyTitle>
+						<EmptyDescription>
+							Create a translation job to translate chapters using your glossaries and
+							conventions.
+						</EmptyDescription>
+					</EmptyHeader>
+					<div className="flex items-center justify-center gap-2">
+						<Button type="button" size="sm" onClick={onCreateJob}>
+							<Plus data-icon="inline-start" />
+							Create job
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							variant="outline"
+							aria-label="Refresh jobs"
+							disabled={refreshing}
+							onClick={refresh}
+						>
+							<RefreshCw data-icon="inline-start" />
+							{refreshing ? "Refreshing" : "Refresh"}
+						</Button>
+					</div>
+				</Empty>
+			</div>
+		);
+	}
+
 	return (
-		<>
-			<Button size="sm" variant="outline" disabled={refreshing} onClick={refresh}>
-				Refresh jobs
-			</Button>
-			{!data && !error && <p role="status">Loading translation jobs…</p>}
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center justify-between gap-2">
+				<span className="text-xs font-medium text-muted-foreground">Jobs</span>
+				<div className="flex items-center gap-1">
+					<Button type="button" size="sm" onClick={onCreateJob}>
+						<Plus data-icon="inline-start" />
+						Create job
+					</Button>
+					<Button
+						type="button"
+						size="sm"
+						variant="ghost"
+						aria-label="Refresh jobs"
+						disabled={refreshing}
+						onClick={refresh}
+					>
+						<RefreshCw data-icon="inline-start" />
+						{refreshing ? "Refreshing" : "Refresh"}
+					</Button>
+				</div>
+			</div>
+			{notice && (
+				<p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+					{notice}
+				</p>
+			)}
+			{!data && !error && (
+				<p role="status" className="text-xs text-muted-foreground">
+					Loading translation jobs…
+				</p>
+			)}
 			{error && (
-				<p role="alert">
+				<p role="alert" className="text-xs text-destructive">
 					{error}
 					{data && " Showing the last loaded progress."}
 				</p>
@@ -76,7 +153,7 @@ function JobList({
 				<>
 					{data.items.length === 0 && (
 						<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-							{data.total ? "No jobs on this page." : "No translation jobs yet."}
+							No jobs on this page.
 						</p>
 					)}
 					{data.items.map((job) => (
@@ -91,7 +168,7 @@ function JobList({
 					<Pagination page={page} total={data.total} onPage={onPage} />
 				</>
 			)}
-		</>
+		</div>
 	);
 }
 export function TranslationsPanel({
@@ -167,22 +244,15 @@ export function TranslationsPanel({
 		);
 	}
 	return (
-		<div className="h-full overflow-y-auto p-3 space-y-4">
-			<div className="flex justify-between items-center">
-				<h2 className="font-semibold">Translations</h2>
-				<Button size="sm" onClick={() => setCreating(true)}>
-					+ Create job
-				</Button>
-			</div>
-			<p role="status" aria-live="polite" className="text-xs">
-				{notice}
-			</p>
+		<div className="flex h-full min-h-0 flex-col overflow-y-auto p-3">
 			<JobList
 				key={`${novelId}:${page}`}
 				novelId={novelId}
 				page={page}
 				revision={revision}
+				notice={notice}
 				onPage={setPage}
+				onCreateJob={() => setCreating(true)}
 				onDetails={setDetails}
 				onOpenReview={setReviewing}
 				pending={pending}

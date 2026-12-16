@@ -34,8 +34,14 @@ const MAX_STATUS_POLL_DELAY_MS = 5_000;
 
 type ScheduledStatusQuery = {
 	request: CachedKeyedRequestEvent;
+	lastError: AnyError;
 	pendingPolls: number;
 	nextPollAt: number;
+};
+
+type ScheduledRetry = {
+	request: KeyedRequestEvent;
+	lastError: AnyError;
 };
 
 const statusPollDelay = (pendingPolls: number): number =>
@@ -105,7 +111,7 @@ export const buildRequestManager = (
 	Effect.gen(function* () {
 		const requestQueue: KeyedRequestEvent[] = [];
 		const statusQueries: ScheduledStatusQuery[] = []; // requests for which we have sent the main request and are now polling for their status
-		const retryRequests: KeyedRequestEvent[] = []; // requests that have failed due to cache conflicts/known recoverable errors and should be retried
+		const retryRequests: ScheduledRetry[] = []; // requests that have failed due to cache conflicts/known recoverable errors and should be retried
 		const sendMut = yield* Semaphore.make(1);
 		const debounceLatch = yield* Latch.make(true);
 
@@ -173,9 +179,9 @@ export const buildRequestManager = (
 				let madeProgress = false;
 				const fromQueueRequests: KeyedRequestEvent[] = [];
 
-				const limitExceeded: KeyedRequestEvent[] = [];
+				const limitExceeded: { error: AnyError; request: KeyedRequestEvent }[] = [];
 				for (let index = statusQueries.length - 1; index >= 0; index -= 1) {
-					const request = statusQueries[index].request;
+					const { request, lastError } = statusQueries[index];
 					if (request.retries >= 0) continue;
 					statusQueries.splice(index, 1);
 					const reserveList = request.reservationRequest.reserveList();
@@ -192,10 +198,10 @@ export const buildRequestManager = (
 							request: request,
 						},
 					);
-					limitExceeded.push(request);
+					limitExceeded.push({ error: lastError, request });
 				}
 				for (let index = retryRequests.length - 1; index >= 0; index -= 1) {
-					const request = retryRequests[index];
+					const { request, lastError } = retryRequests[index];
 					if (request.retries >= 0) continue;
 					retryRequests.splice(index, 1);
 					const reserveList = request.reservationRequest.reserveList();
@@ -212,9 +218,14 @@ export const buildRequestManager = (
 							request: request,
 						},
 					);
-					limitExceeded.push(request);
+					limitExceeded.push({ error: lastError, request });
 				}
 				if (limitExceeded.length > 0) {
+					yield* raiseTriggerEvent({
+						eventType: "errorOccured",
+						from: "requestManager",
+						data: limitExceeded,
+					});
 					return yield* Effect.fail(
 						new UnknownError(
 							`${limitExceeded.length} requests have exceeded the maximum number of retries`,
@@ -289,7 +300,7 @@ export const buildRequestManager = (
 
 				const retryRequestsEffect = Effect.partition(
 					retryRequests,
-					(requestEvent) =>
+					({ request: requestEvent }) =>
 						sem
 							.withPermits(1)(requestEvent.send(requestEvent.requestKey))
 							.pipe(Effect.timeout("10 seconds"))
@@ -310,13 +321,15 @@ export const buildRequestManager = (
 
 				const fatalFailedRequests: { error: AnyError; request: KeyedRequestEvent }[] = [];
 				const newStatusQueries: ScheduledStatusQuery[] = [];
-				const newRetryRequests: KeyedRequestEvent[] = [];
+				const newRetryRequests: ScheduledRetry[] = [];
 				const scheduleStatusQuery = (
 					request: CachedKeyedRequestEvent,
 					pendingPolls: number,
+					lastError: AnyError,
 				) => {
 					newStatusQueries.push({
 						request,
+						lastError,
 						pendingPolls,
 						nextPollAt: Date.now() + statusPollDelay(pendingPolls),
 					});
@@ -329,22 +342,34 @@ export const buildRequestManager = (
 					if (result.request.cached && result.error._tag === "PendingException") {
 						const pendingPolls =
 							(pendingPollsByRequestKey.get(result.request.requestKey) ?? 0) + 1;
-						scheduleStatusQuery(result.request, pendingPolls);
+						scheduleStatusQuery(result.request, pendingPolls, result.error);
 					} else if (result.request.cached && result.error._tag === "TimeoutError") {
 						const newRequest = consumeRetry(result.request);
 						const pendingPolls =
 							pendingPollsByRequestKey.get(result.request.requestKey) ?? 0;
-						scheduleStatusQuery(newRequest, pendingPolls);
+						scheduleStatusQuery(newRequest, pendingPolls, result.error);
 					} else {
 						const newRequest = consumeRetry(result.request);
 						if (result.error._tag === "CacheConflictException") {
-							newRetryRequests.push(regenerateKey(newRequest));
+							newRetryRequests.push({
+								request: regenerateKey(newRequest),
+								lastError: result.error,
+							});
 						} else if (result.error._tag === "ConnectionException") {
-							newRetryRequests.push(newRequest);
+							newRetryRequests.push({
+								request: newRequest,
+								lastError: result.error,
+							});
 						} else if (result.error._tag === "TimeoutError") {
-							newRetryRequests.push(regenerateKey(newRequest));
+							newRetryRequests.push({
+								request: regenerateKey(newRequest),
+								lastError: result.error,
+							});
 						} else if (result.error._tag === "NoCacheEntryException") {
-							newRetryRequests.push(regenerateKey(newRequest));
+							newRetryRequests.push({
+								request: regenerateKey(newRequest),
+								lastError: result.error,
+							});
 						} else {
 							fatalFailedRequests.push(result);
 						}

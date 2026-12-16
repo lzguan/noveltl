@@ -246,4 +246,34 @@ describe("AutoLabelPanel", () => {
 		await waitFor(() => expect(pauseRun).toHaveBeenCalledWith(activeRun.runId));
 		expect(await dialog.findByText("paused")).toBeVisible();
 	});
+
+	it("shows a centered empty state with Create run and Reload actions and opens the create dialog", async () => {
+		readRuns.mockResolvedValue({ status: 200, data: [], headers: new Headers() });
+
+		render(
+			<AutoLabelPanel
+				novelId="novel-1"
+				labelGroupServerId={() => "lg-names"}
+				onLabelGroupPromoted={vi.fn()}
+				chapterNumByServerId={new Map()}
+				currentChapterId={null}
+				openChapterContentIds={new Map()}
+				labelGroups={LABEL_GROUPS}
+				activeId={NAMES_ID}
+				setActive={vi.fn()}
+				previewLoading={false}
+				onSelectedRunChange={vi.fn()}
+			/>,
+		);
+
+		expect(await screen.findByText("No autolabel runs yet")).toBeVisible();
+		const reloadButton = screen.getByRole("button", { name: "Reload" });
+		fireEvent.click(reloadButton);
+		await waitFor(() => expect(readRuns).toHaveBeenCalledTimes(2));
+
+		fireEvent.click(screen.getByRole("button", { name: "Create run" }));
+		const dialog = within(await screen.findByRole("dialog"));
+		expect(dialog.getByText("Create autolabel run")).toBeVisible();
+		await waitFor(() => expect(readModels).toHaveBeenCalledTimes(1));
+	});
 });

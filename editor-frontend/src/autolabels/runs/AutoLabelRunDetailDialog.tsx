@@ -101,10 +101,10 @@ export function AutoLabelRunControls({
 	const canCancel = run.status === "active" || run.status === "paused";
 
 	return (
-		<div className="flex flex-wrap items-center gap-1">
+		<div className="flex flex-wrap items-center gap-1.5">
 			<Button
 				type="button"
-				size="xs"
+				size="sm"
 				variant="outline"
 				disabled={busy || !canPause}
 				onClick={() => onControl(run.runId, "pause")}
@@ -116,7 +116,7 @@ export function AutoLabelRunControls({
 			</Button>
 			<Button
 				type="button"
-				size="xs"
+				size="sm"
 				variant="outline"
 				disabled={busy || !canResume}
 				onClick={() => onControl(run.runId, "resume")}
@@ -128,7 +128,7 @@ export function AutoLabelRunControls({
 			</Button>
 			<Button
 				type="button"
-				size="xs"
+				size="sm"
 				variant="outline"
 				disabled={busy || !canCancel}
 				onClick={() => onControl(run.runId, "cancel")}
@@ -140,7 +140,7 @@ export function AutoLabelRunControls({
 			</Button>
 			<Button
 				type="button"
-				size="xs"
+				size="sm"
 				variant="secondary"
 				disabled={!canPromote}
 				onClick={onPromote}
@@ -245,7 +245,7 @@ export function AutoLabelRunDetailDialog({
 					/>
 					<Button
 						type="button"
-						size="xs"
+						size="sm"
 						variant="outline"
 						onClick={() => onReloadRun(entry.run.runId)}
 					>
@@ -295,7 +295,7 @@ export function AutoLabelRunDetailDialog({
 							<span>Failed to load chapter statuses.</span>
 							<Button
 								type="button"
-								size="xs"
+								size="sm"
 								variant="outline"
 								onClick={() => onReloadRun(entry.run.runId)}
 							>

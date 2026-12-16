@@ -72,7 +72,7 @@ describe("EditDashboardPage", () => {
 		});
 		renderDashboard();
 
-		await screen.findByText("No novels found");
+		await screen.findByText("No novels yet");
 		expect(screen.getByRole("button", { name: "Upload chapters" })).toBeDisabled();
 	});
 });

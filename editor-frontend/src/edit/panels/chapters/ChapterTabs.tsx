@@ -25,7 +25,7 @@ export const ChapterTabs = memo(function ChapterTabs({
 		<div
 			role="tablist"
 			aria-label="Open chapters"
-			className="flex h-9 shrink-0 overflow-x-auto border-b bg-muted/30"
+			className="flex h-9 shrink-0 overflow-x-auto border-b bg-sidebar"
 		>
 			{tabs.map((tab) => {
 				const chapter = chaptersById.get(tab.chapterId);
@@ -37,16 +37,20 @@ export const ChapterTabs = memo(function ChapterTabs({
 				return (
 					<div
 						key={tab.chapterId}
-						className="group flex w-48 shrink-0 items-center border-r"
+						className={`group flex w-48 shrink-0 items-center border-r ${
+							active
+								? "border-t-2 border-t-primary bg-background"
+								: "hover:bg-background/50"
+						}`}
 					>
 						<button
 							type="button"
 							role="tab"
 							aria-selected={active}
-							className={`flex h-full min-w-0 flex-1 items-center gap-1.5 px-3 text-left text-xs ${
+							className={`flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 px-3 text-left text-xs ${
 								active
-									? "bg-background text-foreground"
-									: "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+									? "font-medium text-foreground"
+									: "text-muted-foreground hover:text-foreground"
 							}`}
 							onClick={() => onActivate(tab.chapterId)}
 							title={title}
@@ -63,7 +67,9 @@ export const ChapterTabs = memo(function ChapterTabs({
 							type="button"
 							variant="ghost"
 							size="icon-sm"
-							className="mr-1 size-6 shrink-0 opacity-60 hover:opacity-100"
+							className={`mr-1 size-6 shrink-0 transition-opacity hover:opacity-100 ${
+								active ? "opacity-60" : "opacity-0 group-hover:opacity-70"
+							}`}
 							aria-label={`Close ${title}`}
 							onClick={() => onClose(tab.chapterId)}
 						>

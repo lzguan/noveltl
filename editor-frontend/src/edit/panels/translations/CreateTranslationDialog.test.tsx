@@ -219,7 +219,7 @@ function setup({
 			<TranslationsPanel novelId="novel-1" chapterNumbers={[3, 5, 8]} />
 		</MemoryGroupsProvider>,
 	);
-	fireEvent.click(screen.getByRole("button", { name: "+ Create job" }));
+	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 	return payloads;
 }
 afterEach(() => vi.unstubAllGlobals());

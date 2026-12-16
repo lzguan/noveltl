@@ -132,7 +132,7 @@ export function RegisterPage() {
 						</div>
 
 						{errorMessage ? (
-							<div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+							<div className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
 								{errorMessage}
 							</div>
 						) : null}

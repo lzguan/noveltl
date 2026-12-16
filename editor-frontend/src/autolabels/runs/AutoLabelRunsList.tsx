@@ -1,8 +1,9 @@
-import { Info, LoaderCircle, RefreshCw } from "lucide-react";
+import { Info, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import type { AutoLabelRun } from "@/api/models";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { cn } from "@/lib/utils";
 import {
 	AutoLabelRunControls,
@@ -100,7 +101,7 @@ function AutoLabelRunCard({
 				)}
 				<Button
 					type="button"
-					size="icon-xs"
+					size="icon-sm"
 					variant="ghost"
 					onClick={() => onReloadRun(entry.run.runId)}
 					aria-label={`Reload ${runLabel}`}
@@ -109,7 +110,7 @@ function AutoLabelRunCard({
 				</Button>
 				<Button
 					type="button"
-					size="icon-xs"
+					size="icon-sm"
 					variant="ghost"
 					onClick={() => onInspectRun(entry.run.runId)}
 					aria-label={`Show details for ${runLabel}`}
@@ -149,6 +150,7 @@ export function AutoLabelRunsList({
 	onSelectRun,
 	onDeselectRun,
 	onRefreshAllRuns,
+	onCreateRun,
 	onReloadRun,
 	onInspectRun,
 	onControlRun,
@@ -166,12 +168,49 @@ export function AutoLabelRunsList({
 	onSelectRun: (runId: string) => void;
 	onDeselectRun: () => void;
 	onRefreshAllRuns: () => void;
+	onCreateRun: () => void;
 	onReloadRun: (runId: string) => void;
 	onInspectRun: (runId: string) => void;
 	onControlRun: (runId: string, action: AutoLabelRunControl) => void;
 	canPromote: boolean;
 	onPromoteRun: (run: AutoLabelRun) => void;
 }) {
+	if (runs.length === 0) {
+		return (
+			<section className="flex flex-1 flex-col gap-2">
+				{actionError !== null && (
+					<Alert variant="destructive">
+						<AlertDescription>{actionError}</AlertDescription>
+					</Alert>
+				)}
+				<Empty>
+					<EmptyHeader>
+						<EmptyTitle>No autolabel runs yet</EmptyTitle>
+						<EmptyDescription>
+							Run an NER model to suggest labels across chapters.
+						</EmptyDescription>
+					</EmptyHeader>
+					<div className="flex items-center justify-center gap-2">
+						<Button type="button" size="sm" onClick={onCreateRun}>
+							<Plus data-icon="inline-start" />
+							Create run
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							variant="outline"
+							onClick={onRefreshAllRuns}
+							disabled={refreshing}
+						>
+							<RefreshCw data-icon="inline-start" />
+							{refreshing ? "Reloading" : "Reload"}
+						</Button>
+					</div>
+				</Empty>
+			</section>
+		);
+	}
+
 	return (
 		<section className="flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2">
@@ -183,16 +222,22 @@ export function AutoLabelRunsList({
 						</span>
 					)}
 				</div>
-				<Button
-					type="button"
-					size="xs"
-					variant="outline"
-					onClick={onRefreshAllRuns}
-					disabled={refreshing}
-				>
-					<RefreshCw data-icon="inline-start" />
-					{refreshing ? "Reloading" : "Reload All"}
-				</Button>
+				<div className="flex items-center gap-1">
+					<Button type="button" size="sm" onClick={onCreateRun}>
+						<Plus data-icon="inline-start" />
+						Create
+					</Button>
+					<Button
+						type="button"
+						size="sm"
+						variant="ghost"
+						onClick={onRefreshAllRuns}
+						disabled={refreshing}
+					>
+						<RefreshCw data-icon="inline-start" />
+						{refreshing ? "Reloading" : "Reload"}
+					</Button>
+				</div>
 			</div>
 
 			{actionError !== null && (
@@ -201,48 +246,42 @@ export function AutoLabelRunsList({
 				</Alert>
 			)}
 
-			{runs.length === 0 ? (
-				<div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
-					No autolabel runs yet.
-				</div>
-			) : (
-				<div
-					role="radiogroup"
-					aria-label="Selected autolabel run"
-					className="flex flex-col gap-2"
-				>
-					{runs.map((entry) => {
-						const selected = selectedRunId === entry.run.runId;
-						const currentAutoLabel =
-							currentChapterId !== null && entry.status === "ready"
-								? entry.autolabels.find((al) => al.chapterId === currentChapterId)
-								: undefined;
-						const currentStatus = currentAutoLabel
-							? getChapterMatchStatus(
-									currentAutoLabel.chapterId,
-									currentAutoLabel.autoLabelMeta.chapterContentId,
-									openChapterContentIds,
-								)
+			<div
+				role="radiogroup"
+				aria-label="Selected autolabel run"
+				className="flex flex-col gap-2"
+			>
+				{runs.map((entry) => {
+					const selected = selectedRunId === entry.run.runId;
+					const currentAutoLabel =
+						currentChapterId !== null && entry.status === "ready"
+							? entry.autolabels.find((al) => al.chapterId === currentChapterId)
 							: undefined;
-						return (
-							<AutoLabelRunCard
-								key={entry.run.runId}
-								entry={entry}
-								selected={selected}
-								currentStatus={currentStatus}
-								pendingAction={pendingAction}
-								canPromote={canPromote}
-								onSelectRun={onSelectRun}
-								onDeselectRun={onDeselectRun}
-								onReloadRun={onReloadRun}
-								onInspectRun={onInspectRun}
-								onControlRun={onControlRun}
-								onPromote={() => onPromoteRun(entry.run)}
-							/>
-						);
-					})}
-				</div>
-			)}
+					const currentStatus = currentAutoLabel
+						? getChapterMatchStatus(
+								currentAutoLabel.chapterId,
+								currentAutoLabel.autoLabelMeta.chapterContentId,
+								openChapterContentIds,
+							)
+						: undefined;
+					return (
+						<AutoLabelRunCard
+							key={entry.run.runId}
+							entry={entry}
+							selected={selected}
+							currentStatus={currentStatus}
+							pendingAction={pendingAction}
+							canPromote={canPromote}
+							onSelectRun={onSelectRun}
+							onDeselectRun={onDeselectRun}
+							onReloadRun={onReloadRun}
+							onInspectRun={onInspectRun}
+							onControlRun={onControlRun}
+							onPromote={() => onPromoteRun(entry.run)}
+						/>
+					);
+				})}
+			</div>
 		</section>
 	);
 }

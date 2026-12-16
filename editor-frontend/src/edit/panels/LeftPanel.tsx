@@ -108,7 +108,11 @@ export const LeftPanel = memo(function LeftPanel({
 					{activeTabMeta?.label}
 				</div>
 				{activeTab === "chapters" && (
-					<div className="min-h-0 flex-1 overflow-y-auto">
+					<div
+						role="tabpanel"
+						aria-label="Chapters"
+						className="min-h-0 flex-1 overflow-y-auto"
+					>
 						<ChapterPanel
 							chapters={chapters}
 							currentChapterId={currentChapterId}
@@ -118,7 +122,11 @@ export const LeftPanel = memo(function LeftPanel({
 					</div>
 				)}
 				{activeTab === "label-groups" && (
-					<div className="min-h-0 flex-1 overflow-y-auto">
+					<div
+						role="tabpanel"
+						aria-label="Labels"
+						className="min-h-0 flex-1 overflow-y-auto"
+					>
 						<LabelGroupPanel
 							labelGroups={labelGroups}
 							chapterOpen={chapterOpen}
@@ -132,6 +140,8 @@ export const LeftPanel = memo(function LeftPanel({
 				)}
 				{/* Kept mounted so search results survive switching tabs or collapsing. */}
 				<div
+					role="tabpanel"
+					aria-label="Search"
 					hidden={activeTab !== "search"}
 					className={cn("min-h-0 flex-1", activeTab !== "search" && "hidden")}
 				>

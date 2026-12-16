@@ -110,6 +110,7 @@ export const RightPanel = memo(function RightPanel({
 						<div
 							key={tab.value}
 							role="tabpanel"
+							aria-label={tab.label}
 							hidden={!active}
 							className={cn(
 								"min-h-0 flex-1 overflow-hidden p-0",

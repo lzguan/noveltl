@@ -10,10 +10,7 @@ import {
 	Plus,
 	Unlink2,
 } from "lucide-react";
-import {
-	createNovelNovelsPost,
-	readAllLanguagesLanguagesGet,
-} from "@/api/endpoints/default/default";
+import { createNovelNovelsPost } from "@/api/endpoints/default/default";
 import {
 	acceptOutputsTranslationJobsJobIdAcceptPost,
 	listOutputsTranslationJobsJobIdOutputsGet,
@@ -37,7 +34,10 @@ import type {
 } from "@/api/models";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useLanguages } from "@/languages/LanguagesContext";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import type { Loadable } from "@/lib/loadable";
 
 type ScopeMode = "job" | "batch" | "range";
@@ -101,36 +101,12 @@ function NewTranslatedNovelForm({
 	onCreated: (novel: TranslationTargetNovel) => void;
 	onCancel: () => void;
 }) {
-	const [languagesState, setLanguagesState] = useState<Loadable<Language[]>>({
-		status: "loading",
-	});
+	const { languages: languagesState, reloadLanguages } = useLanguages();
 	const [title, setTitle] = useState("");
 	const [author, setAuthor] = useState("");
 	const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
-
-	useEffect(() => {
-		const controller = new AbortController();
-		void readAllLanguagesLanguagesGet({ signal: controller.signal })
-			.then((response) => {
-				if (controller.signal.aborted) return;
-				if (response.status === 200) {
-					setLanguagesState({ status: "ready", data: response.data });
-				} else {
-					setLanguagesState({
-						status: "error",
-						message: apiErrorMessage(response.data, "Could not load languages."),
-					});
-				}
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted) {
-					setLanguagesState({ status: "error", message: requestErrorMessage(error) });
-				}
-			});
-		return () => controller.abort();
-	}, []);
 
 	const languages = languagesState.status === "ready" ? languagesState.data : [];
 	const matchedLanguage = findMatchingLanguageCode(languages, preferredLanguage);
@@ -246,7 +222,16 @@ function NewTranslatedNovelForm({
 			</div>
 			{languagesState.status === "error" && (
 				<p role="alert" className="text-xs text-destructive">
-					{languagesState.message}
+					{languagesState.message}{" "}
+					<Button
+						type="button"
+						variant="link"
+						size="sm"
+						className="h-auto p-0 text-xs"
+						onClick={() => void reloadLanguages()}
+					>
+						Retry
+					</Button>
 				</p>
 			)}
 			{submitError && (
@@ -304,7 +289,6 @@ export function TranslationReviewPanel({
 }) {
 	const [outputs, setOutputs] = useState<TranslationOutputsRead | null>(null);
 	const [outputsError, setOutputsError] = useState<string | null>(null);
-	const [outputsRevision, setOutputsRevision] = useState(0);
 
 	const [selectedStageId, setSelectedStageId] = useState<string | null>(null);
 	const [manualChapter, setManualChapter] = useState<{
@@ -341,16 +325,18 @@ export function TranslationReviewPanel({
 
 	const translatedScrollRef = useRef<HTMLDivElement | null>(null);
 	const snapshotScrollRef = useRef<HTMLDivElement | null>(null);
+	const outputsRequest = useLatestRequest();
+	const detailRequest = useLatestRequest();
 
-	useEffect(() => {
-		const controller = new AbortController();
-		void listOutputsTranslationJobsJobIdOutputsGet(
-			jobId,
-			selectedStageId ? { stageId: selectedStageId } : undefined,
-			{ signal: controller.signal },
-		)
-			.then((response) => {
-				if (controller.signal.aborted) return;
+	function loadOutputs(stageId: string | null) {
+		return outputsRequest.run(async (signal) => {
+			try {
+				const response = await listOutputsTranslationJobsJobIdOutputsGet(
+					jobId,
+					stageId ? { stageId } : undefined,
+					{ signal },
+				);
+				if (signal.aborted) return;
 				if (response.status === 200) {
 					setOutputs(response.data);
 					setOutputsError(null);
@@ -362,12 +348,13 @@ export function TranslationReviewPanel({
 						),
 					);
 				}
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted) setOutputsError(requestErrorMessage(error));
-			});
-		return () => controller.abort();
-	}, [jobId, selectedStageId, outputsRevision]);
+			} catch (error: unknown) {
+				if (!signal.aborted) setOutputsError(requestErrorMessage(error));
+			}
+		});
+	}
+
+	useLoadEffect(() => loadOutputs(selectedStageId));
 
 	const stagedStages = useMemo(() => outputs?.stages ?? [], [outputs]);
 	const activeStageId = selectedStageId ?? outputs?.selectedStageId ?? null;
@@ -403,17 +390,15 @@ export function TranslationReviewPanel({
 
 	useEffect(() => {
 		if (activeChapterId === null || detailKey === null) return;
-		const controller = new AbortController();
-		void readOutputTranslationJobsJobIdOutputsChapterIdGet(
-			jobId,
-			activeChapterId,
-			activeStageId ? { stageId: activeStageId } : undefined,
-			{
-				signal: controller.signal,
-			},
-		)
-			.then((response) => {
-				if (controller.signal.aborted) return;
+		void detailRequest.run(async (signal) => {
+			try {
+				const response = await readOutputTranslationJobsJobIdOutputsChapterIdGet(
+					jobId,
+					activeChapterId,
+					activeStageId ? { stageId: activeStageId } : undefined,
+					{ signal },
+				);
+				if (signal.aborted) return;
 				if (response.status === 200) {
 					setDetailEntry({
 						key: detailKey,
@@ -431,17 +416,17 @@ export function TranslationReviewPanel({
 						},
 					});
 				}
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted) {
+			} catch (error: unknown) {
+				if (!signal.aborted) {
 					setDetailEntry({
 						key: detailKey,
 						state: { status: "error", message: requestErrorMessage(error) },
 					});
 				}
-			});
-		return () => controller.abort();
-	}, [jobId, activeChapterId, activeStageId, detailKey]);
+			}
+		});
+		return detailRequest.abort;
+	}, [detailRequest, jobId, activeChapterId, activeStageId, detailKey]);
 
 	const detailState: Loadable<TranslationOutputChapterDetail> | null =
 		detailKey === null
@@ -594,7 +579,7 @@ export function TranslationReviewPanel({
 				`Created ${result.createdChapters}, updated ${result.updatedChapters}, skipped ${result.skippedChapters}.`,
 			);
 			setSelectedTargetNovelId(result.targetNovelId);
-			setOutputsRevision((value) => value + 1);
+			void loadOutputs(selectedStageId);
 			onAccepted?.();
 		} catch (error: unknown) {
 			setAcceptError(requestErrorMessage(error));
@@ -714,9 +699,11 @@ export function TranslationReviewPanel({
 									className="h-8 flex-1 rounded-md border bg-background px-2 text-xs"
 									value={activeStageId ?? ""}
 									onChange={(event) => {
-										setSelectedStageId(event.target.value);
+										const nextStageId = event.target.value;
+										setSelectedStageId(nextStageId);
 										setAcceptStatus(null);
 										setAcceptError(null);
+										void loadOutputs(nextStageId);
 									}}
 								>
 									{stagedStages.map((stage) => (
@@ -847,7 +834,7 @@ export function TranslationReviewPanel({
 								variant="outline"
 								onClick={() => {
 									setOutputsError(null);
-									setOutputsRevision((value) => value + 1);
+									void loadOutputs(selectedStageId);
 								}}
 							>
 								Retry loading

@@ -33,9 +33,11 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
+import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { cn } from "@/lib/utils";
 import { ChevronRightIcon, LoaderCircleIcon, PlaySquareIcon, Settings2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { ToolsetConfigDialog, toolsetHasConfig } from "./ToolsetConfigDialog";
 
@@ -621,11 +623,13 @@ export function CreateMemoryJobForm(props: CreateMemoryJobFormProps) {
 	const [config, setConfig] = useState<MemoryAgentConfig | null>(null);
 	const [configError, setConfigError] = useState<string | null>(null);
 
-	useEffect(() => {
-		const controller = new AbortController();
-		void readMemoryAgentConfigMemoryAgentConfigGet({ signal: controller.signal })
-			.then((response) => {
-				if (controller.signal.aborted) return;
+	const configRequest = useLatestRequest();
+
+	useLoadEffect(() =>
+		configRequest.run(async (signal) => {
+			try {
+				const response = await readMemoryAgentConfigMemoryAgentConfigGet({ signal });
+				if (signal.aborted) return;
 				if (response.status !== 200) {
 					setConfigError(
 						apiErrorMessage(
@@ -640,12 +644,11 @@ export function CreateMemoryJobForm(props: CreateMemoryJobFormProps) {
 					return;
 				}
 				setConfig(response.data);
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted) setConfigError(requestErrorMessage(error));
-			});
-		return () => controller.abort();
-	}, []);
+			} catch (error: unknown) {
+				if (!signal.aborted) setConfigError(requestErrorMessage(error));
+			}
+		}),
+	);
 
 	if (config !== null) return <LoadedCreateMemoryJobForm {...props} config={config} />;
 

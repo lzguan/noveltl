@@ -1,8 +1,5 @@
-import {
-	addMemoryGroupMemoryGroupsPost,
-	readAllLanguagesLanguagesGet,
-} from "@/api/endpoints/default/default";
-import type { CreateMemoryGroup, Language, MemoryGroup } from "@/api/models";
+import { addMemoryGroupMemoryGroupsPost } from "@/api/endpoints/default/default";
+import type { CreateMemoryGroup, MemoryGroup } from "@/api/models";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,9 +19,10 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { useLanguages } from "@/languages/LanguagesContext";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { AlertCircleIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 export function CreateMemoryGroupDialog({
@@ -36,8 +34,7 @@ export function CreateMemoryGroupDialog({
 	closeDialog: () => void;
 	addMemoryGroup: (group: MemoryGroup) => void;
 }) {
-	const [languages, setLanguages] = useState<readonly Language[]>([]);
-	const [languagesError, setLanguagesError] = useState<string | null>(null);
+	const { languages: languagesState, reloadLanguages } = useLanguages();
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const {
 		control,
@@ -47,23 +44,6 @@ export function CreateMemoryGroupDialog({
 	} = useForm<{ memoryGroupName: string; memoryLanguage: string }>({
 		defaultValues: { memoryGroupName: "", memoryLanguage: "" },
 	});
-
-	useEffect(() => {
-		const controller = new AbortController();
-		void readAllLanguagesLanguagesGet({ signal: controller.signal })
-			.then((response) => {
-				if (controller.signal.aborted) return;
-				if (response.status === 200) {
-					setLanguages(response.data);
-				} else {
-					setLanguagesError(apiErrorMessage(response.data, "Could not load languages."));
-				}
-			})
-			.catch((error: unknown) => {
-				if (!controller.signal.aborted) setLanguagesError(requestErrorMessage(error));
-			});
-		return () => controller.abort();
-	}, []);
 
 	function handleOpenChange(nextOpen: boolean) {
 		if (!nextOpen && !isSubmitting) closeDialog();
@@ -91,7 +71,10 @@ export function CreateMemoryGroupDialog({
 		}
 	}
 
-	const languagesLoading = languages.length === 0 && languagesError === null;
+	const languages = languagesState.status === "ready" ? languagesState.data : [];
+	const languagesLoading =
+		languagesState.status === "loading" || languagesState.status === "idle";
+	const languagesError = languagesState.status === "error" ? languagesState.message : null;
 
 	return (
 		<Dialog open onOpenChange={handleOpenChange}>
@@ -169,7 +152,20 @@ export function CreateMemoryGroupDialog({
 									</Select>
 								)}
 							/>
-							{languagesError !== null && <FieldError>{languagesError}</FieldError>}
+							{languagesError !== null && (
+								<FieldError>
+									{languagesError}{" "}
+									<Button
+										type="button"
+										variant="link"
+										size="sm"
+										className="h-auto p-0 text-xs"
+										onClick={() => void reloadLanguages()}
+									>
+										Retry
+									</Button>
+								</FieldError>
+							)}
 							<FieldError errors={[errors.memoryLanguage]} />
 						</Field>
 					</FieldGroup>

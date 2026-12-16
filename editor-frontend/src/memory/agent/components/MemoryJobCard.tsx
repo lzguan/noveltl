@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { usePollEffect } from "@/lib/hooks/usePollEffect";
 import { useMemoryTasks } from "@/memory/agent/hooks/useMemoryTasks";
 import { MEMORY_STAGE_LABELS, MEMORY_STAGE_TASK_NOUNS } from "@/memory/agent/stages";
 import { PageNavigation } from "@/memory/components/PageNavigation";
@@ -34,7 +35,7 @@ import {
 	SquareIcon,
 	Trash2Icon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { MemoryTaskRow } from "./MemoryTaskRow";
 
 const TASK_POLL_INTERVAL_MS = 2_500;
@@ -93,20 +94,11 @@ export function MemoryJobCard({
 					? "Ready"
 					: "Complete";
 
-	useEffect(() => {
-		if (
-			!expanded ||
-			(!claimed && !watchingDispatch) ||
-			tasksRefreshing ||
-			taskStatus !== "ready"
-		) {
-			return;
-		}
-		const timeout = window.setTimeout(() => {
-			void reloadTasks();
-		}, TASK_POLL_INTERVAL_MS);
-		return () => window.clearTimeout(timeout);
-	}, [claimed, expanded, reloadTasks, taskStatus, tasksRefreshing, watchingDispatch]);
+	usePollEffect(reloadTasks, {
+		enabled:
+			expanded && (claimed || watchingDispatch) && !tasksRefreshing && taskStatus === "ready",
+		intervalMs: TASK_POLL_INTERVAL_MS,
+	});
 
 	function changeExpanded(nextExpanded: boolean) {
 		onExpandedChange(nextExpanded);

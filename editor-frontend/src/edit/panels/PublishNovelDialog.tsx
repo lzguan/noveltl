@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import {
 	AlertCircleIcon,
@@ -50,6 +50,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
+import { usePollEffect } from "@/lib/hooks/usePollEffect";
 import { cn } from "@/lib/utils";
 import { usePublishingTargets } from "@/publishing/hooks/usePublishingTargets";
 import { AppRoutes } from "@/routes";
@@ -226,53 +227,33 @@ function PublishTargetPanel({
 
 	const pollingJobId = isJobActive(trackedJob) ? (trackedJob?.jobId ?? null) : null;
 
-	useEffect(() => {
-		if (pollingJobId === null) return;
-
-		let cancelled = false;
-		let timeoutId: number | null = null;
-		let controller: AbortController | null = null;
-
-		const poll = () => {
-			controller = new AbortController();
-			const activeController = controller;
-
-			readNovelPublishJobNovelsNovelIdPublishJobsJobIdGet(novelId, pollingJobId, {
-				signal: activeController.signal,
-			})
-				.then((resp) => {
-					if (cancelled) return;
-					if (resp.status !== 200) {
-						setPollError(apiErrorMessage(resp.data, "Could not refresh job progress."));
-						timeoutId = window.setTimeout(poll, POLL_INTERVAL_MS);
-						return;
-					}
-					setTrackedJob(resp.data);
-					setPollError(null);
-					if (resp.data.status === PublishJobStatus.completed) {
-						refreshStatus();
-						return;
-					}
-					if (resp.data.status === PublishJobStatus.failed) {
-						return;
-					}
-					timeoutId = window.setTimeout(poll, POLL_INTERVAL_MS);
-				})
-				.catch((err: unknown) => {
-					if (cancelled || activeController.signal.aborted) return;
+	usePollEffect(
+		async (signal) => {
+			if (pollingJobId === null) return;
+			try {
+				const resp = await readNovelPublishJobNovelsNovelIdPublishJobsJobIdGet(
+					novelId,
+					pollingJobId,
+					{ signal },
+				);
+				if (signal.aborted) return;
+				if (resp.status !== 200) {
+					setPollError(apiErrorMessage(resp.data, "Could not refresh job progress."));
+					return;
+				}
+				setTrackedJob(resp.data);
+				setPollError(null);
+				if (resp.data.status === PublishJobStatus.completed) {
+					refreshStatus();
+				}
+			} catch (err: unknown) {
+				if (!signal.aborted) {
 					setPollError(requestErrorMessage(err));
-					timeoutId = window.setTimeout(poll, POLL_INTERVAL_MS);
-				});
-		};
-
-		timeoutId = window.setTimeout(poll, POLL_INTERVAL_MS);
-
-		return () => {
-			cancelled = true;
-			if (timeoutId !== null) window.clearTimeout(timeoutId);
-			controller?.abort();
-		};
-	}, [novelId, pollingJobId, refreshStatus]);
+				}
+			}
+		},
+		{ enabled: pollingJobId !== null, intervalMs: POLL_INTERVAL_MS },
+	);
 
 	const parsedStart = parseNonNegativeChapter(form.startChapter);
 	const parsedEnd = parseNonNegativeChapter(form.endChapter);

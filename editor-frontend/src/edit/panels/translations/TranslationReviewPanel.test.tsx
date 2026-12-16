@@ -6,6 +6,7 @@ import type {
 	TranslationOutputsRead,
 	TranslationStageRead,
 } from "@/api/models";
+import { LanguagesProvider } from "@/languages/LanguagesContext";
 import { TranslationReviewPanel } from "./TranslationReviewPanel";
 
 // The review panel provides right-sidebar spot-checking, scroll sync, and accept workflows.
@@ -257,17 +258,19 @@ function setup({
 	const onAccepted = vi.fn();
 	const onSelectChapter = vi.fn();
 	const view = render(
-		<TranslationReviewPanel
-			jobId="job-1"
-			stages={stages}
-			sourceWorkId={sourceWorkId}
-			currentChapterId={currentChapterId}
-			currentChapterContentId={currentChapterContentId}
-			editorScrollElement={editorScrollElement}
-			onSelectChapter={onSelectChapter}
-			onClose={onClose}
-			onAccepted={onAccepted}
-		/>,
+		<LanguagesProvider>
+			<TranslationReviewPanel
+				jobId="job-1"
+				stages={stages}
+				sourceWorkId={sourceWorkId}
+				currentChapterId={currentChapterId}
+				currentChapterContentId={currentChapterContentId}
+				editorScrollElement={editorScrollElement}
+				onSelectChapter={onSelectChapter}
+				onClose={onClose}
+				onAccepted={onAccepted}
+			/>
+		</LanguagesProvider>,
 	);
 	return {
 		view,

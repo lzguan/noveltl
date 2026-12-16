@@ -5,7 +5,7 @@ import {
 	createChaptersByUploadChaptersUploadPost,
 	createNovelNovelsPost,
 } from "@/api/endpoints/default/default";
-import type { CreateNovel, Language, Novel } from "@/api/models";
+import type { CreateNovel, Novel } from "@/api/models";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +17,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
+import { useLanguages } from "@/languages/LanguagesContext";
 import { AlertCircleIcon } from "lucide-react";
 import { NovelMetadataFields } from "./NovelMetadataFields";
 import { SourceWorkSearchField } from "./SourceWorkSearchField";
@@ -25,22 +26,13 @@ import { getChapterUploadErrorMessage } from "./chapterUploadFile";
 import { createNovelDefaultValues, type CreateNovelFormValues } from "./createNovelForm";
 
 type CreateNovelDialogProps = {
-	languages: Language[];
-	languagesError: boolean;
-	loadingLanguages: boolean;
 	onCreated: (novel: Novel) => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 };
 
-function CreateNovelDialog({
-	languages,
-	languagesError,
-	loadingLanguages,
-	open,
-	onOpenChange,
-	onCreated,
-}: CreateNovelDialogProps) {
+function CreateNovelDialog({ open, onOpenChange, onCreated }: CreateNovelDialogProps) {
+	const { languages: languagesState } = useLanguages();
 	const [createdNovel, setCreatedNovel] = useState<Novel | null>(null);
 	const [isUploading, setIsUploading] = useState(false);
 	const [submitError, setSubmitError] = useState(false);
@@ -246,9 +238,6 @@ function CreateNovelDialog({
 							control={control}
 							errors={errors}
 							isDisabled={isBusy}
-							languages={languages}
-							languagesError={languagesError}
-							loadingLanguages={loadingLanguages}
 							register={register}
 						/>
 
@@ -291,8 +280,7 @@ function CreateNovelDialog({
 									isBusy ||
 									isParsing ||
 									hasInvalidFile ||
-									loadingLanguages ||
-									languagesError
+									languagesState.status !== "ready"
 								}
 							>
 								{isParsing

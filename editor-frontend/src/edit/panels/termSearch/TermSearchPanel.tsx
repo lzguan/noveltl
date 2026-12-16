@@ -1,4 +1,4 @@
-import { useRef, useState, type SubmitEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import {
 	searchChapterContentTermChapterContentsChapterContentIdTermSearchGet,
 	searchNovelTermNovelsNovelIdTermSearchGet,
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { cn } from "@/lib/utils";
 import { ChevronRight, LoaderCircleIcon, SearchIcon } from "lucide-react";
 import { CCServId, CServId, type ProvChapter } from "../../controller/types/idTypes";
@@ -57,7 +58,7 @@ export function TermSearchPanel({
 	const [search, setSearch] = useState<Search | null>(null);
 	const [revision, setRevision] = useState(0);
 	const [results, setResults] = useState<Results>({ status: "idle" });
-	const controller = useRef<AbortController | null>(null);
+	const searchRequest = useLatestRequest();
 	const titles = new Map(chapters.map((chapter) => [chapter.chapterNum, chapter.chapterTitle]));
 
 	async function runSearch(event: SubmitEvent<HTMLFormElement>) {
@@ -68,45 +69,45 @@ export function TermSearchPanel({
 			startChapterNum: parseChapterNum(start),
 			endChapterNum: parseChapterNum(end),
 		};
-		controller.current?.abort();
-		const current = new AbortController();
-		controller.current = current;
-		setSearch(next);
-		setRevision((value) => value + 1);
-		setResults({ status: "loading" });
-		try {
-			const data = await fetchPage(novelId, next, 0, current.signal);
-			if (!current.signal.aborted) setResults({ status: "ready", data, loadingMore: false });
-		} catch (error: unknown) {
-			if (!current.signal.aborted)
-				setResults({ status: "error", message: requestErrorMessage(error) });
-		}
+		await searchRequest.run(async (signal) => {
+			setSearch(next);
+			setRevision((value) => value + 1);
+			setResults({ status: "loading" });
+			try {
+				const data = await fetchPage(novelId, next, 0, signal);
+				if (!signal.aborted) setResults({ status: "ready", data, loadingMore: false });
+			} catch (error: unknown) {
+				if (!signal.aborted)
+					setResults({ status: "error", message: requestErrorMessage(error) });
+			}
+		});
 	}
 
 	async function loadMore() {
 		if (results.status !== "ready" || search === null) return;
 		const loaded = results.data;
 		const nextOffset = loaded.nextOffset;
-		const current = controller.current;
-		if (nextOffset === null || current === null) return;
-		setResults({ ...results, loadingMore: true, moreError: undefined });
-		try {
-			const page = await fetchPage(novelId, search, nextOffset, current.signal);
-			if (current.signal.aborted) return;
-			setResults({
-				status: "ready",
-				data: { ...page, chapters: [...loaded.chapters, ...page.chapters] },
-				loadingMore: false,
-			});
-		} catch (error: unknown) {
-			if (!current.signal.aborted)
+		if (nextOffset === null) return;
+		await searchRequest.run(async (signal) => {
+			setResults({ ...results, loadingMore: true, moreError: undefined });
+			try {
+				const page = await fetchPage(novelId, search, nextOffset, signal);
+				if (signal.aborted) return;
 				setResults({
 					status: "ready",
-					data: loaded,
+					data: { ...page, chapters: [...loaded.chapters, ...page.chapters] },
 					loadingMore: false,
-					moreError: requestErrorMessage(error),
 				});
-		}
+			} catch (error: unknown) {
+				if (!signal.aborted)
+					setResults({
+						status: "ready",
+						data: loaded,
+						loadingMore: false,
+						moreError: requestErrorMessage(error),
+					});
+			}
+		});
 	}
 
 	return (

@@ -1,6 +1,7 @@
 import { Controller, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
 
-import { NovelType, type Language } from "@/api/models";
+import { NovelType } from "@/api/models";
+import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,27 +13,22 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useLanguages } from "@/languages/LanguagesContext";
 import { novelTypeFromValue, type CreateNovelFormValues } from "./createNovelForm";
 
 type NovelMetadataFieldsProps = {
 	control: Control<CreateNovelFormValues>;
 	errors: FieldErrors<CreateNovelFormValues>;
 	isDisabled: boolean;
-	languages: Language[];
-	languagesError: boolean;
-	loadingLanguages: boolean;
 	register: UseFormRegister<CreateNovelFormValues>;
 };
 
-function NovelMetadataFields({
-	control,
-	errors,
-	isDisabled,
-	languages,
-	languagesError,
-	loadingLanguages,
-	register,
-}: NovelMetadataFieldsProps) {
+function NovelMetadataFields({ control, errors, isDisabled, register }: NovelMetadataFieldsProps) {
+	const { languages: languagesState, reloadLanguages } = useLanguages();
+	const languages = languagesState.status === "ready" ? languagesState.data : [];
+	const loadingLanguages =
+		languagesState.status === "loading" || languagesState.status === "idle";
+	const languagesError = languagesState.status === "error";
 	return (
 		<FieldGroup className="grid gap-5 sm:grid-cols-2">
 			<Field className="sm:col-span-2" data-invalid={Boolean(errors.novelTitle)}>
@@ -108,7 +104,20 @@ function NovelMetadataFields({
 						</Select>
 					)}
 				/>
-				{languagesError && <FieldError>Languages could not be loaded.</FieldError>}
+				{languagesError && (
+					<FieldError>
+						Languages could not be loaded.{" "}
+						<Button
+							type="button"
+							variant="link"
+							size="sm"
+							className="h-auto p-0 text-xs"
+							onClick={() => void reloadLanguages()}
+						>
+							Retry
+						</Button>
+					</FieldError>
+				)}
 				<FieldError errors={[errors.languageCode]} />
 			</Field>
 

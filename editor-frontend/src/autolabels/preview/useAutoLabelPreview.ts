@@ -3,6 +3,7 @@ import { readAutolabelByIdAutoLabelsAutoLabelIdGet } from "@/api/endpoints/defau
 import type { LabelBase } from "@/api/models";
 import type { SelectedAutoLabelRun } from "@/autolabels/runs/autoLabelRunsState";
 import { labelsToUtf16 } from "@/edit/utils/textPositions";
+import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 
 export type AutoLabelPreview = readonly LabelBase[];
 
@@ -19,6 +20,7 @@ export function useAutoLabelPreview(
 	const [cache, setCache] = useState<ReadonlyMap<string, readonly LabelBase[]>>(() => new Map());
 	const [failedId, setFailedId] = useState<string | null>(null);
 	const [prevRunId, setPrevRunId] = useState<string | null>(selectedRun.runId);
+	const previewRequest = useLatestRequest();
 
 	if (prevRunId !== selectedRun.runId) {
 		setPrevRunId(selectedRun.runId);
@@ -46,12 +48,14 @@ export function useAutoLabelPreview(
 
 	useEffect(() => {
 		if (!needsFetch || matchingAutoLabelId === null) return;
-		const abort = new AbortController();
 		const autoLabelId = matchingAutoLabelId;
 
-		void readAutolabelByIdAutoLabelsAutoLabelIdGet(autoLabelId, { signal: abort.signal })
-			.then((resp) => {
-				if (abort.signal.aborted) return;
+		void previewRequest.run(async (signal) => {
+			try {
+				const resp = await readAutolabelByIdAutoLabelsAutoLabelIdGet(autoLabelId, {
+					signal,
+				});
+				if (signal.aborted) return;
 				if (resp.status !== 200) {
 					setFailedId(autoLabelId);
 					return;
@@ -62,17 +66,15 @@ export function useAutoLabelPreview(
 					next.set(autoLabelId, labels);
 					return next;
 				});
-			})
-			.catch((err: unknown) => {
-				if (abort.signal.aborted) return;
+			} catch (err: unknown) {
+				if (signal.aborted) return;
 				setFailedId(autoLabelId);
 				console.error("Failed to load autolabel preview data:", err);
-			});
+			}
+		});
 
-		return () => {
-			abort.abort();
-		};
-	}, [needsFetch, matchingAutoLabelId]);
+		return previewRequest.abort;
+	}, [needsFetch, matchingAutoLabelId, previewRequest]);
 
 	const preview = useMemo<AutoLabelPreview | null>(() => {
 		if (target === null || cachedLabels === undefined) return null;

@@ -21,6 +21,7 @@ import { generateRandomColor } from "@/edit/lib/text-model/builtin/colors";
 import { useEditorState } from "../hooks/useEditorState";
 import { useChapters } from "../hooks/useChapters";
 import { useTrackedLabelGroups } from "../hooks/useTrackedLabelGroups";
+import { useEditorErrors } from "../hooks/useEditorErrors";
 import { useAutoLabelPreview } from "@/autolabels/preview/useAutoLabelPreview";
 import {
 	createOpenChapterContentsSubscriber,
@@ -31,6 +32,7 @@ import { createChapterManager } from "../managers/chapterManager";
 import { createLabelGroupManager } from "../managers/labelGroupManager";
 import { createEditorManager } from "../managers/editorManager";
 import { createErrorManager } from "../managers/errorManager";
+import { EditorErrorNotifications } from "../components/EditorErrorNotifications";
 import { makeActiveGroupLabelSource } from "../labeling/activeGroupLabelSource";
 import type { LabelEditing, LabelSink } from "../labeling/types";
 import { AutoLabelPanel } from "../panels/autoLabels/AutoLabelPanel";
@@ -83,6 +85,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const chapterState = useChapters();
 	const openChapterContents = useOpenChapterContents();
 	const trackedLabelGroups = useTrackedLabelGroups();
+	const editorErrors = useEditorErrors();
 	const [selectedAutoLabelRun, setSelectedAutoLabelRun] = useState<SelectedAutoLabelRun>({
 		runId: null,
 	});
@@ -194,7 +197,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			chapters: chapters,
 		};
 		const ctrl = Effect.runSync(buildController(novelData));
-		const errorMgr = createErrorManager();
+		const errorMgr = createErrorManager({ onError: editorErrors.push });
 
 		const controllerUserEvent = (event: Parameters<typeof ctrl.handleUserEvent>[0]) => {
 			setTimeout(() => {
@@ -498,6 +501,10 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 				onPreviousChapter={handlePreviousChapter}
 				onNextChapter={handleNextChapter}
 				onSetMode={editorState.setMode}
+			/>
+			<EditorErrorNotifications
+				errors={editorErrors.errors}
+				onDismiss={editorErrors.dismiss}
 			/>
 			<div className="flex flex-1 min-h-0 overflow-hidden">
 				<div className="w-56 border-r shrink-0 flex flex-col min-h-0">

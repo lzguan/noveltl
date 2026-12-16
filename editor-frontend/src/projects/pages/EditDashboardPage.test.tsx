@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import {
 	readAllLanguagesLanguagesGet,
 	readNovelsMineNovelsMineGet,
+	updateNovelNovelsNovelIdPatch,
 } from "@/api/endpoints/default/default";
 import { NovelType, type Novel } from "@/api/models";
 import { LanguagesProvider } from "@/languages/LanguagesContext";
@@ -15,6 +16,7 @@ vi.mock("@/api/endpoints/default/default", () => ({
 	readAllLanguagesLanguagesGet: vi.fn(),
 	readNovelsMineNovelsMineGet: vi.fn(),
 	readSourceWorksSourceWorksGet: vi.fn(),
+	updateNovelNovelsNovelIdPatch: vi.fn(),
 }));
 
 const novel: Novel = {
@@ -74,5 +76,29 @@ describe("EditDashboardPage", () => {
 
 		await screen.findByText("No novels yet");
 		expect(screen.getByRole("button", { name: "Upload chapters" })).toBeDisabled();
+	});
+
+	it("edits novel metadata from a dashboard card and updates the card in place", async () => {
+		vi.mocked(readNovelsMineNovelsMineGet).mockResolvedValue({
+			data: [novel],
+			headers: new Headers(),
+			status: 200,
+		});
+		vi.mocked(updateNovelNovelsNovelIdPatch).mockResolvedValue({
+			data: { ...novel, novelTitle: "Renamed Novel", novelAuthor: "Translator B" },
+			headers: new Headers(),
+			status: 200,
+		});
+		renderDashboard();
+
+		fireEvent.click(await screen.findByRole("button", { name: "Edit Test Novel" }));
+		fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed Novel" } });
+		fireEvent.change(screen.getByLabelText("Author (optional)"), {
+			target: { value: "Translator B" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(await screen.findByText("Renamed Novel")).toBeVisible();
+		expect(screen.getByText("Translator B")).toBeVisible();
 	});
 });

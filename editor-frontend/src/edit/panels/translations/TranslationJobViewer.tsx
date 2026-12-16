@@ -14,6 +14,7 @@ import {
 	DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import { apiErrorMessage } from "@/lib/apiErrors";
 import { useTranslationRead } from "./useTranslationRead";
 
@@ -238,7 +239,7 @@ function BatchPage({
 	const outputsNotStaged = (data?.job.progress.completedBatches ?? 0) > 0 && stagedCount === 0;
 	return (
 		<>
-			{!data && !error && <p role="status">Loading batches…</p>}
+			{!data && !error && <LoadingState label="Loading batches…" className="py-4 text-xs" />}
 			{error && (
 				<p role="alert">
 					{error}

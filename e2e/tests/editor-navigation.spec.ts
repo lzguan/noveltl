@@ -9,9 +9,13 @@ test("navigates between seeded chapters in the editor", async ({ page, request }
 
 	await page.goto(`/edit/novels/${seed.novelId}`);
 
-	await page.getByText(`Ch.1: ${seed.chapterTitle}`).click();
+	await page
+		.getByRole("button", { name: `Chapter 1: ${seed.chapterTitle}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toContainText(seed.chapterText);
 
-	await page.getByText(`Ch.2: ${seed.secondChapterTitle}`).click();
+	await page
+		.getByRole("button", { name: `Chapter 2: ${seed.secondChapterTitle}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toContainText(seed.secondChapterText);
 });

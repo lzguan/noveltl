@@ -3,6 +3,7 @@ import { Link, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AppRoutes } from "./routes";
 import { AppShell } from "./components/navigation/AppShell";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { LoadingState } from "./components/ui/loading-state";
 import { Button } from "./components/ui/button";
 import {
 	Empty,
@@ -72,7 +73,7 @@ function App() {
 								<Route
 									path={AppRoutes.EDIT.DASHBOARD}
 									element={
-										<Suspense fallback={<div>Loading...</div>}>
+										<Suspense fallback={<LoadingState className="h-full" />}>
 											<EditDashboardPage />
 										</Suspense>
 									}
@@ -80,7 +81,7 @@ function App() {
 								<Route
 									path={AppRoutes.SETTINGS}
 									element={
-										<Suspense fallback={<div>Loading...</div>}>
+										<Suspense fallback={<LoadingState className="h-full" />}>
 											<SettingsPage />
 										</Suspense>
 									}
@@ -89,7 +90,7 @@ function App() {
 							<Route
 								path={AppRoutes.EDIT.NOVEL}
 								element={
-									<Suspense fallback={<div>Loading...</div>}>
+									<Suspense fallback={<LoadingState className="h-screen" />}>
 										<EditNovelPage />
 									</Suspense>
 								}

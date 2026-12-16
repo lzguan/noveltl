@@ -9,7 +9,9 @@ test("persists editor text changes to the backend", async ({ page, request }) =>
 	const initialContent = await latestChapterContent(request, token, seed.chapterId);
 
 	await page.goto(`/edit/novels/${seed.novelId}`);
-	await page.getByText(`Ch.1: ${seed.chapterTitle}`).click();
+	await page
+		.getByRole("button", { name: `Chapter 1: ${seed.chapterTitle}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toContainText(seed.chapterText);
 
 	await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -32,6 +34,8 @@ test("persists editor text changes to the backend", async ({ page, request }) =>
 	expect(updatedContent.chapterContentText).toBe(expectedText);
 
 	await page.reload();
-	await page.getByText(`Ch.1: ${seed.chapterTitle}`).click();
+	await page
+		.getByRole("button", { name: `Chapter 1: ${seed.chapterTitle}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toContainText(expectedText);
 });

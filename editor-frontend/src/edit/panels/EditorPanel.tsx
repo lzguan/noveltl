@@ -1,3 +1,4 @@
+import { LoadingState } from "@/components/ui/loading-state";
 import { CodeMirrorEditor } from "./editor/CodeMirrorEditor";
 import type { Caret } from "../hooks/useEditorState";
 import type { EditorMode } from "../managers/editorManager";
@@ -31,11 +32,7 @@ export function EditorPanel({
 		);
 	}
 	if (data.loading) {
-		return (
-			<div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
-				Loading...
-			</div>
-		);
+		return <LoadingState label="Loading chapter…" className="flex-1" />;
 	}
 	return (
 		<div className="flex-1 overflow-hidden">

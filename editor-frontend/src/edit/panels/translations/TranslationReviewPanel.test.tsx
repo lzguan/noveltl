@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import type {
 	Language,
@@ -405,6 +405,9 @@ it("creates a translated novel inside the accept dialog with matched target lang
 	fireEvent.change(screen.getByLabelText("Author (optional)"), {
 		target: { value: "Translator A" },
 	});
+	fireEvent.change(screen.getByLabelText("Description (optional)"), {
+		target: { value: "Translated blurb" },
+	});
 	fireEvent.click(screen.getByRole("button", { name: "Create novel" }));
 
 	await waitFor(() => expect(createNovelPayloads).toHaveLength(1));
@@ -412,7 +415,7 @@ it("creates a translated novel inside the accept dialog with matched target lang
 		novelTitle: "Fresh Translation",
 		languageCode: "ja",
 		novelAuthor: "Translator A",
-		novelDescription: null,
+		novelDescription: "Translated blurb",
 		novelType: "translation",
 		sourceWorkId: "work-42",
 	});
@@ -524,4 +527,33 @@ it("shows a stage switcher when multiple stages have staged outputs and forwards
 		stageId: "stage-1",
 		scope: { mode: "range", startChapterNum: 1, endChapterNum: 1 },
 	});
+});
+
+it("displays translated chapter title and flags untranslated source titles", async () => {
+	setup({
+		currentChapterId: "ch-1",
+		initialOutputs: {
+			...defaultOutputs,
+			items: defaultOutputs.items.map((item) =>
+				item.chapterId === "ch-1"
+					? { ...item, chapterTitle: "黎明", translatedTitle: "First Light" }
+					: item,
+			),
+		},
+	});
+	await screen.findByText(/Translated line 1/);
+	const preview = within(screen.getByTestId("review-translated-scroll"));
+	expect(preview.getByText("Ch. 1: First Light")).toBeInTheDocument();
+	expect(preview.getByText("Source: 黎明")).toBeInTheDocument();
+	expect(preview.queryByText("Title not translated")).not.toBeInTheDocument();
+	expect(screen.getByRole("option", { name: "Ch. 1: First Light" })).toBeInTheDocument();
+	expect(
+		screen.getByRole("option", { name: "Ch. 2: Dusk (untranslated title)" }),
+	).toBeInTheDocument();
+
+	fireEvent.click(screen.getByRole("button", { name: "Next staged chapter" }));
+	await screen.findByText("Second translated chapter");
+	const ch2Preview = within(screen.getByTestId("review-translated-scroll"));
+	expect(ch2Preview.getByText("Ch. 2: Dusk")).toBeInTheDocument();
+	expect(ch2Preview.getByText("Title not translated")).toBeInTheDocument();
 });

@@ -11,6 +11,7 @@ import type {
 	TranslationTargetNovel,
 } from "@/api/models";
 import { Button } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/loading-state";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
@@ -280,6 +281,13 @@ export function TranslationReviewPanel({
 	const activeAcceptedNovels = activeChapter?.acceptedNovelIds ?? [];
 	const activeAcceptedInTarget =
 		activeTargetNovelId !== "" && activeAcceptedNovels.includes(activeTargetNovelId);
+	const activeTranslatedTitle =
+		(detailReady ? detailState.data.translatedTitle : null) ??
+		activeChapter?.translatedTitle ??
+		null;
+	const activeSourceTitle = activeChapter?.chapterTitle ?? "";
+	const activeTitleUntranslated = activeTranslatedTitle === null && activeSourceTitle !== "";
+	const activeHeadingTitle = activeTranslatedTitle ?? activeSourceTitle;
 
 	return (
 		<section aria-label="Review translation outputs" className="flex h-full min-h-0 flex-col">
@@ -295,11 +303,6 @@ export function TranslationReviewPanel({
 						<ArrowLeft className="size-3.5" />
 						Jobs
 					</Button>
-					{activeAcceptedInTarget && (
-						<span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-							Accepted
-						</span>
-					)}
 					<Button
 						type="button"
 						size="icon-sm"
@@ -375,9 +378,7 @@ export function TranslationReviewPanel({
 
 			<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
 				{!outputs && !outputsError && (
-					<p role="status" className="p-4 text-sm text-muted-foreground">
-						Loading staged outputs…
-					</p>
+					<LoadingState label="Loading staged outputs…" className="flex-1 p-4" />
 				)}
 
 				{outputsError && (
@@ -409,9 +410,7 @@ export function TranslationReviewPanel({
 				)}
 
 				{outputs && activeChapter && detailState?.status === "loading" && (
-					<p role="status" className="p-4 text-center text-sm text-muted-foreground">
-						Loading chapter preview…
-					</p>
+					<LoadingState label="Loading chapter preview…" className="flex-1 p-4" />
 				)}
 
 				{outputs && activeChapter && detailState?.status === "error" && (
@@ -448,12 +447,33 @@ export function TranslationReviewPanel({
 								className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 text-base leading-relaxed contain-content"
 							>
 								<div className="mb-3 flex items-baseline justify-between gap-2 border-b pb-2 text-xs text-muted-foreground">
-									<span className="font-medium text-foreground">
-										Ch. {activeChapter.chapterNum}
-										{activeChapter.chapterTitle
-											? `: ${activeChapter.chapterTitle}`
-											: ""}
-									</span>
+									<div className="min-w-0">
+										<div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
+											<span>
+												Ch. {activeChapter.chapterNum}
+												{activeHeadingTitle
+													? `: ${activeHeadingTitle}`
+													: ""}
+											</span>
+											{activeAcceptedInTarget && (
+												<span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+													Accepted
+												</span>
+											)}
+											{activeTitleUntranslated && (
+												<span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+													Title not translated
+												</span>
+											)}
+										</div>
+										{activeTranslatedTitle &&
+											activeSourceTitle &&
+											activeTranslatedTitle !== activeSourceTitle && (
+												<div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+													Source: {activeSourceTitle}
+												</div>
+											)}
+									</div>
 									<span className="shrink-0 tabular-nums">
 										Batch {activeChapter.batchNum + 1} · {activeIndex + 1} /{" "}
 										{items.length}
@@ -503,7 +523,13 @@ export function TranslationReviewPanel({
 									activeTargetNovelId !== ""
 										? acceptedIds.includes(activeTargetNovelId)
 										: acceptedIds.length > 0;
-								const titlePart = item.chapterTitle ? `: ${item.chapterTitle}` : "";
+								const titleUntranslated =
+									!item.translatedTitle && item.chapterTitle !== "";
+								const displayTitle = item.translatedTitle ?? item.chapterTitle;
+								const titlePart = displayTitle ? `: ${displayTitle}` : "";
+								const untranslatedLabel = titleUntranslated
+									? " (untranslated title)"
+									: "";
 								const acceptedLabel = isAccepted
 									? " (accepted)"
 									: acceptedIds.length > 0
@@ -513,6 +539,7 @@ export function TranslationReviewPanel({
 									<option key={item.chapterId} value={item.chapterId}>
 										Ch. {item.chapterNum}
 										{titlePart}
+										{untranslatedLabel}
 										{acceptedLabel}
 									</option>
 								);

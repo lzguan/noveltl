@@ -47,7 +47,9 @@ async function createChapter(
 
 async function openChapter(page: Page, chapterNum: number, title: string, text: string) {
 	await page.goto(`/edit/novels/${readSeed().novelId}`);
-	await page.getByText(`Ch.${chapterNum}: ${title}`, { exact: true }).click();
+	await page
+		.getByRole("button", { name: `Chapter ${chapterNum}: ${title}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toHaveText(text);
 }
 
@@ -78,7 +80,9 @@ test("saves an insertion after an emoji at the position shown in the editor", as
 	const content = await latestChapterContent(request, fixture.token, fixture.chapterId);
 	expect(content.chapterContentText).toBe("A😀XBCDEF");
 	await page.reload();
-	await page.getByText(`Ch.${number}: ${fixture.title}`, { exact: true }).click();
+	await page
+		.getByRole("button", { name: `Chapter ${number}: ${fixture.title}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toHaveText("A😀XBCDEF");
 });
 
@@ -100,7 +104,9 @@ test("saves a deletion after an emoji", async ({ page, request }, testInfo) => {
 		(await latestChapterContent(request, fixture.token, fixture.chapterId)).chapterContentText,
 	).toBe("A😀CDEF");
 	await page.reload();
-	await page.getByText(`Ch.${number}: ${fixture.title}`, { exact: true }).click();
+	await page
+		.getByRole("button", { name: `Chapter ${number}: ${fixture.title}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toHaveText("A😀CDEF");
 });
 

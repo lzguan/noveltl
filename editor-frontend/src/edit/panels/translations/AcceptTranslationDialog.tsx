@@ -26,6 +26,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useLanguages } from "@/languages/LanguagesContext";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 
@@ -83,6 +84,7 @@ function NewTranslatedNovelForm({
 	const { languages: languagesState, reloadLanguages } = useLanguages();
 	const [title, setTitle] = useState("");
 	const [author, setAuthor] = useState("");
+	const [description, setDescription] = useState("");
 	const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
@@ -110,7 +112,7 @@ function NewTranslatedNovelForm({
 				novelTitle: trimmedTitle,
 				languageCode: effectiveLanguageCode,
 				novelAuthor: author.trim() || null,
-				novelDescription: null,
+				novelDescription: description.trim() || null,
 				novelType: NovelType.translation,
 				sourceWorkId,
 			});
@@ -150,6 +152,7 @@ function NewTranslatedNovelForm({
 						value={title}
 						onChange={(event) => setTitle(event.target.value)}
 						placeholder="Translated novel title"
+						maxLength={255}
 						disabled={submitting}
 						required
 					/>
@@ -194,9 +197,26 @@ function NewTranslatedNovelForm({
 							value={author}
 							onChange={(event) => setAuthor(event.target.value)}
 							placeholder="Author or translator"
+							maxLength={31}
 							disabled={submitting}
 						/>
 					</div>
+				</div>
+				<div className="space-y-1">
+					<label
+						htmlFor="new-translated-novel-description"
+						className="text-xs font-medium"
+					>
+						Description (optional)
+					</label>
+					<Textarea
+						id="new-translated-novel-description"
+						value={description}
+						onChange={(event) => setDescription(event.target.value)}
+						placeholder="Translated synopsis"
+						rows={3}
+						disabled={submitting}
+					/>
 				</div>
 			</div>
 			{languagesState.status === "error" && (

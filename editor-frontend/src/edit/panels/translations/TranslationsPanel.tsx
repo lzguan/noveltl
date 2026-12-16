@@ -14,6 +14,7 @@ import type { TranslationJobSummary } from "@/api/models";
 import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { LoadingState } from "@/components/ui/loading-state";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { CreateTranslationDialog } from "./CreateTranslationDialog";
 import { BatchDialog, JobCard, Pagination } from "./TranslationJobViewer";
@@ -139,9 +140,7 @@ function JobList({
 				</p>
 			)}
 			{!data && !error && (
-				<p role="status" className="text-xs text-muted-foreground">
-					Loading translation jobs…
-				</p>
+				<LoadingState label="Loading translation jobs…" className="py-6 text-xs" />
 			)}
 			{error && (
 				<p role="alert" className="text-xs text-destructive">

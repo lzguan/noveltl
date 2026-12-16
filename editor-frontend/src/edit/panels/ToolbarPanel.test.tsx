@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { Role } from "@/api/models/role";
 import { ToolbarPanel } from "./ToolbarPanel";
 
 function toolbarElement(overrides: Partial<ComponentProps<typeof ToolbarPanel>> = {}) {
@@ -7,6 +8,8 @@ function toolbarElement(overrides: Partial<ComponentProps<typeof ToolbarPanel>> 
 		<ToolbarPanel
 			novelId="novel-1"
 			novelTitle="Test Novel"
+			novelRole={Role.owner}
+			onEditNovel={null}
 			currentChapterNum={null}
 			hasPreviousChapter={false}
 			hasNextChapter={false}
@@ -104,11 +107,31 @@ describe("ToolbarPanel", () => {
 		expect(nav.getByRole("button", { name: "Next chapter" })).toBeDisabled();
 	});
 
-	it("shows the Publish button only when canPublish is true", () => {
-		const { rerender } = renderToolbar({ canPublish: false });
+	it("shows the role badge, gates Publish and Edit/Label modes by role", () => {
+		const onSetMode = vi.fn();
+		const { rerender } = renderToolbar({ novelRole: Role.viewer, onSetMode });
+		expect(screen.getByText("Viewer")).toBeVisible();
 		expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "View" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Label" })).toBeDisabled();
 
-		rerender(toolbarElement({ canPublish: true }));
+		rerender(toolbarElement({ novelRole: Role.editor, onSetMode }));
+		expect(screen.getByText("Editor")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Publish" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Label" })).toBeEnabled();
+	});
+
+	it("makes the novel title clickable to edit details only when onEditNovel is provided", () => {
+		const onEditNovel = vi.fn();
+		const { rerender } = renderToolbar({ onEditNovel: null });
+		expect(
+			screen.queryByRole("button", { name: "Edit novel details: Test Novel" }),
+		).not.toBeInTheDocument();
+
+		rerender(toolbarElement({ onEditNovel }));
+		fireEvent.click(screen.getByRole("button", { name: "Edit novel details: Test Novel" }));
+		expect(onEditNovel).toHaveBeenCalledTimes(1);
 	});
 });

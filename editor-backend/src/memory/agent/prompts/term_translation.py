@@ -24,12 +24,21 @@ examples. They do not override established translations.
 
 
 def term_translation_request_prompt(
-    chapter_text: str, chapter_num: int, language_name: str, glossary_context: TermTranslationContext
+    chapter_text: str,
+    chapter_num: int,
+    language_name: str,
+    glossary_context: TermTranslationContext,
+    *,
+    chapter_title: str | None = None,
 ) -> str:
     # Stages without conventions keep the context they had before conventions existed.
     excluded = {"conventions"} if glossary_context.conventions is None else None
+    trimmed_title = chapter_title.strip() if chapter_title else ""
+    chapter_heading = (
+        f"Source chapter {chapter_num} ({trimmed_title})" if trimmed_title else f"Source chapter {chapter_num}"
+    )
     return (
         f"Translate the requested glossary terms into {language_name}.\n\n"
         f"Glossary context:\n{glossary_context.model_dump_json(exclude=excluded)}\n\n"
-        f"Source chapter {chapter_num}:\n{chapter_text}"
+        f"{chapter_heading}:\n{chapter_text}"
     )

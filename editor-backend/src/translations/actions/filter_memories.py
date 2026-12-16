@@ -205,12 +205,13 @@ async def filter_stage(context: ActionTaskContext) -> None:
             chapter, memories = inputs["chapter"], inputs["memories"]
             if not isinstance(chapter, ChapterRecord) or not isinstance(memories, MemoriesRecord):
                 raise ValueError("Memory filtering requires chapter and memories records in their respective streams")
+            chapter_text = f"{chapter.title}\n{chapter.payload}" if chapter.title else chapter.payload
             yield MemoriesRecord(
                 chapter_id=memories.chapter_id,
                 stream=memories.stream,
                 payload=filter_chapter_memories(
                     memories.payload,
-                    chapter_text=chapter.payload,
+                    chapter_text=chapter_text,
                     chapter_num=chapter_nums.get(chapter.chapter_id),
                     config=config,
                     term_names_by_id=term_names_by_id,

@@ -1,19 +1,186 @@
 import { useMemo, useState } from "react";
+import { Check, Pencil, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { CProvId, ProvChapter } from "../../controller/types/idTypes";
+
+function ChapterListItem({
+	chapter,
+	isCurrent,
+	canEdit,
+	onSwitchChapter,
+	onRenameChapter,
+}: {
+	chapter: ProvChapter;
+	isCurrent: boolean;
+	canEdit: boolean;
+	onSwitchChapter: (id: CProvId) => void;
+	onRenameChapter: (id: CProvId, nextTitle: string) => Promise<string | null>;
+}) {
+	const [editing, setEditing] = useState(false);
+	const [draftTitle, setDraftTitle] = useState(chapter.chapterTitle);
+	const [saving, setSaving] = useState(false);
+	const [renameError, setRenameError] = useState<string | null>(null);
+
+	function startEditing() {
+		setDraftTitle(chapter.chapterTitle);
+		setRenameError(null);
+		setEditing(true);
+	}
+
+	function cancelEditing() {
+		setEditing(false);
+		setRenameError(null);
+	}
+
+	async function saveTitle() {
+		const trimmed = draftTitle.trim();
+		if (trimmed === chapter.chapterTitle) {
+			setEditing(false);
+			return;
+		}
+		setSaving(true);
+		setRenameError(null);
+		try {
+			const error = await onRenameChapter(chapter.chapterId, trimmed);
+			if (error !== null) {
+				setRenameError(error);
+				return;
+			}
+			setEditing(false);
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	if (editing) {
+		return (
+			<div className="space-y-1 rounded bg-sidebar-accent/60 p-1">
+				<div className="flex items-center gap-1">
+					<span className="inline-flex w-9 shrink-0 items-center justify-end rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums text-muted-foreground">
+						{chapter.chapterNum}
+					</span>
+					<Input
+						aria-label={`Chapter ${chapter.chapterNum} title`}
+						className="h-6 min-w-0 flex-1 bg-background px-1.5 text-xs"
+						value={draftTitle}
+						maxLength={255}
+						autoFocus
+						disabled={saving}
+						onChange={(event) => setDraftTitle(event.target.value)}
+						onKeyDown={(event) => {
+							if (event.key === "Enter") {
+								event.preventDefault();
+								void saveTitle();
+							} else if (event.key === "Escape") {
+								event.preventDefault();
+								cancelEditing();
+							}
+						}}
+					/>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-xs"
+						className="size-6 shrink-0"
+						aria-label={`Save chapter ${chapter.chapterNum} title`}
+						disabled={saving}
+						onClick={() => void saveTitle()}
+					>
+						<Check className="size-3" aria-hidden="true" />
+					</Button>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-xs"
+						className="size-6 shrink-0"
+						aria-label={`Cancel renaming chapter ${chapter.chapterNum}`}
+						disabled={saving}
+						onClick={cancelEditing}
+					>
+						<X className="size-3" aria-hidden="true" />
+					</Button>
+				</div>
+				{renameError && (
+					<p role="alert" className="px-1 text-[11px] text-destructive">
+						{renameError}
+					</p>
+				)}
+			</div>
+		);
+	}
+
+	const titleLabel = chapter.chapterTitle || "Untitled";
+
+	return (
+		<div
+			className={cn(
+				"group flex items-center gap-1 rounded px-1.5 py-1 text-xs [content-visibility:auto] [contain-intrinsic-size:auto_28px]",
+				isCurrent
+					? "bg-primary/10 font-medium text-primary"
+					: "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+			)}
+		>
+			<button
+				type="button"
+				aria-label={`Chapter ${chapter.chapterNum}: ${titleLabel}`}
+				title={`Ch. ${chapter.chapterNum}: ${titleLabel}`}
+				className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+				onClick={() => onSwitchChapter(chapter.chapterId)}
+			>
+				<span
+					aria-hidden="true"
+					className={cn(
+						"inline-flex w-9 shrink-0 items-center justify-end rounded px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums",
+						isCurrent
+							? "bg-primary/15 text-primary"
+							: "bg-muted/60 text-muted-foreground",
+					)}
+				>
+					{chapter.chapterNum}
+				</span>
+				<span
+					aria-hidden="true"
+					className={cn(
+						"min-w-0 flex-1 truncate",
+						!chapter.chapterTitle && "italic opacity-70",
+					)}
+				>
+					{titleLabel}
+				</span>
+			</button>
+			{canEdit && (
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon-xs"
+					className="size-5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+					aria-label={`Rename chapter ${chapter.chapterNum}`}
+					title={`Rename chapter ${chapter.chapterNum}`}
+					onClick={startEditing}
+				>
+					<Pencil className="size-3" aria-hidden="true" />
+				</Button>
+			)}
+		</div>
+	);
+}
 
 export function ChapterPanel({
 	chapters,
 	currentChapterId,
+	canEdit,
 	onSwitchChapter,
 	onAddChapter,
+	onRenameChapter,
 }: {
 	chapters: ProvChapter[];
 	currentChapterId: CProvId | null;
+	canEdit: boolean;
 	onSwitchChapter: (id: CProvId) => void;
 	onAddChapter: (num: number, title: string) => void;
+	onRenameChapter: (id: CProvId, nextTitle: string) => Promise<string | null>;
 }) {
 	const [showAdd, setShowAdd] = useState(false);
 	const [newNum, setNewNum] = useState("");
@@ -77,18 +244,20 @@ export function ChapterPanel({
 						className="h-7 pl-6.5 text-xs"
 					/>
 				</div>
-				<Button
-					variant="ghost"
-					size="icon-sm"
-					className="h-7 w-7 shrink-0"
-					aria-label="Add chapter"
-					title="Add chapter"
-					onClick={() => setShowAdd(!showAdd)}
-				>
-					<Plus className="h-3.5 w-3.5" />
-				</Button>
+				{canEdit && (
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="h-7 w-7 shrink-0"
+						aria-label="Add chapter"
+						title="Add chapter"
+						onClick={() => setShowAdd(!showAdd)}
+					>
+						<Plus className="h-3.5 w-3.5" />
+					</Button>
+				)}
 			</div>
-			{showAdd && (
+			{canEdit && showAdd && (
 				<div className="flex flex-col gap-1 pb-1">
 					<div className="flex gap-1">
 						<Input
@@ -117,23 +286,15 @@ export function ChapterPanel({
 					</Button>
 				</div>
 			)}
-			{filteredChapters.map((c) => (
-				<div
-					key={c.chapterId}
-					className={`flex items-center gap-1 px-1.5 py-1 rounded text-xs [content-visibility:auto] [contain-intrinsic-size:auto_28px] ${
-						c.chapterId === currentChapterId
-							? "bg-primary/10 font-medium text-primary"
-							: "hover:bg-sidebar-accent text-muted-foreground hover:text-foreground"
-					}`}
-				>
-					<button
-						type="button"
-						className="min-w-0 flex-1 truncate text-left cursor-pointer"
-						onClick={() => onSwitchChapter(c.chapterId)}
-					>
-						Ch.{c.chapterNum}: {c.chapterTitle}
-					</button>
-				</div>
+			{filteredChapters.map((chapter) => (
+				<ChapterListItem
+					key={chapter.chapterId}
+					chapter={chapter}
+					isCurrent={chapter.chapterId === currentChapterId}
+					canEdit={canEdit}
+					onSwitchChapter={onSwitchChapter}
+					onRenameChapter={onRenameChapter}
+				/>
 			))}
 			{chapters.length === 0 && (
 				<div className="px-1.5 py-1 text-xs text-muted-foreground">No chapters yet.</div>

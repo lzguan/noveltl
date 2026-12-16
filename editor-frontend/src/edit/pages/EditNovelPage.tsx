@@ -6,18 +6,21 @@ import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { BookOpen, Bot, Filter, Languages, Sparkles } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { UserMenu } from "@/components/navigation/AppShell";
+import { LoadingState } from "@/components/ui/loading-state";
 import { routeTo } from "@/routes";
 import {
 	readChaptersByNovelChaptersGet,
 	readLabelGroupsLabelGroupsGet,
 	readNovelWithContributorsNovelsNovelIdWithContributorsGet,
+	updateChapterChaptersChapterIdPatch,
 } from "@/api/endpoints/default/default";
 import type { Chapter, LabelGroup, Novel, NovelContributor, User } from "@/api/models";
+import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import type { SelectedAutoLabelRun } from "@/autolabels/runs/autoLabelRunsState";
 import { buildController } from "../controller/controller";
 import type { NovelData } from "../controller/novelDataManager";
 import { Prov } from "../controller/types/helperTypes";
-import { CServId, type ProvChapter } from "../controller/types/idTypes";
+import { CServId, type CProvId, type ProvChapter } from "../controller/types/idTypes";
 import { generateRandomColor } from "@/edit/lib/text-model/builtin/colors";
 import { useEditorState } from "../hooks/useEditorState";
 import { useChapters } from "../hooks/useChapters";
@@ -38,6 +41,7 @@ import { EditorErrorNotifications } from "../components/EditorErrorNotifications
 import { makeActiveGroupLabelSource } from "../labeling/activeGroupLabelSource";
 import type { LabelEditing, LabelSink } from "../labeling/types";
 import { AutoLabelPanel } from "../panels/autoLabels/AutoLabelPanel";
+import { EditNovelMetadataDialog } from "@/projects/components/EditNovelMetadataDialog";
 import { EditorPanel } from "../panels/EditorPanel";
 import { LeftPanel } from "../panels/LeftPanel";
 import { TranslationsPanel } from "../panels/translations/TranslationsPanel";
@@ -78,6 +82,8 @@ export function EditNovelPage() {
 function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const { user } = useAuth();
 	const [novel, setNovel] = useState<{ novel: Novel; role: Role } | null>(null);
+	const [editedNovel, setEditedNovel] = useState<Novel | null>(null);
+	const [showEditNovel, setShowEditNovel] = useState(false);
 	const [chapters, setChapters] = useState<Chapter[] | null>(null);
 	const [labelGroups, setLabelGroups] = useState<LabelGroup[] | null>(null);
 	const [error, setError] = useState<unknown>(null);
@@ -478,6 +484,31 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		[],
 	);
 	const trailingMenu = useMemo(() => <UserMenu />, []);
+	const displayNovel = editedNovel ?? novel?.novel ?? null;
+	const canEdit = novel !== null && novel.role !== Role.viewer;
+	const openEditNovel = useCallback(() => setShowEditNovel(true), []);
+	const handleRenameChapter = useCallback(
+		async (chapterId: CProvId, nextTitle: string): Promise<string | null> => {
+			if (!managers) return "Editor is not ready.";
+			const serverId = Effect.runSync(managers.controllerGetters.chapterServerId(chapterId));
+			if (serverId === null) {
+				return "Wait for this chapter to finish saving before renaming it.";
+			}
+			try {
+				const response = await updateChapterChaptersChapterIdPatch(serverId, {
+					chapterTitle: nextTitle,
+				});
+				if (response.status !== 200) {
+					return apiErrorMessage(response.data, "Could not rename chapter.");
+				}
+				chapterState.setChapter(chapterId, makeProvChapter(response.data, chapterId));
+				return null;
+			} catch (err: unknown) {
+				return requestErrorMessage(err);
+			}
+		},
+		[managers, chapterState],
+	);
 
 	if (error) {
 		return (
@@ -493,16 +524,14 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		);
 	}
 
-	if (!managers || !novel || !rightPanelTabs) {
+	if (!managers || !novel || !displayNovel || !rightPanelTabs) {
 		return (
 			<div className="flex h-screen flex-col bg-background">
 				<header className="flex h-11 shrink-0 items-center justify-between border-b px-3">
 					{brandLink}
 					{trailingMenu}
 				</header>
-				<div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-					Loading...
-				</div>
+				<LoadingState label="Loading novel…" className="flex-1" />
 			</div>
 		);
 	}
@@ -512,9 +541,10 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			<ToolbarPanel
 				brand={brandLink}
 				trailing={trailingMenu}
-				novelId={novel.novel.novelId}
-				novelTitle={novel.novel.novelTitle}
-				canPublish={novel.role !== Role.viewer}
+				novelId={displayNovel.novelId}
+				novelTitle={displayNovel.novelTitle}
+				novelRole={novel.role}
+				onEditNovel={canEdit ? openEditNovel : null}
 				currentChapterNum={activeChapterNum}
 				hasPreviousChapter={prevChapterId !== null}
 				hasNextChapter={nextChapterId !== null}
@@ -532,12 +562,14 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 			/>
 			<div className="flex flex-1 min-h-0 overflow-hidden">
 				<LeftPanel
-					novelId={novel.novel.novelId}
+					novelId={displayNovel.novelId}
 					gotoText={gotoText}
 					chapters={chapterState.chapterList}
 					currentChapterId={currentChapterId}
+					canEdit={canEdit}
 					onSwitchChapter={managers.chapterMgr.switchChapter}
 					onAddChapter={managers.chapterMgr.addChapter}
+					onRenameChapter={handleRenameChapter}
 					labelGroups={trackedLabelGroups.labelGroups}
 					chapterOpen={!editorState.data.empty && !editorState.data.loading}
 					onToggleVisibility={managers.labelGroupMgr.toggleVisibility}
@@ -564,10 +596,17 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 						onScrollElementChange={setEditorScrollElement}
 					/>
 				</div>
-				<MemoryGroupsProvider key={novel.novel.novelId} novelId={novel.novel.novelId}>
+				<MemoryGroupsProvider key={displayNovel.novelId} novelId={displayNovel.novelId}>
 					<RightPanel tabs={rightPanelTabs} />
 				</MemoryGroupsProvider>
 			</div>
+			{canEdit && showEditNovel && (
+				<EditNovelMetadataDialog
+					novel={displayNovel}
+					onClose={() => setShowEditNovel(false)}
+					onUpdated={setEditedNovel}
+				/>
+			)}
 		</div>
 	);
 }

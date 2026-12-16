@@ -21,8 +21,10 @@ export const LeftPanel = memo(function LeftPanel({
 	gotoText,
 	chapters,
 	currentChapterId,
+	canEdit,
 	onSwitchChapter,
 	onAddChapter,
+	onRenameChapter,
 	labelGroups,
 	chapterOpen,
 	onToggleVisibility,
@@ -35,8 +37,10 @@ export const LeftPanel = memo(function LeftPanel({
 	gotoText: GotoText;
 	chapters: ProvChapter[];
 	currentChapterId: CProvId | null;
+	canEdit: boolean;
 	onSwitchChapter: (id: CProvId) => void;
 	onAddChapter: (num: number, title: string) => void;
+	onRenameChapter: (id: CProvId, nextTitle: string) => Promise<string | null>;
 	labelGroups: [LGProvId, LabelGroupView][];
 	chapterOpen: boolean;
 	onToggleVisibility: (id: LGProvId) => void;
@@ -116,8 +120,10 @@ export const LeftPanel = memo(function LeftPanel({
 						<ChapterPanel
 							chapters={chapters}
 							currentChapterId={currentChapterId}
+							canEdit={canEdit}
 							onSwitchChapter={onSwitchChapter}
 							onAddChapter={onAddChapter}
+							onRenameChapter={onRenameChapter}
 						/>
 					</div>
 				)}

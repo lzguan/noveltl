@@ -17449,6 +17449,17 @@
             "type": "string",
             "title": "Chaptertitle"
           },
+          "translatedTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translatedtitle"
+          },
           "batchId": {
             "type": "string",
             "format": "uuid",
@@ -17507,6 +17518,17 @@
           "chapterTitle": {
             "type": "string",
             "title": "Chaptertitle"
+          },
+          "translatedTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translatedtitle"
           },
           "batchId": {
             "type": "string",

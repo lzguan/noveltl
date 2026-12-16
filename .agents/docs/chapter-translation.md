@@ -118,15 +118,22 @@ path.
 
 ## Output staging and accept workflow
 
+- `ChapterRecord` carries an optional `title` loaded from `Chapter.chapter_title`
+  in `iter_initial_records` (and matched by `TermsInput` / `filter_memories`).
+  When `title` is non-empty, `translate.prepare` instructs the model to emit
+  `<title>...</title>` on the first line followed by a blank line and body;
+  `translate.finalize` parses `<title>...</title>` into `ChapterRecord.title`
+  (clamped to `MAX_CHAPTER_TITLE_LEN`, falling back to `None` if omitted).
 - `translate.finalize` is decorated with `@stage_chapter_outputs`
   ([staging.py](../../editor-backend/src/translations/actions/common/staging.py)),
-  upserting translated chapter text into `TranslationChapterOutput`
+  upserting translated chapter title and text into `TranslationChapterOutput`
   ([models.py](../../editor-backend/src/translations/models.py)) inside the guarded
   completion transaction.
 - Preview and DB-side accept live in [outputs.py](../../editor-backend/src/translations/outputs.py)
-  and [router.py](../../editor-backend/src/translations/router.py) (recording
-  `TranslationChapterAccept` audit rows when accepted into a target novel's
-  chapters) and are surfaced in
+  and [router.py](../../editor-backend/src/translations/router.py) (applying
+  `coalesce(translated_title, src_chapter.chapter_title)` on create, updating
+  existing target chapter titles on `overwrite` when `translated_title` is non-null,
+  and recording `TranslationChapterAccept` audit rows) and are surfaced in
   [TranslationReviewPanel.tsx](../../editor-frontend/src/edit/panels/translations/TranslationReviewPanel.tsx).
 
 ## Source and memory selection
@@ -178,6 +185,10 @@ session factory and contain no dispatch.
   1. **Shared Chinese-aware fuzzy matcher in Python:** Exact match first; for unmatched terms ($L \ge 2$), build a per-chapter character-position inverted index and use pigeonhole candidate filtering (skip terms with $\ge 2$ missing characters; check only windows anchored on the 2 rarest term characters) scored by weighted Hamming distance with `cost(a, b) = min(phonetic_dist(a, b), visual_dist(a, b))` (using `min` so pure IME homophones and pure OCR lookalikes both score low without penalizing each other; e.g. `pypinyin` + a static `形近字` confusion table). Pure Python is sufficient at ~1k terms × ~3k chars per chapter.
   2. **Continuity/memory term union:** Also include canonical term translations for glossary terms referenced in the chapter's selected memories / continuity handoff summary, covering multi-character or all-character typos for recurring scene characters.
   3. **Prompt adjustment:** Relax the `"for exact source forms"` wording in [translate.py](../../editor-backend/src/translations/actions/translate.py) so the model applies supplied canonical translations to obvious OCR/character typos of those terms.
+
+### Cleanup note
+
+- `iter_initial_records` currently lives in [inputs.py](../../editor-backend/src/translations/actions/common/inputs.py) alongside shared stage helpers even though [load_inputs.py](../../editor-backend/src/translations/actions/load_inputs.py) is its sole caller; candidate to move into `load_inputs.py` in a future cleanup.
 
 Tests: [control](../../editor-backend/tests/translations/test_controls.py),
 [claim](../../editor-backend/tests/translations/test_claims.py),

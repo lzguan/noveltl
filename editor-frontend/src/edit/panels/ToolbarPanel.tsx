@@ -11,6 +11,7 @@ import {
 	Upload,
 	type LucideIcon,
 } from "lucide-react";
+import { Role } from "@/api/models/role";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,6 +19,12 @@ import { cn } from "@/lib/utils";
 import type { ChapterSaveStatus } from "../hooks/useSaveStatus";
 import type { EditorMode } from "../managers/editorManager";
 import { PublishNovelDialog } from "./PublishNovelDialog";
+
+const ROLE_LABELS: Record<Role, string> = {
+	[Role.owner]: "Owner",
+	[Role.editor]: "Editor",
+	[Role.viewer]: "Viewer",
+};
 
 const MODES: { mode: EditorMode; label: string; icon: LucideIcon }[] = [
 	{ mode: "view", label: "View", icon: Eye },
@@ -30,7 +37,8 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 	trailing,
 	novelId,
 	novelTitle,
-	canPublish = false,
+	novelRole,
+	onEditNovel,
 	currentChapterNum,
 	hasPreviousChapter,
 	hasNextChapter,
@@ -46,7 +54,8 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 	trailing?: ReactNode;
 	novelId: string;
 	novelTitle: string;
-	canPublish?: boolean;
+	novelRole: Role;
+	onEditNovel: (() => void) | null;
 	currentChapterNum: number | null;
 	hasPreviousChapter: boolean;
 	hasNextChapter: boolean;
@@ -59,6 +68,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 	onSetMode: (m: EditorMode) => void;
 }) {
 	const [showPublish, setShowPublish] = useState(false);
+	const canEdit = novelRole !== Role.viewer;
 	const canGoPrevious = currentChapterNum !== null && hasPreviousChapter;
 	const canGoNext = currentChapterNum !== null && hasNextChapter;
 	const errorSummary =
@@ -80,12 +90,33 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 						</span>
 					</>
 				)}
-				<h1
-					className="min-w-0 truncate text-sm font-medium tracking-tight"
-					title={novelTitle}
-				>
-					{novelTitle}
-				</h1>
+				{onEditNovel !== null ? (
+					<button
+						type="button"
+						aria-label={`Edit novel details: ${novelTitle}`}
+						title="Edit novel details"
+						onClick={onEditNovel}
+						className="group inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					>
+						<h1 className="min-w-0 truncate text-sm font-medium tracking-tight">
+							{novelTitle}
+						</h1>
+						<Pencil
+							className="size-3 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground"
+							aria-hidden="true"
+						/>
+					</button>
+				) : (
+					<h1
+						className="min-w-0 truncate text-sm font-medium tracking-tight"
+						title={novelTitle}
+					>
+						{novelTitle}
+					</h1>
+				)}
+				<span className="shrink-0 rounded bg-muted/80 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground select-none">
+					{ROLE_LABELS[novelRole]}
+				</span>
 				{loading && <Skeleton className="h-4 w-16 shrink-0" />}
 				{!loading && saveStatus !== null && (
 					<span
@@ -173,7 +204,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 				</Button>
 			</div>
 			<div className="flex min-w-0 items-center justify-end gap-2">
-				{canPublish && (
+				{canEdit && (
 					<Button
 						type="button"
 						variant="ghost"
@@ -192,16 +223,23 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 				>
 					{MODES.map(({ mode: m, label, icon: Icon }) => {
 						const active = mode === m;
+						const disabled = !canEdit && m !== "view";
 						return (
 							<button
 								key={m}
 								type="button"
 								aria-pressed={active}
+								disabled={disabled}
+								title={disabled ? "View-only access" : undefined}
 								className={cn(
-									"inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors",
+									"inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors",
+									disabled
+										? "cursor-not-allowed text-muted-foreground/45"
+										: "cursor-pointer",
 									active
 										? "bg-background text-primary"
-										: "text-muted-foreground hover:text-foreground",
+										: !disabled &&
+												"text-muted-foreground hover:text-foreground",
 								)}
 								onClick={() => onSetMode(m)}
 							>
@@ -218,7 +256,7 @@ export const ToolbarPanel = memo(function ToolbarPanel({
 					</>
 				)}
 			</div>
-			{canPublish && showPublish && (
+			{canEdit && showPublish && (
 				<PublishNovelDialog
 					novelId={novelId}
 					novelTitle={novelTitle}

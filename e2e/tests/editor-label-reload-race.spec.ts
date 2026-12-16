@@ -41,7 +41,9 @@ async function startPendingLabelReloadTextRace({
 	});
 
 	await page.goto(`/edit/novels/${seed.novelId}`);
-	await page.getByText(`Ch.1: ${seed.chapterTitle}`).click();
+	await page
+		.getByRole("button", { name: `Chapter 1: ${seed.chapterTitle}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toContainText(initialContent.chapterContentText);
 
 	await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -170,7 +172,9 @@ test("reloads authoritative labels after text invalidates an in-flight reload", 
 	});
 
 	await page.goto(`/edit/novels/${seed.novelId}`);
-	await page.getByText(`Ch.1: ${seed.chapterTitle}`).click();
+	await page
+		.getByRole("button", { name: `Chapter 1: ${seed.chapterTitle}`, exact: true })
+		.click();
 	await expect(page.locator(".cm-content")).toContainText(initialContent.chapterContentText);
 
 	await page.getByRole("tab", { name: "Labels", exact: true }).click();

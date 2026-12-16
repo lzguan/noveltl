@@ -2,7 +2,7 @@ from collections import defaultdict
 from uuid import UUID
 
 from psycopg.errors import UniqueViolation
-from sqlalchemy import and_, func, literal, select
+from sqlalchemy import and_, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -97,6 +97,7 @@ async def list_translation_outputs(
                     TranslationChapterOutput.chapter_id,
                     TranslationJobChapter.chapter_num,
                     Chapter.chapter_title,
+                    TranslationChapterOutput.translated_title,
                     TranslationJobChapter.batch_id,
                     TranslationBatch.batch_num,
                     TranslationChapterOutput.updated_at.label("staged_at"),
@@ -192,6 +193,7 @@ async def list_translation_outputs(
                 chapter_id=row["chapter_id"],
                 chapter_num=row["chapter_num"],
                 chapter_title=row["chapter_title"],
+                translated_title=row["translated_title"],
                 batch_id=row["batch_id"],
                 batch_num=row["batch_num"],
                 staged_at=row["staged_at"],
@@ -215,6 +217,7 @@ async def read_translation_output(
             TranslationChapterOutput.chapter_id,
             TranslationJobChapter.chapter_num,
             Chapter.chapter_title,
+            TranslationChapterOutput.translated_title,
             TranslationJobChapter.batch_id,
             TranslationBatch.batch_num,
             TranslationJobChapter.source_chapter_content_id,
@@ -326,7 +329,7 @@ async def accept_translation_outputs(
             select(
                 literal(target_novel.novel_id),
                 TranslationJobChapter.chapter_num,
-                src_chapter.chapter_title,
+                func.coalesce(TranslationChapterOutput.translated_title, src_chapter.chapter_title),
                 func.now(),
                 func.now(),
             )
@@ -433,6 +436,44 @@ async def accept_translation_outputs(
                     )
                     .returning(ChapterContent.chapter_content_id)
                 )
+            )
+
+        if request.on_existing == "overwrite":
+            title_update_filters = [
+                *scope_filters,
+                TranslationChapterOutput.translated_title.is_not(None),
+            ]
+            if created_chapter_ids:
+                title_update_filters.append(target_chapter.chapter_id.not_in(created_chapter_ids))
+            title_updates = chapter_mod_access_select(
+                select(
+                    target_chapter.chapter_id.label("chapter_id"),
+                    TranslationChapterOutput.translated_title.label("translated_title"),
+                )
+                .select_from(TranslationChapterOutput)
+                .join(
+                    TranslationJobChapter,
+                    and_(
+                        TranslationJobChapter.job_id == TranslationChapterOutput.job_id,
+                        TranslationJobChapter.chapter_id == TranslationChapterOutput.chapter_id,
+                    ),
+                )
+                .join(
+                    target_chapter,
+                    and_(
+                        target_chapter.novel_id == target_novel.novel_id,
+                        target_chapter.chapter_num == TranslationJobChapter.chapter_num,
+                    ),
+                )
+                .where(*title_update_filters),
+                user,
+                target_chapter,
+                edit_only=True,
+            ).subquery()
+            await db.execute(
+                update(Chapter)
+                .where(Chapter.chapter_id == title_updates.c.chapter_id)
+                .values(chapter_title=title_updates.c.translated_title, updated_at=func.now())
             )
 
         written_chapter_nums: list[int] = []

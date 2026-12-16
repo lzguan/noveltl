@@ -17,8 +17,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { routeTo } from "@/routes";
-import { ArrowRightIcon, PlusIcon, SearchIcon, UploadIcon } from "lucide-react";
+import { ArrowRightIcon, PencilIcon, PlusIcon, SearchIcon, UploadIcon } from "lucide-react";
 import { CreateNovelDialog } from "../components/CreateNovelDialog";
+import { EditNovelMetadataDialog } from "../components/EditNovelMetadataDialog";
 import { UploadChaptersDialog } from "../components/UploadChaptersDialog";
 
 function formatLabel(value: string) {
@@ -28,25 +29,48 @@ function formatLabel(value: string) {
 		.join(" ");
 }
 
-function NovelEditCard({ novel, isNew = false }: { novel: Novel; isNew?: boolean }) {
+function NovelEditCard({
+	novel,
+	isNew = false,
+	onEdit,
+}: {
+	novel: Novel;
+	isNew?: boolean;
+	onEdit: (novel: Novel) => void;
+}) {
 	const author = novel.novelAuthor?.trim() || null;
 	const description = novel.novelDescription?.trim() || null;
 
 	return (
-		<Link
-			to={routeTo.edit.novel(novel.novelId)}
-			className="group flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/35"
-		>
+		<div className="group relative flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/35">
+			<Link
+				to={routeTo.edit.novel(novel.novelId)}
+				aria-label={`Open ${novel.novelTitle}`}
+				className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			/>
 			<div className="space-y-1.5">
 				<div className="flex items-start justify-between gap-2">
 					<h2 className="line-clamp-2 text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-primary">
 						{novel.novelTitle}
 					</h2>
-					{isNew && (
-						<Badge variant="secondary" className="shrink-0 text-[10px]">
-							New
-						</Badge>
-					)}
+					<div className="relative z-10 flex shrink-0 items-center gap-1">
+						{isNew && (
+							<Badge variant="secondary" className="text-[10px]">
+								New
+							</Badge>
+						)}
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-xs"
+							className="size-6 text-muted-foreground opacity-0 transition-opacity hover:bg-background/80 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+							aria-label={`Edit ${novel.novelTitle}`}
+							title="Edit novel details"
+							onClick={() => onEdit(novel)}
+						>
+							<PencilIcon className="size-3.5" aria-hidden="true" />
+						</Button>
+					</div>
 				</div>
 				{author && <p className="truncate text-xs text-muted-foreground">{author}</p>}
 				{description && (
@@ -69,7 +93,7 @@ function NovelEditCard({ novel, isNew = false }: { novel: Novel; isNew?: boolean
 					className="size-3.5 shrink-0 text-primary opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
 				/>
 			</div>
-		</Link>
+		</div>
 	);
 }
 
@@ -102,6 +126,7 @@ function EditDashboardPage() {
 	const [error, setError] = useState<unknown>(null);
 	const [query, setQuery] = useState("");
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
+	const [editingNovel, setEditingNovel] = useState<Novel | null>(null);
 	const [newNovelId, setNewNovelId] = useState<string | null>(null);
 	const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
 	const novelsRequest = useLatestRequest();
@@ -245,6 +270,7 @@ function EditDashboardPage() {
 										key={novel.novelId}
 										isNew={novel.novelId === newNovelId}
 										novel={novel}
+										onEdit={setEditingNovel}
 									/>
 								))}
 							</div>
@@ -269,6 +295,19 @@ function EditDashboardPage() {
 					onOpenChange={setUploadDialogOpen}
 					open={uploadDialogOpen}
 				/>
+				{editingNovel !== null && (
+					<EditNovelMetadataDialog
+						novel={editingNovel}
+						onClose={() => setEditingNovel(null)}
+						onUpdated={(updated) => {
+							setNovels((current) =>
+								current.map((item) =>
+									item.novelId === updated.novelId ? updated : item,
+								),
+							);
+						}}
+					/>
+				)}
 			</section>
 		</main>
 	);

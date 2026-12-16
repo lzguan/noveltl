@@ -210,7 +210,7 @@ it("enables Review and opens the inline right-panel review view when outputs are
 	fireEvent.click(reviewButton);
 
 	expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-	expect(screen.getByRole("heading", { name: "Job job-1 · Review" })).toBeInTheDocument();
+	expect(screen.getByRole("region", { name: "Review translation outputs" })).toBeInTheDocument();
 	await screen.findByText("No staged translated chapters are available for this job yet.");
 
 	fireEvent.click(screen.getByRole("button", { name: "Jobs" }));

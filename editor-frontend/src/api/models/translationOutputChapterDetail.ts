@@ -17,4 +17,5 @@ export interface TranslationOutputChapterDetail {
   stageNum: number;
   stagedAt: string;
   translatedText: string;
+  translatedTitle?: string | null;
 }

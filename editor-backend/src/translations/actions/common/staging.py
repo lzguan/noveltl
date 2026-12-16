@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from src.files.access import fetch_file, get_file
 from src.files.dependencies import get_async_object_store
+from src.novels.constants import MAX_CHAPTER_TITLE_LEN
 from src.translations.actions.actions import ActionCallback, ActionTaskContext
 from src.translations.jsonl import aiter_translation_records
 from src.translations.models import TranslationChapterOutput, TranslationStage
@@ -52,6 +53,11 @@ def stage_chapter_outputs(
                     "job_id": stage_row.job_id,
                     "stage_id": stage_row.stage_id,
                     "chapter_id": record.chapter_id,
+                    "translated_title": (
+                        trimmed[:MAX_CHAPTER_TITLE_LEN].rstrip()
+                        if record.title and (trimmed := " ".join(record.title.split()))
+                        else None
+                    ),
                     "translated_text": record.payload,
                 }
                 async for record in aiter_translation_records(fetch_file(store, stored_file))
@@ -64,6 +70,7 @@ def stage_chapter_outputs(
             stmt = stmt.on_conflict_do_update(
                 index_elements=[TranslationChapterOutput.stage_id, TranslationChapterOutput.chapter_id],
                 set_={
+                    "translated_title": stmt.excluded.translated_title,
                     "translated_text": stmt.excluded.translated_text,
                     "updated_at": func.now(),
                 },

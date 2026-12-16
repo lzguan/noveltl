@@ -237,7 +237,15 @@ async def test_translation_without_a_memories_stream_sends_only_the_chapter(
     for step in (TRANSLATE_PREPARE, TRANSLATE_SUBMIT, TRANSLATE_POLL, TRANSLATE_FINALIZE):
         await run_step(step)(translation.task_id)
 
-    source = {record.chapter_id: record.payload for record in await _output(async_test_db, store, loader)}
-    assert {request["body"]["messages"][1]["content"] for request in client.batches[0]} == set(source.values())
+    source_records = [
+        record for record in await _output(async_test_db, store, loader) if isinstance(record, ChapterRecord)
+    ]
+    expected_prompts = {
+        f"Chapter title: {record.title}\n\nChapter to translate:\n{record.payload}" if record.title else record.payload
+        for record in source_records
+    }
+    assert {request["body"]["messages"][1]["content"] for request in client.batches[0]} == expected_prompts
     assert all("context memories" not in request["body"]["messages"][0]["content"] for request in client.batches[0])
-    assert {record.chapter_id for record in await _output(async_test_db, store, translation)} == set(source)
+    assert {record.chapter_id for record in await _output(async_test_db, store, translation)} == {
+        record.chapter_id for record in source_records
+    }

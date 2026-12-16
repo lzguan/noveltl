@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { LoadingState } from "@/components/ui/loading-state";
 
 import { logoutLogoutPost, readUserMeUsersMeGet } from "@/api/endpoints/default/default";
 import type { User } from "@/api/models";
@@ -96,11 +97,7 @@ export function RequireAuth() {
 	const location = useLocation();
 
 	if (status === "loading") {
-		return (
-			<div className="flex h-screen items-center justify-center text-sm text-muted-foreground">
-				Loading...
-			</div>
-		);
+		return <LoadingState className="h-screen" />;
 	}
 
 	if (status === "unauthenticated") {

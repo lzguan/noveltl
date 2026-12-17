@@ -15,7 +15,6 @@ from sqlalchemy import Connection, Engine, delete, func, insert, select, text, u
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from src.languages.models import Language
 from src.memory.models import Memory, MemoryChapterTask, MemoryGroup, MemoryJob
 from src.memory.plugins.conventions.models import TranslationConvention
 from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
@@ -77,9 +76,6 @@ def _module_shadow_schema(test_engine: Engine) -> Iterator[ShadowSchema]:
         group_id = uuid4()
         job_id = uuid4()
 
-        connection.execute(
-            insert(Language).values(language_code="en", language_name="English", created_at=now, updated_at=now)
-        )
         connection.execute(
             insert(SourceWork).values(
                 source_work_id=source_work_id, source_work_title="Test Source", created_at=now, updated_at=now

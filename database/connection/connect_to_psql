@@ -1,4 +1,0 @@
-#!/bin/bash
-set -euo pipefail
-
-psql "${EDITOR_DB_URL/postgresql+psycopg:/postgresql:}"

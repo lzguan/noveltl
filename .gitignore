@@ -10,7 +10,6 @@ __pycache__
 pytest.log
 .coverage
 settings.local.json
-database/db_backups/backup_*.sql
 .claude/settings.json
 handoff.md
 .codex
@@ -34,3 +33,4 @@ agent-evals/
 opencode.json
 /reader-frontend/brand/
 /deploy/reader/backups/
+/deploy/editor/backups/

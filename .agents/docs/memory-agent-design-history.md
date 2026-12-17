@@ -3,8 +3,9 @@
 This is a retrospective of the design discussion and early evaluation cycles,
 not a specification or a benchmark report. Sections follow the order of the
 discussion rather than assigning dates to decisions that were not dated.
-Implementation details belong in the [memory data model](../../docs/memory/data-model.md)
-and [memory jobs](memory-jobs.md); the earlier `agent-evals/` harness referenced
+Implementation details live in `editor-backend/src/memory/` and
+[memory jobs](memory-jobs.md) (see also
+[memory overview](../../docs/architecture/memory/README.md)); the earlier `agent-evals/` harness referenced
 in early sections has since been retired in favor of [analytics](analytics.md)
 and [evaluation plans](evaluation-plans.md).
 

@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: 7e30e6b9ab3d
+Revision ID: 9b9945a35e59
 Revises:
-Create Date: 2026-12-14 23:25:04.236042+00:00
+Create Date: 2026-12-17 05:54:40.739968+00:00
 
 """
 
@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "7e30e6b9ab3d"
+revision = "9b9945a35e59"
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -76,6 +76,7 @@ def upgrade():
         sa.Column("user_name", sa.String(length=31), nullable=False),
         sa.Column("user_hashed_password", sa.String(length=256), nullable=False),
         sa.Column("user_type", sa.Enum("user", "admin", name="usertype", native_enum=False, length=10), nullable=False),
+        sa.Column("token_version", sa.Integer(), server_default="1", nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.PrimaryKeyConstraint("user_id", name=op.f("pk_users")),
@@ -141,12 +142,36 @@ def upgrade():
     )
     op.create_index(op.f("ix_instances_workflow_id"), "instances", ["workflow_id"], unique=False)
     op.create_table(
+        "invite_codes",
+        sa.Column("invite_code_id", sa.UUID(), server_default=sa.text("gen_random_uuid()"), nullable=False),
+        sa.Column("code_prefix", sa.String(length=8), nullable=False),
+        sa.Column("code_hash", sa.String(length=64), nullable=False),
+        sa.Column("note", sa.String(length=128), nullable=True),
+        sa.Column("max_uses", sa.Integer(), server_default="1", nullable=True),
+        sa.Column("uses_count", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("created_by_user_id", sa.UUID(), nullable=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.CheckConstraint("max_uses IS NULL OR max_uses >= 1", name="ck_invite_codes_max_uses_positive"),
+        sa.CheckConstraint("max_uses IS NULL OR uses_count <= max_uses", name="ck_invite_codes_uses_within_max"),
+        sa.CheckConstraint("uses_count >= 0", name="ck_invite_codes_uses_count_non_negative"),
+        sa.ForeignKeyConstraint(
+            ["created_by_user_id"],
+            ["users.user_id"],
+            name=op.f("fk_invite_codes_created_by_user_id"),
+            ondelete="SET NULL",
+        ),
+        sa.PrimaryKeyConstraint("invite_code_id", name=op.f("pk_invite_codes")),
+        sa.UniqueConstraint("code_hash", name=op.f("uq_invite_codes_code_hash")),
+    )
+    op.create_table(
         "novels",
         sa.Column("novel_id", sa.UUID(), server_default=sa.text("gen_random_uuid()"), nullable=False),
         sa.Column("novel_title", sa.String(length=255), nullable=False),
         sa.Column("novel_description", sa.Text(), nullable=True),
         sa.Column("novel_author", sa.String(length=31), nullable=True),
-        sa.Column("novel_visibility", sa.Integer(), nullable=False),
         sa.Column(
             "novel_type",
             sa.Enum("original", "translation", "other", name="noveltype", native_enum=False, length=16),
@@ -255,7 +280,6 @@ def upgrade():
         sa.Column("chapter_id", sa.UUID(), server_default=sa.text("gen_random_uuid()"), nullable=False),
         sa.Column("chapter_num", sa.Integer(), nullable=False),
         sa.Column("chapter_title", sa.String(length=255), nullable=False),
-        sa.Column("chapter_is_public", sa.Boolean(), nullable=False),
         sa.Column("novel_id", sa.UUID(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
@@ -1003,6 +1027,7 @@ def upgrade():
         sa.Column("stage_id", sa.UUID(), nullable=False),
         sa.Column("chapter_id", sa.UUID(), nullable=False),
         sa.Column("job_id", sa.UUID(), nullable=False),
+        sa.Column("translated_title", sa.String(length=255), nullable=True),
         sa.Column("translated_text", sa.Text(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
@@ -1285,6 +1310,17 @@ def upgrade():
         unique=False,
     )
     # ### end Alembic commands ###
+    op.execute(
+        """
+        INSERT INTO languages (language_code, language_name, created_at, updated_at)
+        VALUES
+            ('en', 'English', NOW(), NOW()),
+            ('jp', 'Japanese', NOW(), NOW()),
+            ('cn', 'Chinese', NOW(), NOW()),
+            ('kr', 'Korean', NOW(), NOW())
+        ON CONFLICT (language_code) DO NOTHING
+        """
+    )
 
 
 def downgrade():
@@ -1384,6 +1420,7 @@ def downgrade():
     op.drop_table("auto_label_runs")
     op.drop_table("publishing_targets")
     op.drop_table("novels")
+    op.drop_table("invite_codes")
     op.drop_index(op.f("ix_instances_workflow_id"), table_name="instances")
     op.drop_table("instances")
     op.drop_index(op.f("ix_groupings_workflow_id"), table_name="groupings")

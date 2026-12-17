@@ -1,0 +1,293 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-base-env: &base-env
+  EDITOR_DB_URL: "${EDITOR_DB_URL:?EDITOR_DB_URL is required}"
+  EDITOR_REDIS_HOST: editor-redis
+  EDITOR_REDIS_PORT: "6379"
+  LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+
+x-s3-env: &s3-env
+  FILE_STORE_NAME: "${FILE_STORE_NAME:-default}"
+  S3_ENDPOINT_URL: "${S3_ENDPOINT_URL:-}"
+  S3_BUCKET: "${S3_BUCKET:-noveltl}"
+  S3_REGION: "${S3_REGION:-auto}"
+  S3_ADDRESSING_STYLE: "${S3_ADDRESSING_STYLE:-path}"
+  AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
+  AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
+
+services:
+  editor-db:
+    image: postgres:18
+    restart: unless-stopped
+    logging: *default-logging
+    shm_size: 256mb
+    command:
+      [
+        "postgres",
+        "-c",
+        "max_connections=200",
+        "-c",
+        "shared_buffers=512MB",
+        "-c",
+        "effective_cache_size=1536MB",
+        "-c",
+        "work_mem=8MB",
+        "-c",
+        "log_min_duration_statement=1000",
+      ]
+    environment:
+      POSTGRES_USER: "${EDITOR_DB_USER:?EDITOR_DB_USER is required}"
+      POSTGRES_PASSWORD: "${EDITOR_DB_PASSWORD:?EDITOR_DB_PASSWORD is required}"
+      POSTGRES_DB: "${EDITOR_DB_NAME:-editor}"
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - editor_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  editor-redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--appendfsync",
+        "everysec",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
+    volumes:
+      - editor_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # Optional self-hosted S3 storage. Enable with COMPOSE_PROFILES=garage.
+  garage:
+    profiles: ["garage"]
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: "${GARAGE_RPC_SECRET:-}"
+      GARAGE_DEFAULT_ACCESS_KEY: "${AWS_ACCESS_KEY_ID:-}"
+      GARAGE_DEFAULT_SECRET_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
+      GARAGE_DEFAULT_BUCKET: "${S3_BUCKET:-noveltl}"
+      GARAGE_ADMIN_TOKEN: "${GARAGE_ADMIN_TOKEN:-}"
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+
+  editor-migrate:
+    image: ghcr.io/lzguan/noveltl-editor-backend:${EDITOR_IMAGE_TAG:-latest}
+    restart: "no"
+    logging: *default-logging
+    depends_on:
+      editor-db:
+        condition: service_healthy
+    environment:
+      <<: *base-env
+    command: ["uv", "run", "--no-sync", "alembic", "upgrade", "head"]
+
+  editor-backend:
+    image: ghcr.io/lzguan/noveltl-editor-backend:${EDITOR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      editor-db:
+        condition: service_healthy
+      editor-redis:
+        condition: service_healthy
+      editor-migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: [*base-env, *s3-env]
+      EDITOR_SECRET_KEY: "${EDITOR_SECRET_KEY:?EDITOR_SECRET_KEY is required}"
+      EDITOR_COOKIE_SECURE: "true"
+      EDITOR_ENABLE_DOCS: "false"
+      EDITOR_ALLOW_PRIVATE_PUBLISH_TARGETS: "${EDITOR_ALLOW_PRIVATE_PUBLISH_TARGETS:-false}"
+      EDITOR_PUBLISH_KEY_ENCRYPTION_SECRET: "${EDITOR_PUBLISH_KEY_ENCRYPTION_SECRET:-}"
+      NER_API_URL: "${NER_API_URL:-}"
+      NER_API_KEY: "${NER_API_KEY:-}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  filters-worker:
+    image: ghcr.io/lzguan/noveltl-filters-worker:${EDITOR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    depends_on:
+      editor-db:
+        condition: service_healthy
+      editor-redis:
+        condition: service_healthy
+      editor-migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *base-env
+
+  jobs-worker:
+    image: ghcr.io/lzguan/noveltl-jobs-worker:${EDITOR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    depends_on:
+      editor-db:
+        condition: service_healthy
+      editor-redis:
+        condition: service_healthy
+      editor-migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *base-env
+      EDITOR_ALLOW_PRIVATE_PUBLISH_TARGETS: "${EDITOR_ALLOW_PRIVATE_PUBLISH_TARGETS:-false}"
+      EDITOR_PUBLISH_KEY_ENCRYPTION_SECRET: "${EDITOR_PUBLISH_KEY_ENCRYPTION_SECRET:-}"
+      NER_API_URL: "${NER_API_URL:-}"
+      NER_API_KEY: "${NER_API_KEY:-}"
+
+  # Sends periodic maintenance tasks to the jobs queue when due. Run exactly one.
+  jobs-scheduler:
+    image: ghcr.io/lzguan/noveltl-jobs-worker:${EDITOR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "taskiq",
+        "scheduler",
+        "src.jobs.broker:scheduler",
+        "src.autolabels.promotions.tasks",
+        "src.autolabels.ner.tasks",
+        "--update-interval",
+        "5",
+      ]
+    depends_on:
+      editor-redis:
+        condition: service_healthy
+    environment:
+      <<: *base-env
+
+  memory-agent-worker:
+    image: ghcr.io/lzguan/noveltl-memory-agent-worker:${EDITOR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    depends_on:
+      editor-db:
+        condition: service_healthy
+      editor-redis:
+        condition: service_healthy
+      editor-migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *base-env
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      INCEPTION_API_KEY: "${INCEPTION_API_KEY:-}"
+
+  translations-worker:
+    image: ghcr.io/lzguan/noveltl-translations-worker:${EDITOR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
+    depends_on:
+      editor-db:
+        condition: service_healthy
+      editor-redis:
+        condition: service_healthy
+      editor-migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: [*base-env, *s3-env]
+      QWEN_API_KEY: "${QWEN_API_KEY:-}"
+      QWEN_API_URL: "${QWEN_API_URL:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      OPENROUTER_API_URL: "${OPENROUTER_API_URL:-https://openrouter.ai/api/v1}"
+
+  # Delivers delayed translation polls when due. Run exactly one.
+  translations-scheduler:
+    image: ghcr.io/lzguan/noveltl-translations-worker:${EDITOR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "taskiq",
+        "scheduler",
+        "src.translations.broker:scheduler",
+        "--update-interval",
+        "5",
+      ]
+    depends_on:
+      editor-redis:
+        condition: service_healthy
+    environment:
+      <<: *base-env
+
+  editor-frontend:
+    image: ghcr.io/lzguan/noveltl-editor-frontend:${EDITOR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      editor-backend:
+        condition: service_healthy
+    environment:
+      EDITOR_DOMAIN: "${EDITOR_DOMAIN:?EDITOR_DOMAIN is required}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  editor_db_data:
+  editor_redis_data:
+  garage_meta:
+  garage_data:
+  caddy_data:
+  caddy_config:

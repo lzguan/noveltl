@@ -28,10 +28,9 @@ Apply all committed Alembic migrations:
 uv --directory editor-backend run alembic upgrade head
 ```
 
-Seed supported languages and create an administrator:
+Create an administrator (default languages are seeded automatically by migrations):
 
 ```bash
-uv --directory editor-backend run python -m scripts.seed_languages
 uv --directory editor-backend run python -m scripts.seed_admin
 ```
 

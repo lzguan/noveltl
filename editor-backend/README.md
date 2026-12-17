@@ -55,10 +55,9 @@ Create or update the database schema with Alembic:
 uv --directory editor-backend run alembic upgrade head
 ```
 
-Seed a new development database:
+Create an administrator on a new development database (default languages are seeded automatically by migrations):
 
 ```bash
-uv --directory editor-backend run python -m scripts.seed_languages
 uv --directory editor-backend run python -m scripts.seed_admin
 ```
 

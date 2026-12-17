@@ -26,6 +26,7 @@ jobs:
           cp .env.reader.example .env.reader
           cp .env.ner.example .env.ner
           cp deploy/reader/.env.example deploy/reader/.env
+          cp deploy/editor/.env.example deploy/editor/.env
       - name: Validate Compose configurations
         run: |
           docker compose config --quiet
@@ -34,3 +35,5 @@ jobs:
           docker compose -f compose.ner.yaml --env-file .env.ner config --quiet
           docker compose -f compose.yaml -f .devcontainer/docker-compose.yml config --quiet
           docker compose -f deploy/reader/compose.yaml --env-file deploy/reader/.env config --quiet
+          docker compose -f deploy/editor/compose.yaml --env-file deploy/editor/.env config --quiet
+          docker compose -f deploy/editor/compose.yaml --profile garage --env-file deploy/editor/.env config --quiet

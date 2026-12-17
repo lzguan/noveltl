@@ -14,7 +14,7 @@ from src.models import Base  # noqa: F401  registers every mapper for the worker
 
 # Tools commit before each model request, so a task holds a connection only while its
 # queries run; a task waiting for a free connection yields the event loop.
-worker_engine = create_async_engine(database_settings.DB_URL, pool_size=20)
+worker_engine = create_async_engine(database_settings.DB_URL, pool_size=8, max_overflow=8, pool_pre_ping=True)
 WorkerSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
     worker_engine, autoflush=False, expire_on_commit=False
 )

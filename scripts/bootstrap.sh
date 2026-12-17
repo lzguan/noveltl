@@ -14,14 +14,12 @@ accounts and external API keys for local development.
 
 Action flags (if any are given, only those steps run; otherwise all run):
   -m, --migrate           Run Alembic migrations (editor, reader, ner)
-  -l, --languages         Seed default languages in editor-db (idempotent)
   -e, --editor-admin      Create an editor admin user
   -r, --reader-admin      Create a reader admin user
   -k, --api-keys          Configure blank optional external API keys
 
 Skip & mode flags:
       --skip-migrate        Skip database migrations
-      --skip-languages      Skip language seeding
       --skip-editor-admin   Skip editor admin prompt
       --skip-reader-admin   Skip reader admin prompt
       --skip-api-keys       Skip external API keys prompt
@@ -30,7 +28,7 @@ Skip & mode flags:
 
 Examples:
   ./scripts/bootstrap.sh              # Full interactive setup
-  ./scripts/bootstrap.sh -mln         # Non-interactive migrate + seed languages
+  ./scripts/bootstrap.sh -mn          # Non-interactive migrate only
   ./scripts/bootstrap.sh -k           # Fill blank LLM/HF API keys only
   ./scripts/bootstrap.sh -e           # Create an editor admin user only
 EOF
@@ -52,13 +50,11 @@ done
 
 explicit_selection=0
 sel_migrate=0
-sel_languages=0
 sel_editor_admin=0
 sel_reader_admin=0
 sel_api_keys=0
 
 skip_migrate=0
-skip_languages=0
 skip_editor_admin=0
 skip_reader_admin=0
 skip_api_keys=0
@@ -69,10 +65,6 @@ for arg in "${args[@]}"; do
     -m|--migrate)
       explicit_selection=1
       sel_migrate=1
-      ;;
-    -l|--languages)
-      explicit_selection=1
-      sel_languages=1
       ;;
     -e|--editor-admin)
       explicit_selection=1
@@ -88,9 +80,6 @@ for arg in "${args[@]}"; do
       ;;
     --skip-migrate)
       skip_migrate=1
-      ;;
-    --skip-languages)
-      skip_languages=1
       ;;
     --skip-editor-admin)
       skip_editor_admin=1
@@ -118,20 +107,17 @@ done
 
 if [[ "$explicit_selection" -eq 0 ]]; then
   run_migrate=1
-  run_languages=1
   run_editor_admin=1
   run_reader_admin=1
   run_api_keys=1
 else
   run_migrate="$sel_migrate"
-  run_languages="$sel_languages"
   run_editor_admin="$sel_editor_admin"
   run_reader_admin="$sel_reader_admin"
   run_api_keys="$sel_api_keys"
 fi
 
 [[ "$skip_migrate" -eq 1 ]] && run_migrate=0
-[[ "$skip_languages" -eq 1 ]] && run_languages=0
 [[ "$skip_editor_admin" -eq 1 ]] && run_editor_admin=0
 [[ "$skip_reader_admin" -eq 1 ]] && run_reader_admin=0
 [[ "$skip_api_keys" -eq 1 ]] && run_api_keys=0
@@ -213,12 +199,6 @@ if [[ "$run_migrate" -eq 1 ]]; then
   else
     echo "  -> ner (skipped: .venv not synced)"
   fi
-fi
-
-if [[ "$run_languages" -eq 1 ]]; then
-  echo ""
-  echo "==> Seeding default languages in editor-db..."
-  uv --directory editor-backend run --no-sync python -m scripts.seed_languages
 fi
 
 if [[ "$run_editor_admin" -eq 1 ]]; then

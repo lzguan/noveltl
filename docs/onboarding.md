@@ -63,14 +63,9 @@ docker compose \
   run --rm editor-backend uv run --no-sync alembic upgrade head
 ```
 
-For a fresh database, seed the supported languages and create an administrator:
+For a fresh database, create an administrator (default languages are seeded automatically by migrations):
 
 ```bash
-docker compose \
-  --env-file .env.prod.local \
-  -f compose.prod.yaml \
-  run --rm editor-backend uv run --no-sync python -m scripts.seed_languages
-
 docker compose \
   --env-file .env.prod.local \
   -f compose.prod.yaml \

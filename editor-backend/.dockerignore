@@ -29,6 +29,5 @@ tests
 test_support
 scripts/*
 !scripts/seed_admin.py
-!scripts/seed_languages.py
 LICENSE
 README.md

@@ -1,12 +1,31 @@
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
 	handle_path /api/* {
+		request_body {
+			max_size 50MB
+		}
+		header Cache-Control "no-store"
 		reverse_proxy editor-backend:8000
 	}
 
 	handle {
 		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@not_assets not path /assets/*
+		header @not_assets Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}

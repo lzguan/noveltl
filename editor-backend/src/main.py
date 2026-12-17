@@ -4,7 +4,8 @@ This is the main endpoint for the application.
 
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -14,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from src.auth.router import router as auth_router
 from src.autolabels.router import router as autolabel_router
 from src.config import app_settings
+from src.database import async_engine, engine
 from src.editing.router import router as editing_router
 from src.filters.router import router as filter_router
 from src.labels.router import router as label_router
@@ -26,6 +28,7 @@ from src.memory.plugins.translations.router import router as term_translations_r
 from src.memory.router import router as memory_router
 from src.novels.router import router as novel_router
 from src.publishing.router import router as publishing_router
+from src.requests.redis_conn import get_redis_for_ttl_cache_async
 from src.requests.router import router as requests_router
 from src.schemas import DetailHTTPErrorResponse
 from src.translations.router import router as translations_router
@@ -70,11 +73,20 @@ class _EditorFastAPI(FastAPI):
         return schema
 
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    yield
+    await async_engine.dispose()
+    engine.dispose()
+    await get_redis_for_ttl_cache_async().aclose()
+
+
 def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
     application = _EditorFastAPI(
         docs_url="/docs" if enable_docs else None,
         redoc_url="/redoc" if enable_docs else None,
         openapi_url="/openapi.json" if enable_docs else None,
+        lifespan=_lifespan,
     )
 
     @application.exception_handler(StarletteHTTPException)
@@ -112,7 +124,8 @@ def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
         return response
 
     @application.get("/healthz", include_in_schema=False)
-    def healthz() -> dict[str, str]:
+    def healthz(response: Response) -> dict[str, str]:
+        response.headers["Cache-Control"] = "no-store"
         return {"status": "ok"}
 
     application.include_router(auth_router)

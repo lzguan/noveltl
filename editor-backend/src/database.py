@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from src.config import database_settings
 
-engine: Engine = create_engine(database_settings.DB_URL)
+engine: Engine = create_engine(database_settings.DB_URL, pool_pre_ping=True)
 SessionLocal: sessionmaker[Session] = sessionmaker(autoflush=False, bind=engine)
 
 # Async sessions cannot lazily refresh attributes expired by a commit, so commits keep loaded values.
-async_engine: AsyncEngine = create_async_engine(database_settings.DB_URL)
+async_engine: AsyncEngine = create_async_engine(database_settings.DB_URL, pool_pre_ping=True)
 AsyncSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
     async_engine, autoflush=False, expire_on_commit=False
 )

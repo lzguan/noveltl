@@ -25,7 +25,7 @@ from src.translations.types import ActionName, TranslationTaskStatus
 
 @lru_cache(maxsize=1)
 def get_taskiq_session_local() -> async_sessionmaker[AsyncSession]:
-    engine = create_async_engine(database_settings.DB_URL, pool_size=16, max_overflow=16)
+    engine = create_async_engine(database_settings.DB_URL, pool_size=6, max_overflow=6, pool_pre_ping=True)
     return async_sessionmaker(engine, autoflush=False, expire_on_commit=False)
 
 

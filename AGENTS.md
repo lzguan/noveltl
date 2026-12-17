@@ -57,7 +57,7 @@ Do not bring up what you plan to record unless the user wants you to record some
 - Reader frontend: `pnpm --dir reader-frontend check`, `pnpm --dir reader-frontend lint`, `pnpm --dir reader-frontend test:ci`.
 - Reader backend: `uv --directory reader-backend run ruff check`, `uv --directory reader-backend run pyrefly check`, `uv --directory reader-backend run pytest`.
 
-See [scripts.md](docs/scripts.md) for more scripts.
+See [scripts.md](docs/dev/scripts.md) for more scripts.
 
 Don't run the entire test suite unless your changes span multiple areas of the codebase.
 

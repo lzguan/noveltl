@@ -6,7 +6,6 @@ This module provides global db models.
 from src.auth import models as _auth_models
 from src.autolabels import models as _autolabel_models
 from src.files import models as _file_models
-from src.filters import models as _filter_models
 from src.labels import models as _label_models
 from src.languages import models as _language_models
 from src.memory import models as _memory_models

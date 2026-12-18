@@ -12,7 +12,6 @@ from sqlalchemy.pool import NullPool
 
 from test_support.autolabels import RecordingPromotionDispatcher
 from test_support.datasets import Catalog, NovelDataset, load_catalog, load_novel
-from test_support.filters import RecordingRunnerDispatcher
 from test_support.memory import RecordingMemoryAgentDispatcher
 from test_support.publishing import RecordingPublishDispatcher
 
@@ -154,11 +153,6 @@ def recording_promotion_dispatcher() -> RecordingPromotionDispatcher:
 
 
 @pytest.fixture
-def recording_runner_dispatcher() -> RecordingRunnerDispatcher:
-    return RecordingRunnerDispatcher()
-
-
-@pytest.fixture
 def recording_memory_agent_dispatcher() -> RecordingMemoryAgentDispatcher:
     return RecordingMemoryAgentDispatcher()
 
@@ -174,13 +168,11 @@ def client(
     testing_async_session_local: async_sessionmaker[AsyncSession],
     fake_ttl_cache_redis: dict[str, Any],
     recording_promotion_dispatcher: RecordingPromotionDispatcher,
-    recording_runner_dispatcher: RecordingRunnerDispatcher,
     recording_memory_agent_dispatcher: RecordingMemoryAgentDispatcher,
     recording_publish_dispatcher: RecordingPublishDispatcher,
 ) -> Generator[TestClient]:
     from src.autolabels.router import get_promotion_dispatcher
     from src.database import get_async_db, get_db
-    from src.filters.dependencies import get_dispatcher as get_filter_dispatcher
     from src.main import app
     from src.memory.agent.dispatch.dependencies import get_dispatcher as get_memory_agent_dispatcher
     from src.publishing.dependencies import get_publish_dispatcher
@@ -195,7 +187,6 @@ def client(
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_async_db] = override_get_async_db
     app.dependency_overrides[get_promotion_dispatcher] = lambda: recording_promotion_dispatcher
-    app.dependency_overrides[get_filter_dispatcher] = lambda: recording_runner_dispatcher
     app.dependency_overrides[get_memory_agent_dispatcher] = lambda: recording_memory_agent_dispatcher
     app.dependency_overrides[get_publish_dispatcher] = lambda: recording_publish_dispatcher
     with TestClient(app) as c:

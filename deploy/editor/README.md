@@ -124,7 +124,7 @@ Run from your local machine or backup host:
 
 ```bash
 cd /opt/noveltl/deploy/editor
-docker compose stop editor-backend editor-frontend filters-worker jobs-worker jobs-scheduler memory-agent-worker translations-worker translations-scheduler
+docker compose stop editor-backend editor-frontend jobs-worker jobs-scheduler memory-agent-worker translations-worker translations-scheduler
 
 docker compose exec -T editor-db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backups/editor-YYYY-MM-DDTHH-MM-SSZ.dump
 

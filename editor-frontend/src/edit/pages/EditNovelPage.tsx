@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Effect } from "effect";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
-import { BookOpen, Bot, Filter, Languages, Sparkles } from "lucide-react";
+import { BookOpen, Bot, Languages, Sparkles } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { UserMenu } from "@/components/navigation/AppShell";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -49,7 +49,6 @@ import { RightPanel, type RightPanelTab } from "../panels/RightPanel";
 import { ToolbarPanel } from "../panels/ToolbarPanel";
 import { Role } from "@/api/models/role";
 import { ChapterTabs } from "../panels/chapters/ChapterTabs";
-import { FiltersPanel } from "../panels/filters/FiltersPanel";
 import type { GotoText } from "../panels/termSearch/TermSearchPanel";
 import { MemoryPanel } from "../panels/memory/MemoryPanel";
 import { MemoryGroupsProvider } from "@/memory/context/MemoryGroupsContext";
@@ -405,15 +404,6 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 				),
 			},
 			{
-				value: "filters",
-				label: "Filters",
-				icon: Filter,
-				mountMode: "activity",
-				content: (
-					<FiltersPanel key={novelServerId} novelId={novelServerId} gotoText={gotoText} />
-				),
-			},
-			{
 				value: "memories",
 				label: "Memories",
 				icon: BookOpen,
@@ -468,7 +458,6 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		trackedLabelGroups.labelGroups,
 		trackedLabelGroups.activeLabelGroupId,
 		autoLabelPreview.loading,
-		gotoText,
 		chapterNumbers,
 	]);
 

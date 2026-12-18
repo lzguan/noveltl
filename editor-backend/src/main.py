@@ -17,7 +17,6 @@ from src.autolabels.router import router as autolabel_router
 from src.config import app_settings
 from src.database import async_engine, engine
 from src.editing.router import router as editing_router
-from src.filters.router import router as filter_router
 from src.labels.router import router as label_router
 from src.languages.router import router as language_router
 from src.logging_config import configure_logging
@@ -135,7 +134,6 @@ def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
     application.include_router(language_router)
     application.include_router(editing_router)
     application.include_router(requests_router)
-    application.include_router(filter_router)
     application.include_router(memory_router)
     application.include_router(glossary_memory_router)
     application.include_router(term_translations_router)

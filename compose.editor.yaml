@@ -49,23 +49,6 @@ services:
       - "127.0.0.1:3900:3900"
       - "3903:3903"
 
-  filters-worker:
-    image: ghcr.io/lzguan/noveltl-filters-worker:latest
-    pull_policy: missing
-    build:
-      context: ./editor-backend
-      target: filters-worker
-    depends_on:
-      - editor-db
-      - editor-redis
-    env_file:
-      - .env.editor
-    environment:
-      UV_COMPILE_BYTECODE: "0"
-    volumes:
-      - ./editor-backend:/home/newuser/editor-backend
-      - /home/newuser/editor-backend/.venv
-
   jobs-worker:
     image: ghcr.io/lzguan/noveltl-jobs-worker:latest
     pull_policy: missing

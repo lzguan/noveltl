@@ -7,7 +7,6 @@ debugging; the request-result cache is a different subsystem.
 
 | Work | Queue | Broker DB setting (default) | Registration |
 | --- | --- | --- | --- |
-| Filter runners (legacy sync) | Celery [filters](../../editor-backend/src/filters/celery_app.py) | `EDITOR_FILTERS_DATABASE` (0) | [dispatch/celery.py](../../editor-backend/src/filters/dispatch/celery.py) |
 | Memory recording/conventions/naming | taskiq [memory-agent broker](../../editor-backend/src/memory/agent/broker.py) | `EDITOR_AGENT_DATABASE` (3) | [dispatch/taskiq_worker.py](../../editor-backend/src/memory/agent/dispatch/taskiq_worker.py) |
 | Chapter translation | taskiq [translations broker](../../editor-backend/src/translations/broker.py) | `EDITOR_TRANSLATIONS_DATABASE` (4) | [actions package](../../editor-backend/src/translations/actions/__init__.py) |
 | Label promotion | taskiq [jobs broker](../../editor-backend/src/jobs/broker.py) | `EDITOR_JOBS_DATABASE` (5) | [promotions/tasks.py](../../editor-backend/src/autolabels/promotions/tasks.py) |
@@ -24,9 +23,8 @@ containers (`jobs-scheduler` for promotion/NER sweepers and
 Defaults come from `RedisSettings(EditorConfig)` in
 [config.py](../../editor-backend/src/config.py) (`EDITOR_` env prefix). Request-result
 caching uses `EDITOR_REQUESTS_DATABASE` (2) via
-[redis_conn.py](../../editor-backend/src/requests/redis_conn.py). None of these workers
-use a Celery result backend — inspect service persistence and worker logs for
-progress and failures.
+[redis_conn.py](../../editor-backend/src/requests/redis_conn.py). Inspect service
+persistence and worker logs for progress and failures.
 
 - **Taskiq session pattern:** Multi-phase taskiq workers (`jobs-worker`,
   `memory-agent-worker`, `translations-worker`) inject `async_sessionmaker[AsyncSession]`
@@ -36,8 +34,6 @@ progress and failures.
   `--max-async-tasks 64` (concurrency is across jobs; a single memory job is
   [claimed sequentially](memory-jobs.md)). `translations-worker` runs one process
   with `--max-async-tasks 16` ([chapter translation](chapter-translation.md)).
-  `filters` remains on a sync Celery prefork worker (concurrency 2) because it is
-  unused and deferred from the async migration.
 - **API import isolation:** Taskiq dispatchers kick tasks by name with
   `AsyncKicker` so the API container does not pull in worker/agent SDKs.
 - **Compose stacks:** [compose.yaml](../../compose.yaml) includes
@@ -76,6 +72,5 @@ Translation tasks distinguish initial inputs, provider request/output handles,
 and normalized stage-output artifacts. See
 [chapter translation](chapter-translation.md) for output completeness checks.
 
-Tests: [file access](../../editor-backend/tests/files/test_access.py),
-[async storage](../../editor-backend/tests/files/test_async_storage.py), and legacy
-[sync storage](../../editor-backend/tests/files/test_storage.py).
+Tests: [file access](../../editor-backend/tests/files/test_access.py) and
+[async storage](../../editor-backend/tests/files/test_async_storage.py).

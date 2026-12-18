@@ -20,10 +20,6 @@ dependencies = [
 ]
 
 [dependency-groups]
-# Queue clients: each image syncs only the queue it publishes to or consumes.
-celery = [
-    "celery[redis]>=5.6.3",
-]
 taskiq = [
     "taskiq>=0.13.0",
     "taskiq-redis>=1.2.4",
@@ -45,7 +41,6 @@ dev = [
     "pyyaml>=6.0.3",
     "types-pyyaml>=6.0.12.20260518",
     "types-jsonschema>=4.23.0",
-    "celery-types>=0.26.0",
 ]
 agent = [
     "pydantic-ai-slim[openai]>=2.64.0",
@@ -57,7 +52,6 @@ tagent = [
 [tool.uv]
 package = true
 default-groups = [
-    "celery",
     "taskiq",
     "backend",
     "dev",

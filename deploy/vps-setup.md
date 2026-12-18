@@ -79,14 +79,15 @@ adduser deploy
 - Enter a password for `deploy` (you'll use this for `sudo` commands; save it in a password manager).
 - Press **Enter** through Full Name / Room Number / Phone / Other, then type `Y`.
 
-Give `deploy` admin (`sudo`) privileges and copy your SSH key over from `root`:
+Give `deploy` admin (`sudo`) privileges and copy your `authorized_keys` file over from `root`:
 
 ```bash
 usermod -aG sudo deploy
-rsync --archive --chown=deploy:deploy /root/.ssh /home/deploy
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
 ```
 
-*(If you didn't attach an SSH key during server creation and logged in with a root password instead, run `ssh-copy-id deploy@<VPS_IP>` from **your computer** instead of the `rsync` line.)*
+*(If you didn't attach an SSH key during server creation and logged in with a root password instead, run `ssh-copy-id deploy@<VPS_IP>` from **your computer** instead of the `install` lines.)*
 
 ### Verify `deploy` login before continuing
 
@@ -218,7 +219,10 @@ Once you've deployed Editor at least once (so `/opt/noveltl/deploy/editor/ci-dep
    - `EDITOR_VPS_HOST`: `<VPS_IP>`
    - `EDITOR_VPS_USER`: `deploy`
    - `EDITOR_VPS_SSH_KEY`: the entire output of `cat /tmp/gha_deploy_editor`
-   - `EDITOR_VPS_KNOWN_HOSTS`: the output of `ssh-keyscan -t ed25519 <VPS_IP>`
+   - `EDITOR_VPS_KNOWN_HOSTS`: run this **on your computer** (reads the host key over your already-authenticated SSH session rather than unauthenticated `ssh-keyscan`) and paste its output:
+     ```bash
+     printf '%s %s\n' "<VPS_IP>" "$(ssh noveltl-editor 'cat /etc/ssh/ssh_host_ed25519_key.pub' | awk '{print $1, $2}')"
+     ```
 4. **On your computer**, delete the temporary key files:
    ```bash
    rm /tmp/gha_deploy_editor /tmp/gha_deploy_editor.pub

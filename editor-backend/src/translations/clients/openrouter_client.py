@@ -52,7 +52,7 @@ def _raise_for_status(response: httpx2.Response) -> None:
     try:
         response.raise_for_status()
     except httpx2.HTTPStatusError as error:
-        # Celery persists str(error); keep the provider's validation detail
+        # Workers persist str(error); keep the provider's validation detail
         # available there without dumping the submitted chapter payload.
         detail = response.text[:4096]
         raise httpx2.HTTPStatusError(

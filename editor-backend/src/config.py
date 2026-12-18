@@ -24,7 +24,6 @@ class RedisSettings(EditorConfig):
     REDIS_HOST: str = Field(default="", min_length=1)
     REDIS_PORT: int = Field(default=6379, gt=0)
 
-    FILTERS_DATABASE: int = Field(default=0, ge=0)
     REQUESTS_DATABASE: int = Field(default=2, ge=0)
     AGENT_DATABASE: int = Field(default=3, ge=0)
     TRANSLATIONS_DATABASE: int = Field(default=4, ge=0)

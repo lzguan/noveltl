@@ -17,17 +17,10 @@ COPY --chown=${UNAME}:${GNAME} pyproject.toml uv.lock* ./
 RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv sync --locked --no-default-groups --no-install-project
 
 FROM base AS editor-backend
-RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv sync --locked --no-default-groups --group backend --group celery --group taskiq --no-install-project
+RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv sync --locked --no-default-groups --group backend --group taskiq --no-install-project
 COPY --chown=${UNAME}:${GNAME} . .
 
 CMD ["uv", "run", "--no-sync", "uvicorn", "src.main:app", "--host", "0.0.0.0"]
-
-FROM base AS filters-worker
-# Nothing reachable from src.filters.celery_app imports FastAPI or torch, so only Celery is added.
-RUN --mount=type=cache,target=/home/${UNAME}/.cache/uv,uid=${UID},gid=${GID} uv sync --locked --no-default-groups --group celery --no-install-project
-COPY --chown=${UNAME}:${GNAME} . .
-
-CMD ["uv", "run", "--no-sync", "celery", "-A", "src.filters.celery_app", "worker", "--loglevel=info"]
 
 FROM base AS jobs-worker
 # Generic database-bound jobs (see src/jobs). Task modules import only base dependencies and taskiq.

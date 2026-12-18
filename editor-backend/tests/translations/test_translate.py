@@ -47,7 +47,7 @@ from test_support.test_data.scenarios import DatabaseScenario
 from tests.files.test_access import MemoryObjectStore
 
 LOADED_TEXT = "Loaded chapter"
-# The registered Celery tasks: claim, run the step, then dispatch the next one.
+# The registered Taskiq tasks: claim, run the step, then dispatch the next one.
 prepare, submit, poll, finalize = (
     run_step(name) for name in (TRANSLATE_PREPARE, TRANSLATE_SUBMIT, TRANSLATE_POLL, TRANSLATE_FINALIZE)
 )

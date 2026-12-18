@@ -68,7 +68,7 @@ jobs:
             e2e/pnpm-lock.yaml
             editor-frontend/pnpm-lock.yaml
       - name: Install backend dependencies
-        run: uv --directory editor-backend sync --locked --no-default-groups --group backend --group dev --group agent --group taskiq --group celery
+        run: uv --directory editor-backend sync --locked --no-default-groups --group backend --group dev --group agent --group taskiq
       - name: Install frontend dependencies
         run: pnpm --dir editor-frontend install --frozen-lockfile
       - name: Install end-to-end dependencies

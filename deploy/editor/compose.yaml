@@ -144,21 +144,6 @@ services:
       retries: 5
       start_period: 15s
 
-  filters-worker:
-    image: ghcr.io/lzguan/noveltl-filters-worker:${EDITOR_IMAGE_TAG:-latest}
-    restart: unless-stopped
-    logging: *default-logging
-    stop_grace_period: 30s
-    depends_on:
-      editor-db:
-        condition: service_healthy
-      editor-redis:
-        condition: service_healthy
-      editor-migrate:
-        condition: service_completed_successfully
-    environment:
-      <<: *base-env
-
   jobs-worker:
     image: ghcr.io/lzguan/noveltl-jobs-worker:${EDITOR_IMAGE_TAG:-latest}
     restart: unless-stopped

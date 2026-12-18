@@ -43,7 +43,6 @@ jobs:
 
           IMAGES = [
               {"image": "noveltl-editor-backend", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "editor-backend", "paths": ["editor-backend/"]},
-              {"image": "noveltl-filters-worker", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "filters-worker", "paths": ["editor-backend/"]},
               {"image": "noveltl-jobs-worker", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "jobs-worker", "paths": ["editor-backend/"]},
               {"image": "noveltl-memory-agent-worker", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "memory-agent-worker", "paths": ["editor-backend/"]},
               {"image": "noveltl-translations-worker", "context": "./editor-backend", "file": "./editor-backend/Dockerfile", "target": "translations-worker", "paths": ["editor-backend/"]},

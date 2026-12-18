@@ -31,7 +31,7 @@ from test_support.steps import run_step, step_task
 from test_support.test_data.scenarios import DatabaseScenario
 from tests.files.test_access import MemoryObjectStore
 
-# The registered Celery tasks: claim, run the step, then dispatch the next one.
+# The registered Taskiq tasks: claim, run the step, then dispatch the next one.
 prepare, submit, poll, finalize = (
     run_step(name)
     for name in (PRUNE_MEMORIES_PREPARE, PRUNE_MEMORIES_SUBMIT, PRUNE_MEMORIES_POLL, PRUNE_MEMORIES_FINALIZE)

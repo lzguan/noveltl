@@ -27,5 +27,6 @@ flowchart LR
 ```
 
 For instructions on how to deploy, see
+- [vps-setup.md](./vps-setup.md) — VPS setup for dummies (SSH, firewall, Docker, CI auto-deploy)
 - [editor/README.md](./editor/README.md) for editor deployment
 - [reader/README.md](./reader/README.md) for reader deployment

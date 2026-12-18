@@ -4,6 +4,12 @@ on:
   pull_request:
     branches:
       - master
+    paths:
+      - compose*.yaml
+      - .env*.example
+      - .devcontainer/**
+      - deploy/**
+      - .github/workflows/validate-compose.yml
 
 permissions:
   contents: read

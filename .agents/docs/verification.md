@@ -1,7 +1,7 @@
 # Verification entry points
 
 Follow the root [AGENTS.md](../../AGENTS.md) for execution constraints and
-[docs/scripts.md](../../docs/scripts.md) for the maintained command reference.
+[docs/dev/scripts.md](../../docs/dev/scripts.md) for the maintained command reference.
 Use the [test-writing skill](../skills/test-writing/SKILL.md) when selecting,
 writing, or changing regression coverage.
 

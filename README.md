@@ -53,3 +53,8 @@ Editor and Reader can be deployed independently on Linux VPS hosts using prebuil
 ## Documentation
 
 For architecture, development setup, and service internals, see [docs/README.md](docs/README.md).
+
+## Contributing
+
+Contributions are welcome via pull requests. If you are using coding agents, please follow the repository conventions in [AGENTS.md](AGENTS.md) and review all generated changes before opening a PR.
+

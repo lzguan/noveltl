@@ -4,9 +4,8 @@ The frontend is a React and TypeScript single-page application built with Vite.
 It provides a mostly read-oriented browsing surface and a stateful editing
 workspace for chapters, labels, and autolabel results.
 
-Start with the repository [documentation index](../docs/README.md),
-[project structure](../docs/project-structure.md), and
-[editor documentation](../docs/editor/README.md).
+Start with the repository [documentation index](../docs/README.md) and
+[editor documentation](../docs/architecture/editor/README.md).
 
 ## Structure
 
@@ -45,7 +44,7 @@ and `src/api/endpoints/` should not be edited manually.
 token and normalizes responses for generated clients. Development requests to
 `/api` are proxied to the backend by Vite.
 
-See [scripts.md](../docs/scripts.md) for the complete regeneration workflow.
+See [scripts.md](../docs/dev/scripts.md) for the complete regeneration workflow.
 
 ## Development
 
@@ -81,5 +80,5 @@ The editor deliberately keeps its synchronization engine separate from React:
 
 This subsystem has additional invariants and vocabulary. Read
 [`src/edit/README.md`](src/edit/README.md) and the
-[editor documentation](../docs/editor/README.md) before making architectural
+[editor documentation](../docs/architecture/editor/README.md) before making architectural
 changes.

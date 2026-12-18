@@ -9,7 +9,7 @@ treatment.
 
 This document describes the service's data model and invariants. For exact
 request and response shapes, refer to
-[`editor-backend/src/labels/schemas.py`](../editor-backend/src/labels/schemas.py) and the
+[`editor-backend/src/labels/schemas.py`](../../editor-backend/src/labels/schemas.py) and the
 generated OpenAPI schema.
 
 ## Data model
@@ -90,8 +90,7 @@ chapter range. Promotion creates ordinary label-data and label records, after
 which the editor treats them like any other annotation set.
 
 Keeping generated results separate until promotion prevents incomplete jobs
-from appearing as editable label data. See [autolabels.md](autolabels.md) for
-the worker and review flow.
+from appearing as editable label data.
 
 ## Permissions
 
@@ -108,13 +107,13 @@ not-found-style result, avoiding disclosure of private data.
 
 ## Code guide
 
-- [`editor-backend/src/labels/models.py`](../editor-backend/src/labels/models.py): database
+- [`editor-backend/src/labels/models.py`](../../editor-backend/src/labels/models.py): database
   relationships and constraints
-- [`editor-backend/src/labels/service.py`](../editor-backend/src/labels/service.py): queries,
+- [`editor-backend/src/labels/service.py`](../../editor-backend/src/labels/service.py): queries,
   mutations, and autolabel promotion
-- [`editor-backend/src/labels/permissions.py`](../editor-backend/src/labels/permissions.py):
+- [`editor-backend/src/labels/permissions.py`](../../editor-backend/src/labels/permissions.py):
   database-level access filters
-- [`editor-backend/src/labels/utils.py`](../editor-backend/src/labels/utils.py): validation
+- [`editor-backend/src/labels/utils.py`](../../editor-backend/src/labels/utils.py): validation
   and application of streamed label operations
-- [`editor-backend/src/labels/router.py`](../editor-backend/src/labels/router.py): HTTP
+- [`editor-backend/src/labels/router.py`](../../editor-backend/src/labels/router.py): HTTP
   endpoints

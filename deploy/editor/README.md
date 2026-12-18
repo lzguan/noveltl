@@ -146,7 +146,7 @@ docker compose logs --since 1h -t translations-worker
 
 Creates or updates `.env` from `.env.example` (written atomically with mode `600`).
 
-- **Fresh run:** Prompts for `EDITOR_DOMAIN` and storage mode (external S3/R2 or self-hosted Garage), then generates random secrets for Postgres (`EDITOR_DB_PASSWORD`, `EDITOR_DB_URL`), JWT signing (`AUTH_SECRET_KEY`), and publishing key encryption (`PUBLISHING_API_KEY_ENCRYPTION_KEY`). If Garage is selected, also sets `COMPOSE_PROFILES=garage` and generates `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `GARAGE_RPC_SECRET`.
+- **Fresh run:** Prompts for `EDITOR_DOMAIN` and storage mode (external S3/R2 or self-hosted Garage), then generates random secrets for Postgres (`EDITOR_DB_PASSWORD`, `EDITOR_DB_URL`), JWT signing (`EDITOR_SECRET_KEY`), and publishing key encryption (`EDITOR_PUBLISH_KEY_ENCRYPTION_SECRET`). If Garage is selected, also sets `COMPOSE_PROFILES=garage` and generates `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `GARAGE_RPC_SECRET`, and `GARAGE_ADMIN_TOKEN`.
 - **Re-run (existing `.env`):** Leaves already-set non-empty values untouched and prompts (`[Y/n]`) before filling missing or empty managed keys.
 - **`--overwrite`:** Prompts for confirmation (`[y/N]`) and regenerates `.env` from `.env.example` from scratch (rotates generated secrets).
 

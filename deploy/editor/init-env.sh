@@ -176,7 +176,6 @@ EOF
 	fi
 	echo "  2. Deploy: $SCRIPT_DIR/deploy.sh"
 	echo "  3. First boot only:"
-	echo "     docker compose -f $SCRIPT_DIR/compose.yaml exec editor-backend uv run --no-sync python -m scripts.seed_languages"
 	echo "     docker compose -f $SCRIPT_DIR/compose.yaml exec editor-backend uv run --no-sync python -m scripts.seed_admin"
 	exit 0
 fi

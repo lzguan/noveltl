@@ -4,6 +4,8 @@ For architecture and service internals, see [docs/README.md](../../docs/README.m
 
 ## Prerequisites
 
+Never set up a Linux VPS before? Start with [VPS Setup for Dummies](../vps-setup.md).
+
 - Linux VPS with 1–2 GB RAM / 1 vCPU with the following installed:
   - Docker Engine + Docker Compose plugin
   - `git`

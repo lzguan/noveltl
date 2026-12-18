@@ -4,6 +4,8 @@ For architecture and service internals, see [docs/README.md](../../docs/README.m
 
 ## Prerequisites
 
+Never set up a Linux VPS before? Start with [VPS Setup for Dummies](../vps-setup.md).
+
 - Linux VPS with 4 GB RAM / 2 vCPU (recommended) with the following installed:
   - Docker Engine + Docker Compose plugin
   - `git`
@@ -158,6 +160,12 @@ Pulls images and starts or updates the stack.
 - Optionally exports `EDITOR_IMAGE_TAG` when `[image-tag]` (e.g. a 40-char commit SHA) is provided.
 - Runs `docker compose pull` and `docker compose up -d --remove-orphans --wait` (which runs `editor-migrate` before starting services).
 - Reloads Caddy (`caddy reload` inside `editor-frontend`, retrying up to 5 times) and prints `docker compose ps`.
+
+### `ci-deploy.sh [image-tag]`
+
+Non-interactive wrapper intended for a restricted SSH `authorized_keys` forced command (`restrict,command="/opt/noveltl/deploy/editor/ci-deploy.sh"`) used by GitHub Actions (`.github/workflows/deploy-editor.yml`).
+
+- Reads an optional image tag from `SSH_ORIGINAL_COMMAND` (or `$1`), validates it against `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`, runs `git pull --ff-only`, and hands off to `deploy.sh`.
 
 ### `backup.sh [--stdout]`
 

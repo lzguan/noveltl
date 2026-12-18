@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
       - master
+    paths:
+      - reader-frontend/**
+      - .github/workflows/reader-frontend.yml
 
 permissions:
   contents: read

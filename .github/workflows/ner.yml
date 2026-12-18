@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
       - master
+    paths:
+      - ner/**
+      - .github/workflows/ner.yml
 
 permissions:
   contents: read

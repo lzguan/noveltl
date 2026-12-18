@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
       - master
+    paths:
+      - editor-frontend/**
+      - .github/workflows/test-editor-frontend.yml
 
 permissions:
   contents: read

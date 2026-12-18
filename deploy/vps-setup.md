@@ -151,8 +151,8 @@ Test `ssh noveltl-editor` in a second terminal one more time to be 100% sure you
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
-# Install automatic security updates, git, and openssl
-sudo apt install -y unattended-upgrades git openssl
+# Install automatic security updates, git, openssl, and curl
+sudo apt install -y unattended-upgrades git openssl curl
 sudo dpkg-reconfigure -f noninteractive unattended-upgrades
 
 # Install Docker Engine + Docker Compose plugin
@@ -204,7 +204,7 @@ Your VPS is now ready — continue to [editor/README.md](./editor/README.md) or 
 
 ## 8. Optional: Automatic redeploys from GitHub Actions (Editor)
 
-Once you've deployed Editor at least once (so `/opt/noveltl/deploy/editor/ci-deploy.sh` exists on the VPS), you can let GitHub Actions automatically deploy merges to `master`.
+Once you've deployed Editor at least once using **Option A** (GitHub sparse-checkout, so `/opt/noveltl/deploy/editor/ci-deploy.sh` is in a Git checkout on the VPS), you can let GitHub Actions automatically deploy merges to `master`. *(If you are deploying from a fork, also update `github.repository == 'lzguan/noveltl'` in `.github/workflows/deploy-editor.yml` to your own `owner/repo`.)*
 
 1. **On your computer**, generate a separate passwordless SSH key just for GitHub Actions:
    ```bash

@@ -71,10 +71,12 @@ it does not commit them.
 
 ## Frontend and context pitfalls
 
-Both the glossary and Term translations views fetch a glossary term page,
-then one batch of mappings for that page. The glossary displays previews;
-the dedicated view exposes approve, reject, and delete controls. Successful
-mutations update the local mapping map without refetching the source terms.
+The unified Glossary view (`GlossaryBrowser.tsx`) fetches a glossary term page,
+then one batch of mappings for that page. List rows display translation
+previews; drilling into a term (`GlossaryTermDetail.tsx`) exposes editing plus
+approve, reject, and delete controls. Successful mutations update the local
+mapping map without refetching the source terms. Glossary search matches
+case-insensitively on either the raw term or its translation.
 
 Chapter matching uses glossary `contains_query`, an exact `strpos` on raw
 chapter text. Stripping 『』《》【】 from both sides was removed: it changed no

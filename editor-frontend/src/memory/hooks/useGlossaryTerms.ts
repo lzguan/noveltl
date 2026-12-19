@@ -20,16 +20,13 @@ const INITIAL_QUERY: GlossaryTermQuery = {
 	skip: 0,
 };
 
-/** Owns filtering and pagination for the glossary term list. */
 export function useGlossaryTerms(
 	memoryGroupId: string,
 	chapterId: string | null,
 	{
 		allChapters = false,
-		includeTranslations = true,
 	}: {
 		allChapters?: boolean;
-		includeTranslations?: boolean;
 	} = {},
 ) {
 	const [query, setQuery] = useState<GlossaryTermQuery>(INITIAL_QUERY);
@@ -89,7 +86,6 @@ export function useGlossaryTerms(
 						hasPrevious: data.hasPrevious,
 					};
 					setTerms({ status: "ready", data });
-					if (!includeTranslations) return;
 					if (data.items.length === 0) {
 						setTranslations({ status: "ready", data: new Map() });
 						return;
@@ -131,7 +127,7 @@ export function useGlossaryTerms(
 				}
 			});
 		},
-		[allChapters, chapterId, includeTranslations, memoryGroupId, request],
+		[allChapters, chapterId, memoryGroupId, request],
 	);
 
 	const loadTerms = useCallback(() => runQuery(query), [query, runQuery]);

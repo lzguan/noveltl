@@ -3410,7 +3410,7 @@ export const addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyT
 
 
 export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBody = S.Struct({
-  "chapterContentId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "chapterContentId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "mark": S.optional(S.Union([S.String.check(S.isMinLength(addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyMarkOneMin)), S.Null])),
   "memoryContent": S.String.check(S.isMinLength(addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyMemoryContentMin)),

@@ -1,23 +1,25 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import {
-	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
-	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet,
-	putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut,
-	removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDelete,
 	editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatch,
+	putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut,
+	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
+	readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
+	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet,
+	removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDelete,
 } from "@/api/endpoints/default/default";
 import type { GlossaryTermSummary, TermTranslationRead } from "@/api/models";
 import { GlossaryBrowser } from "./GlossaryBrowser";
 
-// Replace HTTP only; keep search, pagination, batch loading, and editing real.
+// Replace HTTP only; keep search, pagination, batch loading, drill-in, and editing real.
 vi.mock("@/api/endpoints/default/default", () => ({
-	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet: vi.fn(),
-	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet: vi.fn(),
-	putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut: vi.fn(),
-	removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDelete: vi.fn(),
 	editTermTranslationReviewStatusMemoryGroupsMemoryGroupIdTranslationsTermIdReviewStatusPatch:
 		vi.fn(),
+	putTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdPut: vi.fn(),
+	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet: vi.fn(),
+	readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet: vi.fn(),
+	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet: vi.fn(),
+	removeTermTranslationMemoryGroupsMemoryGroupIdTranslationsTermIdDelete: vi.fn(),
 }));
 
 const term: GlossaryTermSummary = {
@@ -38,15 +40,15 @@ const mapping: TermTranslationRead = {
 function ok<T>(data: T) {
 	return { data, status: 200 as const, headers: new Headers() };
 }
-function browser(view: "glossary" | "translations" = "translations") {
+function browser(allChapters = true) {
 	return render(
 		<GlossaryBrowser
 			memoryGroupId="group-1"
-			chapterId={view === "glossary" ? "chapter-1" : null}
+			chapterId={allChapters ? null : "chapter-1"}
 			chapterNum={null}
 			chapterContentId={null}
-			allChapters={view === "translations"}
-			view={view}
+			chapterServerIdByNum={new Map()}
+			allChapters={allChapters}
 		/>,
 	);
 }
@@ -67,6 +69,9 @@ beforeEach(() => {
 	vi.mocked(readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet).mockResolvedValue(
 		ok([mapping]),
 	);
+	vi.mocked(
+		readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
+	).mockResolvedValue(ok({ count: 0, rows: [] }));
 });
 
 it("loads one batch after the term page and saves locally without refetching terms", async () => {
@@ -85,7 +90,8 @@ it("loads one batch after the term page and saves locally without refetching ter
 		{ termIds: ["term-1"] },
 		expect.objectContaining({ signal: expect.any(AbortSignal) }),
 	);
-	fireEvent.click(screen.getByRole("button", { name: "Edit translation for Alpha" }));
+	fireEvent.click(screen.getByRole("button", { name: "Open Alpha" }));
+	fireEvent.click(await screen.findByRole("button", { name: "Edit translation for Alpha" }));
 	fireEvent.change(screen.getByRole("textbox", { name: "Translation for Alpha" }), {
 		target: { value: " Human rendering " },
 	});
@@ -111,6 +117,7 @@ it("supports missing mappings, cancel, and keeping a failed save's draft", async
 		headers: new Headers(),
 	});
 	browser();
+	fireEvent.click(await screen.findByRole("button", { name: "Open Alpha" }));
 	fireEvent.click(await screen.findByRole("button", { name: "Add translation for Alpha" }));
 	fireEvent.change(screen.getByRole("textbox", { name: "Translation for Alpha" }), {
 		target: { value: "Discard me" },
@@ -202,8 +209,8 @@ it("fetches the next term page before requesting that page's translations", asyn
 	);
 });
 
-it("shows the translation beneath its source in the collapsed glossary row", async () => {
-	browser("glossary");
+it("shows the translation beneath its source in the compact glossary row", async () => {
+	browser(false);
 	const preview = await screen.findByText("Existing rendering");
 	expect(preview).toBeVisible();
 	expect(preview.closest("button")).toHaveTextContent("Alpha");
@@ -214,7 +221,7 @@ it("does not request translations for an empty term page", async () => {
 		ok({ count: 0, rows: [] }),
 	);
 	browser();
-	expect(await screen.findByText("No terms match this search.")).toBeVisible();
+	expect(await screen.findByText("No glossary terms")).toBeVisible();
 	expect(readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet).not.toHaveBeenCalled();
 });
 
@@ -227,6 +234,7 @@ it("keeps a failed deletion visible and removes only the mapping after a success
 		})
 		.mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() });
 	browser();
+	fireEvent.click(await screen.findByRole("button", { name: "Open Alpha" }));
 	const remove = await screen.findByRole("button", { name: "Delete translation for Alpha" });
 	fireEvent.click(remove);
 	expect(await screen.findByRole("alert")).toHaveTextContent("No edit permission");
@@ -258,6 +266,7 @@ it("reviews translations locally and retains the current status when a review fa
 		.mockResolvedValueOnce(ok({ ...mapping, reviewStatus: "rejected" }))
 		.mockResolvedValueOnce(ok(mapping));
 	browser();
+	fireEvent.click(await screen.findByRole("button", { name: "Open Alpha" }));
 	const approve = await screen.findByRole("button", { name: "Approve translation for Alpha" });
 	const reject = screen.getByRole("button", { name: "Reject translation for Alpha" });
 	expect(approve).toBeDisabled();

@@ -40,3 +40,4 @@ if [[ $reloaded -ne 1 ]]; then
 fi
 
 docker compose ps
+docker image prune -af --filter "until=168h" || true

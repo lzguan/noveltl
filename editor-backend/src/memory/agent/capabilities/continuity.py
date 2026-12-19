@@ -22,6 +22,9 @@ character's beliefs, claims, or uncertainties. For example, distinguish a
 disguise or perceived identity from a character's physical body state. The
 current chapter's source text overrides a previous handoff. The handoff is
 useful context, not durable fact authority.
+Write the handoff prose in the configured memory language while keeping
+novel-specific terms in their original source text (the same language rules as
+memories), even if the chapter text or previous handoff is in another language.
 When an alias writer is enabled and your handoff relies on two source names
 identifying the same individual, verify that the supported alias is recorded
 with that writer. Mentioning the equivalence only in the summary or choosing
@@ -34,7 +37,14 @@ does not establish identity. Do not call unavailable writers.
 class ContinuitySummaryOutput(Model):
     """The only structured result when continuity summaries are enabled."""
 
-    summary: str = Field(min_length=1, max_length=1500)
+    summary: str = Field(
+        min_length=1,
+        max_length=1500,
+        description=(
+            "Concise rolling continuity handoff written in the configured memory language, "
+            "keeping novel-specific terms in their original source text."
+        ),
+    )
 
 
 def _append_summary_to_user_prompt(

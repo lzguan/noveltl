@@ -403,6 +403,21 @@ async def query_chapter_content_by_most_recent(
     return result_row
 
 
+async def query_latest_chapter_content_id(db: AsyncSession, current_user: User, chapter_id: uuid.UUID) -> uuid.UUID:
+    q = (
+        select(models.ChapterContent.chapter_content_id)
+        .where(models.ChapterContent.chapter_id == chapter_id)
+        .order_by(models.ChapterContent.chapter_content_version.desc())
+        .limit(1)
+    )
+    q = chapter_content_mod_access_select(q, current_user)
+    try:
+        return (await db.execute(q)).scalar_one()
+    except NoResultFound as e:
+        await query_chapter_by_id(db, current_user, chapter_id)
+        raise ChapterContentNotFoundException from e
+
+
 async def query_chapter_content_by_id(
     db: AsyncSession, current_user: User, chapter_content_id: uuid.UUID
 ) -> models.ChapterContent:

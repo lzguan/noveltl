@@ -20,7 +20,7 @@ export function useTermMemories(memoryGroupId: string, termId: string, chapterId
 			skipRef.current = nextSkip;
 			setSkip(nextSkip);
 
-			void request.run(async (signal) => {
+			return request.run(async (signal) => {
 				setMemories({ status: "loading" });
 
 				try {

@@ -31,11 +31,16 @@ from src.memory.plugins.glossary.schemas import (
     GlossaryTermSummary,
 )
 from src.memory.plugins.glossary.types import TermKind
+from src.memory.plugins.translations.models import TermTranslation
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType, ReviewStatus, Scope
 from src.novels.exceptions import ChapterNotFoundException
 from src.novels.models import Chapter, ChapterContent
-from src.novels.service import query_chapter_content_by_most_recent
+from src.novels.service import query_latest_chapter_content_id
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 async def _query_editable_group(db: AsyncSession, user: User, memory_group_id: UUID) -> MemoryGroup:
@@ -147,7 +152,7 @@ async def query_glossary_terms(
             chapter_num = (await db.execute(chapter_query)).scalar_one()
         except NoResultFound as e:
             raise ChapterNotFoundException from e
-        chapter_content_id = (await query_chapter_content_by_most_recent(db, user, chapter_id)).chapter_content_id
+        chapter_content_id = await query_latest_chapter_content_id(db, user, chapter_id)
 
     def apply_filters[T: Select[*tuple[Any, ...]]](query: T) -> T:
         query = query.where(GlossaryTerm.memory_group_id == memory_group_id)
@@ -165,7 +170,18 @@ async def query_glossary_terms(
             )
             query = query.where(term_occurs_in_chapter)
         if search is not None:
-            query = query.where(GlossaryTerm.term.contains(search))
+            pattern = f"%{_escape_like(search)}%"
+            translation_matches = (
+                select(1)
+                .select_from(TermTranslation)
+                .where(
+                    TermTranslation.term_id == GlossaryTerm.term_id,
+                    TermTranslation.translation.ilike(pattern, escape="\\"),
+                )
+                .correlate(GlossaryTerm)
+                .exists()
+            )
+            query = query.where(or_(GlossaryTerm.term.ilike(pattern, escape="\\"), translation_matches))
         if review_statuses is not None:
             query = query.where(GlossaryTerm.review_status.in_(review_statuses))
         return query
@@ -317,14 +333,14 @@ async def create_glossary_memory(
     user: User,
     memory_group_id: UUID,
     chapter_id: UUID,
-    chapter_content_id: UUID,
+    chapter_content_id: UUID | None,
     memory_type: MemoryType,
     memory_content: str,
     term_ids: list[UUID],
     scope: Scope | None = None,
     mark: str | None = None,
 ) -> GlossaryMemory:
-    await _query_editable_group(db, user, memory_group_id)
+    memory_group = await _query_editable_group(db, user, memory_group_id)
     unique_term_ids = list(dict.fromkeys(term_ids))
     terms = list(
         (
@@ -340,6 +356,17 @@ async def create_glossary_memory(
     )
     if not unique_term_ids or len(terms) != len(unique_term_ids):
         raise GlossaryTermNotFoundException
+    if (
+        await db.scalar(
+            select(Chapter.chapter_id).where(
+                Chapter.chapter_id == chapter_id, Chapter.novel_id == memory_group.novel_id
+            )
+        )
+        is None
+    ):
+        raise ChapterNotFoundException
+    if chapter_content_id is None:
+        chapter_content_id = await query_latest_chapter_content_id(db, user, chapter_id)
     context = MemAccessContext(
         memory_group_id=memory_group_id,
         chapter_id=chapter_id,

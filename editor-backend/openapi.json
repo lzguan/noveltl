@@ -10603,8 +10603,15 @@
             "title": "Chapterid"
           },
           "chapterContentId": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Chaptercontentid"
           },
           "memoryType": {
@@ -10650,7 +10657,6 @@
         "type": "object",
         "required": [
           "chapterId",
-          "chapterContentId",
           "memoryType",
           "memoryContent",
           "termIds"

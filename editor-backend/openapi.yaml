@@ -592,9 +592,11 @@ components:
     CreateGlossaryMemory:
       properties:
         chapterContentId:
-          format: uuid
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
           title: Chaptercontentid
-          type: string
         chapterId:
           format: uuid
           title: Chapterid
@@ -624,7 +626,6 @@ components:
           type: array
       required:
       - chapterId
-      - chapterContentId
       - memoryType
       - memoryContent
       - termIds

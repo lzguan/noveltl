@@ -8,7 +8,7 @@ import type { MemoryType } from './memoryType';
 import type { Scope } from './scope';
 
 export interface CreateGlossaryMemory {
-  chapterContentId: string;
+  chapterContentId?: string | null;
   chapterId: string;
   mark?: string | null;
   /** @minLength 1 */

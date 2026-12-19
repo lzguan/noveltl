@@ -10,7 +10,6 @@ import { Activity, useId, useState } from "react";
 const MEMORY_VIEWS = [
 	{ value: "memories", label: "All" },
 	{ value: "glossary", label: "Glossary" },
-	{ value: "translations", label: "Terms" },
 	{ value: "conventions", label: "Conventions" },
 ] as const;
 
@@ -25,6 +24,7 @@ export function MemoryPanel({
 	chapterId,
 	chapterNum,
 	chapterContentId,
+	chapterServerIdByNum,
 }: {
 	novelId: string;
 	/** Server id of the currently open chapter, or null when no chapter is open. */
@@ -33,6 +33,8 @@ export function MemoryPanel({
 	chapterNum: number | null;
 	/** Server id of the active saved chapter content, or null while unavailable. */
 	chapterContentId: string | null;
+	/** Map of saved chapter numbers to server chapter ids for chapter selection. */
+	chapterServerIdByNum: ReadonlyMap<number, string>;
 }) {
 	const [view, setView] = useState<MemoryView>("memories");
 	const [allChapters, setAllChapters] = useState(false);
@@ -119,8 +121,8 @@ export function MemoryPanel({
 												chapterId={chapterId}
 												chapterNum={chapterNum}
 												chapterContentId={chapterContentId}
+												chapterServerIdByNum={chapterServerIdByNum}
 												allChapters={allChapters}
-												view={option.value}
 											/>
 										)}
 									</Activity>

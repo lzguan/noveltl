@@ -1,7 +1,7 @@
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import Select, and_, func, insert, literal, or_, select, tuple_, union_all, update
+from sqlalchemy import Select, func, insert, literal, or_, select, tuple_, union_all, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.memory.agent.config import (
@@ -40,14 +40,6 @@ async def claim_job(
     if claim_duration <= timedelta(0):
         raise ValueError("claim_duration must be positive")
 
-    has_pending_task = (
-        select(MemoryChapterTask.memory_job_id)
-        .where(
-            MemoryChapterTask.memory_job_id == MemoryJob.memory_job_id,
-            MemoryChapterTask.task_status == JobStatus.PENDING,
-        )
-        .exists()
-    )
     has_runnable_task = (
         select(MemoryChapterTask.memory_job_id)
         .where(
@@ -60,9 +52,10 @@ async def claim_job(
         update(MemoryJob)
         .where(
             MemoryJob.memory_job_id == memory_job_id,
+            has_runnable_task,
             or_(
-                and_(MemoryJob.claim_token.is_(None), has_pending_task),
-                and_(MemoryJob.claim_expires_at < func.now(), has_runnable_task),
+                MemoryJob.claim_token.is_(None),
+                MemoryJob.claim_expires_at < func.now(),
             ),
         )
         .values(
@@ -399,3 +392,38 @@ async def reset_failed_task(
         return False
     await db.commit()
     return True
+
+
+async def reset_failed_tasks(
+    db: AsyncSession,
+    memory_job_id: uuid.UUID,
+) -> list[tuple[uuid.UUID, int]]:
+    """Return all failed tasks of an unclaimed or expired job to pending."""
+    job_not_actively_claimed = (
+        select(MemoryJob.memory_job_id)
+        .where(
+            MemoryJob.memory_job_id == memory_job_id,
+            or_(
+                MemoryJob.claim_token.is_(None),
+                MemoryJob.claim_expires_at < func.now(),
+            ),
+        )
+        .exists()
+    )
+    rows = (
+        await db.execute(
+            update(MemoryChapterTask)
+            .where(
+                MemoryChapterTask.memory_job_id == memory_job_id,
+                MemoryChapterTask.task_status == JobStatus.FAILED,
+                job_not_actively_claimed,
+            )
+            .values(task_status=JobStatus.PENDING)
+            .returning(MemoryChapterTask.chapter_id, MemoryChapterTask.stage_num)
+        )
+    ).all()
+    if not rows:
+        await db.rollback()
+        return []
+    await db.commit()
+    return [(chapter_id, stage_num) for chapter_id, stage_num in rows]

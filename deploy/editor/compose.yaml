@@ -178,6 +178,7 @@ services:
         "src.jobs.broker:scheduler",
         "src.autolabels.promotions.tasks",
         "src.autolabels.ner.tasks",
+        "src.memory.agent.sweeper_tasks",
         "--update-interval",
         "5",
       ]

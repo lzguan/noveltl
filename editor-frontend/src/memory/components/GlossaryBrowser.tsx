@@ -2,14 +2,13 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import type { GlossaryTermSummary } from "@/api/models";
 import { CreateGlossaryMemoryDialog } from "./CreateGlossaryMemoryDialog";
 import { CreateGlossaryTermDialog } from "./CreateGlossaryTermDialog";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import { useGlossaryTerms } from "@/memory/hooks/useGlossaryTerms";
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { GlossaryTermList } from "./GlossaryTermList";
 import { PageNavigation } from "./PageNavigation";
 import { TermTranslationEditor } from "./TermTranslationEditor";
@@ -20,25 +19,26 @@ export function GlossaryBrowser({
 	chapterId,
 	chapterNum,
 	chapterContentId,
+	allChapters,
 	view,
 }: {
 	memoryGroupId: string;
 	chapterId: string | null;
 	chapterNum: number | null;
 	chapterContentId: string | null;
+	allChapters: boolean;
 	view: "glossary" | "translations";
 }) {
 	const translationsView = view === "translations";
-	const glossary = useGlossaryTerms(memoryGroupId, chapterId, {
-		initialShowAllTerms: translationsView,
-	});
+	const searchInputId = useId();
+	const glossary = useGlossaryTerms(memoryGroupId, chapterId, { allChapters });
 	const [openTermId, setOpenTermId] = useState<string | null>(null);
 	const [createTermOpen, setCreateTermOpen] = useState(false);
 	const [memorySeedTerm, setMemorySeedTerm] = useState<GlossaryTermSummary | null>(null);
 
 	useLoadEffect(glossary.loadTerms);
 
-	const nestedChapterId = glossary.showAllTerms ? null : chapterId;
+	const nestedChapterId = allChapters ? null : chapterId;
 
 	function runOuterQuery(runQuery: () => void) {
 		setOpenTermId(null);
@@ -52,50 +52,38 @@ export function GlossaryBrowser({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="flex flex-col gap-3 border-b p-2">
-				<div className="flex min-w-0 flex-1 flex-col gap-1">
-					<Label htmlFor="glossary-term-search" className="text-xs text-muted-foreground">
-						Search terms
-					</Label>
-					<Input
-						id="glossary-term-search"
-						value={glossary.search}
-						placeholder="Search glossary terms"
-						onChange={(event) =>
-							runOuterQuery(() => glossary.setSearch(event.target.value))
-						}
-					/>
-				</div>
-				<div className="flex items-center gap-2">
-					<Switch
-						id="glossary-show-all-terms"
-						checked={glossary.showAllTerms}
-						onCheckedChange={(showAllTerms) =>
-							runOuterQuery(() => glossary.setShowAllTerms(showAllTerms))
-						}
-					/>
-					<Label htmlFor="glossary-show-all-terms" className="text-xs">
-						Show all terms
-					</Label>
-					<Button
-						variant="ghost"
-						size="sm"
-						className="ml-auto"
-						onClick={() => setCreateTermOpen(true)}
-					>
-						<PlusIcon /> New term
-					</Button>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						aria-label="Refresh glossary terms"
-						title="Refresh glossary terms"
-						disabled={glossary.terms.status === "loading"}
-						onClick={() => runOuterQuery(glossary.reloadTerms)}
-					>
-						<RefreshCwIcon />
-					</Button>
-				</div>
+			<div className="flex items-center gap-1.5 border-b p-2">
+				<Label htmlFor={searchInputId} className="sr-only">
+					Search terms
+				</Label>
+				<Input
+					id={searchInputId}
+					className="h-8 min-w-0 flex-1 text-xs"
+					value={glossary.search}
+					placeholder="Search glossary terms"
+					onChange={(event) =>
+						runOuterQuery(() => glossary.setSearch(event.target.value))
+					}
+				/>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label="New term"
+					title="New term"
+					onClick={() => setCreateTermOpen(true)}
+				>
+					<PlusIcon />
+				</Button>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label="Refresh glossary terms"
+					title="Refresh glossary terms"
+					disabled={glossary.terms.status === "loading"}
+					onClick={() => runOuterQuery(glossary.reloadTerms)}
+				>
+					<RefreshCwIcon />
+				</Button>
 			</div>
 
 			{glossary.translations.status === "error" && (
@@ -110,12 +98,12 @@ export function GlossaryBrowser({
 					</Button>
 				</div>
 			)}
-			{glossary.terms.status === "idle" && chapterId === null && !glossary.showAllTerms ? (
+			{glossary.terms.status === "idle" && chapterId === null && !allChapters ? (
 				<Empty>
 					<EmptyHeader>
 						<EmptyTitle>No chapter open</EmptyTitle>
 						<EmptyDescription>
-							Open a chapter or select Show all terms to browse the glossary.
+							Open a chapter or enable All chapters to browse the glossary.
 						</EmptyDescription>
 					</EmptyHeader>
 				</Empty>

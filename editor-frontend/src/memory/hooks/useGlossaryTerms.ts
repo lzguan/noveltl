@@ -11,13 +11,11 @@ import { useCallback, useRef, useState } from "react";
 export const GLOSSARY_TERM_PAGE_SIZE = 20;
 
 interface GlossaryTermQuery {
-	showAllTerms: boolean;
 	search: string;
 	skip: number;
 }
 
 const INITIAL_QUERY: GlossaryTermQuery = {
-	showAllTerms: false,
 	search: "",
 	skip: 0,
 };
@@ -27,21 +25,20 @@ export function useGlossaryTerms(
 	memoryGroupId: string,
 	chapterId: string | null,
 	{
-		initialShowAllTerms = false,
+		allChapters = false,
 		includeTranslations = true,
 	}: {
-		initialShowAllTerms?: boolean;
+		allChapters?: boolean;
 		includeTranslations?: boolean;
 	} = {},
 ) {
-	const initialQuery = { ...INITIAL_QUERY, showAllTerms: initialShowAllTerms };
-	const [query, setQuery] = useState<GlossaryTermQuery>(initialQuery);
+	const [query, setQuery] = useState<GlossaryTermQuery>(INITIAL_QUERY);
 	const [terms, setTerms] = useState<Loadable<Page<GlossaryTermSummary>>>({ status: "idle" });
 	const [translations, setTranslations] = useState<
 		Loadable<ReadonlyMap<string, TermTranslationRead>>
 	>({ status: "idle" });
 	const request = useLatestRequest();
-	const latestQueryRef = useRef<GlossaryTermQuery>(initialQuery);
+	const latestQueryRef = useRef<GlossaryTermQuery>(INITIAL_QUERY);
 	const lastPageRef = useRef<{ itemsLength: number; hasPrevious: boolean } | null>(null);
 
 	const runQuery = useCallback(
@@ -50,7 +47,7 @@ export function useGlossaryTerms(
 			setQuery(nextQuery);
 			setTranslations({ status: "idle" });
 
-			if (!nextQuery.showAllTerms && chapterId === null) {
+			if (!allChapters && chapterId === null) {
 				request.abort();
 				setTerms({ status: "idle" });
 				return Promise.resolve();
@@ -66,7 +63,7 @@ export function useGlossaryTerms(
 							{
 								skip: nextQuery.skip,
 								limit: GLOSSARY_TERM_PAGE_SIZE,
-								chapterId: nextQuery.showAllTerms ? undefined : chapterId,
+								chapterId: allChapters ? undefined : chapterId,
 								search: nextQuery.search === "" ? undefined : nextQuery.search,
 							},
 							{ signal },
@@ -134,7 +131,7 @@ export function useGlossaryTerms(
 				}
 			});
 		},
-		[chapterId, includeTranslations, memoryGroupId, request],
+		[allChapters, chapterId, includeTranslations, memoryGroupId, request],
 	);
 
 	const loadTerms = useCallback(() => runQuery(query), [query, runQuery]);
@@ -142,13 +139,6 @@ export function useGlossaryTerms(
 	const reloadTerms = useCallback(() => {
 		void runQuery(query);
 	}, [query, runQuery]);
-
-	const setShowAllTerms = useCallback(
-		(showAllTerms: boolean) => {
-			void runQuery({ ...query, showAllTerms, skip: 0 });
-		},
-		[query, runQuery],
-	);
 
 	const setSearch = useCallback(
 		(search: string) => {
@@ -198,7 +188,6 @@ export function useGlossaryTerms(
 	}, []);
 
 	return {
-		showAllTerms: query.showAllTerms,
 		search: query.search,
 		terms,
 		translations,
@@ -207,7 +196,6 @@ export function useGlossaryTerms(
 		loadTerms,
 		reloadTerms,
 		reloadTermsAfterDelete,
-		setShowAllTerms,
 		setSearch,
 		loadPreviousPage,
 		loadNextPage,

@@ -1,7 +1,6 @@
 import { MemoryType } from "@/api/models";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Label } from "@/components/ui/label";
 import {
@@ -28,28 +27,20 @@ export function MemoryBrowser({
 	memoryGroupId,
 	chapterId,
 	chapterNum,
+	allChapters,
 }: {
 	memoryGroupId: string;
 	chapterId: string | null;
 	chapterNum: number | null;
+	allChapters: boolean;
 }) {
-	const browser = useMemoryBrowser(memoryGroupId, chapterId);
+	const browser = useMemoryBrowser(memoryGroupId, chapterId, allChapters);
 
 	useLoadEffect(browser.loadMemories);
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="flex flex-wrap items-center justify-between gap-3 border-b p-2">
-				<div className="flex items-center gap-2">
-					<Checkbox
-						id="memory-from-all-chapters"
-						checked={browser.fromAllChapters}
-						onCheckedChange={(checked) => browser.setFromAllChapters(checked === true)}
-					/>
-					<Label htmlFor="memory-from-all-chapters" className="text-xs">
-						From all chapters
-					</Label>
-				</div>
+			<div className="flex items-center justify-between gap-2 border-b p-2">
 				<div className="flex items-center gap-2">
 					<Label htmlFor="memory-type-filter" className="text-xs text-muted-foreground">
 						Type
@@ -73,27 +64,25 @@ export function MemoryBrowser({
 							<SelectItem value={MemoryType.summary}>Summary</SelectItem>
 						</SelectContent>
 					</Select>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						aria-label="Refresh memories"
-						title="Refresh memories"
-						disabled={browser.memories.status === "loading"}
-						onClick={browser.reloadMemories}
-					>
-						<RefreshCwIcon />
-					</Button>
 				</div>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label="Refresh memories"
+					title="Refresh memories"
+					disabled={browser.memories.status === "loading"}
+					onClick={browser.reloadMemories}
+				>
+					<RefreshCwIcon />
+				</Button>
 			</div>
 
-			{browser.memories.status === "idle" &&
-			chapterId === null &&
-			!browser.fromAllChapters ? (
+			{browser.memories.status === "idle" && chapterId === null && !allChapters ? (
 				<Empty>
 					<EmptyHeader>
 						<EmptyTitle>No chapter open</EmptyTitle>
 						<EmptyDescription>
-							Open a chapter or select From all chapters to browse memories.
+							Open a chapter or enable All chapters to browse memories.
 						</EmptyDescription>
 					</EmptyHeader>
 				</Empty>

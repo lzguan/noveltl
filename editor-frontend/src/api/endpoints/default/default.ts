@@ -3034,6 +3034,68 @@ export const abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost = async (memoryJo
 );}
 
 
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse202 = {
+  data: MemoryJob
+  status: 202
+}
+
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse404 = {
+  data: DetailHTTPErrorResponse
+  status: 404
+}
+
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse409 = {
+  data: DetailHTTPErrorResponse
+  status: 409
+}
+
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse503 = {
+  data: DetailHTTPErrorResponse
+  status: 503
+}
+
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponseSuccess = (retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse202) & {
+  headers: Headers;
+};
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponseError = (retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse401 | retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse404 | retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse409 | retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse422 | retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse503) & {
+  headers: Headers;
+};
+
+export type retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse = (retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponseSuccess | retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponseError)
+
+export const getRetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostUrl = (memoryJobId: string,) => {
+
+
+
+
+  return `/api/memory-agent/jobs/${memoryJobId}/retry-failed`
+}
+
+/**
+ * @summary Retry Failed Memory Tasks
+ */
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost = async (memoryJobId: string, options?: Parameters<typeof customFetch>[1]): Promise<retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse> => {
+
+  return customFetch<retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostResponse>(getRetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostUrl(memoryJobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
 export type startMemoryJobMemoryAgentJobsMemoryJobIdStartPostResponse202 = {
   data: MemoryJob
   status: 202

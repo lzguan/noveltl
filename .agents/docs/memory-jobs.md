@@ -16,6 +16,7 @@ Code checked 2026-12-07.
 | Agent factories, model registry, thin stage runners | [agents/](../../editor-backend/src/memory/agent/agents/), [registry.py](../../editor-backend/src/memory/agent/registry.py), [stages/](../../editor-backend/src/memory/agent/stages/) |
 | Access checks, dispatch, response construction | [service.py](../../editor-backend/src/memory/agent/service.py) |
 | Worker entry points and result logging | [dispatch/](../../editor-backend/src/memory/agent/dispatch/) |
+| Abandoned memory-job sweeper | [sweeper.py](../../editor-backend/src/memory/agent/sweeper.py), [sweeper_tasks.py](../../editor-backend/src/memory/agent/sweeper_tasks.py) |
 
 ## Configuration and task identity
 
@@ -98,13 +99,20 @@ no JSONL file sink or full `messages` dump) plus per-job totals via
   `before_retry=_ensure_claim_alive` refreshes the job claim before and after
   sleeping (`MemoryJobClaimLostException` is never retried). Publication
   (`_complete_workspace_task`) sits outside the retry loop.
-- **Failure & claim loss:** Non-retryable or exhausted errors mark the task
-  failed only while the original claim is still owned. An expired/replaced claim
-  cannot publish drafts or overwrite the replacement worker's task state. If a
-  publication `COMMIT` raises ambiguously (`WorkspaceCommitUnknownError`), a
-  fresh session checks persisted task status before treating it as failed; there
-  is no blind retry. Crashes or cleanup failures can leave orphan workspaces
-  (no periodic reaper yet).
+- **Failure, claim leases, and sweeping:** `DEFAULT_CLAIM_DURATION` is 5
+  minutes (refreshed after each completed task and around retry backoffs).
+  Non-retryable or exhausted errors mark the task failed only while the
+  original claim is still owned. An expired/replaced claim cannot publish
+  drafts or overwrite the replacement worker's task state. A minute sweeper on
+  `jobs-worker`/`jobs-scheduler`
+  ([sweeper.py](../../editor-backend/src/memory/agent/sweeper.py),
+  [sweeper_tasks.py](../../editor-backend/src/memory/agent/sweeper_tasks.py) —
+  kept free of agent SDK imports) re-enqueues expired-claim jobs with runnable
+  tasks and unclaimed jobs with orphaned `PROCESSING` tasks, and clears expired
+  claims on idle jobs. If a publication `COMMIT` raises ambiguously
+  (`WorkspaceCommitUnknownError`), a fresh session checks persisted task status
+  before treating it as failed; there is no blind retry. Crashes or cleanup
+  failures can leave orphan workspaces (no periodic reaper yet).
 - **Stage context:** Each stage loads the latest chapter content; no agent run
   context or source revision is persisted between stages. Agent creation happens
   per stage (naming and conventions skip agent creation when there is no work,
@@ -174,6 +182,6 @@ When stubbing inference in tests, monkeypatch `model_configuration` on the
 
 ## Tests
 
-- [Config](../../editor-backend/tests/memory/test_memory_job_config.py), [tasks & retries](../../editor-backend/tests/memory/test_memory_agent_tasks.py), [worker concurrency](../../editor-backend/tests/memory/test_memory_agent_worker.py)
+- [Config](../../editor-backend/tests/memory/test_memory_job_config.py), [jobs](../../editor-backend/tests/memory/test_memory_jobs.py), [sweeper](../../editor-backend/tests/memory/test_memory_job_sweeper.py), [tasks & retries](../../editor-backend/tests/memory/test_memory_agent_tasks.py), [worker concurrency](../../editor-backend/tests/memory/test_memory_agent_worker.py)
 - [Service](../../editor-backend/tests/memory/test_memory_agent_service.py), [router](../../editor-backend/tests/memory/test_memory_agent_router.py)
 - [Shadow schema](../../editor-backend/tests/memory/test_shadow_schema.py), [reads](../../editor-backend/tests/memory/test_shadow_reads.py), [writes](../../editor-backend/tests/memory/test_shadow_writes.py), [publication](../../editor-backend/tests/memory/test_workspace_publication.py), [transactions](../../editor-backend/tests/memory/test_workspace_transactions.py)

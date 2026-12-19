@@ -1,16 +1,13 @@
 import {
 	abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost,
 	removeMemoryJobMemoryAgentJobsMemoryJobIdDelete,
-	removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDelete,
-	retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost,
+	retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost,
 	startMemoryJobMemoryAgentJobsMemoryJobIdStartPost,
-	startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPost,
 } from "@/api/endpoints/default/default";
-import type { MemoryChapterTask, MemoryJobSummary } from "@/api/models";
+import type { MemoryJobSummary } from "@/api/models";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
 	Dialog,
 	DialogContent,
@@ -19,71 +16,49 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
-import { usePollEffect } from "@/lib/hooks/usePollEffect";
-import { useMemoryTasks } from "@/memory/agent/hooks/useMemoryTasks";
-import { MEMORY_STAGE_LABELS, MEMORY_STAGE_TASK_NOUNS } from "@/memory/agent/stages";
-import { PageNavigation } from "@/memory/components/PageNavigation";
 import {
 	CheckCircle2Icon,
-	ChevronDownIcon,
+	ChevronRightIcon,
 	CircleAlertIcon,
 	LoaderCircleIcon,
 	PlayIcon,
 	RefreshCwIcon,
+	RotateCcwIcon,
 	SquareIcon,
 	Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
-import { MemoryTaskRow } from "./MemoryTaskRow";
 
-const TASK_POLL_INTERVAL_MS = 2_500;
-
-type PendingAction =
-	| { kind: "start-job" | "abort-job" | "delete-job" }
-	| { kind: "start-task" | "retry-task" | "delete-task"; chapterId: string; stageNum: number };
-
-type DeleteTarget = { kind: "job" } | { kind: "task"; task: MemoryChapterTask };
+type PendingJobAction = "start-job" | "retry-failed" | "abort-job" | "delete-job";
 
 export function MemoryJobCard({
 	summary,
 	claimed,
-	expanded,
-	watchingDispatch,
 	refreshingSummary,
-	onExpandedChange,
+	onOpenTasks,
 	onReloadSummary,
 	onRemoveJob,
 	onWatchDispatch,
 }: {
 	summary: MemoryJobSummary;
 	claimed: boolean;
-	expanded: boolean;
-	watchingDispatch: boolean;
 	refreshingSummary: boolean;
-	onExpandedChange: (expanded: boolean) => void;
+	onOpenTasks: () => void;
 	onReloadSummary: () => Promise<boolean>;
 	onRemoveJob: () => void;
 	onWatchDispatch: () => void;
 }) {
-	const tasks = useMemoryTasks(summary.job.memoryJobId);
-	const taskStatus = tasks.tasks.status;
-	const tasksRefreshing = tasks.refreshing;
-	const reloadTasks = tasks.reloadTasks;
-	const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
-	const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+	const [pendingAction, setPendingAction] = useState<PendingJobAction | null>(null);
+	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [actionError, setActionError] = useState<string | null>(null);
-	// A task's stageNum indexes the job's ordered stages.
-	const stages = summary.job.jobParams.stages;
-	const toolsets = stages.flatMap((stage) =>
-		stage.stageName === "record_memories" ? Object.keys(stage.toolsets) : [],
-	);
+
 	const counts = summary.taskCounts;
 	const total = counts.pending + counts.processing + counts.completed + counts.failed;
 	const progress = total === 0 ? 0 : Math.round((counts.completed / total) * 100);
-	const controlsDisabled = pendingAction !== null || refreshingSummary || tasksRefreshing;
+	const controlsDisabled = pendingAction !== null || refreshingSummary;
 	const canStartJob = !claimed && (counts.pending > 0 || counts.processing > 0);
+	const canRetryFailed = !claimed && counts.failed > 0;
 	const statusLabel = claimed
 		? "Running"
 		: counts.processing > 0
@@ -94,34 +69,8 @@ export function MemoryJobCard({
 					? "Ready"
 					: "Complete";
 
-	usePollEffect(reloadTasks, {
-		enabled:
-			expanded && (claimed || watchingDispatch) && !tasksRefreshing && taskStatus === "ready",
-		intervalMs: TASK_POLL_INTERVAL_MS,
-	});
-
-	function changeExpanded(nextExpanded: boolean) {
-		onExpandedChange(nextExpanded);
-		if (!nextExpanded) {
-			tasks.cancelRequest();
-			return;
-		}
-		if (tasks.tasks.status === "idle" || tasks.tasks.status === "error") {
-			void tasks.loadTasks();
-		} else {
-			void tasks.reloadTasks();
-		}
-	}
-
-	/** Refreshes the aggregate header and the visible task page from one user event. */
-	async function refreshJob() {
-		const requests: Promise<boolean>[] = [onReloadSummary()];
-		if (expanded) requests.push(tasks.reloadTasks());
-		await Promise.all(requests);
-	}
-
 	async function startJob() {
-		setPendingAction({ kind: "start-job" });
+		setPendingAction("start-job");
 		setActionError(null);
 		try {
 			const response = await startMemoryJobMemoryAgentJobsMemoryJobIdStartPost(
@@ -132,7 +81,27 @@ export function MemoryJobCard({
 				return;
 			}
 			onWatchDispatch();
-			await refreshJob();
+			await onReloadSummary();
+		} catch (error) {
+			setActionError(requestErrorMessage(error));
+		} finally {
+			setPendingAction(null);
+		}
+	}
+
+	async function retryFailed() {
+		setPendingAction("retry-failed");
+		setActionError(null);
+		try {
+			const response = await retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost(
+				summary.job.memoryJobId,
+			);
+			if (response.status !== 202) {
+				setActionError(apiErrorMessage(response.data, "Could not retry failed tasks."));
+				return;
+			}
+			onWatchDispatch();
+			await onReloadSummary();
 		} catch (error) {
 			setActionError(requestErrorMessage(error));
 		} finally {
@@ -141,7 +110,7 @@ export function MemoryJobCard({
 	}
 
 	async function abortJob() {
-		setPendingAction({ kind: "abort-job" });
+		setPendingAction("abort-job");
 		setActionError(null);
 		try {
 			const response = await abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost(
@@ -151,7 +120,7 @@ export function MemoryJobCard({
 				setActionError(apiErrorMessage(response.data, "Could not abort the job."));
 				return;
 			}
-			await refreshJob();
+			await onReloadSummary();
 		} catch (error) {
 			setActionError(requestErrorMessage(error));
 		} finally {
@@ -160,7 +129,7 @@ export function MemoryJobCard({
 	}
 
 	async function deleteJob() {
-		setPendingAction({ kind: "delete-job" });
+		setPendingAction("delete-job");
 		setActionError(null);
 		try {
 			const response = await removeMemoryJobMemoryAgentJobsMemoryJobIdDelete(
@@ -171,99 +140,12 @@ export function MemoryJobCard({
 				return;
 			}
 			onRemoveJob();
-			setDeleteTarget(null);
+			setDeleteOpen(false);
 		} catch (error) {
 			setActionError(requestErrorMessage(error));
 		} finally {
 			setPendingAction(null);
 		}
-	}
-
-	async function startTask(task: MemoryChapterTask) {
-		setPendingAction({
-			kind: "start-task",
-			chapterId: task.chapterId,
-			stageNum: task.stageNum,
-		});
-		setActionError(null);
-		try {
-			const response = await startMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdStartPost(
-				summary.job.memoryJobId,
-				task.chapterId,
-				{ stageNum: task.stageNum },
-			);
-			if (response.status !== 202) {
-				setActionError(apiErrorMessage(response.data, "Could not start the task."));
-				return;
-			}
-			onWatchDispatch();
-			await refreshJob();
-		} catch (error) {
-			setActionError(requestErrorMessage(error));
-		} finally {
-			setPendingAction(null);
-		}
-	}
-
-	async function retryTask(task: MemoryChapterTask) {
-		setPendingAction({
-			kind: "retry-task",
-			chapterId: task.chapterId,
-			stageNum: task.stageNum,
-		});
-		setActionError(null);
-		try {
-			const response = await retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost(
-				summary.job.memoryJobId,
-				task.chapterId,
-				{ stageNum: task.stageNum },
-			);
-			if (response.status !== 202) {
-				setActionError(apiErrorMessage(response.data, "Could not retry the task."));
-				return;
-			}
-			onWatchDispatch();
-			await refreshJob();
-		} catch (error) {
-			setActionError(requestErrorMessage(error));
-		} finally {
-			setPendingAction(null);
-		}
-	}
-
-	async function deleteTask(task: MemoryChapterTask) {
-		setPendingAction({
-			kind: "delete-task",
-			chapterId: task.chapterId,
-			stageNum: task.stageNum,
-		});
-		setActionError(null);
-		try {
-			const response = await removeMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdDelete(
-				summary.job.memoryJobId,
-				task.chapterId,
-				{ stageNum: task.stageNum },
-			);
-			if (response.status !== 204) {
-				setActionError(apiErrorMessage(response.data, "Could not delete the task."));
-				return;
-			}
-			await Promise.all([tasks.reloadTasksAfterDelete(), onReloadSummary()]);
-			setDeleteTarget(null);
-		} catch (error) {
-			setActionError(requestErrorMessage(error));
-		} finally {
-			setPendingAction(null);
-		}
-	}
-
-	function pendingTaskAction(task: MemoryChapterTask) {
-		if (pendingAction === null || !("chapterId" in pendingAction)) return null;
-		if (pendingAction.chapterId !== task.chapterId || pendingAction.stageNum !== task.stageNum)
-			return null;
-		if (pendingAction.kind === "start-task") return "start" as const;
-		if (pendingAction.kind === "retry-task") return "retry" as const;
-		return "delete" as const;
 	}
 
 	const createdAt = new Date(summary.job.createdAt).toLocaleString(undefined, {
@@ -273,11 +155,7 @@ export function MemoryJobCard({
 
 	return (
 		<>
-			<Collapsible
-				open={expanded}
-				onOpenChange={changeExpanded}
-				className="rounded-lg border bg-card"
-			>
+			<div className="rounded-lg border bg-card">
 				<div className="flex items-start gap-2 p-3">
 					<div className="mt-0.5 flex size-7 shrink-0 items-center justify-center">
 						{claimed ? (
@@ -291,7 +169,7 @@ export function MemoryJobCard({
 								disabled={controlsDisabled}
 								onClick={() => void startJob()}
 							>
-								{pendingAction?.kind === "start-job" ? (
+								{pendingAction === "start-job" ? (
 									<LoaderCircleIcon className="animate-spin" />
 								) : (
 									<PlayIcon />
@@ -304,44 +182,44 @@ export function MemoryJobCard({
 						)}
 					</div>
 
-					<CollapsibleTrigger asChild>
-						<button type="button" className="min-w-0 flex-1 text-left">
-							<div className="flex items-center gap-2">
-								<p className="truncate text-sm font-medium">
-									Memory agent · {createdAt}
-								</p>
-								<Badge variant={claimed ? "default" : "outline"}>
-									{statusLabel}
-								</Badge>
-							</div>
-							<p className="mt-1 text-xs text-muted-foreground">
-								Stage tasks: {counts.completed} complete · {counts.pending} pending
-								· {counts.processing} processing · {counts.failed} failed
+					<button
+						type="button"
+						className="min-w-0 flex-1 text-left"
+						onClick={onOpenTasks}
+					>
+						<div className="flex items-center gap-2">
+							<p className="truncate text-sm font-medium">
+								Memory agent · {createdAt}
 							</p>
+							<Badge variant={claimed ? "default" : "outline"}>{statusLabel}</Badge>
+						</div>
+						<p className="mt-1 text-xs text-muted-foreground">
+							Stage tasks: {counts.completed} complete · {counts.pending} pending ·{" "}
+							{counts.processing} processing · {counts.failed} failed
+						</p>
+						<div
+							role="progressbar"
+							aria-label="Job progress"
+							aria-valuemin={0}
+							aria-valuemax={total}
+							aria-valuenow={counts.completed}
+							className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+						>
 							<div
-								role="progressbar"
-								aria-label="Job progress"
-								aria-valuemin={0}
-								aria-valuemax={total}
-								aria-valuenow={counts.completed}
-								className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
-							>
-								<div
-									className="h-full bg-primary transition-[width]"
-									style={{ width: `${progress}%` }}
-								/>
-							</div>
-						</button>
-					</CollapsibleTrigger>
+								className="h-full bg-primary transition-[width]"
+								style={{ width: `${progress}%` }}
+							/>
+						</div>
+					</button>
 
 					<div className="flex shrink-0 items-center gap-1">
 						<Button
 							variant="ghost"
 							size="icon-sm"
 							aria-label="Refresh job"
-							title="Refresh job and tasks"
+							title="Refresh job"
 							disabled={controlsDisabled}
-							onClick={() => void refreshJob()}
+							onClick={() => void onReloadSummary()}
 						>
 							<RefreshCwIcon
 								className={refreshingSummary ? "animate-spin" : undefined}
@@ -354,7 +232,7 @@ export function MemoryJobCard({
 								disabled={controlsDisabled}
 								onClick={() => void abortJob()}
 							>
-								{pendingAction?.kind === "abort-job" ? (
+								{pendingAction === "abort-job" ? (
 									<LoaderCircleIcon className="animate-spin" />
 								) : (
 									<SquareIcon />
@@ -368,147 +246,81 @@ export function MemoryJobCard({
 								aria-label="Delete job"
 								title="Delete job"
 								disabled={controlsDisabled}
-								onClick={() => setDeleteTarget({ kind: "job" })}
+								onClick={() => setDeleteOpen(true)}
 							>
-								{pendingAction?.kind === "delete-job" ? (
+								{pendingAction === "delete-job" ? (
 									<LoaderCircleIcon className="animate-spin" />
 								) : (
 									<Trash2Icon />
 								)}
 							</Button>
 						)}
-						<CollapsibleTrigger asChild>
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								aria-label={expanded ? "Collapse job" : "Expand job"}
-							>
-								<ChevronDownIcon
-									className={
-										expanded
-											? "rotate-180 transition-transform"
-											: "transition-transform"
-									}
-								/>
-							</Button>
-						</CollapsibleTrigger>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							aria-label="Inspect job tasks"
+							title="Inspect job tasks"
+							onClick={onOpenTasks}
+						>
+							<ChevronRightIcon />
+						</Button>
 					</div>
 				</div>
 
-				<CollapsibleContent>
-					<div className="border-t">
-						<div className="flex flex-wrap gap-1 border-b px-3 py-2">
-							{stages.map((stage, stageNum) => (
-								<Badge key={stageNum} variant="secondary">
-									{MEMORY_STAGE_LABELS[stage.stageName]}: {stage.modelName}
-								</Badge>
-							))}
-							{toolsets.map((toolset) => (
-								<Badge key={toolset} variant="outline">
-									{toolset}
-								</Badge>
-							))}
-						</div>
-
-						{actionError !== null && (
-							<Alert variant="destructive" className="m-2 w-auto">
-								<AlertDescription>{actionError}</AlertDescription>
-							</Alert>
-						)}
-
-						{tasks.tasks.status === "idle" || tasks.tasks.status === "loading" ? (
-							<div aria-busy="true" className="flex flex-col gap-2 p-2">
-								<Skeleton className="h-12 w-full" />
-								<Skeleton className="h-12 w-full" />
-							</div>
-						) : tasks.tasks.status === "error" ? (
-							<div className="flex items-center justify-between gap-2 p-3 text-sm text-destructive">
-								<p>{tasks.tasks.message}</p>
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={() => void tasks.loadTasks()}
-								>
-									Retry
-								</Button>
-							</div>
-						) : tasks.tasks.data.items.length === 0 ? (
-							<p className="p-3 text-sm text-muted-foreground">
-								This job has no chapter tasks.
-							</p>
-						) : (
-							<>
-								<div className="divide-y">
-									{tasks.tasks.data.items.map((task) => (
-										<MemoryTaskRow
-											key={`${task.chapterId}:${task.stageNum}`}
-											task={task}
-											stageName={stages[task.stageNum].stageName}
-											jobClaimed={claimed}
-											controlsDisabled={controlsDisabled}
-											pendingAction={pendingTaskAction(task)}
-											onStart={() => void startTask(task)}
-											onRetry={() => void retryTask(task)}
-											onDelete={() => setDeleteTarget({ kind: "task", task })}
-										/>
-									))}
-								</div>
-								<PageNavigation
-									start={tasks.tasks.data.start}
-									end={tasks.tasks.data.end}
-									total={tasks.tasks.data.total}
-									hasPrevious={tasks.tasks.data.hasPrevious}
-									hasNext={tasks.tasks.data.hasNext}
-									onPrevious={tasks.loadPreviousPage}
-									onNext={tasks.loadNextPage}
-								/>
-							</>
-						)}
+				{canRetryFailed && (
+					<div className="flex items-center justify-end border-t px-3 py-2">
+						<Button
+							variant="secondary"
+							size="sm"
+							disabled={controlsDisabled}
+							onClick={() => void retryFailed()}
+						>
+							{pendingAction === "retry-failed" ? (
+								<LoaderCircleIcon className="animate-spin" />
+							) : (
+								<RotateCcwIcon />
+							)}
+							Retry failed ({counts.failed})
+						</Button>
 					</div>
-				</CollapsibleContent>
-			</Collapsible>
+				)}
 
-			{deleteTarget !== null && (
+				{actionError !== null && (
+					<Alert variant="destructive" className="mx-3 mb-3 w-auto">
+						<AlertDescription>{actionError}</AlertDescription>
+					</Alert>
+				)}
+			</div>
+
+			{deleteOpen && (
 				<Dialog
 					open
 					onOpenChange={(open) => {
-						if (!open && pendingAction === null) setDeleteTarget(null);
+						if (!open && pendingAction === null) setDeleteOpen(false);
 					}}
 				>
 					<DialogContent showCloseButton={pendingAction === null}>
 						<DialogHeader>
-							<DialogTitle>
-								{deleteTarget.kind === "job"
-									? "Delete memory-agent job?"
-									: "Delete chapter task?"}
-							</DialogTitle>
+							<DialogTitle>Delete memory-agent job?</DialogTitle>
 							<DialogDescription>
-								{deleteTarget.kind === "job"
-									? "This permanently deletes the job and all of its task records. Memories and chapters are not deleted."
-									: `This permanently removes the ${MEMORY_STAGE_TASK_NOUNS[stages[deleteTarget.task.stageNum].stageName]} task for chapter ${deleteTarget.task.chapterNum}. The chapter and its memories are not deleted.`}
+								This permanently deletes the job and all of its task records.
+								Memories and chapters are not deleted.
 							</DialogDescription>
 						</DialogHeader>
 						<DialogFooter>
 							<Button
 								variant="outline"
 								disabled={pendingAction !== null}
-								onClick={() => setDeleteTarget(null)}
+								onClick={() => setDeleteOpen(false)}
 							>
 								Cancel
 							</Button>
 							<Button
 								variant="destructive"
 								disabled={pendingAction !== null}
-								onClick={() =>
-									void (deleteTarget.kind === "job"
-										? deleteJob()
-										: deleteTask(deleteTarget.task))
-								}
+								onClick={() => void deleteJob()}
 							>
-								{pendingAction?.kind === "delete-job" ||
-								pendingAction?.kind === "delete-task"
-									? "Deleting…"
-									: "Delete"}
+								{pendingAction === "delete-job" ? "Deleting…" : "Delete"}
 							</Button>
 						</DialogFooter>
 					</DialogContent>

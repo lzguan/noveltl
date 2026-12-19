@@ -164,6 +164,7 @@ describe("MemoryPanel", () => {
 				chapterId="chapter-12"
 				chapterNum={12}
 				chapterContentId="content-12"
+				chapterServerIdByNum={new Map([[12, "chapter-12"]])}
 			/>,
 		);
 
@@ -232,6 +233,7 @@ describe("MemoryPanel", () => {
 				chapterId={null}
 				chapterNum={null}
 				chapterContentId={null}
+				chapterServerIdByNum={new Map()}
 			/>,
 		);
 
@@ -276,6 +278,7 @@ describe("MemoryPanel", () => {
 				chapterId="chapter-12"
 				chapterNum={12}
 				chapterContentId="content-12"
+				chapterServerIdByNum={new Map([[12, "chapter-12"]])}
 			/>,
 		);
 		await selectView("Glossary");
@@ -297,6 +300,7 @@ describe("MemoryPanel", () => {
 				chapterId="chapter-12"
 				chapterNum={12}
 				chapterContentId="content-12"
+				chapterServerIdByNum={new Map([[12, "chapter-12"]])}
 			/>,
 		);
 		await screen.findByText(memory.memoryContent);
@@ -320,6 +324,7 @@ describe("MemoryPanel", () => {
 				chapterId="chapter-12"
 				chapterNum={12}
 				chapterContentId="content-12"
+				chapterServerIdByNum={new Map([[12, "chapter-12"]])}
 			/>,
 		);
 		await screen.findByText(memory.memoryContent);
@@ -337,6 +342,12 @@ describe("MemoryPanel", () => {
 						chapterId="chapter-13"
 						chapterNum={13}
 						chapterContentId="content-13"
+						chapterServerIdByNum={
+							new Map([
+								[12, "chapter-12"],
+								[13, "chapter-13"],
+							])
+						}
 					/>
 				</MemoryGroupsProvider>
 			</LanguagesProvider>,

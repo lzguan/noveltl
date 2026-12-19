@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { REVIEW_STATUS_BADGE_CLASS } from "@/memory/badges";
 import { CheckIcon, PencilIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useId, useState, type SubmitEvent } from "react";
 
@@ -18,14 +19,12 @@ export function TermTranslationEditor({
 	translation,
 	onSaved,
 	onDeleted,
-	showReviewActions = false,
 }: {
 	memoryGroupId: string;
 	term: { termId: string; term: string };
 	translation: TermTranslationRead | null;
 	onSaved: (translation: TermTranslationRead) => void;
-	onDeleted?: (termId: string) => void;
-	showReviewActions?: boolean;
+	onDeleted: (termId: string) => void;
 }) {
 	const inputId = useId();
 	const [editing, setEditing] = useState(false);
@@ -106,7 +105,7 @@ export function TermTranslationEditor({
 				setError(apiErrorMessage(response.data, "Could not delete the translation."));
 				return;
 			}
-			onDeleted?.(term.termId);
+			onDeleted(term.termId);
 		} catch (error) {
 			setError(requestErrorMessage(error));
 		} finally {
@@ -119,7 +118,12 @@ export function TermTranslationEditor({
 			<div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
 				<span>Translation</span>
 				{translation !== null && (
-					<Badge variant="outline">{translation.reviewStatus}</Badge>
+					<Badge
+						variant="outline"
+						className={REVIEW_STATUS_BADGE_CLASS[translation.reviewStatus]}
+					>
+						{translation.reviewStatus}
+					</Badge>
 				)}
 				{translation?.creatorType === "user" && <span>Edited by user</span>}
 			</div>
@@ -173,12 +177,13 @@ export function TermTranslationEditor({
 					>
 						<PencilIcon />
 					</Button>
-					{showReviewActions && translation !== null && (
+					{translation !== null && (
 						<>
 							<Button
 								type="button"
 								variant="ghost"
 								size="icon-sm"
+								className="hover:text-emerald-600 dark:hover:text-emerald-400"
 								disabled={saving || translation.reviewStatus === "approved"}
 								onClick={() => review("approved")}
 								aria-label={`Approve translation for ${term.term}`}
@@ -190,6 +195,7 @@ export function TermTranslationEditor({
 								type="button"
 								variant="ghost"
 								size="icon-sm"
+								className="hover:text-destructive"
 								disabled={saving || translation.reviewStatus === "rejected"}
 								onClick={() => review("rejected")}
 								aria-label={`Reject translation for ${term.term}`}
@@ -197,19 +203,18 @@ export function TermTranslationEditor({
 							>
 								<XIcon />
 							</Button>
-							{onDeleted !== undefined && (
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon-sm"
-									disabled={saving}
-									onClick={remove}
-									aria-label={`Delete translation for ${term.term}`}
-									title="Delete translation"
-								>
-									<Trash2Icon />
-								</Button>
-							)}
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								className="hover:text-destructive"
+								disabled={saving}
+								onClick={remove}
+								aria-label={`Delete translation for ${term.term}`}
+								title="Delete translation"
+							>
+								<Trash2Icon />
+							</Button>
 						</>
 					)}
 				</div>

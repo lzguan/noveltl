@@ -6,6 +6,7 @@
  */
 import type { ReviewStatus } from './reviewStatus';
 import type { TermKind } from './termKind';
+import type { TermTranslationRead } from './termTranslationRead';
 
 /**
  * A glossary term together with its associated-memory count in the requested scope.
@@ -21,4 +22,5 @@ export interface GlossaryTermSummary {
   termId: string;
   /** Semantic kind of the glossary term, or null when it has not been categorized. */
   termKind: TermKind | null;
+  translation?: TermTranslationRead | null;
 }

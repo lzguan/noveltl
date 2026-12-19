@@ -30,12 +30,21 @@ from src.memory.plugins.glossary.schemas import (
     GlossaryTermPage,
     GlossaryTermSummary,
 )
+from src.memory.plugins.glossary.schemas import (
+    GlossaryTerm as GlossaryTermSchema,
+)
 from src.memory.plugins.glossary.types import TermKind
+from src.memory.plugins.translations.models import TermTranslation
+from src.memory.plugins.translations.schemas import TermTranslationRead
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType, ReviewStatus, Scope
 from src.novels.exceptions import ChapterNotFoundException
 from src.novels.models import Chapter, ChapterContent
-from src.novels.service import query_chapter_content_by_most_recent
+from src.novels.service import query_latest_chapter_content_id
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 async def _query_editable_group(db: AsyncSession, user: User, memory_group_id: UUID) -> MemoryGroup:
@@ -50,20 +59,31 @@ async def _query_editable_group(db: AsyncSession, user: User, memory_group_id: U
         raise MemoryGroupNotFoundException from e
 
 
+def _glossary_term_schema(term: GlossaryTerm, translation: TermTranslation | None) -> GlossaryTermSchema:
+    return GlossaryTermSchema(
+        term_id=term.term_id,
+        term=term.term,
+        term_kind=term.term_kind,
+        review_status=term.review_status,
+        translation=TermTranslationRead.model_validate(translation) if translation is not None else None,
+    )
+
+
 async def _enrich_memories(db: AsyncSession, memories: list[Memory], count: int) -> GlossaryMemoryPage:
     memory_ids = [memory.memory_id for memory in memories]
-    terms_by_memory: dict[UUID, list[GlossaryTerm]] = {memory_id: [] for memory_id in memory_ids}
+    terms_by_memory: dict[UUID, list[GlossaryTermSchema]] = {memory_id: [] for memory_id in memory_ids}
     if memory_ids:
         rows = (
             await db.execute(
-                select(GlossaryAssociation.memory_id, GlossaryTerm)
+                select(GlossaryAssociation.memory_id, GlossaryTerm, TermTranslation)
                 .join(GlossaryTerm, GlossaryTerm.term_id == GlossaryAssociation.term_id)
+                .outerjoin(TermTranslation, TermTranslation.term_id == GlossaryTerm.term_id)
                 .where(GlossaryAssociation.memory_id.in_(memory_ids))
                 .order_by(GlossaryAssociation.memory_id, GlossaryTerm.term, GlossaryTerm.term_id)
             )
         ).all()
-        for memory_id, term in rows:
-            terms_by_memory[memory_id].append(term)
+        for memory_id, term, translation in rows:
+            terms_by_memory[memory_id].append(_glossary_term_schema(term, translation))
     return GlossaryMemoryPage(
         count=count,
         rows=[
@@ -147,7 +167,7 @@ async def query_glossary_terms(
             chapter_num = (await db.execute(chapter_query)).scalar_one()
         except NoResultFound as e:
             raise ChapterNotFoundException from e
-        chapter_content_id = (await query_chapter_content_by_most_recent(db, user, chapter_id)).chapter_content_id
+        chapter_content_id = await query_latest_chapter_content_id(db, user, chapter_id)
 
     def apply_filters[T: Select[*tuple[Any, ...]]](query: T) -> T:
         query = query.where(GlossaryTerm.memory_group_id == memory_group_id)
@@ -165,7 +185,18 @@ async def query_glossary_terms(
             )
             query = query.where(term_occurs_in_chapter)
         if search is not None:
-            query = query.where(GlossaryTerm.term.contains(search))
+            pattern = f"%{_escape_like(search)}%"
+            translation_matches = (
+                select(1)
+                .select_from(TermTranslation)
+                .where(
+                    TermTranslation.term_id == GlossaryTerm.term_id,
+                    TermTranslation.translation.ilike(pattern, escape="\\"),
+                )
+                .correlate(GlossaryTerm)
+                .exists()
+            )
+            query = query.where(or_(GlossaryTerm.term.ilike(pattern, escape="\\"), translation_matches))
         if review_statuses is not None:
             query = query.where(GlossaryTerm.review_status.in_(review_statuses))
         return query
@@ -193,9 +224,9 @@ async def query_glossary_terms(
     rows = (
         await db.execute(
             apply_filters(
-                select(GlossaryTerm, associated_memory_count).outerjoin(
-                    memory_counts, memory_counts.c.term_id == GlossaryTerm.term_id
-                )
+                select(GlossaryTerm, TermTranslation, associated_memory_count)
+                .outerjoin(TermTranslation, TermTranslation.term_id == GlossaryTerm.term_id)
+                .outerjoin(memory_counts, memory_counts.c.term_id == GlossaryTerm.term_id)
             )
             .order_by(associated_memory_count.desc(), GlossaryTerm.term, GlossaryTerm.term_id)
             .offset(skip)
@@ -210,9 +241,10 @@ async def query_glossary_terms(
                 term=term.term,
                 term_kind=term.term_kind,
                 review_status=term.review_status,
+                translation=TermTranslationRead.model_validate(translation) if translation is not None else None,
                 associated_memory_count=associated_count,
             )
-            for term, associated_count in rows
+            for term, translation, associated_count in rows
         ],
     )
 
@@ -287,7 +319,7 @@ async def query_terms_for_memory(
     user: User,
     memory_group_id: UUID,
     memory_id: UUID,
-) -> list[GlossaryTerm]:
+) -> list[GlossaryTermSchema]:
     memory_query = memory_mod_access_select(
         select(Memory).where(
             Memory.memory_id == memory_id,
@@ -300,16 +332,16 @@ async def query_terms_for_memory(
         (await db.execute(memory_query)).scalar_one()
     except NoResultFound as e:
         raise MemoryNotFoundException from e
-    return list(
-        (
-            await db.scalars(
-                select(GlossaryTerm)
-                .join(GlossaryAssociation, GlossaryAssociation.term_id == GlossaryTerm.term_id)
-                .where(GlossaryAssociation.memory_id == memory_id)
-                .order_by(GlossaryTerm.term, GlossaryTerm.term_id)
-            )
-        ).all()
-    )
+    rows = (
+        await db.execute(
+            select(GlossaryTerm, TermTranslation)
+            .join(GlossaryAssociation, GlossaryAssociation.term_id == GlossaryTerm.term_id)
+            .outerjoin(TermTranslation, TermTranslation.term_id == GlossaryTerm.term_id)
+            .where(GlossaryAssociation.memory_id == memory_id)
+            .order_by(GlossaryTerm.term, GlossaryTerm.term_id)
+        )
+    ).all()
+    return [_glossary_term_schema(term, translation) for term, translation in rows]
 
 
 async def create_glossary_memory(
@@ -317,29 +349,39 @@ async def create_glossary_memory(
     user: User,
     memory_group_id: UUID,
     chapter_id: UUID,
-    chapter_content_id: UUID,
+    chapter_content_id: UUID | None,
     memory_type: MemoryType,
     memory_content: str,
     term_ids: list[UUID],
     scope: Scope | None = None,
     mark: str | None = None,
 ) -> GlossaryMemory:
-    await _query_editable_group(db, user, memory_group_id)
+    memory_group = await _query_editable_group(db, user, memory_group_id)
     unique_term_ids = list(dict.fromkeys(term_ids))
-    terms = list(
-        (
-            await db.scalars(
-                select(GlossaryTerm)
-                .where(
-                    GlossaryTerm.memory_group_id == memory_group_id,
-                    GlossaryTerm.term_id.in_(unique_term_ids),
-                )
-                .order_by(GlossaryTerm.term, GlossaryTerm.term_id)
+    term_rows = (
+        await db.execute(
+            select(GlossaryTerm, TermTranslation)
+            .outerjoin(TermTranslation, TermTranslation.term_id == GlossaryTerm.term_id)
+            .where(
+                GlossaryTerm.memory_group_id == memory_group_id,
+                GlossaryTerm.term_id.in_(unique_term_ids),
             )
-        ).all()
-    )
-    if not unique_term_ids or len(terms) != len(unique_term_ids):
+            .order_by(GlossaryTerm.term, GlossaryTerm.term_id)
+        )
+    ).all()
+    if not unique_term_ids or len(term_rows) != len(unique_term_ids):
         raise GlossaryTermNotFoundException
+    if (
+        await db.scalar(
+            select(Chapter.chapter_id).where(
+                Chapter.chapter_id == chapter_id, Chapter.novel_id == memory_group.novel_id
+            )
+        )
+        is None
+    ):
+        raise ChapterNotFoundException
+    if chapter_content_id is None:
+        chapter_content_id = await query_latest_chapter_content_id(db, user, chapter_id)
     context = MemAccessContext(
         memory_group_id=memory_group_id,
         chapter_id=chapter_id,
@@ -351,7 +393,7 @@ async def create_glossary_memory(
             context,
             Creator.USER,
             memory_type,
-            [term.term for term in terms],
+            [term.term for term, _ in term_rows],
             memory_content,
             scope,
             mark,
@@ -360,7 +402,10 @@ async def create_glossary_memory(
     except Exception:
         await db.rollback()
         raise
-    return GlossaryMemory(memory=MemorySchema.model_validate(memory), terms=terms)
+    return GlossaryMemory(
+        memory=MemorySchema.model_validate(memory),
+        terms=[_glossary_term_schema(term, translation) for term, translation in term_rows],
+    )
 
 
 async def create_glossary_term(
@@ -369,12 +414,12 @@ async def create_glossary_term(
     memory_group_id: UUID,
     term: str,
     term_kind: TermKind | None = None,
-) -> GlossaryTerm:
+) -> GlossaryTermSchema:
     await _query_editable_group(db, user, memory_group_id)
     try:
         glossary_term = await access.create_term(db, memory_group_id, term, term_kind)
         await db.commit()
-        return glossary_term
+        return _glossary_term_schema(glossary_term, None)
     except IntegrityError as e:
         await db.rollback()
         raise GlossaryTermAlreadyExistsException from e
@@ -390,7 +435,7 @@ async def update_glossary_term(
     term_id: UUID,
     term: str,
     term_kind: TermKind | None,
-) -> GlossaryTerm:
+) -> GlossaryTermSchema:
     query = (
         update(GlossaryTerm)
         .where(GlossaryTerm.term_id == term_id, GlossaryTerm.memory_group_id == memory_group_id)
@@ -400,8 +445,9 @@ async def update_glossary_term(
     query = glossary_term_mod_access_update(query, user)
     try:
         glossary_term = (await db.execute(query)).scalar_one()
+        translation = await db.scalar(select(TermTranslation).where(TermTranslation.term_id == glossary_term.term_id))
         await db.commit()
-        return glossary_term
+        return _glossary_term_schema(glossary_term, translation)
     except NoResultFound as e:
         await db.rollback()
         raise GlossaryTermNotFoundException from e
@@ -419,7 +465,7 @@ async def change_glossary_term_review_status(
     memory_group_id: UUID,
     term_id: UUID,
     review_status: ReviewStatus,
-) -> GlossaryTerm:
+) -> GlossaryTermSchema:
     query = (
         update(GlossaryTerm)
         .where(GlossaryTerm.term_id == term_id, GlossaryTerm.memory_group_id == memory_group_id)
@@ -429,8 +475,9 @@ async def change_glossary_term_review_status(
     query = glossary_term_mod_access_update(query, user)
     try:
         glossary_term = (await db.execute(query)).scalar_one()
+        translation = await db.scalar(select(TermTranslation).where(TermTranslation.term_id == glossary_term.term_id))
         await db.commit()
-        return glossary_term
+        return _glossary_term_schema(glossary_term, translation)
     except NoResultFound as e:
         await db.rollback()
         raise GlossaryTermNotFoundException from e
@@ -445,7 +492,7 @@ async def replace_memory_terms(
     memory_group_id: UUID,
     memory_id: UUID,
     term_ids: list[UUID],
-) -> list[GlossaryTerm]:
+) -> list[GlossaryTermSchema]:
     memory_query = memory_mod_access_select(
         select(Memory).where(
             Memory.memory_id == memory_id,
@@ -461,27 +508,27 @@ async def replace_memory_terms(
         raise MemoryNotFoundException from e
 
     unique_term_ids = list(dict.fromkeys(term_ids))
-    terms = list(
-        (
-            await db.scalars(
-                glossary_term_mod_access_select(
-                    select(GlossaryTerm).where(
-                        GlossaryTerm.memory_group_id == memory_group_id,
-                        GlossaryTerm.term_id.in_(unique_term_ids),
-                    ),
-                    user,
-                    edit_only=True,
-                ).order_by(GlossaryTerm.term, GlossaryTerm.term_id)
-            )
-        ).all()
-    )
-    if len(terms) != len(unique_term_ids):
+    term_rows = (
+        await db.execute(
+            glossary_term_mod_access_select(
+                select(GlossaryTerm, TermTranslation)
+                .outerjoin(TermTranslation, TermTranslation.term_id == GlossaryTerm.term_id)
+                .where(
+                    GlossaryTerm.memory_group_id == memory_group_id,
+                    GlossaryTerm.term_id.in_(unique_term_ids),
+                ),
+                user,
+                edit_only=True,
+            ).order_by(GlossaryTerm.term, GlossaryTerm.term_id)
+        )
+    ).all()
+    if len(term_rows) != len(unique_term_ids):
         raise GlossaryTermNotFoundException
     try:
         await db.execute(delete(GlossaryAssociation).where(GlossaryAssociation.memory_id == memory_id))
-        db.add_all([GlossaryAssociation(memory_id=memory_id, term_id=term.term_id) for term in terms])
+        db.add_all([GlossaryAssociation(memory_id=memory_id, term_id=term.term_id) for term, _ in term_rows])
         await db.commit()
-        return terms
+        return [_glossary_term_schema(term, translation) for term, translation in term_rows]
     except Exception:
         await db.rollback()
         raise

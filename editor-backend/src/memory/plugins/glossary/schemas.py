@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field, StringConstraints
 
 from src.memory.plugins.glossary.types import TermKind
+from src.memory.plugins.translations.schemas import TermTranslationRead
 from src.memory.schemas import AgentMemory, AgentModel, Memory
 from src.memory.types import MemoryType, ReviewStatus, Scope
 from src.schemas import Model, Page
@@ -67,6 +68,7 @@ class GlossaryTerm(Model):
     review_status: ReviewStatus = Field(
         description="Human-review state of the term. Pending terms are unverified; approved terms are verified."
     )
+    translation: TermTranslationRead | None = None
 
 
 class GlossaryTermSummary(GlossaryTerm):
@@ -94,7 +96,7 @@ GlossaryTermPage = Page[GlossaryTermSummary]
 
 class CreateGlossaryMemory(Model):
     chapter_id: UUID
-    chapter_content_id: UUID
+    chapter_content_id: UUID | None = None
     memory_type: MemoryType
     mark: str | None = Field(default=None, min_length=1)
     memory_content: str = Field(min_length=1)

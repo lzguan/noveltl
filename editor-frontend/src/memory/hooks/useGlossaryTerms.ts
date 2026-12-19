@@ -1,7 +1,4 @@
-import {
-	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
-	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet,
-} from "@/api/endpoints/default/default";
+import { readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet } from "@/api/endpoints/default/default";
 import type { GlossaryTermSummary, TermTranslationRead } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { pageFromOffset, type Loadable, type Page } from "@/lib/loadable";
@@ -20,23 +17,17 @@ const INITIAL_QUERY: GlossaryTermQuery = {
 	skip: 0,
 };
 
-/** Owns filtering and pagination for the glossary term list. */
 export function useGlossaryTerms(
 	memoryGroupId: string,
 	chapterId: string | null,
 	{
 		allChapters = false,
-		includeTranslations = true,
 	}: {
 		allChapters?: boolean;
-		includeTranslations?: boolean;
 	} = {},
 ) {
 	const [query, setQuery] = useState<GlossaryTermQuery>(INITIAL_QUERY);
 	const [terms, setTerms] = useState<Loadable<Page<GlossaryTermSummary>>>({ status: "idle" });
-	const [translations, setTranslations] = useState<
-		Loadable<ReadonlyMap<string, TermTranslationRead>>
-	>({ status: "idle" });
 	const request = useLatestRequest();
 	const latestQueryRef = useRef<GlossaryTermQuery>(INITIAL_QUERY);
 	const lastPageRef = useRef<{ itemsLength: number; hasPrevious: boolean } | null>(null);
@@ -45,7 +36,6 @@ export function useGlossaryTerms(
 		(nextQuery: GlossaryTermQuery): Promise<void> => {
 			latestQueryRef.current = nextQuery;
 			setQuery(nextQuery);
-			setTranslations({ status: "idle" });
 
 			if (!allChapters && chapterId === null) {
 				request.abort();
@@ -89,41 +79,6 @@ export function useGlossaryTerms(
 						hasPrevious: data.hasPrevious,
 					};
 					setTerms({ status: "ready", data });
-					if (!includeTranslations) return;
-					if (data.items.length === 0) {
-						setTranslations({ status: "ready", data: new Map() });
-						return;
-					}
-					setTranslations({ status: "loading" });
-					try {
-						const translated =
-							await readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet(
-								memoryGroupId,
-								{ termIds: data.items.map((term) => term.termId) },
-								{ signal },
-							);
-						if (signal.aborted) return;
-						if (translated.status !== 200) {
-							setTranslations({
-								status: "error",
-								message: apiErrorMessage(
-									translated.data,
-									"Could not load term translations.",
-								),
-							});
-							return;
-						}
-						setTranslations({
-							status: "ready",
-							data: new Map(translated.data.map((item) => [item.termId, item])),
-						});
-					} catch (error) {
-						if (!signal.aborted)
-							setTranslations({
-								status: "error",
-								message: requestErrorMessage(error),
-							});
-					}
 				} catch (error: unknown) {
 					if (!signal.aborted) {
 						setTerms({ status: "error", message: requestErrorMessage(error) });
@@ -131,7 +86,7 @@ export function useGlossaryTerms(
 				}
 			});
 		},
-		[allChapters, chapterId, includeTranslations, memoryGroupId, request],
+		[allChapters, chapterId, memoryGroupId, request],
 	);
 
 	const loadTerms = useCallback(() => runQuery(query), [query, runQuery]);
@@ -168,29 +123,42 @@ export function useGlossaryTerms(
 	}, [runQuery]);
 
 	const translationSaved = useCallback((translation: TermTranslationRead) => {
-		setTranslations((current) =>
+		setTerms((current) =>
 			current.status === "ready"
 				? {
 						status: "ready",
-						data: new Map(current.data).set(translation.termId, translation),
+						data: {
+							...current.data,
+							items: current.data.items.map((item) =>
+								item.termId === translation.termId
+									? { ...item, translation }
+									: item,
+							),
+						},
 					}
 				: current,
 		);
 	}, []);
 
 	const translationDeleted = useCallback((termId: string) => {
-		setTranslations((current) => {
-			if (current.status !== "ready") return current;
-			const data = new Map(current.data);
-			data.delete(termId);
-			return { status: "ready", data };
-		});
+		setTerms((current) =>
+			current.status === "ready"
+				? {
+						status: "ready",
+						data: {
+							...current.data,
+							items: current.data.items.map((item) =>
+								item.termId === termId ? { ...item, translation: null } : item,
+							),
+						},
+					}
+				: current,
+		);
 	}, []);
 
 	return {
 		search: query.search,
 		terms,
-		translations,
 		translationSaved,
 		translationDeleted,
 		loadTerms,

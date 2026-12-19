@@ -73,7 +73,7 @@ cd /opt/noveltl/deploy/reader
 On first boot only, create an admin account (used for `/admin` login and issuing ingest API keys for Editor publishing):
 
 ```bash
-docker compose exec reader-backend uv run --no-sync python scripts/manage_admins.py create-admin --username admin
+docker compose exec reader-backend uv run --no-sync python -m scripts.manage_admins create-admin --username admin
 ```
 
 ## Upgrading & Rolling Back

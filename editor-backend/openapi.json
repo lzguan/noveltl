@@ -11286,6 +11286,16 @@
           "reviewStatus": {
             "$ref": "#/components/schemas/ReviewStatus",
             "description": "Human-review state of the term. Pending terms are unverified; approved terms are verified."
+          },
+          "translation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TermTranslationRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -11325,6 +11335,16 @@
           "reviewStatus": {
             "$ref": "#/components/schemas/ReviewStatus",
             "description": "Human-review state of the term. Pending terms are unverified; approved terms are verified."
+          },
+          "translation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TermTranslationRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "associatedMemoryCount": {
             "type": "integer",

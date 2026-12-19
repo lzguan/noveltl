@@ -78,10 +78,7 @@ export function GlossaryTermPicker({
 							const selected = selectedTerms.some(
 								(candidate) => candidate.termId === term.termId,
 							);
-							const translation =
-								picker.translations.status === "ready"
-									? picker.translations.data.get(term.termId)?.translation
-									: undefined;
+							const translation = term.translation?.translation;
 							return (
 								<label
 									key={term.termId}

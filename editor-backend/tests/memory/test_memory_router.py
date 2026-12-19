@@ -11,7 +11,7 @@ from src.auth.utils import create_user_access_token
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.glossary.models import GlossaryTerm
 from src.memory.plugins.translations.models import TermTranslation
-from src.memory.types import Creator
+from src.memory.types import Creator, ReviewStatus
 from src.novels.models import Chapter
 from test_support.test_data.scenarios import DatabaseScenario
 
@@ -190,3 +190,80 @@ def test_create_glossary_memory_resolves_latest_chapter_content_when_omitted(
         headers=headers,
     )
     assert wrong_novel_response.status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_glossary_endpoints_embed_term_translation_or_null(
+    client: TestClient,
+    test_db: Session,
+    novel_permission_scenario: DatabaseScenario,
+) -> None:
+    owner = novel_permission_scenario.users["owner"]
+    novel = novel_permission_scenario.novels["put"]
+    chapter = novel_permission_scenario.chapters["public"]
+
+    memory_group = MemoryGroup(memory_group_name="Embedded translations", novel_id=novel.novel_id, memory_language="zh")
+    test_db.add(memory_group)
+    test_db.flush()
+
+    translated_term = GlossaryTerm(memory_group_id=memory_group.memory_group_id, term="青云剑")
+    untranslated_term = GlossaryTerm(memory_group_id=memory_group.memory_group_id, term="玄铁盾")
+    test_db.add_all([translated_term, untranslated_term])
+    test_db.flush()
+
+    test_db.add(
+        TermTranslation(
+            term_id=translated_term.term_id,
+            translation="Azure Cloud Sword",
+            creator_type=Creator.USER,
+            review_status=ReviewStatus.APPROVED,
+        )
+    )
+    test_db.commit()
+
+    base_url = f"/memory-groups/{memory_group.memory_group_id}/glossary"
+    headers = _auth_headers(owner)
+
+    create_response = client.post(
+        f"{base_url}/memories",
+        json={
+            "chapterId": str(chapter.chapter_id),
+            "memoryType": "fact",
+            "memoryContent": "Both relics belong to the sect.",
+            "termIds": [str(translated_term.term_id), str(untranslated_term.term_id)],
+        },
+        headers=headers,
+    )
+    assert create_response.status_code == status.HTTP_200_OK
+    created_payload = create_response.json()
+    memory_id = created_payload["memory"]["memoryId"]
+
+    def assert_embedded_translations(terms_payload: list[dict]) -> None:
+        by_id = {row["termId"]: row for row in terms_payload}
+        assert set(by_id) == {str(translated_term.term_id), str(untranslated_term.term_id)}
+
+        embedded = by_id[str(translated_term.term_id)]["translation"]
+        assert embedded is not None
+        assert embedded["termId"] == str(translated_term.term_id)
+        assert embedded["translation"] == "Azure Cloud Sword"
+        assert embedded["reviewStatus"] == "approved"
+        assert embedded["creatorType"] == "user"
+        assert embedded["createdAt"] is not None
+        assert embedded["updatedAt"] is not None
+
+        assert by_id[str(untranslated_term.term_id)]["translation"] is None
+
+    assert_embedded_translations(created_payload["terms"])
+
+    terms_response = client.get(f"{base_url}/terms", headers=headers)
+    assert terms_response.status_code == status.HTTP_200_OK
+    assert_embedded_translations(terms_response.json()["rows"])
+
+    term_memories_response = client.get(f"{base_url}/terms/{translated_term.term_id}/memories", headers=headers)
+    assert term_memories_response.status_code == status.HTTP_200_OK
+    term_memories_rows = term_memories_response.json()["rows"]
+    assert len(term_memories_rows) == 1
+    assert_embedded_translations(term_memories_rows[0]["terms"])
+
+    memory_terms_response = client.get(f"{base_url}/memories/{memory_id}/terms", headers=headers)
+    assert memory_terms_response.status_code == status.HTTP_200_OK
+    assert_embedded_translations(memory_terms_response.json())

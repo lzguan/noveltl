@@ -1,9 +1,11 @@
-import type { GlossaryTermSummary, TermTranslationRead } from "@/api/models";
+import type { GlossaryTermSummary } from "@/api/models";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Loadable, Page } from "@/lib/loadable";
+import { cn } from "@/lib/utils";
+import { REVIEW_STATUS_BADGE_CLASS } from "@/memory/badges";
 import { termKindLabel } from "@/memory/termKinds";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
@@ -17,7 +19,6 @@ function GlossaryTermRow({
 	memoryCreationDisabled,
 	reloadTerms,
 	reloadTermsAfterDelete,
-	translations,
 }: {
 	memoryGroupId: string;
 	term: GlossaryTermSummary;
@@ -26,7 +27,6 @@ function GlossaryTermRow({
 	memoryCreationDisabled: boolean;
 	reloadTerms: () => void;
 	reloadTermsAfterDelete: () => void;
-	translations: Loadable<ReadonlyMap<string, TermTranslationRead>>;
 }) {
 	const [reviewError, setReviewError] = useState<string | null>(null);
 
@@ -40,13 +40,15 @@ function GlossaryTermRow({
 				>
 					<span className="min-w-0 flex-1 space-y-1">
 						<span className="block wrap-break-word font-medium">{term.term}</span>
-						<span className="block wrap-break-word text-xs text-muted-foreground">
-							{translations.status === "ready"
-								? (translations.data.get(term.termId)?.translation ??
-									"Not translated")
-								: translations.status === "error"
-									? "Translation unavailable"
-									: "Loading translation…"}
+						<span
+							className={cn(
+								"block wrap-break-word text-xs",
+								term.translation !== null && term.translation !== undefined
+									? "text-primary/85"
+									: "italic text-muted-foreground/75",
+							)}
+						>
+							{term.translation?.translation ?? "Not translated"}
 						</span>
 						<span className="flex flex-wrap items-center gap-1">
 							<span className="text-xs text-muted-foreground">
@@ -54,7 +56,12 @@ function GlossaryTermRow({
 								{term.associatedMemoryCount === 1 ? "memory" : "memories"}
 							</span>
 							<Badge variant="secondary">{termKindLabel(term.termKind)}</Badge>
-							<Badge variant="outline">{term.reviewStatus}</Badge>
+							<Badge
+								variant="outline"
+								className={REVIEW_STATUS_BADGE_CLASS[term.reviewStatus]}
+							>
+								{term.reviewStatus}
+							</Badge>
 						</span>
 					</span>
 				</button>
@@ -110,7 +117,6 @@ export function GlossaryTermList({
 	memoryCreationDisabled,
 	reloadTerms,
 	reloadTermsAfterDelete,
-	translations,
 }: {
 	terms: Loadable<Page<GlossaryTermSummary>>;
 	memoryGroupId: string;
@@ -119,7 +125,6 @@ export function GlossaryTermList({
 	memoryCreationDisabled: boolean;
 	reloadTerms: () => void;
 	reloadTermsAfterDelete: () => void;
-	translations: Loadable<ReadonlyMap<string, TermTranslationRead>>;
 }) {
 	if (terms.status === "idle" || terms.status === "loading") {
 		return (
@@ -156,7 +161,6 @@ export function GlossaryTermList({
 					memoryCreationDisabled={memoryCreationDisabled}
 					reloadTerms={reloadTerms}
 					reloadTermsAfterDelete={reloadTermsAfterDelete}
-					translations={translations}
 				/>
 			))}
 		</div>

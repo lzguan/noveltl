@@ -1,5 +1,5 @@
 import { readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet } from "@/api/endpoints/default/default";
-import type { GlossaryMemory } from "@/api/models";
+import type { GlossaryMemory, TermTranslationRead } from "@/api/models";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { pageFromOffset, type Loadable, type Page } from "@/lib/loadable";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
@@ -7,7 +7,6 @@ import { useCallback, useRef, useState } from "react";
 
 export const TERM_MEMORY_PAGE_SIZE = 10;
 
-/** Owns lazy loading and pagination for the memories expanded beneath one glossary term. */
 export function useTermMemories(memoryGroupId: string, termId: string, chapterId: string | null) {
 	const [skip, setSkip] = useState(0);
 	const [memories, setMemories] = useState<Loadable<Page<GlossaryMemory>>>({ status: "idle" });
@@ -66,12 +65,12 @@ export function useTermMemories(memoryGroupId: string, termId: string, chapterId
 
 	const loadPreviousPage = useCallback(() => {
 		if (memories.status !== "ready" || !memories.data.hasPrevious) return;
-		loadPage(Math.max(0, skip - TERM_MEMORY_PAGE_SIZE));
+		void loadPage(Math.max(0, skip - TERM_MEMORY_PAGE_SIZE));
 	}, [loadPage, memories, skip]);
 
 	const loadNextPage = useCallback(() => {
 		if (memories.status !== "ready" || !memories.data.hasNext) return;
-		loadPage(skip + TERM_MEMORY_PAGE_SIZE);
+		void loadPage(skip + TERM_MEMORY_PAGE_SIZE);
 	}, [loadPage, memories, skip]);
 
 	const reloadMemoriesAfterDelete = useCallback(() => {
@@ -81,8 +80,32 @@ export function useTermMemories(memoryGroupId: string, termId: string, chapterId
 			lastPage !== null && lastPage.itemsLength === 1 && lastPage.hasPrevious
 				? Math.max(0, currentSkip - TERM_MEMORY_PAGE_SIZE)
 				: currentSkip;
-		loadPage(nextSkip);
+		void loadPage(nextSkip);
 	}, [loadPage]);
+
+	const updateTermTranslation = useCallback(
+		(targetTermId: string, translation: TermTranslationRead | null) => {
+			setMemories((current) =>
+				current.status === "ready"
+					? {
+							status: "ready",
+							data: {
+								...current.data,
+								items: current.data.items.map((item) => ({
+									...item,
+									terms: item.terms.map((linkedTerm) =>
+										linkedTerm.termId === targetTermId
+											? { ...linkedTerm, translation }
+											: linkedTerm,
+									),
+								})),
+							},
+						}
+					: current,
+			);
+		},
+		[],
+	);
 
 	return {
 		memories,
@@ -91,5 +114,6 @@ export function useTermMemories(memoryGroupId: string, termId: string, chapterId
 		reloadMemoriesAfterDelete,
 		loadPreviousPage,
 		loadNextPage,
+		updateTermTranslation,
 	};
 }

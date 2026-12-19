@@ -5,7 +5,6 @@ import {
 	editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatch,
 	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
 	readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
-	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet,
 	removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDelete,
 	replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut,
 } from "@/api/endpoints/default/default";
@@ -23,7 +22,6 @@ vi.mock("@/api/endpoints/default/default", () => ({
 		vi.fn(),
 	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet: vi.fn(),
 	readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet: vi.fn(),
-	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet: vi.fn(),
 	removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDelete: vi.fn(),
 	replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut: vi.fn(),
 }));
@@ -68,7 +66,20 @@ const glossaryMemory: GlossaryMemory = {
 	memory,
 	terms: [
 		{ reviewStatus: "approved", term: "林凡", termId: "term-1", termKind: "person" },
-		{ reviewStatus: "pending", term: "青阳镇", termId: "term-2", termKind: "place" },
+		{
+			reviewStatus: "pending",
+			term: "青阳镇",
+			termId: "term-2",
+			termKind: "place",
+			translation: {
+				termId: "term-2",
+				translation: "Qingyang Town",
+				reviewStatus: "approved",
+				creatorType: "agent",
+				createdAt: "2026-11-01T00:00:00Z",
+				updatedAt: "2026-11-01T00:00:00Z",
+			},
+		},
 	],
 };
 
@@ -114,11 +125,6 @@ function renderBrowser(
 describe("GlossaryBrowser", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.mocked(readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet).mockResolvedValue({
-			status: 200,
-			data: [],
-			headers: new Headers(),
-		});
 		vi.mocked(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).mockResolvedValue({
 			status: 200,
 			data: { count: 1, rows: [term] },
@@ -157,7 +163,10 @@ describe("GlossaryBrowser", () => {
 		);
 
 		fireEvent.click(await screen.findByRole("button", { name: /14 memories/ }));
+		expect(await screen.findByText(memory.memoryContent)).toBeVisible();
+		fireEvent.click(screen.getByRole("button", { name: "2 linked terms" }));
 		expect(await screen.findByText("青阳镇")).toBeVisible();
+		expect(await screen.findByText("Qingyang Town")).toBeVisible();
 		expect(
 			readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
 		).toHaveBeenCalledWith(
@@ -196,6 +205,8 @@ describe("GlossaryBrowser", () => {
 		);
 
 		fireEvent.click(await screen.findByRole("button", { name: /14 memories/ }));
+		expect(await screen.findByText(memory.memoryContent)).toBeVisible();
+		fireEvent.click(screen.getByRole("button", { name: "2 linked terms" }));
 		expect(await screen.findByText("青阳镇")).toBeVisible();
 		expect(
 			readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
@@ -303,18 +314,24 @@ describe("GlossaryBrowser", () => {
 	});
 
 	it("shows translations in the picker and creates a memory for a chosen chapter when no chapter is open", async () => {
-		vi.mocked(readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet).mockResolvedValue({
+		vi.mocked(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).mockResolvedValue({
 			status: 200,
-			data: [
-				{
-					termId: "term-1",
-					translation: "Lin Fan",
-					reviewStatus: "approved",
-					creatorType: "user",
-					createdAt: "2026-11-01T00:00:00Z",
-					updatedAt: "2026-11-01T00:00:00Z",
-				},
-			],
+			data: {
+				count: 1,
+				rows: [
+					{
+						...term,
+						translation: {
+							termId: "term-1",
+							translation: "Lin Fan",
+							reviewStatus: "approved",
+							creatorType: "user",
+							createdAt: "2026-11-01T00:00:00Z",
+							updatedAt: "2026-11-01T00:00:00Z",
+						},
+					},
+				],
+			},
 			headers: new Headers(),
 		});
 		vi.mocked(

@@ -71,12 +71,15 @@ it does not commit them.
 
 ## Frontend and context pitfalls
 
-The unified Glossary view (`GlossaryBrowser.tsx`) fetches a glossary term page,
-then one batch of mappings for that page. List rows display translation
-previews; drilling into a term (`GlossaryTermDetail.tsx`) exposes editing plus
-approve, reject, and delete controls. Successful mutations update the local
-mapping map without refetching the source terms. Glossary search matches
-case-insensitively on either the raw term or its translation.
+The unified Glossary view (`GlossaryBrowser.tsx`) and term memory queries
+receive embedded `translation: TermTranslationRead | null` directly on
+`GlossaryTerm` / `GlossaryTermSummary` via `LEFT JOIN term_translations` in
+`glossary/service.py`. List rows display translation previews; drilling into a
+term (`GlossaryTermDetail.tsx`) exposes editing plus approve, reject, and delete
+controls, and `GlossaryMemoryRow.tsx` shows an expandable list of linked terms
+with their translations. Successful mutations update the local term and linked
+memory caches without refetching. Glossary search matches case-insensitively on
+either the raw term or its translation.
 
 Chapter matching uses glossary `contains_query`, an exact `strpos` on raw
 chapter text. Stripping 『』《》【】 from both sides was removed: it changed no

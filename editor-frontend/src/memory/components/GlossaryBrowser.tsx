@@ -78,7 +78,6 @@ export function GlossaryBrowser({
 					chapterId={nestedChapterId}
 					chapterNum={chapterNum}
 					memoryCreationDisabled={!hasAnyChapter}
-					translations={glossary.translations}
 					onBack={() => setSelectedTerm(null)}
 					onAddMemory={setMemorySeedTerm}
 					reloadTerms={reloadTerms}
@@ -122,18 +121,6 @@ export function GlossaryBrowser({
 						</Button>
 					</div>
 
-					{glossary.translations.status === "error" && (
-						<div role="alert" className="border-b p-2 text-sm text-destructive">
-							<p>{glossary.translations.message}</p>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => runOuterQuery(glossary.reloadTerms)}
-							>
-								Retry translations
-							</Button>
-						</div>
-					)}
 					{glossary.terms.status === "idle" && chapterId === null && !allChapters ? (
 						<Empty>
 							<EmptyHeader>
@@ -164,7 +151,6 @@ export function GlossaryBrowser({
 								memoryCreationDisabled={!hasAnyChapter}
 								reloadTerms={reloadTerms}
 								reloadTermsAfterDelete={reloadTermsAfterDelete}
-								translations={glossary.translations}
 							/>
 							{glossary.terms.status === "ready" &&
 								glossary.terms.data.items.length > 0 && (

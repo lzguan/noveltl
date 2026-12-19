@@ -6,6 +6,7 @@
  */
 import type { ReviewStatus } from './reviewStatus';
 import type { TermKind } from './termKind';
+import type { TermTranslationRead } from './termTranslationRead';
 
 /**
  * A glossary term represented as context for an agent.
@@ -19,4 +20,5 @@ export interface GlossaryTerm {
   termId: string;
   /** Semantic kind of the glossary term, or null when it has not been categorized. */
   termKind: TermKind | null;
+  translation?: TermTranslationRead | null;
 }

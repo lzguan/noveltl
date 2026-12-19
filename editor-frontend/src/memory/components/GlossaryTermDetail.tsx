@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
-import type { Loadable } from "@/lib/loadable";
+import { REVIEW_STATUS_BADGE_CLASS } from "@/memory/badges";
 import { useTermMemories } from "@/memory/hooks/useTermMemories";
 import { termKindLabel } from "@/memory/termKinds";
 import { ArrowLeftIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
@@ -19,7 +19,6 @@ export function GlossaryTermDetail({
 	chapterId,
 	chapterNum,
 	memoryCreationDisabled,
-	translations,
 	onBack,
 	onAddMemory,
 	reloadTerms,
@@ -32,7 +31,6 @@ export function GlossaryTermDetail({
 	chapterId: string | null;
 	chapterNum: number | null;
 	memoryCreationDisabled: boolean;
-	translations: Loadable<ReadonlyMap<string, TermTranslationRead>>;
 	onBack: () => void;
 	onAddMemory: (term: GlossaryTermSummary) => void;
 	reloadTerms: () => void;
@@ -45,14 +43,24 @@ export function GlossaryTermDetail({
 
 	useLoadEffect(termMemories.loadMemories);
 
+	function handleTranslationSaved(translation: TermTranslationRead) {
+		onTranslationSaved(translation);
+		termMemories.updateTermTranslation(translation.termId, translation);
+	}
+
+	function handleTranslationDeleted(termId: string) {
+		onTranslationDeleted(termId);
+		termMemories.updateTermTranslation(termId, null);
+	}
+
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="shrink-0 space-y-2 border-b p-2">
+			<div className="shrink-0 space-y-2 border-b border-primary/15 bg-primary/6 p-2">
 				<div className="flex items-start gap-1">
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="shrink-0"
+						className="shrink-0 text-primary hover:bg-primary/10 hover:text-primary"
 						aria-label="Back to glossary"
 						title="Back to glossary"
 						onClick={onBack}
@@ -60,14 +68,19 @@ export function GlossaryTermDetail({
 						<ArrowLeftIcon />
 					</Button>
 					<div className="min-w-0 flex-1 pt-0.5">
-						<p className="wrap-break-word text-sm font-medium">{term.term}</p>
+						<p className="wrap-break-word text-sm font-semibold">{term.term}</p>
 						<div className="mt-1 flex flex-wrap items-center gap-1">
 							<span className="text-xs text-muted-foreground">
 								{term.associatedMemoryCount}{" "}
 								{term.associatedMemoryCount === 1 ? "memory" : "memories"}
 							</span>
 							<Badge variant="secondary">{termKindLabel(term.termKind)}</Badge>
-							<Badge variant="outline">{term.reviewStatus}</Badge>
+							<Badge
+								variant="outline"
+								className={REVIEW_STATUS_BADGE_CLASS[term.reviewStatus]}
+							>
+								{term.reviewStatus}
+							</Badge>
 						</div>
 					</div>
 					<Button
@@ -112,23 +125,14 @@ export function GlossaryTermDetail({
 				)}
 			</div>
 
-			<div className="shrink-0 border-b bg-muted/20 p-3">
-				{translations.status === "ready" ? (
-					<TermTranslationEditor
-						memoryGroupId={memoryGroupId}
-						term={term}
-						translation={translations.data.get(term.termId) ?? null}
-						onSaved={onTranslationSaved}
-						onDeleted={onTranslationDeleted}
-						showReviewActions
-					/>
-				) : (
-					<p className="text-xs text-muted-foreground">
-						{translations.status === "error"
-							? "Translation unavailable"
-							: "Loading translation…"}
-					</p>
-				)}
+			<div className="shrink-0 border-b border-l-2 border-l-primary/40 bg-card px-3 py-2.5">
+				<TermTranslationEditor
+					memoryGroupId={memoryGroupId}
+					term={term}
+					translation={term.translation ?? null}
+					onSaved={handleTranslationSaved}
+					onDeleted={handleTranslationDeleted}
+				/>
 			</div>
 
 			{termMemories.memories.status === "idle" ||

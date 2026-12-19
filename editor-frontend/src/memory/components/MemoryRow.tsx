@@ -15,6 +15,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { MEMORY_TYPE_BADGE_CLASS, REVIEW_STATUS_BADGE_CLASS } from "@/memory/badges";
 import { CalendarX2Icon, EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { DeleteMemoryDialog } from "./DeleteMemoryDialog";
@@ -34,12 +35,6 @@ const MEMORY_TYPE_LABELS: Record<Memory["memoryType"], string> = {
 	rel: "relation",
 	summary: "summary",
 };
-
-function reviewBadgeVariant(status: ReviewStatus) {
-	if (status === "approved") return "default" as const;
-	if (status === "rejected") return "destructive" as const;
-	return "outline" as const;
-}
 
 function chapterRangeLabel(memory: Memory) {
 	if (memory.memoryEndNum === null) return `Ch. ${memory.memoryStartNum}+`;
@@ -122,10 +117,15 @@ export function MemoryRow<DataT = undefined>({
 	return (
 		<article className="border-b px-2 py-2 text-sm">
 			<div className="flex flex-wrap items-center gap-1">
-				<Badge variant={reviewBadgeVariant(memory.memoryReviewStatus)}>
+				<Badge
+					variant="outline"
+					className={REVIEW_STATUS_BADGE_CLASS[memory.memoryReviewStatus]}
+				>
 					{REVIEW_STATUS_LABELS[memory.memoryReviewStatus]}
 				</Badge>
-				<Badge variant="secondary">{MEMORY_TYPE_LABELS[memory.memoryType]}</Badge>
+				<Badge variant="outline" className={MEMORY_TYPE_BADGE_CLASS[memory.memoryType]}>
+					{MEMORY_TYPE_LABELS[memory.memoryType]}
+				</Badge>
 				{memory.mark !== null && <Badge variant="outline">{memory.mark}</Badge>}
 				{additionalHeader}
 				<span className="text-xs text-muted-foreground">
@@ -209,7 +209,7 @@ export function MemoryRow<DataT = undefined>({
 				className={
 					additionalContent === null || additionalContent === undefined
 						? "mt-1"
-						: "mt-2 grid gap-2 sm:grid-cols-[1fr_auto]"
+						: "mt-1.5 space-y-2"
 				}
 			>
 				<p className="whitespace-pre-wrap">{memory.memoryContent}</p>

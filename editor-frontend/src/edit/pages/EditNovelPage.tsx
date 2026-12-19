@@ -128,6 +128,11 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		);
 	}, [managers, chapterState.chapterList]);
 
+	const chapterServerIdByNum = useMemo(
+		() => new Map(Array.from(chapterNumByServerId, ([servId, num]) => [num, servId] as const)),
+		[chapterNumByServerId],
+	);
+
 	const autoLabelPreview = useAutoLabelPreview(selectedAutoLabelRun, previewTarget);
 
 	const labeling = useMemo<LabelEditing>(() => {
@@ -415,6 +420,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 						chapterId={activeChapterServerId}
 						chapterNum={activeChapterNum}
 						chapterContentId={activeChapterContentServerId}
+						chapterServerIdByNum={chapterServerIdByNum}
 					/>
 				),
 			},
@@ -449,6 +455,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		novelServerId,
 		sourceWorkId,
 		chapterNumByServerId,
+		chapterServerIdByNum,
 		activeChapterServerId,
 		activeChapterNum,
 		activeChapterContentServerId,

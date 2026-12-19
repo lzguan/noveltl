@@ -15,6 +15,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
+import { REVIEW_STATUS_BADGE_CLASS } from "@/memory/badges";
 import { EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { ConventionDialog } from "./ConventionDialog";
@@ -24,12 +25,6 @@ const CATEGORY_LABELS: Record<ConventionRead["category"], string> = {
 	naming: "naming",
 	style: "style",
 };
-
-function reviewBadgeVariant(status: ReviewStatus) {
-	if (status === "approved") return "default" as const;
-	if (status === "rejected") return "destructive" as const;
-	return "outline" as const;
-}
 
 export function ConventionRow({
 	memoryGroupId,
@@ -78,7 +73,10 @@ export function ConventionRow({
 	return (
 		<article className="border-b px-2 py-2 text-sm">
 			<div className="flex flex-wrap items-center gap-1">
-				<Badge variant={reviewBadgeVariant(convention.reviewStatus)}>
+				<Badge
+					variant="outline"
+					className={REVIEW_STATUS_BADGE_CLASS[convention.reviewStatus]}
+				>
 					{convention.reviewStatus}
 				</Badge>
 				<Badge variant="secondary">{CATEGORY_LABELS[convention.category]}</Badge>

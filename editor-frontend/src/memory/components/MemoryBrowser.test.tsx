@@ -54,9 +54,18 @@ function openMenu(label: string) {
 	fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
 }
 
-function renderBrowser(chapterId: string | null = "chapter-12", chapterNum: number | null = 12) {
+function renderBrowser(
+	chapterId: string | null = "chapter-12",
+	chapterNum: number | null = 12,
+	allChapters = false,
+) {
 	return render(
-		<MemoryBrowser memoryGroupId="group-1" chapterId={chapterId} chapterNum={chapterNum} />,
+		<MemoryBrowser
+			memoryGroupId="group-1"
+			chapterId={chapterId}
+			chapterNum={chapterNum}
+			allChapters={allChapters}
+		/>,
 	);
 }
 
@@ -177,8 +186,7 @@ describe("MemoryBrowser", () => {
 	});
 
 	it("disables memory expiration when no chapter is open", async () => {
-		renderBrowser(null, null);
-		fireEvent.click(await screen.findByRole("checkbox", { name: "From all chapters" }));
+		renderBrowser(null, null, true);
 		await screen.findByText(memory.memoryContent);
 
 		openMenu("Memory actions");

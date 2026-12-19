@@ -189,11 +189,21 @@ async def test_make_job_records_params_and_pending_tasks_for_chapter_range(async
     assert first_task.task_status == JobStatus.PROCESSING
     assert first_task.attempt_count == 1
 
-    # Processing work is recoverable from an expired lease, but an unclaimed
-    # processing task is an invalid state and must not be silently adopted.
+    # Both unclaimed jobs with orphaned processing tasks and jobs with expired
+    # leases can be claimed and have their processing tasks reset to pending.
     assert await release_job(async_test_db, memory_job_id, third_token) is True
-    replacement_token = uuid.uuid4()
-    assert await claim_job(async_test_db, memory_job_id, replacement_token, timedelta(minutes=5)) is None
+    orphan_recovery_token = uuid.uuid4()
+    assert await claim_job(async_test_db, memory_job_id, orphan_recovery_token, timedelta(minutes=5)) is not None
+    await async_test_db.refresh(first_task)
+    assert first_task.task_status == JobStatus.PENDING
+
+    reclaimed_from_orphan = await claim_next_task(
+        async_test_db, memory_job_id, orphan_recovery_token, StageBarrierSchedule()
+    )
+    assert reclaimed_from_orphan is not None
+    assert reclaimed_from_orphan.chapter_id == first_task.chapter_id
+    assert reclaimed_from_orphan.task_status == JobStatus.PROCESSING
+    assert reclaimed_from_orphan.attempt_count == 2
 
     stale_token = uuid.uuid4()
     await async_test_db.execute(
@@ -206,12 +216,13 @@ async def test_make_job_records_params_and_pending_tasks_for_chapter_range(async
     )
     await async_test_db.commit()
 
+    replacement_token = uuid.uuid4()
     assert await claim_job(async_test_db, memory_job_id, replacement_token, timedelta(minutes=5)) is not None
     reclaimed_task = await claim_next_task(async_test_db, memory_job_id, replacement_token, StageBarrierSchedule())
     assert reclaimed_task is not None
     assert reclaimed_task.chapter_id == first_task.chapter_id
     assert reclaimed_task.task_status == JobStatus.PROCESSING
-    assert reclaimed_task.attempt_count == 2
+    assert reclaimed_task.attempt_count == 3
 
     assert (await abort_job(async_test_db, memory_job_id)) is True
     await async_test_db.refresh(reclaimed_task)

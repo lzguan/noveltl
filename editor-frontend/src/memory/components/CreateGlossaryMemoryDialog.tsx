@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 import { useGlossaryMemoryForm } from "@/memory/hooks/useGlossaryMemoryForm";
 import { AlertCircleIcon } from "lucide-react";
+import { useState } from "react";
 import { GlossaryTermPicker } from "./GlossaryTermPicker";
 
 function isMemoryType(value: string): value is MemoryType {
@@ -36,20 +37,51 @@ function isScope(value: string): value is Scope {
 export function CreateGlossaryMemoryDialog({
 	memoryGroupId,
 	chapterId,
+	chapterNum,
 	chapterContentId,
+	chapterServerIdByNum,
 	initialTerm,
 	closeDialog,
 	reloadTerms,
 }: {
 	memoryGroupId: string;
-	chapterId: string;
-	chapterContentId: string;
+	chapterId: string | null;
+	chapterNum: number | null;
+	chapterContentId: string | null;
+	chapterServerIdByNum: ReadonlyMap<number, string>;
 	initialTerm: GlossaryTerm;
 	closeDialog: () => void;
 	reloadTerms: () => void;
 }) {
 	const form = useGlossaryMemoryForm([initialTerm]);
+	const [chapterInput, setChapterInput] = useState(() =>
+		chapterNum === null ? "" : String(chapterNum),
+	);
 	const submitting = form.formStatus.status === "submitting";
+
+	let targetChapterId: string | null = null;
+	let targetChapterContentId: string | null = null;
+	let chapterError: string | null = null;
+
+	const trimmedChapter = chapterInput.trim();
+	if (trimmedChapter === "") {
+		chapterError = "Enter a chapter number.";
+	} else {
+		const parsed = Number(trimmedChapter);
+		if (!Number.isInteger(parsed)) {
+			chapterError = "Enter a valid chapter number.";
+		} else if (chapterNum !== null && parsed === chapterNum && chapterId !== null) {
+			targetChapterId = chapterId;
+			targetChapterContentId = chapterContentId;
+		} else {
+			const matchedServerId = chapterServerIdByNum.get(parsed);
+			if (matchedServerId === undefined) {
+				chapterError = `Chapter ${parsed} is not saved yet.`;
+			} else {
+				targetChapterId = matchedServerId;
+			}
+		}
+	}
 
 	function handleOpenChange(nextOpen: boolean) {
 		if (!nextOpen && !submitting) closeDialog();
@@ -59,15 +91,23 @@ export function CreateGlossaryMemoryDialog({
 		event.preventDefault();
 		const memoryContent = form.memoryContent.trim();
 		const mark = form.mark.trim();
-		if (memoryContent.length === 0 || form.selectedTermIds.length === 0) return;
+		if (
+			memoryContent.length === 0 ||
+			form.selectedTermIds.length === 0 ||
+			targetChapterId === null
+		) {
+			return;
+		}
 
 		form.preSend();
 		try {
 			const response = await addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost(
 				memoryGroupId,
 				{
-					chapterContentId,
-					chapterId,
+					chapterId: targetChapterId,
+					...(targetChapterContentId === null
+						? {}
+						: { chapterContentId: targetChapterContentId }),
 					memoryContent,
 					memoryType: form.memoryType,
 					mark: mark === "" ? null : mark,
@@ -95,9 +135,7 @@ export function CreateGlossaryMemoryDialog({
 			>
 				<DialogHeader>
 					<DialogTitle>New glossary memory</DialogTitle>
-					<DialogDescription>
-						Record information observed in the currently open chapter.
-					</DialogDescription>
+					<DialogDescription>Record information observed in a chapter.</DialogDescription>
 				</DialogHeader>
 				<form className="flex flex-col gap-6" onSubmit={submit}>
 					{form.formStatus.status === "error" && (
@@ -114,6 +152,7 @@ export function CreateGlossaryMemoryDialog({
 							</FieldLabel>
 							<Textarea
 								id="create-glossary-memory-content"
+								className="field-sizing-fixed h-36 resize-none overflow-y-auto"
 								value={form.memoryContent}
 								disabled={submitting}
 								rows={4}
@@ -121,18 +160,35 @@ export function CreateGlossaryMemoryDialog({
 								onChange={(event) => form.setMemoryContent(event.target.value)}
 							/>
 						</Field>
-						<Field>
-							<FieldLabel htmlFor="create-glossary-memory-mark">
-								Mark (optional)
-							</FieldLabel>
-							<Input
-								id="create-glossary-memory-mark"
-								value={form.mark}
-								disabled={submitting}
-								placeholder="e.g. ability or friendship"
-								onChange={(event) => form.setMark(event.target.value)}
-							/>
-						</Field>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<Field data-invalid={chapterError !== null}>
+								<FieldLabel htmlFor="create-glossary-memory-chapter">
+									Chapter #
+								</FieldLabel>
+								<Input
+									id="create-glossary-memory-chapter"
+									type="number"
+									step={1}
+									value={chapterInput}
+									disabled={submitting}
+									placeholder="e.g. 12"
+									onChange={(event) => setChapterInput(event.target.value)}
+								/>
+								{chapterError !== null && <FieldError>{chapterError}</FieldError>}
+							</Field>
+							<Field>
+								<FieldLabel htmlFor="create-glossary-memory-mark">
+									Mark (optional)
+								</FieldLabel>
+								<Input
+									id="create-glossary-memory-mark"
+									value={form.mark}
+									disabled={submitting}
+									placeholder="e.g. ability or friendship"
+									onChange={(event) => form.setMark(event.target.value)}
+								/>
+							</Field>
+						</div>
 						<div className="grid gap-4 sm:grid-cols-2">
 							<Field>
 								<FieldLabel htmlFor="create-glossary-memory-type">Type</FieldLabel>
@@ -213,7 +269,8 @@ export function CreateGlossaryMemoryDialog({
 							disabled={
 								submitting ||
 								form.memoryContent.trim().length === 0 ||
-								form.selectedTermIds.length === 0
+								form.selectedTermIds.length === 0 ||
+								targetChapterId === null
 							}
 						>
 							{submitting ? "Creating…" : "Create memory"}

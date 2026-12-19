@@ -164,6 +164,7 @@ describe("MemoryPanel", () => {
 				chapterId="chapter-12"
 				chapterNum={12}
 				chapterContentId="content-12"
+				chapterServerIdByNum={new Map([[12, "chapter-12"]])}
 			/>,
 		);
 
@@ -180,7 +181,7 @@ describe("MemoryPanel", () => {
 		expect(await screen.findByText(memory.memoryContent)).toBeVisible();
 		expect(screen.getByText("ability")).toBeVisible();
 
-		fireEvent.click(screen.getByRole("checkbox", { name: "From all chapters" }));
+		fireEvent.click(screen.getByRole("switch", { name: "All chapters" }));
 		await waitFor(() =>
 			expect(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).toHaveBeenCalledWith(
 				"group-1",
@@ -232,6 +233,7 @@ describe("MemoryPanel", () => {
 				chapterId={null}
 				chapterNum={null}
 				chapterContentId={null}
+				chapterServerIdByNum={new Map()}
 			/>,
 		);
 
@@ -259,9 +261,9 @@ describe("MemoryPanel", () => {
 				novelId: "novel-1",
 			}),
 		);
-		expect(
-			await screen.findByRole("button", { name: /Memory group.*Japanese glossary/ }),
-		).toBeVisible();
+		expect(await screen.findByRole("combobox", { name: "Memory group" })).toHaveTextContent(
+			/Japanese glossary.*ja/,
+		);
 	});
 
 	it("keeps a view's search when switching to another view and back", async () => {
@@ -276,6 +278,7 @@ describe("MemoryPanel", () => {
 				chapterId="chapter-12"
 				chapterNum={12}
 				chapterContentId="content-12"
+				chapterServerIdByNum={new Map([[12, "chapter-12"]])}
 			/>,
 		);
 		await selectView("Glossary");
@@ -297,6 +300,7 @@ describe("MemoryPanel", () => {
 				chapterId="chapter-12"
 				chapterNum={12}
 				chapterContentId="content-12"
+				chapterServerIdByNum={new Map([[12, "chapter-12"]])}
 			/>,
 		);
 		await screen.findByText(memory.memoryContent);
@@ -306,5 +310,62 @@ describe("MemoryPanel", () => {
 		expect(
 			screen.queryByRole("menuitem", { name: "Edit associated terms" }),
 		).not.toBeInTheDocument();
+	});
+
+	it("shares the All chapters toggle across scoped views, hides it on Conventions, and keeps loaded lists across chapter navigation", async () => {
+		vi.mocked(readConventionsMemoryGroupsMemoryGroupIdConventionsGet).mockResolvedValue({
+			data: { count: 0, rows: [] },
+			status: 200,
+			headers: new Headers(),
+		});
+		const rendered = render(
+			<MemoryPanel
+				novelId="novel-1"
+				chapterId="chapter-12"
+				chapterNum={12}
+				chapterContentId="content-12"
+				chapterServerIdByNum={new Map([[12, "chapter-12"]])}
+			/>,
+		);
+		await screen.findByText(memory.memoryContent);
+
+		fireEvent.click(screen.getByRole("switch", { name: "All chapters" }));
+		await waitFor(() =>
+			expect(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).toHaveBeenCalledTimes(1),
+		);
+
+		rendered.rerender(
+			<LanguagesProvider>
+				<MemoryGroupsProvider novelId="novel-1">
+					<MemoryPanel
+						novelId="novel-1"
+						chapterId="chapter-13"
+						chapterNum={13}
+						chapterContentId="content-13"
+						chapterServerIdByNum={
+							new Map([
+								[12, "chapter-12"],
+								[13, "chapter-13"],
+							])
+						}
+					/>
+				</MemoryGroupsProvider>
+			</LanguagesProvider>,
+		);
+		expect(screen.getByText(memory.memoryContent)).toBeVisible();
+		expect(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).toHaveBeenCalledTimes(1);
+
+		await selectView("Glossary");
+		await waitFor(() =>
+			expect(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).toHaveBeenCalledWith(
+				"group-1",
+				{ skip: 0, limit: 20, chapterId: undefined, search: undefined },
+				expect.objectContaining({ signal: expect.any(AbortSignal) }),
+			),
+		);
+
+		await selectView("Conventions");
+		expect(await screen.findByText("No conventions")).toBeVisible();
+		expect(screen.queryByRole("switch", { name: "All chapters" })).not.toBeInTheDocument();
 	});
 });

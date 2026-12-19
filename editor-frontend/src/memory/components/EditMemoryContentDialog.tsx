@@ -79,6 +79,7 @@ export function EditMemoryContentDialog({
 						<FieldLabel htmlFor="edit-memory-content">Content</FieldLabel>
 						<Textarea
 							id="edit-memory-content"
+							className="field-sizing-fixed h-36 resize-none overflow-y-auto"
 							disabled={isSubmitting}
 							aria-invalid={Boolean(errors.memoryContent)}
 							rows={5}

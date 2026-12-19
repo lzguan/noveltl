@@ -19,10 +19,7 @@ export function GlossaryTermPicker({
 	disabled: boolean;
 	setTermSelected: (term: GlossaryTerm, selected: boolean) => void;
 }) {
-	const picker = useGlossaryTerms(memoryGroupId, null, {
-		initialShowAllTerms: true,
-		includeTranslations: false,
-	});
+	const picker = useGlossaryTerms(memoryGroupId, null, { allChapters: true });
 
 	useLoadEffect(picker.loadTerms);
 
@@ -51,7 +48,7 @@ export function GlossaryTermPicker({
 				<Input
 					className="h-7 min-w-36 flex-1 border-0 px-1 shadow-none focus-visible:ring-0"
 					aria-label="Search for another term"
-					placeholder="Search for another term…"
+					placeholder="Search terms or translations…"
 					value={picker.search}
 					disabled={disabled}
 					onChange={(event) => picker.setSearch(event.target.value)}
@@ -81,6 +78,7 @@ export function GlossaryTermPicker({
 							const selected = selectedTerms.some(
 								(candidate) => candidate.termId === term.termId,
 							);
+							const translation = term.translation?.translation;
 							return (
 								<label
 									key={term.termId}
@@ -93,7 +91,14 @@ export function GlossaryTermPicker({
 											setTermSelected(term, checked === true)
 										}
 									/>
-									<span className="min-w-0 flex-1 truncate">{term.term}</span>
+									<span className="min-w-0 flex-1 truncate">
+										{term.term}
+										{translation !== undefined && (
+											<span className="ml-1.5 text-xs text-muted-foreground">
+												· {translation}
+											</span>
+										)}
+									</span>
 								</label>
 							);
 						})}

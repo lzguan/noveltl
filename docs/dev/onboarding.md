@@ -45,7 +45,7 @@ docker compose exec editor-backend uv run --no-sync alembic upgrade head
 docker compose exec -it editor-backend uv run --no-sync python -m scripts.seed_admin
 
 docker compose exec reader-backend uv run --no-sync alembic upgrade head
-docker compose exec -it reader-backend uv run --no-sync python scripts/manage_admins.py create-admin --username admin
+docker compose exec -it reader-backend uv run --no-sync python -m scripts.manage_admins create-admin --username admin
 
 docker compose exec ner-api uv run --no-sync alembic upgrade head
 ```

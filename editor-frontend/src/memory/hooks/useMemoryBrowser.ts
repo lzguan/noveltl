@@ -11,19 +11,21 @@ import { useCallback, useRef, useState } from "react";
 export const MEMORY_PAGE_SIZE = 20;
 
 interface MemoryQuery {
-	fromAllChapters: boolean;
 	memoryType: MemoryType | null;
 	skip: number;
 }
 
 const INITIAL_QUERY: MemoryQuery = {
-	fromAllChapters: false,
 	memoryType: null,
 	skip: 0,
 };
 
 /** Owns filtering and pagination for the View all memories panel. */
-export function useMemoryBrowser(memoryGroupId: string, chapterId: string | null) {
+export function useMemoryBrowser(
+	memoryGroupId: string,
+	chapterId: string | null,
+	allChapters: boolean,
+) {
 	const [query, setQuery] = useState<MemoryQuery>(INITIAL_QUERY);
 	const [memories, setMemories] = useState<Loadable<Page<Memory>>>({ status: "idle" });
 	const request = useLatestRequest();
@@ -36,7 +38,7 @@ export function useMemoryBrowser(memoryGroupId: string, chapterId: string | null
 			setQuery(nextQuery);
 
 			const targetChapterId = chapterId;
-			if (!nextQuery.fromAllChapters && targetChapterId === null) {
+			if (!allChapters && targetChapterId === null) {
 				request.abort();
 				setMemories({ status: "idle" });
 				return Promise.resolve();
@@ -51,7 +53,7 @@ export function useMemoryBrowser(memoryGroupId: string, chapterId: string | null
 				setMemories({ status: "loading" });
 
 				try {
-					const response = nextQuery.fromAllChapters
+					const response = allChapters
 						? await readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet(
 								memoryGroupId,
 								params,
@@ -84,7 +86,7 @@ export function useMemoryBrowser(memoryGroupId: string, chapterId: string | null
 				}
 			});
 		},
-		[chapterId, memoryGroupId, request],
+		[allChapters, chapterId, memoryGroupId, request],
 	);
 
 	const loadMemories = useCallback(() => runQuery(query), [query, runQuery]);
@@ -92,13 +94,6 @@ export function useMemoryBrowser(memoryGroupId: string, chapterId: string | null
 	const reloadMemories = useCallback(() => {
 		void runQuery(query);
 	}, [query, runQuery]);
-
-	const setFromAllChapters = useCallback(
-		(fromAllChapters: boolean) => {
-			void runQuery({ ...query, fromAllChapters, skip: 0 });
-		},
-		[query, runQuery],
-	);
 
 	const setMemoryType = useCallback(
 		(memoryType: MemoryType | null) => {
@@ -128,13 +123,11 @@ export function useMemoryBrowser(memoryGroupId: string, chapterId: string | null
 	}, [runQuery]);
 
 	return {
-		fromAllChapters: query.fromAllChapters,
 		memoryType: query.memoryType,
 		memories,
 		loadMemories,
 		reloadMemories,
 		reloadMemoriesAfterDelete,
-		setFromAllChapters,
 		setMemoryType,
 		loadPreviousPage,
 		loadNextPage,

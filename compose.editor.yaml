@@ -73,7 +73,7 @@ services:
     build:
       context: ./editor-backend
       target: jobs-worker
-    command: uv run --no-sync taskiq scheduler src.jobs.broker:scheduler src.autolabels.promotions.tasks src.autolabels.ner.tasks --update-interval 5
+    command: uv run --no-sync taskiq scheduler src.jobs.broker:scheduler src.autolabels.promotions.tasks src.autolabels.ner.tasks src.memory.agent.sweeper_tasks --update-interval 5
     depends_on:
       - editor-redis
     env_file:

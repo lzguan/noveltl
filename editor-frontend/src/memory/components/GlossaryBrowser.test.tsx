@@ -5,7 +5,6 @@ import {
 	editGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatch,
 	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
 	readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
-	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet,
 	removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDelete,
 	replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut,
 } from "@/api/endpoints/default/default";
@@ -23,7 +22,6 @@ vi.mock("@/api/endpoints/default/default", () => ({
 		vi.fn(),
 	readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet: vi.fn(),
 	readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet: vi.fn(),
-	readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet: vi.fn(),
 	removeGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdDelete: vi.fn(),
 	replaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut: vi.fn(),
 }));
@@ -68,7 +66,20 @@ const glossaryMemory: GlossaryMemory = {
 	memory,
 	terms: [
 		{ reviewStatus: "approved", term: "林凡", termId: "term-1", termKind: "person" },
-		{ reviewStatus: "pending", term: "青阳镇", termId: "term-2", termKind: "place" },
+		{
+			reviewStatus: "pending",
+			term: "青阳镇",
+			termId: "term-2",
+			termKind: "place",
+			translation: {
+				termId: "term-2",
+				translation: "Qingyang Town",
+				reviewStatus: "approved",
+				creatorType: "agent",
+				createdAt: "2026-11-01T00:00:00Z",
+				updatedAt: "2026-11-01T00:00:00Z",
+			},
+		},
 	],
 };
 
@@ -83,14 +94,30 @@ function openMenu(label: string) {
 	fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
 }
 
-function renderBrowser(chapterContentId: string | null = "content-12") {
+function renderBrowser(
+	chapterContentId: string | null = "content-12",
+	allChapters = false,
+	options: {
+		chapterId?: string | null;
+		chapterNum?: number | null;
+		chapterServerIdByNum?: ReadonlyMap<number, string>;
+	} = {},
+) {
+	const chapterId = options.chapterId === undefined ? "chapter-12" : options.chapterId;
+	const chapterNum = options.chapterNum === undefined ? 12 : options.chapterNum;
+	const chapterServerIdByNum =
+		options.chapterServerIdByNum ??
+		(chapterId !== null && chapterNum !== null
+			? new Map([[chapterNum, chapterId]])
+			: new Map());
 	return render(
 		<GlossaryBrowser
 			memoryGroupId="group-1"
-			chapterId="chapter-12"
-			chapterNum={12}
+			chapterId={chapterId}
+			chapterNum={chapterNum}
 			chapterContentId={chapterContentId}
-			view="glossary"
+			chapterServerIdByNum={chapterServerIdByNum}
+			allChapters={allChapters}
 		/>,
 	);
 }
@@ -98,11 +125,6 @@ function renderBrowser(chapterContentId: string | null = "content-12") {
 describe("GlossaryBrowser", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.mocked(readTermTranslationsMemoryGroupsMemoryGroupIdTranslationsGet).mockResolvedValue({
-			status: 200,
-			data: [],
-			headers: new Headers(),
-		});
 		vi.mocked(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).mockResolvedValue({
 			status: 200,
 			data: { count: 1, rows: [term] },
@@ -141,7 +163,10 @@ describe("GlossaryBrowser", () => {
 		);
 
 		fireEvent.click(await screen.findByRole("button", { name: /14 memories/ }));
+		expect(await screen.findByText(memory.memoryContent)).toBeVisible();
+		fireEvent.click(screen.getByRole("button", { name: "2 linked terms" }));
 		expect(await screen.findByText("青阳镇")).toBeVisible();
+		expect(await screen.findByText("Qingyang Town")).toBeVisible();
 		expect(
 			readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
 		).toHaveBeenCalledWith(
@@ -158,26 +183,38 @@ describe("GlossaryBrowser", () => {
 			).toHaveBeenCalledTimes(2),
 		);
 
-		fireEvent.click(screen.getByRole("switch", { name: "Show all terms" }));
-		await waitFor(() =>
-			expect(
-				readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
-			).toHaveBeenLastCalledWith(
-				"group-1",
-				{ skip: 0, limit: 20, chapterId: undefined, search: "Lin" },
-				expect.objectContaining({ signal: expect.any(AbortSignal) }),
-			),
-		);
-		expect(await screen.findByRole("button", { name: /14 memories/ })).toHaveAttribute(
-			"aria-expanded",
-			"false",
-		);
+		fireEvent.click(screen.getByRole("button", { name: "Back to glossary" }));
+		expect(await screen.findByRole("button", { name: /14 memories/ })).toBeVisible();
 
 		fireEvent.click(screen.getByRole("button", { name: "Refresh glossary terms" }));
 		await waitFor(() =>
 			expect(
 				readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
-			).toHaveBeenCalledTimes(4),
+			).toHaveBeenCalledTimes(3),
+		);
+	});
+
+	it("loads unscoped terms and nested memories when All chapters is enabled", async () => {
+		renderBrowser("content-12", true);
+
+		await screen.findByRole("button", { name: /14 memories/ });
+		expect(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).toHaveBeenCalledWith(
+			"group-1",
+			{ skip: 0, limit: 20, chapterId: undefined, search: undefined },
+			expect.objectContaining({ signal: expect.any(AbortSignal) }),
+		);
+
+		fireEvent.click(await screen.findByRole("button", { name: /14 memories/ }));
+		expect(await screen.findByText(memory.memoryContent)).toBeVisible();
+		fireEvent.click(screen.getByRole("button", { name: "2 linked terms" }));
+		expect(await screen.findByText("青阳镇")).toBeVisible();
+		expect(
+			readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
+		).toHaveBeenCalledWith(
+			"group-1",
+			"term-1",
+			{ skip: 0, limit: 10, chapterId: undefined },
+			expect.objectContaining({ signal: expect.any(AbortSignal) }),
 		);
 	});
 
@@ -266,10 +303,73 @@ describe("GlossaryBrowser", () => {
 		expect(screen.getByRole("textbox", { name: "Content" })).toHaveValue("Keep this draft");
 	});
 
-	it("disables memory creation until saved chapter content is available", async () => {
-		renderBrowser(null);
+	it("disables memory creation until a saved chapter exists", async () => {
+		renderBrowser(null, true, {
+			chapterId: null,
+			chapterNum: null,
+			chapterServerIdByNum: new Map(),
+		});
 
 		expect(await screen.findByRole("button", { name: "Add memory for 林凡" })).toBeDisabled();
+	});
+
+	it("shows translations in the picker and creates a memory for a chosen chapter when no chapter is open", async () => {
+		vi.mocked(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).mockResolvedValue({
+			status: 200,
+			data: {
+				count: 1,
+				rows: [
+					{
+						...term,
+						translation: {
+							termId: "term-1",
+							translation: "Lin Fan",
+							reviewStatus: "approved",
+							creatorType: "user",
+							createdAt: "2026-11-01T00:00:00Z",
+							updatedAt: "2026-11-01T00:00:00Z",
+						},
+					},
+				],
+			},
+			headers: new Headers(),
+		});
+		vi.mocked(
+			addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost,
+		).mockResolvedValueOnce({ status: 200, data: glossaryMemory, headers: new Headers() });
+
+		renderBrowser(null, true, {
+			chapterId: null,
+			chapterNum: null,
+			chapterServerIdByNum: new Map([[5, "chapter-5"]]),
+		});
+
+		fireEvent.click(await screen.findByRole("button", { name: "Add memory for 林凡" }));
+
+		const dialog = screen.getByRole("dialog", { name: "New glossary memory" });
+		expect(dialog).toBeVisible();
+		expect(await screen.findByText("· Lin Fan")).toBeVisible();
+
+		fireEvent.change(screen.getByRole("textbox", { name: "Content" }), {
+			target: { value: "Observed in chapter 5." },
+		});
+		fireEvent.change(screen.getByRole("spinbutton", { name: "Chapter #" }), {
+			target: { value: "5" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create memory" }));
+
+		await waitFor(() =>
+			expect(
+				addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost,
+			).toHaveBeenCalledWith("group-1", {
+				chapterId: "chapter-5",
+				memoryContent: "Observed in chapter 5.",
+				memoryType: "fact",
+				mark: null,
+				scope: null,
+				termIds: ["term-1"],
+			}),
+		);
 	});
 
 	it("renames a glossary term and reloads the current term query", async () => {

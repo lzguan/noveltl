@@ -73,7 +73,7 @@ cd /opt/noveltl/deploy/reader
 On first boot only, create an admin account (used for `/admin` login and issuing ingest API keys for Editor publishing):
 
 ```bash
-docker compose exec reader-backend uv run --no-sync python scripts/manage_admins.py create-admin --username admin
+docker compose exec reader-backend uv run --no-sync python -m scripts.manage_admins create-admin --username admin
 ```
 
 ## Upgrading & Rolling Back
@@ -150,6 +150,12 @@ Pulls images and starts or updates the stack.
 - Optionally exports `READER_IMAGE_TAG` when `[image-tag]` (e.g. a 40-char commit SHA) is provided.
 - Runs `docker compose pull` and `docker compose up -d --remove-orphans --wait` (which runs `reader-migrate` before starting services).
 - Reloads Caddy (`caddy reload` inside `caddy`, retrying up to 5 times) and prints `docker compose ps`.
+
+### `ci-deploy.sh [image-tag]`
+
+Non-interactive wrapper intended for a restricted SSH `authorized_keys` forced command (`restrict,command="/opt/noveltl/deploy/reader/ci-deploy.sh"`) used by GitHub Actions (`.github/workflows/deploy-reader.yml`).
+
+- Reads an optional image tag from `SSH_ORIGINAL_COMMAND` (or `$1`), validates it against `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`, runs `git pull --ff-only`, and hands off to `deploy.sh`.
 
 ### `backup.sh [--stdout]`
 

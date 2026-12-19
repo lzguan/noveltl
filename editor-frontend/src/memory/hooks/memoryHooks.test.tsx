@@ -158,7 +158,7 @@ describe("memory hooks", () => {
 				data: { count: 20, rows: [memory("memory-1")] },
 				headers: new Headers(),
 			});
-		const { result } = renderHook(() => useMemoryBrowser("group-1", "chapter-1"));
+		const { result } = renderHook(() => useMemoryBrowser("group-1", "chapter-1", false));
 
 		expect(result.current.memories).toEqual({ status: "idle" });
 		expect(
@@ -213,15 +213,17 @@ describe("memory hooks", () => {
 		);
 	});
 
-	it("applies scope and type changes directly and resets pagination", async () => {
+	it("applies all-chapters scope and type changes directly and resets pagination", async () => {
 		vi.mocked(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).mockResolvedValue({
 			status: 200,
-			data: { count: 1, rows: [memory("memory-1")] },
+			data: { count: 21, rows: [memory("memory-1")] },
 			headers: new Headers(),
 		});
-		const { result } = renderHook(() => useMemoryBrowser("group-1", "chapter-1"));
+		const { result } = renderHook(() => useMemoryBrowser("group-1", "chapter-1", true));
 
-		act(() => result.current.setFromAllChapters(true));
+		act(() => {
+			void result.current.loadMemories();
+		});
 		await waitFor(() => expect(result.current.memories.status).toBe("ready"));
 		expect(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).toHaveBeenLastCalledWith(
 			"group-1",
@@ -229,9 +231,14 @@ describe("memory hooks", () => {
 			expect.objectContaining({ signal: expect.any(AbortSignal) }),
 		);
 
-		act(() => result.current.setMemoryType(MemoryType.event));
+		act(() => result.current.loadNextPage());
 		await waitFor(() =>
 			expect(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).toHaveBeenCalledTimes(2),
+		);
+
+		act(() => result.current.setMemoryType(MemoryType.event));
+		await waitFor(() =>
+			expect(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).toHaveBeenCalledTimes(3),
 		);
 		expect(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).toHaveBeenLastCalledWith(
 			"group-1",
@@ -246,43 +253,42 @@ describe("memory hooks", () => {
 				typeof readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGet
 			>
 		>;
-		let resolveChapterRequest: (response: ChapterResponse) => void = () => undefined;
-		const chapterRequest = new Promise<ChapterResponse>((resolve) => {
-			resolveChapterRequest = resolve;
+		let resolveInitialRequest: (response: ChapterResponse) => void = () => undefined;
+		const initialRequest = new Promise<ChapterResponse>((resolve) => {
+			resolveInitialRequest = resolve;
 		});
-		vi.mocked(
-			readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGet,
-		).mockReturnValue(chapterRequest);
-		vi.mocked(readMemoriesMemoryGroupsMemoryGroupIdMemoriesGet).mockResolvedValue({
-			status: 200,
-			data: { count: 1, rows: [memory("all-chapters-memory")] },
-			headers: new Headers(),
-		});
-		const { result } = renderHook(() => useMemoryBrowser("group-1", "chapter-1"));
+		vi.mocked(readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGet)
+			.mockReturnValueOnce(initialRequest)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { count: 1, rows: [memory("event-memory")] },
+				headers: new Headers(),
+			});
+		const { result } = renderHook(() => useMemoryBrowser("group-1", "chapter-1", false));
 
 		act(() => {
 			void result.current.loadMemories();
 		});
-		act(() => result.current.setFromAllChapters(true));
+		act(() => result.current.setMemoryType(MemoryType.event));
 		await waitFor(() => expect(result.current.memories.status).toBe("ready"));
-		const chapterRequestOptions = vi.mocked(
+		const initialRequestOptions = vi.mocked(
 			readMemoriesAtChapterMemoryGroupsMemoryGroupIdChaptersChapterIdMemoriesGet,
 		).mock.calls[0]?.[3];
-		expect(chapterRequestOptions?.signal).toHaveProperty("aborted", true);
+		expect(initialRequestOptions?.signal).toHaveProperty("aborted", true);
 
 		await act(async () => {
-			resolveChapterRequest({
+			resolveInitialRequest({
 				status: 200,
 				data: { count: 1, rows: [memory("stale-chapter-memory")] },
 				headers: new Headers(),
 			});
-			await chapterRequest;
+			await initialRequest;
 		});
 
 		expect(result.current.memories).toEqual({
 			status: "ready",
 			data: {
-				items: [memory("all-chapters-memory")],
+				items: [memory("event-memory")],
 				start: 1,
 				end: 1,
 				total: 1,
@@ -358,29 +364,29 @@ describe("memory hooks", () => {
 	it("applies glossary scope and search changes directly and resets pagination", async () => {
 		vi.mocked(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).mockResolvedValue({
 			status: 200,
-			data: { count: 1, rows: [glossaryTermSummary("term-1")] },
+			data: { count: 21, rows: [glossaryTermSummary("term-1")] },
 			headers: new Headers(),
 		});
-		const { result } = renderHook(() => useGlossaryTerms("group-1", "chapter-1"));
-
-		act(() => result.current.setSearch("Lin"));
-		await waitFor(() => expect(result.current.terms.status).toBe("ready"));
-		expect(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).toHaveBeenLastCalledWith(
-			"group-1",
-			{
-				skip: 0,
-				limit: GLOSSARY_TERM_PAGE_SIZE,
-				chapterId: "chapter-1",
-				search: "Lin",
-			},
-			expect.objectContaining({ signal: expect.any(AbortSignal) }),
+		const { result } = renderHook(() =>
+			useGlossaryTerms("group-1", "chapter-1", { allChapters: true }),
 		);
 
-		act(() => result.current.setShowAllTerms(true));
+		act(() => {
+			void result.current.loadTerms();
+		});
+		await waitFor(() => expect(result.current.terms.status).toBe("ready"));
+		act(() => result.current.loadNextPage());
 		await waitFor(() =>
 			expect(
 				readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
 			).toHaveBeenCalledTimes(2),
+		);
+
+		act(() => result.current.setSearch("Lin"));
+		await waitFor(() =>
+			expect(
+				readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
+			).toHaveBeenCalledTimes(3),
 		);
 		expect(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).toHaveBeenLastCalledWith(
 			"group-1",
@@ -398,15 +404,15 @@ describe("memory hooks", () => {
 		type TermsResponse = Awaited<
 			ReturnType<typeof readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet>
 		>;
-		let resolveChapterRequest: (response: TermsResponse) => void = () => undefined;
-		const chapterRequest = new Promise<TermsResponse>((resolve) => {
-			resolveChapterRequest = resolve;
+		let resolveInitialRequest: (response: TermsResponse) => void = () => undefined;
+		const initialRequest = new Promise<TermsResponse>((resolve) => {
+			resolveInitialRequest = resolve;
 		});
 		vi.mocked(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet)
-			.mockReturnValueOnce(chapterRequest)
+			.mockReturnValueOnce(initialRequest)
 			.mockResolvedValueOnce({
 				status: 200,
-				data: { count: 1, rows: [glossaryTermSummary("all-terms")] },
+				data: { count: 1, rows: [glossaryTermSummary("searched-term")] },
 				headers: new Headers(),
 			});
 		const { result } = renderHook(() => useGlossaryTerms("group-1", "chapter-1"));
@@ -414,26 +420,26 @@ describe("memory hooks", () => {
 		act(() => {
 			void result.current.loadTerms();
 		});
-		act(() => result.current.setShowAllTerms(true));
+		act(() => result.current.setSearch("Lin"));
 		await waitFor(() => expect(result.current.terms.status).toBe("ready"));
-		const chapterRequestOptions = vi.mocked(
+		const initialRequestOptions = vi.mocked(
 			readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
 		).mock.calls[0]?.[2];
-		expect(chapterRequestOptions?.signal).toHaveProperty("aborted", true);
+		expect(initialRequestOptions?.signal).toHaveProperty("aborted", true);
 
 		await act(async () => {
-			resolveChapterRequest({
+			resolveInitialRequest({
 				status: 200,
 				data: { count: 1, rows: [glossaryTermSummary("stale-term")] },
 				headers: new Headers(),
 			});
-			await chapterRequest;
+			await initialRequest;
 		});
 
 		expect(result.current.terms).toEqual({
 			status: "ready",
 			data: {
-				items: [glossaryTermSummary("all-terms")],
+				items: [glossaryTermSummary("searched-term")],
 				start: 1,
 				end: 1,
 				total: 1,

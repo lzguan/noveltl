@@ -142,7 +142,7 @@ EOF
 	echo "Next steps:"
 	echo "  1. Deploy: $SCRIPT_DIR/deploy.sh"
 	echo "  2. First boot only (create an admin account):"
-	echo "     docker compose -f $SCRIPT_DIR/compose.yaml exec reader-backend uv run --no-sync python scripts/manage_admins.py create-admin --username admin"
+	echo "     docker compose -f $SCRIPT_DIR/compose.yaml exec reader-backend uv run --no-sync python -m scripts.manage_admins create-admin --username admin"
 	exit 0
 fi
 

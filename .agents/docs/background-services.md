@@ -12,11 +12,12 @@ debugging; the request-result cache is a different subsystem.
 | Label promotion | taskiq [jobs broker](../../editor-backend/src/jobs/broker.py) | `EDITOR_JOBS_DATABASE` (5) | [promotions/tasks.py](../../editor-backend/src/autolabels/promotions/tasks.py) |
 | NER batch submit & result sync | taskiq [jobs broker](../../editor-backend/src/jobs/broker.py) | `EDITOR_JOBS_DATABASE` (5) | [ner/tasks.py](../../editor-backend/src/autolabels/ner/tasks.py) |
 | Reader publishing | taskiq [jobs broker](../../editor-backend/src/jobs/broker.py) | `EDITOR_JOBS_DATABASE` (5) | [publishing/tasks.py](../../editor-backend/src/publishing/tasks.py) |
+| Abandoned memory-job sweeper | taskiq [jobs broker](../../editor-backend/src/jobs/broker.py) | `EDITOR_JOBS_DATABASE` (5) | [sweeper_tasks.py](../../editor-backend/src/memory/agent/sweeper_tasks.py) |
 
 All three taskiq brokers come from `make_jobs_broker` (Redis streams, consumer
 group starting at `0-0` so work enqueued before the first worker start is
 delivered). Periodic sweepers and delayed polls run on dedicated scheduler
-containers (`jobs-scheduler` for promotion/NER sweepers and
+containers (`jobs-scheduler` for promotion/NER/memory-job sweepers and
 `translations-scheduler` for translation poll schedules in
 [compose.editor.yaml](../../compose.editor.yaml)).
 

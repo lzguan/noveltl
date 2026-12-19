@@ -162,6 +162,7 @@ export function ConventionDialog({
 						<FieldLabel htmlFor="convention-rule">Rule</FieldLabel>
 						<Textarea
 							id="convention-rule"
+							className="field-sizing-fixed h-24 resize-none overflow-y-auto"
 							disabled={isSubmitting}
 							aria-invalid={Boolean(errors.rule)}
 							{...register("rule", {
@@ -174,6 +175,7 @@ export function ConventionDialog({
 						<FieldLabel htmlFor="convention-rationale">Rationale</FieldLabel>
 						<Textarea
 							id="convention-rationale"
+							className="field-sizing-fixed h-24 resize-none overflow-y-auto"
 							disabled={isSubmitting}
 							placeholder="Optional"
 							{...register("rationale")}

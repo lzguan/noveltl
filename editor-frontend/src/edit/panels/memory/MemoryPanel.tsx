@@ -1,14 +1,15 @@
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConventionsBrowser } from "@/memory/components/ConventionsBrowser";
 import { GlossaryBrowser } from "@/memory/components/GlossaryBrowser";
 import { MemoryBrowser } from "@/memory/components/MemoryBrowser";
 import { MemoryGroupPanelShell } from "@/memory/components/MemoryGroupPanelShell";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Activity, useState } from "react";
+import { Activity, useId, useState } from "react";
 
 const MEMORY_VIEWS = [
 	{ value: "memories", label: "All" },
 	{ value: "glossary", label: "Glossary" },
-	{ value: "translations", label: "Terms" },
 	{ value: "conventions", label: "Conventions" },
 ] as const;
 
@@ -23,6 +24,7 @@ export function MemoryPanel({
 	chapterId,
 	chapterNum,
 	chapterContentId,
+	chapterServerIdByNum,
 }: {
 	novelId: string;
 	/** Server id of the currently open chapter, or null when no chapter is open. */
@@ -31,8 +33,12 @@ export function MemoryPanel({
 	chapterNum: number | null;
 	/** Server id of the active saved chapter content, or null while unavailable. */
 	chapterContentId: string | null;
+	/** Map of saved chapter numbers to server chapter ids for chapter selection. */
+	chapterServerIdByNum: ReadonlyMap<number, string>;
 }) {
 	const [view, setView] = useState<MemoryView>("memories");
+	const [allChapters, setAllChapters] = useState(false);
+	const allChaptersId = useId();
 	// Views are mounted on first visit rather than all at once.
 	const [visitedViews, setVisitedViews] = useState<ReadonlySet<MemoryView>>(
 		() => new Set(["memories"]),
@@ -41,10 +47,23 @@ export function MemoryPanel({
 	return (
 		<MemoryGroupPanelShell
 			novelId={novelId}
-			emptyDescription="This novel has no memory groups yet."
+			headerTrailing={
+				view !== "conventions" ? (
+					<div className="flex shrink-0 items-center gap-1.5">
+						<Switch
+							id={allChaptersId}
+							checked={allChapters}
+							onCheckedChange={setAllChapters}
+						/>
+						<Label htmlFor={allChaptersId} className="text-xs">
+							All chapters
+						</Label>
+					</div>
+				) : undefined
+			}
 		>
 			{(selectedGroupId) => {
-				const browserKey = `${selectedGroupId}:${chapterId ?? "no-chapter"}`;
+				const browserKey = `${selectedGroupId}:${allChapters ? "all" : (chapterId ?? "no-chapter")}`;
 				return (
 					<Tabs
 						value={view}
@@ -73,7 +92,7 @@ export function MemoryPanel({
 							(option) => (
 								// Visited views stay mounted so their filters and pages
 								// survive switching tabs; the keys still reset them when the
-								// group or chapter changes.
+								// group, scope, or scoped chapter changes.
 								<TabsContent
 									key={option.value}
 									value={option.value}
@@ -88,6 +107,7 @@ export function MemoryPanel({
 												memoryGroupId={selectedGroupId}
 												chapterId={chapterId}
 												chapterNum={chapterNum}
+												allChapters={allChapters}
 											/>
 										) : option.value === "conventions" ? (
 											<ConventionsBrowser
@@ -101,7 +121,8 @@ export function MemoryPanel({
 												chapterId={chapterId}
 												chapterNum={chapterNum}
 												chapterContentId={chapterContentId}
-												view={option.value}
+												chapterServerIdByNum={chapterServerIdByNum}
+												allChapters={allChapters}
 											/>
 										)}
 									</Activity>

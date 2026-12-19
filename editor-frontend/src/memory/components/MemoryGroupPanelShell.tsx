@@ -8,11 +8,11 @@ import { type ReactNode, useState } from "react";
 
 export function MemoryGroupPanelShell({
 	novelId,
-	emptyDescription,
+	headerTrailing,
 	children,
 }: {
 	novelId: string;
-	emptyDescription: string;
+	headerTrailing?: ReactNode;
 	children: (selectedGroupId: string) => ReactNode;
 }) {
 	const { groups, selectedGroupId, reloadGroups, selectGroup, addAndSelectGroup } =
@@ -46,7 +46,7 @@ export function MemoryGroupPanelShell({
 				<Empty>
 					<EmptyHeader>
 						<EmptyTitle>No memory groups</EmptyTitle>
-						<EmptyDescription>{emptyDescription}</EmptyDescription>
+						<EmptyDescription>Create a memory group to get started.</EmptyDescription>
 					</EmptyHeader>
 					<Button size="sm" onClick={() => setCreateGroupOpen(true)}>
 						Create memory group
@@ -59,6 +59,7 @@ export function MemoryGroupPanelShell({
 						selectedGroupId={selectedGroupId}
 						onSelect={selectGroup}
 						onCreate={() => setCreateGroupOpen(true)}
+						trailing={headerTrailing}
 					/>
 					{children(selectedGroupId)}
 				</>

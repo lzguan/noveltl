@@ -11,7 +11,7 @@ from src.memory.agent import schemas
 from src.memory.agent.config import JobParams, job_params_adapter
 from src.memory.agent.dispatch.dispatcher import MemoryAgentDispatcher
 from src.memory.agent.tasks.jobs import abort_job as abort_job_claim
-from src.memory.agent.tasks.jobs import make_job, reset_failed_task
+from src.memory.agent.tasks.jobs import make_job, reset_failed_task, reset_failed_tasks
 from src.memory.agent.tasks.schedule import get_schedule
 from src.memory.exceptions import (
     MemoryAgentEnqueueFailedException,
@@ -185,6 +185,7 @@ async def query_tasks(
     memory_job_id: UUID,
     skip: int = 0,
     limit: int = 100,
+    task_status: JobStatus | None = None,
 ) -> schemas.MemoryChapterTaskPage:
     """Return a page of a job's chapter tasks in the order its schedule runs them."""
     job_statement = (
@@ -199,6 +200,10 @@ async def query_tasks(
         raise MemoryJobNotFoundException(f"Memory job {memory_job_id} not found or not accessible.") from exc
     schedule = get_schedule(job_params_adapter.validate_python(job_params))
 
+    filters = [MemoryChapterTaskModel.memory_job_id == memory_job_id]
+    if task_status is not None:
+        filters.append(MemoryChapterTaskModel.task_status == task_status)
+
     rows = (
         await db.execute(
             select(
@@ -212,17 +217,13 @@ async def query_tasks(
                 MemoryChapterTaskModel.updated_at,
             )
             .join(Chapter, Chapter.chapter_id == MemoryChapterTaskModel.chapter_id)
-            .where(MemoryChapterTaskModel.memory_job_id == memory_job_id)
+            .where(*filters)
             .order_by(*schedule.run_order())
             .offset(skip)
             .limit(limit)
         )
     ).mappings()
-    count = await db.scalar(
-        select(func.count())
-        .select_from(MemoryChapterTaskModel)
-        .where(MemoryChapterTaskModel.memory_job_id == memory_job_id)
-    )
+    count = await db.scalar(select(func.count()).select_from(MemoryChapterTaskModel).where(*filters))
     return schemas.MemoryChapterTaskPage(
         count=count or 0,
         rows=[schemas.MemoryChapterTask.model_validate(row) for row in rows],
@@ -401,6 +402,58 @@ async def retry_task(
         await db.commit()
         raise
     return await query_task(db, user, memory_job_id, chapter_id, stage_num)
+
+
+async def retry_failed_tasks(
+    db: AsyncSession,
+    user: User,
+    dispatcher: MemoryAgentDispatcher,
+    memory_job_id: UUID,
+) -> schemas.MemoryJob:
+    """Reset all failed tasks on an unclaimed or expired job to pending and publish it."""
+    statement = (
+        select(
+            MemoryJobModel.memory_job_id,
+            func.coalesce(MemoryJobModel.claim_expires_at >= func.now(), False),
+        )
+        .join(MemoryGroup, MemoryGroup.memory_group_id == MemoryJobModel.memory_group_id)
+        .where(MemoryJobModel.memory_job_id == memory_job_id)
+    )
+    statement = memory_group_mod_access_select(statement, user, edit_only=True)
+    try:
+        _, is_claimed = (await db.execute(statement)).one()
+    except NoResultFound as exc:
+        raise MemoryJobNotFoundException(f"Memory job {memory_job_id} not found or not accessible.") from exc
+
+    if is_claimed:
+        raise MemoryJobStateException(f"Memory job {memory_job_id} is currently claimed.")
+
+    reset_keys = await reset_failed_tasks(db, memory_job_id)
+    if not reset_keys:
+        still_claimed = await db.scalar(
+            select(func.coalesce(MemoryJobModel.claim_expires_at >= func.now(), False)).where(
+                MemoryJobModel.memory_job_id == memory_job_id
+            )
+        )
+        if still_claimed:
+            raise MemoryJobStateException(f"Memory job {memory_job_id} is currently claimed.")
+        raise MemoryJobStateException("Memory job has no failed tasks to retry.")
+
+    try:
+        await dispatcher.aenqueue_job(memory_job_id)
+    except MemoryAgentEnqueueFailedException:
+        await db.execute(
+            update(MemoryChapterTaskModel)
+            .where(
+                MemoryChapterTaskModel.memory_job_id == memory_job_id,
+                tuple_(MemoryChapterTaskModel.chapter_id, MemoryChapterTaskModel.stage_num).in_(reset_keys),
+                MemoryChapterTaskModel.task_status == JobStatus.PENDING,
+            )
+            .values(task_status=JobStatus.FAILED)
+        )
+        await db.commit()
+        raise
+    return await query_job(db, user, memory_job_id)
 
 
 async def abort_job(db: AsyncSession, user: User, memory_job_id: UUID) -> schemas.MemoryJob:

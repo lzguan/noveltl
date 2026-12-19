@@ -2485,6 +2485,75 @@ export const AbortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost422Response = S.St
 })
 
 /**
+ * @summary Retry Failed Memory Tasks
+ */
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostParams = S.Struct({
+  "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})
+
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesMin = 1;
+
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemOneStageNameDefault = 'record_memories';
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
+
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoStageNameDefault = 'summarize_conventions';
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeIncludeConventionsDefault = false;
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeStageNameDefault = 'translate_terms';
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsVersionDefault = 3;
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202Response = S.Struct({
+  "claimExpiresAt": S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null]),
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "jobParams": S.Struct({
+  "stages": S.Array(S.Union([S.Struct({
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemOneStageNameDefault))),
+  "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
+}), S.Struct({
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
+  "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoStageNameDefault)))
+}), S.Struct({
+  "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeStageNameDefault)))
+})])).check(S.isMinLength(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesMin)),
+  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsVersionDefault)))
+}),
+  "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+})
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost404Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost409Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost422Response = S.Struct({
+  "detail": S.optional(S.Array(S.Struct({
+  "ctx": S.optional(S.StructWithRest(S.Struct({
+
+}), [S.Record(S.String, S.Unknown)])),
+  "input": S.optional(S.Unknown),
+  "loc": S.Array(S.Union([S.String, S.Number])),
+  "msg": S.String,
+  "type": S.String
+})))
+})
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost503Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+/**
  * @summary Start Memory Job
  */
 export const StartMemoryJobMemoryAgentJobsMemoryJobIdStartPostParams = S.Struct({
@@ -2571,7 +2640,8 @@ export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax = 10
 
 export const ReadMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMin), S.isLessThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitDefault)))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMin), S.isLessThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitDefault))),
+  "status": S.optional(S.Union([S.Literals(['pending', 'processing', 'completed', 'failed']), S.Null]))
 })
 
 export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet200ResponseCountMin = 0;
@@ -3233,7 +3303,15 @@ export const ReadGlossaryMemoriesAtChapterMemoryGroupsMemoryGroupIdGlossaryChapt
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })).annotate({ description: 'Glossary terms described by this memory; one memory may apply to multiple related terms.' })
 }).annotate({ description: 'A memory together with the glossary terms it describes.' }))
 })
@@ -3303,7 +3381,15 @@ export const ReadGlossaryMemoriesMemoryGroupsMemoryGroupIdGlossaryMemoriesGet200
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })).annotate({ description: 'Glossary terms described by this memory; one memory may apply to multiple related terms.' })
 }).annotate({ description: 'A memory together with the glossary terms it describes.' }))
 })
@@ -3340,7 +3426,7 @@ export const addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyT
 
 
 export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBody = S.Struct({
-  "chapterContentId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "chapterContentId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
   "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "mark": S.optional(S.Union([S.String.check(S.isMinLength(addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyMarkOneMin)), S.Null])),
   "memoryContent": S.String.check(S.isMinLength(addGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPostBodyMemoryContentMin)),
@@ -3366,7 +3452,15 @@ export const AddGlossaryMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesPost200Re
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })).annotate({ description: 'Glossary terms described by this memory; one memory may apply to multiple related terms.' })
 }).annotate({ description: 'A memory together with the glossary terms it describes.' })
 
@@ -3406,7 +3500,15 @@ export const ReadTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryId
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
 export const ReadTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGet200Response = S.Array(ReadTermsForMemoryMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsGet200ResponseItem)
 
@@ -3446,7 +3548,15 @@ export const ReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemories
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
 export const ReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut200Response = S.Array(ReplaceGlossaryMemoryTermsMemoryGroupsMemoryGroupIdGlossaryMemoriesMemoryIdTermsPut200ResponseItem)
 
@@ -3507,7 +3617,15 @@ export const ReadGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet200Respon
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term together with its associated-memory count in the requested scope.' }))
 })
 
@@ -3552,7 +3670,15 @@ export const AddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPost200Respons
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
 
 export const AddGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsPost401Response = S.Struct({
@@ -3629,7 +3755,15 @@ export const EditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatch20
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
 
 export const EditGlossaryTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdPatch401Response = S.Struct({
@@ -3702,7 +3836,15 @@ export const ReadMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemo
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })).annotate({ description: 'Glossary terms described by this memory; one memory may apply to multiple related terms.' })
 }).annotate({ description: 'A memory together with the glossary terms it describes.' }))
 })
@@ -3743,7 +3885,15 @@ export const EditGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsT
   "reviewStatus": S.Literals(['pending', 'approved', 'rejected']).annotate({ description: 'Human-review state of the term. Pending terms are unverified; approved terms are verified.' }),
   "term": S.String.annotate({ description: 'Term exactly as it appears in the novel\'s source text.' }),
   "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)).annotate({ description: 'Stable identifier for the glossary term.' }),
-  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' })
+  "termKind": S.Union([S.Literals(['person', 'place', 'organization', 'technique', 'item', 'concept', 'title', 'species', 'other']), S.Null]).annotate({ description: 'Semantic kind of the glossary term, or null when it has not been categorized.' }),
+  "translation": S.optional(S.Union([S.Struct({
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "creatorType": S.Literals(['user', 'workflow', 'agent']),
+  "reviewStatus": S.Literals(['pending', 'approved', 'rejected']),
+  "termId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "translation": S.String,
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+}), S.Null]))
 }).annotate({ description: 'A glossary term represented as context for an agent.' })
 
 export const EditGlossaryTermReviewStatusMemoryGroupsMemoryGroupIdGlossaryTermsTermIdReviewStatusPatch401Response = S.Struct({

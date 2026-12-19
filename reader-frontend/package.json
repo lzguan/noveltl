@@ -7,7 +7,7 @@
 		"generate:api": "node scripts/generate-api.mjs",
 		"dev": "react-router dev",
 		"build": "react-router build",
-		"start": "react-router-serve ./build/server/index.js",
+		"start": "node server.mjs",
 		"typegen": "react-router typegen",
 		"check": "react-router typegen && tsc --noEmit",
 		"lint": "oxlint",
@@ -18,8 +18,10 @@
 		"test:ci": "vitest run"
 	},
 	"dependencies": {
+		"@react-router/express": "^7.18.7",
 		"@react-router/node": "^7.18.7",
-		"@react-router/serve": "^7.18.7",
+		"compression": "^1.8.2",
+		"express": "^4.22.3",
 		"isbot": "^5.2.5",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",

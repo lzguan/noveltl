@@ -202,9 +202,18 @@ Your VPS is now ready — continue to [editor/README.md](./editor/README.md) or 
 
 ---
 
-## 8. Optional: Automatic redeploys from GitHub Actions (Editor)
+## 8. Optional: Automatic redeploys from GitHub Actions
 
-Once you've deployed Editor at least once using **Option A** (GitHub sparse-checkout, so `/opt/noveltl/deploy/editor/ci-deploy.sh` is in a Git checkout on the VPS), you can let GitHub Actions automatically deploy merges to `master`. *(If you are deploying from a fork, also update `github.repository == 'lzguan/noveltl'` in `.github/workflows/deploy-editor.yml` to your own `owner/repo`.)*
+Once you've deployed Editor or Reader at least once using **Option A** (GitHub sparse-checkout, so `/opt/noveltl/deploy/<service>/ci-deploy.sh` is in a Git checkout on the VPS), you can let GitHub Actions automatically deploy merges to `master`. *(If you are deploying from a fork, also update `github.repository == 'lzguan/noveltl'` in `.github/workflows/deploy-editor.yml` and/or `.github/workflows/deploy-reader.yml` to your own `owner/repo`.)*
+
+The steps below use **Editor** as the example; for **Reader**, repeat with the Reader values in the table below (each VPS should have its own separate deploy key):
+
+| Setting | Editor | Reader |
+| --- | --- | --- |
+| SSH host alias | `noveltl-editor` | `noveltl-reader` |
+| Forced command | `/opt/noveltl/deploy/editor/ci-deploy.sh` | `/opt/noveltl/deploy/reader/ci-deploy.sh` |
+| GitHub Environment | `editor-prod` | `reader-prod` |
+| Secret prefix | `EDITOR_VPS_*` | `READER_VPS_*` |
 
 1. **On your computer**, generate a separate passwordless SSH key just for GitHub Actions:
    ```bash
@@ -215,7 +224,7 @@ Once you've deployed Editor at least once using **Option A** (GitHub sparse-chec
    printf 'restrict,command="/opt/noveltl/deploy/editor/ci-deploy.sh" %s\n' "$(cat /tmp/gha_deploy_editor.pub)" \
      | ssh noveltl-editor 'cat >> ~/.ssh/authorized_keys'
    ```
-3. **On GitHub**, open your repo → **Settings → Environments → New environment → `editor-prod`**, and add 4 **Environment secrets**:
+3. **On GitHub**, open your repo → **Settings → Environments → New environment → `editor-prod`** (or `reader-prod`), and add 4 **Environment secrets** (replacing `EDITOR_VPS_` with `READER_VPS_` for Reader):
    - `EDITOR_VPS_HOST`: `<VPS_IP>`
    - `EDITOR_VPS_USER`: `deploy`
    - `EDITOR_VPS_SSH_KEY`: the entire output of `cat /tmp/gha_deploy_editor`

@@ -151,6 +151,12 @@ Pulls images and starts or updates the stack.
 - Runs `docker compose pull` and `docker compose up -d --remove-orphans --wait` (which runs `reader-migrate` before starting services).
 - Reloads Caddy (`caddy reload` inside `caddy`, retrying up to 5 times) and prints `docker compose ps`.
 
+### `ci-deploy.sh [image-tag]`
+
+Non-interactive wrapper intended for a restricted SSH `authorized_keys` forced command (`restrict,command="/opt/noveltl/deploy/reader/ci-deploy.sh"`) used by GitHub Actions (`.github/workflows/deploy-reader.yml`).
+
+- Reads an optional image tag from `SSH_ORIGINAL_COMMAND` (or `$1`), validates it against `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`, runs `git pull --ff-only`, and hands off to `deploy.sh`.
+
 ### `backup.sh [--stdout]`
 
 Dumps the `reader-db` PostgreSQL database using `pg_dump --format=custom --no-owner`.

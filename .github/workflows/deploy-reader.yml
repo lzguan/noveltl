@@ -1,0 +1,130 @@
+name: Deploy Reader
+
+on:
+  workflow_run:
+    workflows: ["Publish production images"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag to deploy (default: latest; or a commit SHA for rollback)"
+        required: false
+        default: "latest"
+        type: string
+
+concurrency:
+  group: deploy-reader-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    if: >-
+      github.repository == 'lzguan/noveltl' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      should_deploy: ${{ steps.detect.outputs.should_deploy }}
+      image_tag: ${{ steps.detect.outputs.image_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether Reader deployment is affected
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '' }}
+          INPUT_TAG: ${{ inputs.image_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            TAG="${INPUT_TAG:-latest}"
+            if [[ ! "$TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$ ]]; then
+              echo "Invalid image_tag: $TAG" >&2
+              exit 1
+            fi
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "image_tag=$TAG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          PREV_SHA="$(
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-images.yml/runs?branch=master&status=completed&per_page=20" \
+              --jq "[.workflow_runs[] | select(.id != ${RUN_ID} and .conclusion == \"success\" and .head_sha != \"${HEAD_SHA}\")][0].head_sha // \"\"" \
+              2>/dev/null || true
+          )"
+
+          if [[ -n "$PREV_SHA" ]] && git cat-file -e "${PREV_SHA}^{commit}" 2>/dev/null; then
+            echo "Diffing full range ${PREV_SHA}..${HEAD_SHA}"
+            CHANGED="$(git diff --name-only "$PREV_SHA" "$HEAD_SHA")"
+          elif git rev-parse --verify "${HEAD_SHA}^1" >/dev/null 2>&1; then
+            CHANGED="$(git diff --name-only "${HEAD_SHA}^1" "$HEAD_SHA")"
+          else
+            CHANGED="$(git show --pretty="" --name-only "$HEAD_SHA")"
+          fi
+
+          if echo "$CHANGED" | grep -qE '^(reader-backend/|reader-frontend/|deploy/reader/)'; then
+            echo "Reader files changed; scheduling deploy."
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "image_tag=latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "No reader-backend/, reader-frontend/, or deploy/reader/ changes; skipping deploy."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "image_tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: Deploy Reader to VPS
+    needs: check
+    if: ${{ needs.check.outputs.should_deploy == 'true' }}
+    runs-on: ubuntu-latest
+    environment: reader-prod
+    steps:
+      - name: Deploy over SSH
+        env:
+          VPS_HOST: ${{ secrets.READER_VPS_HOST }}
+          VPS_USER: ${{ secrets.READER_VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.READER_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.READER_VPS_KNOWN_HOSTS }}
+          IMAGE_TAG: ${{ needs.check.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+
+          for var in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            if [[ -z "${!var}" ]]; then
+              echo "Missing required secret for $var in environment 'reader-prod'." >&2
+              exit 1
+            fi
+          done
+
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          printf '%s\n' "$VPS_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+
+          # The deploy key in ~/.ssh/authorized_keys uses a forced command
+          # (restrict,command="/opt/noveltl/deploy/reader/ci-deploy.sh"), so sshd
+          # always runs ci-deploy.sh and passes "$IMAGE_TAG" via SSH_ORIGINAL_COMMAND.
+          ssh \
+            -i "$HOME/.ssh/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            "${VPS_USER}@${VPS_HOST}" \
+            "$IMAGE_TAG"

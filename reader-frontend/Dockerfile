@@ -40,11 +40,12 @@ FROM base AS build
 RUN pnpm build
 
 # Production: server-side rendering needs Node at runtime, so this serves the
-# build with react-router-serve (port 3000, or $PORT) instead of a static server.
+# build with Express via server.mjs (port 3000, or $PORT) instead of a static server.
 FROM runtime AS production
 
 ENV NODE_ENV=production
 RUN pnpm install --prod --frozen-lockfile --store-dir=/home/${UNAME}/.pnpm-store
 COPY --from=build --chown=${UNAME}:${GNAME} /home/${UNAME}/reader-frontend/build ./build
+COPY --chown=${UNAME}:${GNAME} server.mjs ./
 EXPOSE 3000
 CMD pnpm run start

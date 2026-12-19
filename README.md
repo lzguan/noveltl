@@ -34,7 +34,7 @@ docker compose exec editor-backend uv run --no-sync alembic upgrade head
 docker compose exec -it editor-backend uv run --no-sync python -m scripts.seed_admin
 
 docker compose exec reader-backend uv run --no-sync alembic upgrade head
-docker compose exec -it reader-backend uv run --no-sync python scripts/manage_admins.py create-admin --username admin
+docker compose exec -it reader-backend uv run --no-sync python -m scripts.manage_admins create-admin --username admin
 
 docker compose exec ner-api uv run --no-sync alembic upgrade head
 ```
@@ -58,3 +58,8 @@ For architecture, development setup, and service internals, see [docs/README.md]
 
 Contributions are welcome via pull requests. If you are using coding agents, please follow the repository conventions in [AGENTS.md](AGENTS.md) and review all generated changes before opening a PR.
 
+## License
+
+Copyright (C) 2026 Leo Guan.
+
+This project is licensed under the GNU Affero General Public License v3.0 (see LICENSE).

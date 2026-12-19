@@ -44,7 +44,7 @@ by migrations):
 
 ```bash
 uv --directory editor-backend run python -m scripts.seed_admin
-uv --directory reader-backend run python scripts/manage_admins.py create-admin --username admin
+uv --directory reader-backend run python -m scripts.manage_admins create-admin --username admin
 ```
 
 ## Regenerate OpenAPI schemas & clients

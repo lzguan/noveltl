@@ -45,6 +45,7 @@ function browser(view: "glossary" | "translations" = "translations") {
 			chapterId={view === "glossary" ? "chapter-1" : null}
 			chapterNum={null}
 			chapterContentId={null}
+			allChapters={view === "translations"}
 			view={view}
 		/>,
 	);

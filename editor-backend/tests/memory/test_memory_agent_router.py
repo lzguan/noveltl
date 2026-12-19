@@ -287,3 +287,130 @@ def test_stage_controls_retry_only_naming_and_preserve_permissions(
     assert recording_memory_agent_dispatcher.tasks == [(job_id, chapter_id, 1)]
     recording = client.get(url, params={"stageNum": 0}, headers=_auth_headers(owner)).json()
     assert recording["taskStatus"] == "completed"
+
+
+def test_memory_tasks_status_filter_and_retry_failed_endpoint(
+    client: TestClient,
+    test_db: Session,
+    novel_permission_scenario: DatabaseScenario,
+    recording_memory_agent_dispatcher: RecordingMemoryAgentDispatcher,
+) -> None:
+    import uuid
+
+    from sqlalchemy import func, update
+
+    from src.memory.models import MemoryChapterTask, MemoryJob
+    from src.memory.types import JobStatus
+    from src.novels.models import Chapter
+
+    group = _create_group(test_db, novel_permission_scenario, "ov")
+    owner = novel_permission_scenario.users["owner"]
+    viewer = novel_permission_scenario.users["other"]
+    first = novel_permission_scenario.chapters["owner_viewer"]
+    second = Chapter(chapter_num=first.chapter_num + 1, chapter_title="Second", novel_id=first.novel_id)
+    third = Chapter(chapter_num=first.chapter_num + 2, chapter_title="Third", novel_id=first.novel_id)
+    test_db.add_all([second, third])
+    test_db.commit()
+
+    created = _create_job(client, owner, group.memory_group_id)
+    assert created.status_code == status.HTTP_201_CREATED
+    job_id = UUID(created.json()["memoryJobId"])
+
+    # No failed tasks yet -> 409.
+    no_failed = client.post(f"/memory-agent/jobs/{job_id}/retry-failed", headers=_auth_headers(owner))
+    assert no_failed.status_code == status.HTTP_409_CONFLICT
+
+    test_db.execute(
+        update(MemoryChapterTask)
+        .where(MemoryChapterTask.memory_job_id == job_id, MemoryChapterTask.chapter_id == first.chapter_id)
+        .values(task_status=JobStatus.COMPLETED)
+    )
+    test_db.execute(
+        update(MemoryChapterTask)
+        .where(
+            MemoryChapterTask.memory_job_id == job_id,
+            MemoryChapterTask.chapter_id.in_((second.chapter_id, third.chapter_id)),
+        )
+        .values(task_status=JobStatus.FAILED)
+    )
+    test_db.commit()
+
+    # Status filter returns only matching tasks and matching count.
+    failed_page = client.get(
+        f"/memory-agent/jobs/{job_id}/tasks",
+        params={"status": "failed"},
+        headers=_auth_headers(viewer),
+    )
+    assert failed_page.status_code == status.HTTP_200_OK
+    assert failed_page.json()["count"] == 2
+    assert [row["chapterId"] for row in failed_page.json()["rows"]] == [
+        str(second.chapter_id),
+        str(third.chapter_id),
+    ]
+    completed_page = client.get(
+        f"/memory-agent/jobs/{job_id}/tasks",
+        params={"status": "completed"},
+        headers=_auth_headers(viewer),
+    )
+    assert completed_page.status_code == status.HTTP_200_OK
+    assert completed_page.json()["count"] == 1
+    assert [row["chapterId"] for row in completed_page.json()["rows"]] == [str(first.chapter_id)]
+
+    # Viewer lacks edit permission -> 404.
+    assert (
+        client.post(f"/memory-agent/jobs/{job_id}/retry-failed", headers=_auth_headers(viewer)).status_code
+        == status.HTTP_404_NOT_FOUND
+    )
+
+    # Actively claimed job -> 409.
+    test_db.execute(
+        update(MemoryJob)
+        .where(MemoryJob.memory_job_id == job_id)
+        .values(claim_token=uuid.uuid4(), claim_expires_at=func.now() + timedelta(minutes=5))
+    )
+    test_db.commit()
+    claimed_resp = client.post(f"/memory-agent/jobs/{job_id}/retry-failed", headers=_auth_headers(owner))
+    assert claimed_resp.status_code == status.HTTP_409_CONFLICT
+
+    # Expired claim + enqueue failure -> 503 and tasks stay failed.
+    test_db.execute(
+        update(MemoryJob)
+        .where(MemoryJob.memory_job_id == job_id)
+        .values(claim_expires_at=func.now() - timedelta(seconds=5))
+    )
+    test_db.commit()
+    recording_memory_agent_dispatcher.enqueue_error = MemoryAgentEnqueueFailedException("broker unavailable")
+    failed_enqueue = client.post(f"/memory-agent/jobs/{job_id}/retry-failed", headers=_auth_headers(owner))
+    assert failed_enqueue.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    still_failed = client.get(
+        f"/memory-agent/jobs/{job_id}/tasks",
+        params={"status": "failed"},
+        headers=_auth_headers(owner),
+    ).json()
+    assert still_failed["count"] == 2
+
+    # Successful retry-failed -> 202, resets all failed tasks to pending, enqueues job.
+    recording_memory_agent_dispatcher.enqueue_error = None
+    retried = client.post(f"/memory-agent/jobs/{job_id}/retry-failed", headers=_auth_headers(owner))
+    assert retried.status_code == status.HTTP_202_ACCEPTED
+    assert retried.json()["memoryJobId"] == str(job_id)
+    assert recording_memory_agent_dispatcher.jobs == [job_id]
+
+    pending_page = client.get(
+        f"/memory-agent/jobs/{job_id}/tasks",
+        params={"status": "pending"},
+        headers=_auth_headers(owner),
+    ).json()
+    assert pending_page["count"] == 2
+    assert [row["chapterId"] for row in pending_page["rows"]] == [
+        str(second.chapter_id),
+        str(third.chapter_id),
+    ]
+    assert (
+        client.get(
+            f"/memory-agent/jobs/{job_id}/tasks",
+            params={"status": "completed"},
+            headers=_auth_headers(owner),
+        ).json()["count"]
+        == 1
+    )

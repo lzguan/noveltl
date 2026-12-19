@@ -1,41 +1,28 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
 
 import {
-	readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet,
-	retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost,
+	retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost,
+	startMemoryJobMemoryAgentJobsMemoryJobIdStartPost,
 } from "@/api/endpoints/default/default";
-import type { MemoryChapterTask, MemoryJobSummary } from "@/api/models";
+import type { MemoryJobSummary } from "@/api/models";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryJobCard } from "./MemoryJobCard";
 
-// Replace the HTTP boundary; keep the card, task rows, and loading hook real.
+// Replace the HTTP boundary; keep the card and its job-level controls real.
 vi.mock("@/api/endpoints/default/default", () => ({
-	readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet: vi.fn(),
-	retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost: vi.fn(),
+	abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost: vi.fn(),
+	removeMemoryJobMemoryAgentJobsMemoryJobIdDelete: vi.fn(),
+	retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost: vi.fn(),
+	startMemoryJobMemoryAgentJobsMemoryJobIdStartPost: vi.fn(),
 }));
 
-const recording: MemoryChapterTask = {
-	memoryJobId: "job-1",
-	chapterId: "chapter-1",
-	chapterNum: 1,
-	stageNum: 0,
-	taskStatus: "completed",
-	attemptCount: 1,
-	createdAt: "2026-11-01T00:00:00Z",
-	updatedAt: "2026-11-01T00:00:00Z",
-};
-const naming: MemoryChapterTask = {
-	...recording,
-	stageNum: 1,
-	taskStatus: "failed",
-};
 const summary: MemoryJobSummary = {
 	job: {
 		memoryJobId: "job-1",
 		memoryGroupId: "group-1",
 		claimExpiresAt: null,
-		createdAt: recording.createdAt,
-		updatedAt: recording.updatedAt,
+		createdAt: "2026-11-01T00:00:00Z",
+		updatedAt: "2026-11-01T00:00:00Z",
 		jobParams: {
 			version: 3,
 			stages: [
@@ -48,47 +35,76 @@ const summary: MemoryJobSummary = {
 			],
 		},
 	},
-	taskCounts: { completed: 1, pending: 0, processing: 0, failed: 1 },
+	taskCounts: { completed: 1, pending: 2, processing: 0, failed: 1 },
 	isClaimed: false,
 };
 
-function Harness() {
-	const [expanded, setExpanded] = useState(false);
-	return (
-		<MemoryJobCard
-			summary={summary}
-			claimed={false}
-			expanded={expanded}
-			watchingDispatch={false}
-			refreshingSummary={false}
-			onExpandedChange={setExpanded}
-			onReloadSummary={async () => true}
-			onRemoveJob={() => {}}
-			onWatchDispatch={() => {}}
-		/>
-	);
-}
+describe("MemoryJobCard", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
 
-it("retries the naming stage while showing recording as completed", async () => {
-	vi.mocked(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet).mockResolvedValue({
-		data: { count: 2, rows: [recording, naming] },
-		status: 200,
-		headers: new Headers(),
+	it("retries all failed tasks from the card and notifies dispatch", async () => {
+		const onReloadSummary = vi.fn(async () => true);
+		const onWatchDispatch = vi.fn();
+		vi.mocked(
+			retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost,
+		).mockResolvedValue({
+			data: summary.job,
+			status: 202,
+			headers: new Headers(),
+		});
+
+		render(
+			<MemoryJobCard
+				summary={summary}
+				claimed={false}
+				refreshingSummary={false}
+				onOpenTasks={() => {}}
+				onReloadSummary={onReloadSummary}
+				onRemoveJob={() => {}}
+				onWatchDispatch={onWatchDispatch}
+			/>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "Retry failed (1)" }));
+
+		await waitFor(() =>
+			expect(
+				retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost,
+			).toHaveBeenCalledWith("job-1"),
+		);
+		expect(onWatchDispatch).toHaveBeenCalledOnce();
+		expect(onReloadSummary).toHaveBeenCalledOnce();
 	});
-	vi.mocked(retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost).mockResolvedValue({
-		data: { ...naming, taskStatus: "pending" },
-		status: 202,
-		headers: new Headers(),
+
+	it("shows job-level action errors directly on the card", async () => {
+		vi.mocked(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost).mockResolvedValue({
+			data: { detail: "Another job is already running." },
+			status: 409,
+			headers: new Headers(),
+		});
+
+		render(
+			<MemoryJobCard
+				summary={{
+					...summary,
+					taskCounts: { completed: 0, pending: 2, processing: 0, failed: 0 },
+				}}
+				claimed={false}
+				refreshingSummary={false}
+				onOpenTasks={() => {}}
+				onReloadSummary={async () => true}
+				onRemoveJob={() => {}}
+				onWatchDispatch={() => {}}
+			/>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "Start memory-agent job" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Another job is already running.",
+		);
+		expect(screen.getByRole("button", { name: "Inspect job tasks" })).toBeVisible();
 	});
-	render(<Harness />);
-	fireEvent.click(screen.getByRole("button", { name: /Memory agent/ }));
-	expect(await screen.findByText(/Chapter 1 · Record memories/)).toBeVisible();
-	expect(screen.getByText(/Chapter 1 · Translate terms/)).toBeVisible();
-	expect(screen.getByText("Done")).toBeVisible();
-	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-	await waitFor(() =>
-		expect(
-			retryMemoryTaskMemoryAgentJobsMemoryJobIdTasksChapterIdRetryPost,
-		).toHaveBeenCalledWith("job-1", "chapter-1", { stageNum: 1 }),
-	);
 });

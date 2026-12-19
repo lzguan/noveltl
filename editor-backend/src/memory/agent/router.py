@@ -32,6 +32,7 @@ from src.memory.agent.service import (
     query_jobs,
     query_task,
     query_tasks,
+    retry_failed_tasks,
     retry_task,
     start_job,
     start_task,
@@ -51,6 +52,7 @@ from src.memory.exceptions import (
     MemoryJobNotFoundException,
     MemoryJobStateException,
 )
+from src.memory.types import JobStatus
 from src.schemas import DetailHTTPErrorResponse
 
 router = APIRouter(prefix="/memory-agent")
@@ -203,9 +205,10 @@ async def read_memory_tasks(
     current_user: Annotated[User, Depends(get_current_user)],
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    task_status: Annotated[JobStatus | None, Query(alias="status")] = None,
 ) -> MemoryChapterTaskPage:
     try:
-        return await query_tasks(db, current_user, memory_job_id, skip, limit)
+        return await query_tasks(db, current_user, memory_job_id, skip, limit, task_status)
     except MemoryJobNotFoundException as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
@@ -246,6 +249,32 @@ async def start_memory_job(
 ) -> MemoryJob:
     try:
         return await start_job(db, current_user, dispatcher, memory_job_id)
+    except MemoryJobNotFoundException as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except MemoryJobStateException as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except MemoryAgentEnqueueFailedException as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@router.post(
+    "/jobs/{memoryJobId}/retry-failed",
+    response_model=MemoryJob,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        404: {"model": DetailHTTPErrorResponse},
+        409: {"model": DetailHTTPErrorResponse},
+        503: {"model": DetailHTTPErrorResponse},
+    },
+)
+async def retry_failed_memory_tasks(
+    memory_job_id: Annotated[UUID, Path(alias="memoryJobId")],
+    db: Annotated[AsyncSession, Depends(get_async_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    dispatcher: Annotated[MemoryAgentDispatcher, Depends(get_dispatcher)],
+) -> MemoryJob:
+    try:
+        return await retry_failed_tasks(db, current_user, dispatcher, memory_job_id)
     except MemoryJobNotFoundException as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except MemoryJobStateException as exc:

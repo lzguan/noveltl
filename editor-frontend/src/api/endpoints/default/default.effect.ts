@@ -2485,6 +2485,75 @@ export const AbortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost422Response = S.St
 })
 
 /**
+ * @summary Retry Failed Memory Tasks
+ */
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPostParams = S.Struct({
+  "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})
+
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesMin = 1;
+
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemOneStageNameDefault = 'record_memories';
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoSinceChapterNumOneMin = 0;
+
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoStageNameDefault = 'summarize_conventions';
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeIncludeConventionsDefault = false;
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeStageNameDefault = 'translate_terms';
+export const retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsVersionDefault = 3;
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202Response = S.Struct({
+  "claimExpiresAt": S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null]),
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "jobParams": S.Struct({
+  "stages": S.Array(S.Union([S.Struct({
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemOneStageNameDefault))),
+  "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
+}), S.Struct({
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
+  "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoStageNameDefault)))
+}), S.Struct({
+  "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeStageNameDefault)))
+})])).check(S.isMinLength(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesMin)),
+  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsVersionDefault)))
+}),
+  "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "updatedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/))
+})
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost404Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost409Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost422Response = S.Struct({
+  "detail": S.optional(S.Array(S.Struct({
+  "ctx": S.optional(S.StructWithRest(S.Struct({
+
+}), [S.Record(S.String, S.Unknown)])),
+  "input": S.optional(S.Unknown),
+  "loc": S.Array(S.Union([S.String, S.Number])),
+  "msg": S.String,
+  "type": S.String
+})))
+})
+
+export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost503Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+/**
  * @summary Start Memory Job
  */
 export const StartMemoryJobMemoryAgentJobsMemoryJobIdStartPostParams = S.Struct({
@@ -2571,7 +2640,8 @@ export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax = 10
 
 export const ReadMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryParams = S.Struct({
   "skip": S.Number.check(S.isGreaterThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQuerySkipMin)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQuerySkipDefault))),
-  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMin), S.isLessThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitDefault)))
+  "limit": S.Number.check(S.isGreaterThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMin), S.isLessThanOrEqualTo(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetQueryLimitDefault))),
+  "status": S.optional(S.Union([S.Literals(['pending', 'processing', 'completed', 'failed']), S.Null]))
 })
 
 export const readMemoryTasksMemoryAgentJobsMemoryJobIdTasksGet200ResponseCountMin = 0;

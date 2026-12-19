@@ -23,6 +23,7 @@ from src.memory.agent.service import (
     query_jobs,
     query_task,
     query_tasks,
+    retry_failed_tasks,
     retry_task,
     start_task,
 )
@@ -211,3 +212,43 @@ async def test_deleting_memory_group_cascades_jobs_and_tasks(
             select(MemoryChapterTask).where(MemoryChapterTask.memory_job_id == job.memory_job_id)
         )
     ).all() == []
+
+
+async def test_retry_failed_tasks_reverts_only_reset_tasks_on_enqueue_failure(
+    async_test_db: AsyncSession,
+    novel_permission_scenario: DatabaseScenario,
+) -> None:
+    group = await _create_group(async_test_db, novel_permission_scenario, "oe")
+    editor = novel_permission_scenario.users["other"]
+    first = novel_permission_scenario.chapters["owner_editor"]
+    second = Chapter(chapter_num=first.chapter_num + 1, chapter_title="Second", novel_id=first.novel_id)
+    third = Chapter(chapter_num=first.chapter_num + 2, chapter_title="Third", novel_id=first.novel_id)
+    async_test_db.add_all([second, third])
+    await async_test_db.commit()
+
+    job = await create_job(async_test_db, editor, group.memory_group_id, None, None, PARAMS)
+    await async_test_db.execute(
+        update(MemoryChapterTask)
+        .where(MemoryChapterTask.memory_job_id == job.memory_job_id, MemoryChapterTask.chapter_id == first.chapter_id)
+        .values(task_status=JobStatus.COMPLETED)
+    )
+    await async_test_db.execute(
+        update(MemoryChapterTask)
+        .where(MemoryChapterTask.memory_job_id == job.memory_job_id, MemoryChapterTask.chapter_id == second.chapter_id)
+        .values(task_status=JobStatus.FAILED)
+    )
+    await async_test_db.commit()
+
+    dispatcher = RecordingMemoryAgentDispatcher(enqueue_error=MemoryAgentEnqueueFailedException("broker unavailable"))
+    with pytest.raises(MemoryAgentEnqueueFailedException, match="broker unavailable"):
+        await retry_failed_tasks(async_test_db, editor, dispatcher, job.memory_job_id)
+
+    assert (await query_task(async_test_db, editor, job.memory_job_id, first.chapter_id)).task_status == (
+        JobStatus.COMPLETED
+    )
+    assert (await query_task(async_test_db, editor, job.memory_job_id, second.chapter_id)).task_status == (
+        JobStatus.FAILED
+    )
+    assert (await query_task(async_test_db, editor, job.memory_job_id, third.chapter_id)).task_status == (
+        JobStatus.PENDING
+    )

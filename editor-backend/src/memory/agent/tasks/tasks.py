@@ -58,7 +58,7 @@ from src.memory.workspaces import WorkspaceCommitUnknownError, discard_workspace
 from src.novels.models import Chapter, ChapterContent
 
 logger = logging.getLogger(__name__)
-DEFAULT_CLAIM_DURATION = timedelta(minutes=30)
+DEFAULT_CLAIM_DURATION = timedelta(minutes=5)
 DEFAULT_MAX_TASK_RETRIES = 3
 DEFAULT_RETRY_BASE_DELAY_SECONDS = 2.0
 DEFAULT_RETRY_MAX_DELAY_SECONDS = 30.0

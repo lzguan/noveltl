@@ -20,7 +20,7 @@ export function GlossaryTermPicker({
 	setTermSelected: (term: GlossaryTerm, selected: boolean) => void;
 }) {
 	const picker = useGlossaryTerms(memoryGroupId, null, {
-		initialShowAllTerms: true,
+		allChapters: true,
 		includeTranslations: false,
 	});
 

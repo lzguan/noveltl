@@ -8,13 +8,19 @@ import { PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { CreateMemoryJobForm } from "./CreateMemoryJobForm";
 import { MemoryJobCard } from "./MemoryJobCard";
+import { MemoryJobTasksDialog } from "./MemoryJobTasksDialog";
 
 export function MemoryJobBrowser({ memoryGroupId }: { memoryGroupId: string }) {
 	const jobs = useMemoryJobs(memoryGroupId);
-	const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
+	const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 	const [createJobOpen, setCreateJobOpen] = useState(false);
 
 	useLoadEffect(jobs.loadJobs);
+
+	const selectedSummary =
+		jobs.jobs.status === "ready" && selectedJobId !== null
+			? (jobs.jobs.data.find((summary) => summary.job.memoryJobId === selectedJobId) ?? null)
+			: null;
 
 	async function jobCreated() {
 		await jobs.reloadJobs();
@@ -81,16 +87,12 @@ export function MemoryJobBrowser({ memoryGroupId }: { memoryGroupId: string }) {
 									key={memoryJobId}
 									summary={summary}
 									claimed={jobs.isClaimed(summary)}
-									expanded={expandedJobId === memoryJobId}
-									watchingDispatch={jobs.watchingDispatch}
 									refreshingSummary={jobs.refreshingJobIds.has(memoryJobId)}
-									onExpandedChange={(expanded) =>
-										setExpandedJobId(expanded ? memoryJobId : null)
-									}
+									onOpenTasks={() => setSelectedJobId(memoryJobId)}
 									onReloadSummary={() => jobs.reloadJob(memoryJobId)}
 									onRemoveJob={() => {
 										jobs.removeJob(memoryJobId);
-										setExpandedJobId((current) =>
+										setSelectedJobId((current) =>
 											current === memoryJobId ? null : current,
 										);
 									}}
@@ -101,6 +103,19 @@ export function MemoryJobBrowser({ memoryGroupId }: { memoryGroupId: string }) {
 					</div>
 				)}
 			</div>
+
+			{selectedSummary !== null && (
+				<MemoryJobTasksDialog
+					key={selectedSummary.job.memoryJobId}
+					summary={selectedSummary}
+					claimed={jobs.isClaimed(selectedSummary)}
+					watchingDispatch={jobs.watchingDispatch}
+					refreshingSummary={jobs.refreshingJobIds.has(selectedSummary.job.memoryJobId)}
+					onClose={() => setSelectedJobId(null)}
+					onReloadSummary={() => jobs.reloadJob(selectedSummary.job.memoryJobId)}
+					onWatchDispatch={jobs.watchDispatch}
+				/>
+			)}
 
 			{createJobOpen && (
 				<CreateMemoryJobForm

@@ -6354,6 +6354,58 @@ paths:
       - OAuth2PasswordBearer: []
       - APIKeyCookie: []
       summary: Abort Memory Job
+  /memory-agent/jobs/{memoryJobId}/retry-failed:
+    post:
+      operationId: retry_failed_memory_tasks_memory_agent_jobs__memoryJobId__retry_failed_post
+      parameters:
+      - in: path
+        name: memoryJobId
+        required: true
+        schema:
+          format: uuid
+          title: Memoryjobid
+          type: string
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryJob'
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Service Unavailable
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
+      summary: Retry Failed Memory Tasks
   /memory-agent/jobs/{memoryJobId}/start:
     post:
       operationId: start_memory_job_memory_agent_jobs__memoryJobId__start_post
@@ -6434,6 +6486,14 @@ paths:
           minimum: 1
           title: Limit
           type: integer
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/JobStatus'
+          - type: 'null'
+          title: Status
       responses:
         '200':
           content:

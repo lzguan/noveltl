@@ -4,6 +4,7 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
+import type { JobStatus } from './jobStatus';
 
 export type ReadMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetParams = {
   /** @minimum 0 */
@@ -13,4 +14,5 @@ export type ReadMemoryTasksMemoryAgentJobsMemoryJobIdTasksGetParams = {
    * @maximum 100
    */
   limit?: number;
+  status?: JobStatus | null;
 };

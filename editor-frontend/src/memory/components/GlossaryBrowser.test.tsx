@@ -83,13 +83,14 @@ function openMenu(label: string) {
 	fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
 }
 
-function renderBrowser(chapterContentId: string | null = "content-12") {
+function renderBrowser(chapterContentId: string | null = "content-12", allChapters = false) {
 	return render(
 		<GlossaryBrowser
 			memoryGroupId="group-1"
 			chapterId="chapter-12"
 			chapterNum={12}
 			chapterContentId={chapterContentId}
+			allChapters={allChapters}
 			view="glossary"
 		/>,
 	);
@@ -158,26 +159,37 @@ describe("GlossaryBrowser", () => {
 			).toHaveBeenCalledTimes(2),
 		);
 
-		fireEvent.click(screen.getByRole("switch", { name: "Show all terms" }));
+		fireEvent.click(screen.getByRole("button", { name: "Refresh glossary terms" }));
 		await waitFor(() =>
 			expect(
 				readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
-			).toHaveBeenLastCalledWith(
-				"group-1",
-				{ skip: 0, limit: 20, chapterId: undefined, search: "Lin" },
-				expect.objectContaining({ signal: expect.any(AbortSignal) }),
-			),
+			).toHaveBeenCalledTimes(3),
 		);
 		expect(await screen.findByRole("button", { name: /14 memories/ })).toHaveAttribute(
 			"aria-expanded",
 			"false",
 		);
+	});
 
-		fireEvent.click(screen.getByRole("button", { name: "Refresh glossary terms" }));
-		await waitFor(() =>
-			expect(
-				readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet,
-			).toHaveBeenCalledTimes(4),
+	it("loads unscoped terms and nested memories when All chapters is enabled", async () => {
+		renderBrowser("content-12", true);
+
+		await screen.findByRole("button", { name: /14 memories/ });
+		expect(readGlossaryTermsMemoryGroupsMemoryGroupIdGlossaryTermsGet).toHaveBeenCalledWith(
+			"group-1",
+			{ skip: 0, limit: 20, chapterId: undefined, search: undefined },
+			expect.objectContaining({ signal: expect.any(AbortSignal) }),
+		);
+
+		fireEvent.click(await screen.findByRole("button", { name: /14 memories/ }));
+		expect(await screen.findByText("青阳镇")).toBeVisible();
+		expect(
+			readMemoriesForTermMemoryGroupsMemoryGroupIdGlossaryTermsTermIdMemoriesGet,
+		).toHaveBeenCalledWith(
+			"group-1",
+			"term-1",
+			{ skip: 0, limit: 10, chapterId: undefined },
+			expect.objectContaining({ signal: expect.any(AbortSignal) }),
 		);
 	});
 

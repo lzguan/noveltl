@@ -114,6 +114,7 @@ export function CreateGlossaryMemoryDialog({
 							</FieldLabel>
 							<Textarea
 								id="create-glossary-memory-content"
+								className="field-sizing-fixed h-36 resize-none overflow-y-auto"
 								value={form.memoryContent}
 								disabled={submitting}
 								rows={4}

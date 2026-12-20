@@ -119,6 +119,27 @@ class TranslationTask(Base):
     )
 
 
+class TranslationTaskFailure(Base):
+    __tablename__ = "translation_task_failures"
+
+    failure_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("translation_tasks.task_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    attempt_num: Mapped[int] = mapped_column(Integer, nullable=False)
+    request_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
+    partial_output_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
+    error_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
+    provider_batch_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provider_output_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("task_id", "attempt_num"),
+        CheckConstraint("attempt_num >= 1", name="ck_translation_task_failure_attempt_num"),
+    )
+
+
 class TranslationChapterOutput(Base):
     __tablename__ = "translation_chapter_outputs"
 

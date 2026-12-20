@@ -1,5 +1,5 @@
 from src.files.dependencies import get_async_object_store
-from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, StepSpec, register_steps
+from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, FinalStepSpec, register_steps
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import iter_initial_records, stage_types
 from src.translations.actions.common.outputs import output_records
@@ -28,12 +28,11 @@ async def load(context: ActionTaskContext) -> None:
 
 
 STEPS: tuple[ActionStepSpec, ...] = (
-    StepSpec(
+    FinalStepSpec(
         load,
-        name=LOAD_INPUTS_LOAD,
+        step_name=LOAD_INPUTS_LOAD,
         expect=TranslationTaskStatus.READY,
         during=TranslationTaskStatus.FINALIZING,
-        finish=TranslationTaskStatus.COMPLETE,
         lease_seconds=_LEASE_SECONDS,
     ),
 )

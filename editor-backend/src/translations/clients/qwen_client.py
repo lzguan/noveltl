@@ -36,7 +36,9 @@ class QwenClient(BatchJobClient):
             return BatchJobPending()
         elif response.status == "completed":
             if not response.output_file_id:
-                raise ValueError(f"Batch job {job_id} completed without an output file ID")
+                return BatchJobFailed(
+                    error=f"Batch job {job_id} completed without an output file ID (error_file_id={response.error_file_id})"
+                )
 
             return BatchJobComplete(output_id=BatchOutputId(response.output_file_id))
         else:
@@ -60,5 +62,14 @@ class QwenClient(BatchJobClient):
     async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
         async with self._client() as client:
             async with client.files.with_streaming_response.content(file_id=output_id) as response:
+                async for chunk in response.iter_bytes():
+                    yield chunk
+
+    async def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        async with self._client() as client:
+            batch = await client.batches.retrieve(job_id)
+            if not batch.error_file_id:
+                return
+            async with client.files.with_streaming_response.content(file_id=batch.error_file_id) as response:
                 async for chunk in response.iter_bytes():
                     yield chunk

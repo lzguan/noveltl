@@ -1,7 +1,7 @@
 import logging
 import time
 import uuid
-from collections.abc import Callable, Coroutine
+from collections.abc import Coroutine
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Any
@@ -15,9 +15,13 @@ from src.translations.actions.actions import (
     ActionCallback,
     ActionCallbacks,
     ActionStep,
+    ActionStepSpec,
     ActionTask,
     ActionTaskContext,
+    FinalStepSpec,
     PollCallback,
+    PollSpec,
+    StepSpec,
 )
 from src.translations.actions.execution.runner import ready_next_task, run_claimed_step
 from src.translations.types import ActionName, TranslationTaskStatus
@@ -32,6 +36,14 @@ def get_taskiq_session_local() -> async_sessionmaker[AsyncSession]:
 logger = logging.getLogger(__name__)
 
 
+def _to_poll(action_callback: ActionCallback) -> PollCallback:
+    async def run(context: ActionTaskContext) -> bool:
+        await action_callback(context)
+        return True
+
+    return run
+
+
 class TaskiqActionCallbacks(ActionCallbacks):
     def __init__(
         self,
@@ -42,96 +54,55 @@ class TaskiqActionCallbacks(ActionCallbacks):
         self.broker = broker
         self.schedule_source = schedule_source
         self._intermediate: list[AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]] = []
+        self._tasks_by_name: dict[str, AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]] = {}
         self._steps: list[ActionStep] = []
         self._callbacks_dict = callbacks_dict
 
-    def new_func(
-        self,
-        *,
-        expect: TranslationTaskStatus,
-        during: TranslationTaskStatus,
-        finish: TranslationTaskStatus,
-        lease_seconds: int = 300,
-        name: str | None = None,
-    ) -> Callable[[ActionCallback], ActionTask]:
-        def decorate(f: ActionCallback) -> ActionTask:
-            async def run(context: ActionTaskContext) -> bool:
-                await f(context)
-                return True
+    def register(self, spec: ActionStepSpec) -> ActionTask:
+        match spec:
+            case PollSpec():
+                if spec.interval_seconds <= 0:
+                    raise ValueError("interval_seconds must be positive")
+                callback: PollCallback = spec.callback
+                next_step: str | None = spec.next_step
+                interval_seconds = spec.interval_seconds
+            case StepSpec():
+                callback = _to_poll(spec.callback)
+                next_step = spec.next_step
+                interval_seconds = 60
+            case FinalStepSpec():
+                callback = _to_poll(spec.callback)
+                next_step = None
+                interval_seconds = 60
 
-            return self._register(
-                run,
-                name=name if name is not None else f"{f.__module__}.{f.__qualname__}",
-                expect=expect,
-                during=during,
-                finish=finish,
-                lease_seconds=lease_seconds,
-            )
-
-        return decorate
-
-    def new_poll(
-        self,
-        *,
-        expect: TranslationTaskStatus,
-        during: TranslationTaskStatus,
-        finish: TranslationTaskStatus,
-        interval_seconds: int = 60,
-        lease_seconds: int = 300,
-        name: str | None = None,
-    ) -> Callable[[PollCallback], ActionTask]:
-        if interval_seconds <= 0:
-            raise ValueError("interval_seconds must be positive")
-
-        def decorate(f: PollCallback) -> ActionTask:
-            return self._register(
-                f,
-                name=name if name is not None else f"{f.__module__}.{f.__qualname__}",
-                expect=expect,
-                during=during,
-                finish=finish,
-                lease_seconds=lease_seconds,
-                interval_seconds=interval_seconds,
-            )
-
-        return decorate
-
-    def _register(
-        self,
-        f: PollCallback,
-        *,
-        name: str,
-        expect: TranslationTaskStatus,
-        during: TranslationTaskStatus,
-        finish: TranslationTaskStatus,
-        lease_seconds: int,
-        interval_seconds: int = 60,
-    ) -> ActionTask:
-        if lease_seconds <= 0:
+        if spec.lease_seconds <= 0:
             raise ValueError("lease_seconds must be positive")
-        duration = timedelta(seconds=lease_seconds)
-        idx = len(self._intermediate)
+        if spec.step_name in self._tasks_by_name:
+            raise ValueError(f"Duplicate action step name {spec.step_name!r}")
+        if any(step.expect == spec.expect for step in self._steps):
+            raise ValueError(f"Duplicate action step for expect status {spec.expect}")
+        duration = timedelta(seconds=spec.lease_seconds)
 
         async def run_step(x: uuid.UUID) -> None:
             started_at = time.monotonic()
             outcome = await run_claimed_step(
                 get_taskiq_session_local(),
                 x,
-                f,
-                expect=expect,
-                during=during,
-                finish=finish,
+                callback,
+                expect=spec.expect,
+                during=spec.during,
+                finish=spec.finish,
                 duration=duration,
                 interval_seconds=interval_seconds,
             )
             elapsed = time.monotonic() - started_at
             if outcome == "unclaimed":
-                logger.debug("Translation step unclaimed step=%s task_id=%s", name, x)
+                logger.debug("Translation step unclaimed step=%s task_id=%s", spec.step_name, x)
                 return
             if outcome == "pending":
                 logger.debug(
                     "Translation step pending step=%s task_id=%s retry_in=%ss elapsed=%.1fs",
-                    name,
+                    spec.step_name,
                     x,
                     interval_seconds,
                     elapsed,
@@ -140,22 +111,23 @@ class TaskiqActionCallbacks(ActionCallbacks):
             else:
                 logger.info(
                     "Translation step completed step=%s task_id=%s status=%s elapsed=%.1fs",
-                    name,
+                    spec.step_name,
                     x,
-                    finish.value,
+                    spec.finish.value,
                     elapsed,
                 )
-                if idx + 1 < len(self._intermediate):
-                    await self._intermediate[idx + 1].kiq(str(x))
+                if next_step is not None:
+                    await self._tasks_by_name[next_step].kiq(str(x))
                 else:
                     await self.exitpoint(x)
 
         # Messages carry the task ID as a string; the payload must be JSON.
-        @self.broker.task(task_name=name)
+        @self.broker.task(task_name=spec.step_name)
         async def taskiq_task(task_id: str) -> None:
             await run_step(uuid.UUID(task_id))
 
         self._intermediate.append(taskiq_task)
+        self._tasks_by_name[spec.step_name] = taskiq_task
 
         async def dispatch(task_id: uuid.UUID, *, delay: timedelta | None = None) -> None:
             # A deadline already passed means the gate is open; send at once.
@@ -165,7 +137,7 @@ class TaskiqActionCallbacks(ActionCallbacks):
                 # Never earlier than the deadline: the poll gate drops an early message.
                 await taskiq_task.schedule_by_time(self.schedule_source, datetime.now(UTC) + delay, str(task_id))
 
-        self._steps.append(ActionStep(expect, during, finish, dispatch))
+        self._steps.append(ActionStep(spec.expect, spec.during, spec.finish, dispatch))
         return run_step
 
     def resume_step(self, state: TranslationTaskStatus) -> ActionStep | None:

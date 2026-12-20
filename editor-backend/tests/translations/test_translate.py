@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from src.files.access import insert_file, upload_file
 from src.files.models import StoredFile
+from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.conventions.types import ConventionCategory
 from src.memory.schemas import Memory as MemorySchema
@@ -96,6 +97,9 @@ class FakeBatchClient:
     async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
         raise AssertionError("Polling must not download results")
         yield b""
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        return as_async_iter(())
 
 
 @pytest.fixture

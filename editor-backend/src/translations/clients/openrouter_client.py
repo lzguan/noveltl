@@ -8,6 +8,7 @@ from urllib.parse import quote
 import httpx2
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from src.lib.aiter import as_async_iter
 from src.translations.clients.batch_jobs import (
     BatchJobClient,
     BatchJobComplete,
@@ -139,3 +140,6 @@ class OpenRouterClient(BatchJobClient):
             raise ValueError("OpenRouter batch results are not available")
         for result in batch.results:
             yield json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8") + b"\n"
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        return as_async_iter(())

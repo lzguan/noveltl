@@ -50,3 +50,7 @@ class BatchJobClient(Protocol):
         Each call starts a new download so finalization can retry independently.
         """
         ...
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        """Stream provider-side batch error file bytes when the provider separates them from output."""
+        ...

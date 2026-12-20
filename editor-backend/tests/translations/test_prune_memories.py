@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from src.files.access import insert_file, upload_file
 from src.files.models import StoredFile
+from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType
@@ -76,6 +77,9 @@ class PruningClient:
         )
         for offset in range(0, len(output), 7):
             yield output[offset : offset + 7]
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        return as_async_iter(())
 
 
 def _by_key(records: list[TranslationRecord]) -> list[TranslationRecord]:

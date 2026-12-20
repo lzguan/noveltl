@@ -8,7 +8,14 @@ from collections.abc import AsyncIterator
 from src.files.access import fetch_file, get_file
 from src.files.dependencies import get_async_object_store
 from src.novels.constants import MAX_CHAPTER_TITLE_LEN
-from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, PollSpec, StepSpec, register_steps
+from src.translations.actions.actions import (
+    ActionStepSpec,
+    ActionTaskContext,
+    FinalStepSpec,
+    PollSpec,
+    StepSpec,
+    register_steps,
+)
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
     group_by_chapter,
@@ -234,34 +241,36 @@ async def finalize(context: ActionTaskContext) -> None:
 STEPS: tuple[ActionStepSpec, ...] = (
     StepSpec(
         prepare,
-        name=TRANSLATE_PREPARE,
+        step_name=TRANSLATE_PREPARE,
         expect=TranslationTaskStatus.READY,
         during=TranslationTaskStatus.PREPARING,
         finish=TranslationTaskStatus.PREPARED,
+        next_step=TRANSLATE_SUBMIT,
         lease_seconds=_PREPARE_LEASE_SECONDS,
     ),
     StepSpec(
         submit,
-        name=TRANSLATE_SUBMIT,
+        step_name=TRANSLATE_SUBMIT,
         expect=TranslationTaskStatus.PREPARED,
         during=TranslationTaskStatus.SUBMITTING,
         finish=TranslationTaskStatus.PROCESSING,
+        next_step=TRANSLATE_POLL,
         lease_seconds=_SUBMIT_LEASE_SECONDS,
     ),
     PollSpec(
         poll,
-        name=TRANSLATE_POLL,
+        step_name=TRANSLATE_POLL,
         expect=TranslationTaskStatus.PROCESSING,
         during=TranslationTaskStatus.PROCESSING,
         finish=TranslationTaskStatus.PROCESSED,
+        next_step=TRANSLATE_FINALIZE,
         interval_seconds=60,
     ),
-    StepSpec(
+    FinalStepSpec(
         finalize,
-        name=TRANSLATE_FINALIZE,
+        step_name=TRANSLATE_FINALIZE,
         expect=TranslationTaskStatus.PROCESSED,
         during=TranslationTaskStatus.FINALIZING,
-        finish=TranslationTaskStatus.COMPLETE,
         lease_seconds=_FINALIZE_LEASE_SECONDS,
     ),
 )

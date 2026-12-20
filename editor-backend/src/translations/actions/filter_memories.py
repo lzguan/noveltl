@@ -18,7 +18,7 @@ from src.memory.plugins.glossary.marks import (
 from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
 from src.memory.schemas import Memory
 from src.memory.types import MemoryType, ReviewStatus
-from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, StepSpec, register_steps
+from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, FinalStepSpec, register_steps
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
     group_by_chapter,
@@ -226,12 +226,11 @@ async def filter_stage(context: ActionTaskContext) -> None:
 
 
 STEPS: tuple[ActionStepSpec, ...] = (
-    StepSpec(
+    FinalStepSpec(
         filter_stage,
-        name=FILTER_MEMORIES_FILTER,
+        step_name=FILTER_MEMORIES_FILTER,
         expect=State.READY,
         during=State.FINALIZING,
-        finish=State.COMPLETE,
         lease_seconds=_LEASE_SECONDS,
     ),
 )

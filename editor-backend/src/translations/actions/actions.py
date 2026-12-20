@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Protocol
+from typing import Literal, Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,88 +35,79 @@ class ActionStep:
     dispatch: StepDispatcher
 
 
-class ActionCallbacks(Protocol):
-    """
-    Conceptually, entrypoint should be a function that dispatches a task to the "next" step in this action, and exitpoint should be a function that dispatches the entrypoint to the "next" action in the stages pipeline. new_func should take a plain function and record it as a dispatcher for a step in this action, which then automatically dispatches the next step at the end.
-
-    In practice the implementation will be absolutely cursed. This doesn't matter because this is a personal project, but I would not recommend using this as a model for your own code. Admittedly this implementation is kind of an experiment.
-    """
-
-    async def entrypoint(self, x: uuid.UUID) -> None: ...
-
-    def resume_step(self, state: TranslationTaskStatus) -> ActionStep | None: ...
-
-    def new_func(
-        self,
-        *,
-        expect: TranslationTaskStatus,
-        during: TranslationTaskStatus,
-        finish: TranslationTaskStatus,
-        lease_seconds: int = 300,
-        name: str | None = None,
-    ) -> Callable[[ActionCallback], ActionTask]: ...
-
-    def new_poll(
-        self,
-        *,
-        expect: TranslationTaskStatus,
-        during: TranslationTaskStatus,
-        finish: TranslationTaskStatus,
-        interval_seconds: int = 60,
-        lease_seconds: int = 300,
-        name: str | None = None,
-    ) -> Callable[[PollCallback], ActionTask]:
-        """False releases and reschedules this step; True advances; errors fail."""
-        ...
+type NonCompleteTaskStatus = Literal[
+    TranslationTaskStatus.WAITING,
+    TranslationTaskStatus.READY,
+    TranslationTaskStatus.PREPARING,
+    TranslationTaskStatus.PREPARED,
+    TranslationTaskStatus.SUBMITTING,
+    TranslationTaskStatus.PROCESSING,
+    TranslationTaskStatus.PROCESSED,
+    TranslationTaskStatus.FINALIZING,
+    TranslationTaskStatus.RECOVERING,
+]
 
 
 @dataclass(frozen=True)
 class StepSpec:
     callback: ActionCallback
-    name: str
-    expect: TranslationTaskStatus
-    during: TranslationTaskStatus
-    finish: TranslationTaskStatus
+    step_name: str
+    expect: NonCompleteTaskStatus
+    during: NonCompleteTaskStatus
+    finish: NonCompleteTaskStatus
+    next_step: str
     lease_seconds: int = 300
 
 
 @dataclass(frozen=True)
 class PollSpec:
     callback: PollCallback
-    name: str
-    expect: TranslationTaskStatus
-    during: TranslationTaskStatus
-    finish: TranslationTaskStatus
+    step_name: str
+    expect: NonCompleteTaskStatus
+    during: NonCompleteTaskStatus
+    finish: NonCompleteTaskStatus
+    next_step: str
     interval_seconds: int = 60
     lease_seconds: int = 300
 
 
-type ActionStepSpec = StepSpec | PollSpec
+@dataclass(frozen=True)
+class FinalStepSpec:
+    callback: ActionCallback
+    step_name: str
+    expect: NonCompleteTaskStatus
+    during: NonCompleteTaskStatus
+    lease_seconds: int = 300
+    finish: Literal[TranslationTaskStatus.COMPLETE] = TranslationTaskStatus.COMPLETE
+
+
+type ActionStepSpec = StepSpec | PollSpec | FinalStepSpec
+
+
+class ActionCallbacks(Protocol):
+    async def entrypoint(self, x: uuid.UUID) -> None: ...
+
+    def resume_step(self, state: TranslationTaskStatus) -> ActionStep | None: ...
+
+    def register(self, spec: ActionStepSpec) -> ActionTask: ...
 
 
 def register_steps(callbacks: ActionCallbacks, steps: Sequence[ActionStepSpec]) -> tuple[ActionTask, ...]:
-    registered: list[ActionTask] = []
+    by_name: dict[str, ActionStepSpec] = {}
     for step in steps:
-        match step:
-            case StepSpec():
-                registered.append(
-                    callbacks.new_func(
-                        expect=step.expect,
-                        during=step.during,
-                        finish=step.finish,
-                        lease_seconds=step.lease_seconds,
-                        name=step.name,
-                    )(step.callback)
-                )
-            case PollSpec():
-                registered.append(
-                    callbacks.new_poll(
-                        expect=step.expect,
-                        during=step.during,
-                        finish=step.finish,
-                        interval_seconds=step.interval_seconds,
-                        lease_seconds=step.lease_seconds,
-                        name=step.name,
-                    )(step.callback)
-                )
-    return tuple(registered)
+        if step.step_name in by_name:
+            raise ValueError(f"Duplicate action step name {step.step_name!r}")
+        by_name[step.step_name] = step
+    for step in steps:
+        if isinstance(step, FinalStepSpec):
+            continue
+        target = by_name.get(step.next_step)
+        if target is None:
+            raise ValueError(f"Step {step.step_name!r} references unknown next step {step.next_step!r}")
+        if target.expect != step.finish:
+            raise ValueError(
+                f"Step {step.step_name!r} finishes at {step.finish.value!r} but next step {target.step_name!r} "
+                f"expects {target.expect.value!r}"
+            )
+
+    return tuple(callbacks.register(step) for step in steps)

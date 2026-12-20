@@ -5,7 +5,14 @@ from collections.abc import AsyncIterator
 
 from src.files.access import fetch_file, get_file
 from src.files.dependencies import get_async_object_store
-from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, PollSpec, StepSpec, register_steps
+from src.translations.actions.actions import (
+    ActionStepSpec,
+    ActionTaskContext,
+    FinalStepSpec,
+    PollSpec,
+    StepSpec,
+    register_steps,
+)
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
     group_by_chapter,
@@ -167,34 +174,36 @@ async def finalize(context: ActionTaskContext) -> None:
 STEPS: tuple[ActionStepSpec, ...] = (
     StepSpec(
         prepare,
-        name=PRUNE_MEMORIES_PREPARE,
+        step_name=PRUNE_MEMORIES_PREPARE,
         expect=State.READY,
         during=State.PREPARING,
         finish=State.PREPARED,
+        next_step=PRUNE_MEMORIES_SUBMIT,
         lease_seconds=_LEASE_SECONDS,
     ),
     StepSpec(
         submit,
-        name=PRUNE_MEMORIES_SUBMIT,
+        step_name=PRUNE_MEMORIES_SUBMIT,
         expect=State.PREPARED,
         during=State.SUBMITTING,
         finish=State.PROCESSING,
+        next_step=PRUNE_MEMORIES_POLL,
         lease_seconds=_LEASE_SECONDS,
     ),
     PollSpec(
         poll,
-        name=PRUNE_MEMORIES_POLL,
+        step_name=PRUNE_MEMORIES_POLL,
         expect=State.PROCESSING,
         during=State.PROCESSING,
         finish=State.PROCESSED,
+        next_step=PRUNE_MEMORIES_FINALIZE,
         interval_seconds=60,
     ),
-    StepSpec(
+    FinalStepSpec(
         finalize,
-        name=PRUNE_MEMORIES_FINALIZE,
+        step_name=PRUNE_MEMORIES_FINALIZE,
         expect=State.PROCESSED,
         during=State.FINALIZING,
-        finish=State.COMPLETE,
         lease_seconds=_LEASE_SECONDS,
     ),
 )

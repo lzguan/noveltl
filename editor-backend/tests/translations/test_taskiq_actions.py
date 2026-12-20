@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from taskiq import InMemoryBroker, ScheduledTask, ScheduleSource
 from taskiq_redis import ListRedisScheduleSource
 
-from src.translations.actions.actions import ActionTaskContext
+from src.translations.actions.actions import ActionTaskContext, FinalStepSpec, PollSpec, StepSpec, register_steps
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.models import TranslationTask
 from src.translations.types import TranslationTaskStatus as State
@@ -54,14 +54,32 @@ async def test_wrapper_commits_before_running_next_step(
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     calls = []
 
-    @callbacks.new_func(expect=State.READY, during=State.PREPARING, finish=State.PREPARED, name="test.first")
     async def first(context: ActionTaskContext) -> None:
         context.task.provider_batch_id = "committed"
 
-    @callbacks.new_func(expect=State.PREPARED, during=State.FINALIZING, finish=State.COMPLETE, name="test.second")
     async def second(context: ActionTaskContext) -> None:
         assert context.task.provider_batch_id == "committed"
         calls.append(context.task.task_id)
+
+    register_steps(
+        callbacks,
+        (
+            StepSpec(
+                first,
+                step_name="test.first",
+                expect=State.READY,
+                during=State.PREPARING,
+                finish=State.PREPARED,
+                next_step="test.second",
+            ),
+            FinalStepSpec(
+                second,
+                step_name="test.second",
+                expect=State.PREPARED,
+                during=State.FINALIZING,
+            ),
+        ),
+    )
 
     await callbacks.entrypoint(task_id)
     await callbacks.entrypoint(task_id)
@@ -70,6 +88,109 @@ async def test_wrapper_commits_before_running_next_step(
         task = await db.get(TranslationTask, task_id)
         assert task is not None
         assert task.status == State.COMPLETE and task.claim_token is None
+
+
+async def test_step_routing_skips_recovery_on_normal_path_and_rejoins_from_recovering(
+    task_id: UUID,  # noqa: F811
+    broker: InMemoryBroker,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+) -> None:
+    callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
+    executed: list[str] = []
+
+    async def prepare(context: ActionTaskContext) -> None:
+        executed.append("prepare")
+
+    async def finish(context: ActionTaskContext) -> None:
+        executed.append("finish")
+
+    async def recover(context: ActionTaskContext) -> None:
+        executed.append("recover")
+
+    register_steps(
+        callbacks,
+        (
+            StepSpec(
+                prepare,
+                step_name="test.route.prepare",
+                expect=State.READY,
+                during=State.PREPARING,
+                finish=State.PREPARED,
+                next_step="test.route.finish",
+            ),
+            FinalStepSpec(
+                finish,
+                step_name="test.route.finish",
+                expect=State.PREPARED,
+                during=State.FINALIZING,
+            ),
+            StepSpec(
+                recover,
+                step_name="test.route.recover",
+                expect=State.RECOVERING,
+                during=State.RECOVERING,
+                finish=State.PREPARED,
+                next_step="test.route.finish",
+            ),
+        ),
+    )
+
+    await callbacks.entrypoint(task_id)
+    assert executed == ["prepare", "finish"]
+
+    executed.clear()
+    async with testing_async_session_local.begin() as db:
+        await db.execute(
+            update(TranslationTask).where(TranslationTask.task_id == task_id).values(status=State.RECOVERING)
+        )
+    recover_step = callbacks.resume_step(State.RECOVERING)
+    assert recover_step is not None
+    await recover_step.dispatch(task_id)
+    assert executed == ["recover", "finish"]
+    async with testing_async_session_local() as db:
+        task = await db.get(TranslationTask, task_id)
+        assert task is not None and task.status == State.COMPLETE
+
+
+def test_register_steps_validates_explicit_transitions(broker: InMemoryBroker) -> None:
+    async def noop(context: ActionTaskContext) -> None:
+        pass
+
+    with pytest.raises(ValueError, match="unknown next step"):
+        register_steps(
+            TaskiqActionCallbacks(broker, RecordingSource(), {}),
+            (
+                StepSpec(
+                    noop,
+                    step_name="a",
+                    expect=State.READY,
+                    during=State.PREPARING,
+                    finish=State.PREPARED,
+                    next_step="missing",
+                ),
+            ),
+        )
+
+    with pytest.raises(ValueError, match="expects"):
+        register_steps(
+            TaskiqActionCallbacks(broker, RecordingSource(), {}),
+            (
+                StepSpec(
+                    noop,
+                    step_name="a",
+                    expect=State.READY,
+                    during=State.PREPARING,
+                    finish=State.PREPARED,
+                    next_step="b",
+                ),
+                FinalStepSpec(
+                    noop,
+                    step_name="b",
+                    expect=State.PROCESSING,
+                    during=State.FINALIZING,
+                ),
+            ),
+        )
 
 
 async def test_step_starts_without_a_connection_and_reads_release_theirs(
@@ -81,7 +202,6 @@ async def test_step_starts_without_a_connection_and_reads_release_theirs(
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     observed: list[bool] = []
 
-    @callbacks.new_func(expect=State.READY, during=State.PREPARING, finish=State.PREPARED, name="test.release")
     async def step(context: ActionTaskContext) -> None:
         observed.append(context.db.in_transaction())
         await context.db.scalar(select(func.clock_timestamp()))
@@ -89,6 +209,11 @@ async def test_step_starts_without_a_connection_and_reads_release_theirs(
         await context.db.commit()
         observed.append(context.db.in_transaction())
         context.task.provider_batch_id = "staged after the last read"
+
+    register_steps(
+        callbacks,
+        (FinalStepSpec(step, step_name="test.release", expect=State.READY, during=State.PREPARING),),
+    )
 
     await callbacks.entrypoint(task_id)
     assert observed == [False, True, False]
@@ -102,11 +227,15 @@ async def test_wrapper_failure_rolls_back_and_blocks_retry(
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     calls = []
 
-    @callbacks.new_func(expect=State.READY, during=State.PREPARING, finish=State.PREPARED, name="test.failing")
     async def failing(context: ActionTaskContext) -> None:
         calls.append(context.task.task_id)
         context.task.provider_batch_id = "rolled-back"
         raise ValueError("failed preparation")
+
+    register_steps(
+        callbacks,
+        (FinalStepSpec(failing, step_name="test.failing", expect=State.READY, during=State.PREPARING),),
+    )
 
     # A worker logs a step's exception; the task row records it.
     await callbacks.entrypoint(task_id)
@@ -128,10 +257,27 @@ async def test_pending_poll_is_scheduled_after_its_interval_instead_of_kicked(
     callbacks = TaskiqActionCallbacks(broker, source, {})
     polls = []
 
-    @callbacks.new_poll(expect=State.READY, during=State.PROCESSING, finish=State.PROCESSED, name="test.poll")
     async def poll(context: ActionTaskContext) -> bool:
         polls.append(context.task.task_id)
         return False
+
+    async def done(context: ActionTaskContext) -> None:
+        pass
+
+    register_steps(
+        callbacks,
+        (
+            PollSpec(
+                poll,
+                step_name="test.poll",
+                expect=State.READY,
+                during=State.PROCESSING,
+                finish=State.PROCESSED,
+                next_step="test.poll.done",
+            ),
+            FinalStepSpec(done, step_name="test.poll.done", expect=State.PROCESSED, during=State.FINALIZING),
+        ),
+    )
 
     before = datetime.now(UTC)
     await callbacks.entrypoint(task_id)
@@ -155,10 +301,27 @@ async def test_recovery_dispatch_sends_due_polls_at_once_and_schedules_later_one
     callbacks = TaskiqActionCallbacks(broker, source, {})
     polls = []
 
-    @callbacks.new_poll(expect=State.READY, during=State.PROCESSING, finish=State.PROCESSED, name="test.recover")
     async def poll(context: ActionTaskContext) -> bool:
         polls.append(context.task.task_id)
         return True
+
+    async def done(context: ActionTaskContext) -> None:
+        pass
+
+    register_steps(
+        callbacks,
+        (
+            PollSpec(
+                poll,
+                step_name="test.recover",
+                expect=State.READY,
+                during=State.PROCESSING,
+                finish=State.PROCESSED,
+                next_step="test.recover.done",
+            ),
+            FinalStepSpec(done, step_name="test.recover.done", expect=State.PROCESSED, during=State.FINALIZING),
+        ),
+    )
 
     step = callbacks.resume_step(State.READY)
     assert step is not None

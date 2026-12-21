@@ -17,5 +17,6 @@ export const TranslationTaskStatus = {
   processing: 'processing',
   processed: 'processed',
   finalizing: 'finalizing',
+  recovering: 'recovering',
   complete: 'complete',
 } as const;

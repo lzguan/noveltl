@@ -1,6 +1,6 @@
 # Chapter-translation pipeline
 
-Code checked 2026-12-03. This is the batch chapter-translation subsystem, distinct
+Code checked 2026-12-21. This is the batch chapter-translation subsystem, distinct
 from the memory recording and glossary [term-naming jobs](memory-jobs.md).
 Term translations and conventions can be loaded as artifact streams and consumed
 as optional context by translation prompts.
@@ -13,11 +13,11 @@ as optional context by translation prompts.
 | Typed stage configs, signatures, input sources | [actions/configs.py](../../editor-backend/src/translations/actions/configs.py) (re-exported by [schemas.py](../../editor-backend/src/translations/schemas.py)) |
 | Public job/stage/task envelopes | [schemas.py](../../editor-backend/src/translations/schemas.py) |
 | Provider settings (`QwenSettings`, `OpenRouterSettings`) | [config.py](../../editor-backend/src/translations/config.py) |
-| Reading previous stage, building outputs, staging, storing files | [actions/common/](../../editor-backend/src/translations/actions/common/) |
+| Reading previous stage, building outputs, staging, storing files, batch recovery | [actions/common/](../../editor-backend/src/translations/actions/common/), [recovery.py](../../editor-backend/src/translations/actions/common/recovery.py) |
 | Action modules (`load_inputs`, `filter_memories`, `prune_memories`, `translate`) | [actions/](../../editor-backend/src/translations/actions/) |
 | Action discovery and form metadata | [metadata.py](../../editor-backend/src/translations/metadata.py) |
-| Job/stage/batch/task & staged output/accept models | [models.py](../../editor-backend/src/translations/models.py), [tasks/jobs.py](../../editor-backend/src/translations/tasks/jobs.py) |
-| Controls, dispatch reporting, output preview/accept | [service.py](../../editor-backend/src/translations/service.py), [outputs.py](../../editor-backend/src/translations/outputs.py), [router.py](../../editor-backend/src/translations/router.py) |
+| Job/stage/batch/task, failure archive & staged output/accept models | [models.py](../../editor-backend/src/translations/models.py), [tasks/jobs.py](../../editor-backend/src/translations/tasks/jobs.py) |
+| Controls, retry planning/execution, dispatch reporting, output preview/accept | [service.py](../../editor-backend/src/translations/service.py), [tasks/retry.py](../../editor-backend/src/translations/tasks/retry.py), [viewer.py](../../editor-backend/src/translations/viewer.py), [outputs.py](../../editor-backend/src/translations/outputs.py), [router.py](../../editor-backend/src/translations/router.py) |
 | Worker callback contract, step specs, wrappers, runner | [actions.py](../../editor-backend/src/translations/actions/actions.py), [execution/](../../editor-backend/src/translations/actions/execution/), [runner.py](../../editor-backend/src/translations/actions/execution/runner.py) |
 | Lease ownership | [claims.py](../../editor-backend/src/translations/tasks/claims.py) |
 | Normalized data, JSONL, output completeness | [records.py](../../editor-backend/src/translations/records.py), [jsonl.py](../../editor-backend/src/translations/jsonl.py), [validation.py](../../editor-backend/src/translations/validation.py) |
@@ -154,13 +154,53 @@ are strict integer indices into the previous stage's candidates (re-read in
 `finalize`). Duplicate/out-of-range indices and unmatched records fail; output
 retains original candidate order.
 
-## Lifecycle and recovery
+## Lifecycle, state machine, and partial-batch recovery
 
-Each action module exports a `STEPS` tuple of `StepSpec`/`PollSpec` registered
-with `register_steps`. Task names live in `task_names.py` (keep them stable;
-queued messages reference them). `run_claimed_step` and `ready_next_task` take a
+Each action module exports a `STEPS` tuple of `StepSpec` / `PollSpec` / `FinalStepSpec`
+([actions.py](../../editor-backend/src/translations/actions/actions.py)) registered with
+`register_steps(callbacks, STEPS, retry_planner=...)`. Transitions are explicit via
+`step_name` and `next_step` (never implicit index order); `FinalStepSpec` finishes at
+`COMPLETE` and triggers `ready_next_task`. Task names live in
+[task_names.py](../../editor-backend/src/translations/task_names.py) (keep them stable;
+queued messages reference them). `run_claimed_step` and `ready_next_task` in
+[runner.py](../../editor-backend/src/translations/actions/execution/runner.py) take a
 session factory and contain no dispatch.
 
+- **Control boundaries:**
+  - `start` and `resume` use `_start_or_resume_statement` in
+    [service.py](../../editor-backend/src/translations/service.py) to dispatch runnable/expired
+    tasks without altering failed-batch recovery state.
+  - `retry` delegates to `retry_failed_tasks` in
+    [tasks/retry.py](../../editor-backend/src/translations/tasks/retry.py), scoped strictly to
+    batches with at least one failed/cancelled task and no live claim (matching
+    `viewer.py:retryable_batches`). For each eligible batch, it calls the action's registered
+    `RetryPlanner` (`plan_retry`) on the earliest incomplete stage, clears `failed_at`/`error`
+    on any later failed tasks in that batch, and returns `RetryDispatch` items.
+- **Batch action state machine (`translate` and `prune_memories`):**
+  - Normal path: `READY → PREPARING (prepare) → PREPARED → SUBMITTING (submit) → PROCESSING (poll) → PROCESSED → FINALIZING (finalize) → COMPLETE`.
+  - Recovery path: `RECOVERING (recover) → PREPARED → SUBMITTING (submit) → ...`.
+  - `plan_batch_retry` ([recovery.py](../../editor-backend/src/translations/actions/common/recovery.py)):
+    - `WAITING`/`READY`/`PREPARING` → `READY` (clears all file/provider IDs).
+    - `PREPARED`/`SUBMITTING` → `PREPARED` if `request_file_id` exists (clearing provider IDs), else `READY`.
+    - `PROCESSING`/`PROCESSED`/`FINALIZING`: if `error == CANCELLED_ERROR`, resumes in place (`PROCESSING` or `PROCESSED`) preserving provider IDs; for any other failure with provider IDs set, transitions to `RECOVERING`.
+    - `RECOVERING` → `RECOVERING`.
+  - `TranslationTaskStatus.RECOVERING` (`"recovering"`, 10 chars) fits the existing
+    `VARCHAR(10)` `translation_tasks.status` column without an `ALTER`.
+- **Failure archive and eager-archiving contracts:**
+  - `translation_task_failures` (`TranslationTaskFailure` in
+    [models.py](../../editor-backend/src/translations/models.py)) stores one row per failed
+    attempt (`UNIQUE(task_id, attempt_num)`, `attempt_num >= 1`, `ON DELETE CASCADE` on
+    `task_id`) holding `request_file_id`, `partial_output_file_id`, `error_file_id`,
+    `provider_batch_id`, `provider_output_id`, and `error`.
+  - **Lease-fenced archive writes:** `runner.py:run_claimed_step` catches `ArchiveFailureError(cause, archive)` and inserts `TranslationTaskFailure` inside the same transaction as `fail_claim(...)`, **only if `fail_claim` still owns the claim**, then re-raises `cause`. Plain exceptions fail the claim without archiving.
+  - **`poll_batch_attempt` (`recovery.py`):** on `BatchJobFailed`, pulls the provider's separate error file via `client.fetch_batch_errors` (best-effort), writes `error_file_id`, and raises `ArchiveFailureError` (`partial_output_file_id=None`).
+  - **`finalize_batch_attempt` (`recovery.py`):** streams `client.fetch_batch_output` via `_parse_provider_output` alongside previously archived partials (`_load_archived_failures` / `_iter_archived_records`).
+    - All expected chapters present with zero errors → chains archived partials + new records through `output_records` and writes `output_file_id`.
+    - Any per-line failure, missing chapter, or `BatchOutputNotFoundError` (HTTP 404; live-verified against Qwen `files.content` raising `openai.NotFoundError`) → stores salvaged partials + combined JSONL audit log (`"output"`, `"provider_error"`, `"missing"`) and raises `ArchiveFailureError`. If `remaining_ids` is empty despite an error (e.g. duplicate line), skips writing `partial_output_file_id` so retries never submit an empty batch or collide with `archived_ids`.
+    - Transient transport/S3 errors propagate uncaught (no archive row written).
+  - **`recover_batch_attempt` (`recovery.py`):** checks `_load_archived_failures` (`_ArchivedFailure` row snapshots).
+    - **Already archived (normal path):** `(provider_batch_id, provider_output_id)` matches an existing row (or both are `None`) → **zero provider API calls**; rebuilds `request_file_id` skipping `archived_ids` and clears `provider_batch_id`/`provider_output_id`.
+    - **Not archived yet (fallback path for legacy stuck tasks or prior transient errors):** parses `old_provider_output_id` (treating `BatchOutputNotFoundError` as 0 salvaged, propagating transient errors), pulls `fetch_batch_errors`, writes partial/error/retry request files, inserts `TranslationTaskFailure` in the `finish_claim` transaction (rolls back on lost claim), and clears provider IDs.
 - [async_actions.py](../../editor-backend/src/translations/actions/execution/async_actions.py)
   (unaudited, for local eval use) runs a batch's stages in-process behind a
   shared semaphore, bypassing `control_translation_job`.
@@ -177,6 +217,12 @@ session factory and contain no dispatch.
 
 ## Known limitations and follow-ups
 
+### Deferred pipeline & recovery follow-ups (unimplemented proposals)
+
+- **Non-strict partial stage completion:** Currently `finalize_batch_attempt` hard-fails a batch whenever any chapter is missing or errored, blocking downstream stages for the whole batch. A proposed follow-up is to surface partial-completion errors while allowing users to proceed with completed chapters and launch a targeted retry for missing chapters at that stage.
+- **Submit rate-limit / semaphore retries:** `submit` currently fails the task on provider rate limits rather than backing off or gating concurrency with a semaphore/retry policy.
+- **Detached-ORM `context.task` cleanup:** `runner.py` currently passes a `session.expunge(task)` ORM instance in `ActionTaskContext` that callbacks mutate in memory before `finish_claim` writes a fixed allowlist of columns. Replacing this with a frozen `TaskSnapshot` + explicit returned field patch across `ActionCallback` / `runner.py` / `claims.py` is deferred to a standalone refactor PR.
+
 ### Source typo resilience in term and memory matching
 
 - **Current behavior:** Both `TermsInput` loading ([inputs.py](../../editor-backend/src/translations/actions/common/inputs.py)) and `filter_memories` mention filtering (`_term_mentioned` in [filter_memories.py](../../editor-backend/src/translations/actions/filter_memories.py)) run in Python once per batch and use exact substring matching (`term in chapter_text`, plus bracket-mark stripping in `_term_mentioned`). [translate.py](../../editor-backend/src/translations/actions/translate.py) also instructs the model to use supplied term translations *"for exact source forms"*.
@@ -191,6 +237,7 @@ session factory and contain no dispatch.
 - `iter_initial_records` currently lives in [inputs.py](../../editor-backend/src/translations/actions/common/inputs.py) alongside shared stage helpers even though [load_inputs.py](../../editor-backend/src/translations/actions/load_inputs.py) is its sole caller; candidate to move into `load_inputs.py` in a future cleanup.
 
 Tests: [control](../../editor-backend/tests/translations/test_controls.py),
+[recovery](../../editor-backend/tests/translations/test_recovery.py),
 [claim](../../editor-backend/tests/translations/test_claims.py),
 [validation](../../editor-backend/tests/translations/test_validation.py),
 [filter_memories](../../editor-backend/tests/translations/test_filter_memories.py),

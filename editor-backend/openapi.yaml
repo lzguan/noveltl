@@ -3766,6 +3766,7 @@ components:
       - processing
       - processed
       - finalizing
+      - recovering
       - complete
       title: TranslationTaskStatus
       type: string

@@ -8,7 +8,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
-from src.translations.actions.actions import ActionTaskContext, PollCallback
+from src.translations.actions.actions import ActionTaskContext, PollCallback, TaskSnapshot
 from src.translations.models import TranslationStage, TranslationTask, TranslationTaskFailure
 from src.translations.tasks.claims import claim_task, fail_claim, finish_claim
 from src.translations.types import TranslationTaskStatus
@@ -53,15 +53,25 @@ async def run_claimed_step(
 
     try:
         async with session_factory() as session:
-            task = (
-                await session.execute(select(TranslationTask).where(TranslationTask.task_id == task_id))
-            ).scalar_one()
+            row = (
+                await session.execute(
+                    select(
+                        TranslationTask.task_id,
+                        TranslationTask.stage_id,
+                        TranslationTask.batch_id,
+                        TranslationTask.request_file_id,
+                        TranslationTask.output_file_id,
+                        TranslationTask.provider_batch_id,
+                        TranslationTask.provider_output_id,
+                    ).where(TranslationTask.task_id == task_id)
+                )
+            ).one()
             await session.commit()
-            session.expunge(task)
-            done = await f(ActionTaskContext(db=session, task=task))
+            snapshot = TaskSnapshot(*row)
+            done = await f(ActionTaskContext(db=session, task=snapshot))
             await finish_claim(
                 session,
-                task,
+                task_id,
                 token,
                 during=during,
                 finish=finish if done else expect,

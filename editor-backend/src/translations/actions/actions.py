@@ -11,14 +11,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.translations.models import TranslationTask
 from src.translations.types import TranslationTaskStatus
 
+UNSET = sentinel("UNSET")
+
+
+@dataclass(frozen=True)
+class TaskSnapshot:
+    task_id: uuid.UUID
+    stage_id: uuid.UUID
+    batch_id: uuid.UUID
+    request_file_id: uuid.UUID | None
+    output_file_id: uuid.UUID | None
+    provider_batch_id: str | None
+    provider_output_id: str | None
+
+
+@dataclass(frozen=True)
+class TaskUpdate:
+    request_file_id: uuid.UUID | None | UNSET = UNSET
+    output_file_id: uuid.UUID | None | UNSET = UNSET
+    provider_batch_id: str | None | UNSET = UNSET
+    provider_output_id: str | None | UNSET = UNSET
+
 
 @dataclass(frozen=True)
 class ActionTaskContext:
     db: AsyncSession
-    task: TranslationTask
+    task: TaskSnapshot
 
 
-type ActionCallback = Callable[[ActionTaskContext], Awaitable[None]]
+type ActionCallback[R = None] = Callable[[ActionTaskContext], Awaitable[R]]
 type PollCallback = Callable[[ActionTaskContext], Awaitable[bool]]
 type ActionTask = Callable[[uuid.UUID], Awaitable[None]]
 

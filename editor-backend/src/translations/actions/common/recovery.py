@@ -12,10 +12,11 @@ from src.files.access import fetch_file
 from src.files.async_storage import AsyncObjectStore
 from src.files.models import StoredFile
 from src.lib.aiter import achain, as_async_iter
-from src.translations.actions.actions import ActionTaskContext, RetryPlan
+from src.translations.actions.actions import ActionTaskContext, RetryPlan, TaskUpdate
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import StageTypes, batch_chapter_ids
 from src.translations.actions.common.outputs import output_records
+from src.translations.actions.common.task_updates import write_task_update
 from src.translations.actions.execution.runner import ArchiveFailureError, TaskFailureArchive
 from src.translations.clients.batch_jobs import (
     BatchJobClient,
@@ -274,7 +275,7 @@ async def poll_batch_attempt(
         case BatchJobComplete(output_id=output_id):
             if not output_id:
                 raise ValueError("Batch client returned an empty output ID")
-            context.task.provider_output_id = output_id
+            await write_task_update(context, TaskUpdate(provider_output_id=output_id))
             logger.info(
                 "Batch ready task_id=%s provider_batch_id=%s provider_output_id=%s",
                 context.task.task_id,
@@ -314,7 +315,7 @@ async def finalize_batch_attempt(
     stream: str,
     types: StageTypes,
     build_record: Callable[[BatchItemSuccess[TranslationDataKey]], TranslationRecord],
-) -> None:
+) -> TaskUpdate:
     if context.task.provider_output_id is None:
         raise ValueError("Finalization requires a provider output ID")
 
@@ -358,8 +359,8 @@ async def finalize_batch_attempt(
         )
         output = output_records(context, store, stage, produced, types)
         encoded = (encode_translation_record(record) async for record in output)
-        context.task.output_file_id = await store_lines(context, store, encoded)
-        return
+        output_file_id = await store_lines(context, store, encoded)
+        return TaskUpdate(output_file_id=output_file_id)
 
     error_entries = list(outcome.error_entries)
     if context.task.provider_batch_id is not None:
@@ -421,7 +422,7 @@ async def recover_batch_attempt(
     stream: str,
     build_record: Callable[[BatchItemSuccess[TranslationDataKey]], TranslationRecord],
     build_requests: Callable[[Collection[UUID]], AsyncIterator[bytes]],
-) -> None:
+) -> TaskUpdate:
     expected_chapters = set(await batch_chapter_ids(context, stage))
     failures = await _load_archived_failures(context)
     archived_ids = {record.chapter_id async for record in _iter_archived_records(store, failures)}
@@ -445,15 +446,16 @@ async def recover_batch_attempt(
             completed_ids = set()
             remaining_ids = set(expected_chapters)
         new_request_file_id = await store_lines(context, store, build_requests(completed_ids))
-        context.task.request_file_id = new_request_file_id
-        context.task.provider_batch_id = None
-        context.task.provider_output_id = None
         logger.info(
             "Batch recovery prepared retry from archived partials task_id=%s remaining=%s",
             context.task.task_id,
             len(remaining_ids),
         )
-        return
+        return TaskUpdate(
+            request_file_id=new_request_file_id,
+            provider_batch_id=None,
+            provider_output_id=None,
+        )
 
     salvaged: dict[UUID, TranslationRecord] = {}
     recorded_error_chapters: set[UUID] = set()
@@ -536,13 +538,15 @@ async def recover_batch_attempt(
             error=summary,
         )
     )
-    context.task.request_file_id = new_request_file_id
-    context.task.provider_batch_id = None
-    context.task.provider_output_id = None
     logger.info(
         "Batch recovery prepared retry task_id=%s attempt=%s salvaged=%s remaining=%s",
         context.task.task_id,
         attempt_num,
         len(salvaged),
         len(remaining_ids),
+    )
+    return TaskUpdate(
+        request_file_id=new_request_file_id,
+        provider_batch_id=None,
+        provider_output_id=None,
     )

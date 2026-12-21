@@ -13,6 +13,7 @@ from src.translations.actions.actions import (
     FinalStepSpec,
     PollSpec,
     StepSpec,
+    TaskUpdate,
     register_steps,
 )
 from src.translations.actions.common.files import store_lines
@@ -34,6 +35,7 @@ from src.translations.actions.common.recovery import (
     poll_batch_attempt,
     recover_batch_attempt,
 )
+from src.translations.actions.common.task_updates import apply_task_update
 from src.translations.actions.configs import PruneMemoriesConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
@@ -120,19 +122,20 @@ async def _encode_requests(
         yield codec.encode_request(item)
 
 
-async def prepare(context: ActionTaskContext) -> None:
+@apply_task_update
+async def prepare(context: ActionTaskContext) -> TaskUpdate:
     stage, config = await _stage(context)
     store, codec = get_async_object_store(), get_codec(config.model)
     types = await stage_types(context.db, stage)
-    context.task.request_file_id = await store_lines(
-        context, store, _encode_requests(context, store, stage, config, codec, types)
-    )
+    request_file_id = await store_lines(context, store, _encode_requests(context, store, stage, config, codec, types))
+    return TaskUpdate(request_file_id=request_file_id)
 
 
-async def submit(context: ActionTaskContext) -> None:
+@apply_task_update
+async def submit(context: ActionTaskContext) -> TaskUpdate:
     _, config = await _stage(context)
     if context.task.provider_batch_id is not None:
-        return
+        return TaskUpdate()
     if context.task.request_file_id is None:
         raise ValueError("Submission requires a prepared request file")
     store = get_async_object_store()
@@ -143,13 +146,13 @@ async def submit(context: ActionTaskContext) -> None:
     job_id = await get_batch_client(config.model).create_batch_job(fetch_file(store, stored_file))
     if not job_id:
         raise ValueError("Batch client returned an empty job ID")
-    context.task.provider_batch_id = job_id
     logger.info(
         "Prune memories batch submitted task_id=%s model=%s provider_batch_id=%s",
         context.task.task_id,
         config.model,
         job_id,
     )
+    return TaskUpdate(provider_batch_id=job_id)
 
 
 async def poll(context: ActionTaskContext) -> bool:
@@ -185,7 +188,8 @@ def _make_record_builder(
     return build_record
 
 
-async def finalize(context: ActionTaskContext) -> None:
+@apply_task_update
+async def finalize(context: ActionTaskContext) -> TaskUpdate:
     stage, config = await _stage(context)
     if context.task.provider_output_id is None:
         raise ValueError("Pruning finalization requires provider output")
@@ -193,7 +197,7 @@ async def finalize(context: ActionTaskContext) -> None:
     client = get_batch_client(config.model)
     types = await stage_types(context.db, stage)
     candidates_by_chapter = await _load_candidates_by_chapter(context, store, stage, types)
-    await finalize_batch_attempt(
+    return await finalize_batch_attempt(
         context,
         stage=stage,
         store=store,
@@ -205,7 +209,8 @@ async def finalize(context: ActionTaskContext) -> None:
     )
 
 
-async def recover(context: ActionTaskContext) -> None:
+@apply_task_update
+async def recover(context: ActionTaskContext) -> TaskUpdate:
     stage, config = await _stage(context)
     store = get_async_object_store()
     codec = get_codec(config.model)
@@ -216,7 +221,7 @@ async def recover(context: ActionTaskContext) -> None:
         if context.task.provider_output_id is not None
         else {}
     )
-    await recover_batch_attempt(
+    return await recover_batch_attempt(
         context,
         stage=stage,
         store=store,

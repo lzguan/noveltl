@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterable, AsyncIterator
 from tempfile import TemporaryFile
 
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, NotFoundError
 
 from src.translations.clients.batch_jobs import (
     BatchJobClient,
@@ -11,6 +11,7 @@ from src.translations.clients.batch_jobs import (
     BatchJobPending,
     BatchJobPoll,
     BatchOutputId,
+    BatchOutputNotFoundError,
 )
 
 
@@ -60,10 +61,13 @@ class QwenClient(BatchJobClient):
         return BatchJobId(response.id)
 
     async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
-        async with self._client() as client:
-            async with client.files.with_streaming_response.content(file_id=output_id) as response:
-                async for chunk in response.iter_bytes():
-                    yield chunk
+        try:
+            async with self._client() as client:
+                async with client.files.with_streaming_response.content(file_id=output_id) as response:
+                    async for chunk in response.iter_bytes():
+                        yield chunk
+        except NotFoundError as exc:
+            raise BatchOutputNotFoundError(f"Provider output {output_id} not found: {exc}") from exc
 
     async def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
         async with self._client() as client:

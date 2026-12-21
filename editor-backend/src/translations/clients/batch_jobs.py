@@ -6,6 +6,10 @@ BatchJobId = NewType("BatchJobId", str)
 BatchOutputId = NewType("BatchOutputId", str)
 
 
+class BatchOutputNotFoundError(Exception):
+    """The provider batch output file or results no longer exist (e.g. expired or 404)."""
+
+
 @dataclass(frozen=True)
 class BatchJobPending:
     """The provider has accepted the batch job but has not completed it."""

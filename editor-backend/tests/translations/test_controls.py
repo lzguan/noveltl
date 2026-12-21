@@ -64,6 +64,7 @@ async def make_job(
         (State.PROCESSING, State.PROCESSING),
         (State.PROCESSED, State.PROCESSED),
         (State.FINALIZING, State.PROCESSED),
+        (State.RECOVERING, State.RECOVERING),
     ],
 )
 def test_registered_steps_resolve_recovery_boundaries(state: State, expected: State) -> None:

@@ -44,6 +44,7 @@ async def retry_failed_tasks(
             .join(TranslationStage, TranslationStage.stage_id == task_col.stage_id)
             .where(*scope)
             .order_by(task_col.batch_id, TranslationStage.stage_num)
+            .execution_options(populate_existing=True)
         )
     ).all()
 

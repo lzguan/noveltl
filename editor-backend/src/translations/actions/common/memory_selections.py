@@ -30,7 +30,7 @@ def parse_memory_selection(result: BatchItemResult[TranslationDataKey]) -> Memor
     return MemorySelection(result.key.chapter_id, _indices_adapter.validate_json(result.text))
 
 
-def _select(record: MemoriesRecord, selection: MemorySelection) -> MemoriesRecord:
+def select_memories(record: MemoriesRecord, selection: MemorySelection) -> MemoriesRecord:
     indices: set[int] = set()
     for index in selection.indices:
         if type(index) is not int or not 0 <= index < len(record.payload):
@@ -70,7 +70,7 @@ async def apply_memory_selections(
             if memory is None:
                 pending_selections[chapter_id] = selection
             else:
-                yield _select(memory, selection)
+                yield select_memories(memory, selection)
         if record is not None:
             if record.key in seen_records:
                 raise ValueError(f"Duplicate input record: {record.key}")
@@ -82,7 +82,7 @@ async def apply_memory_selections(
             if selection is None:
                 pending_memories[record.chapter_id] = record
             else:
-                yield _select(record, selection)
+                yield select_memories(record, selection)
     if pending_selections or pending_memories:
         raise ValueError(
             f"Unmatched memory inputs: {len(pending_selections)} selections without records, "

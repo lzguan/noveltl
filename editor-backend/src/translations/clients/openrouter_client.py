@@ -17,6 +17,7 @@ from src.translations.clients.batch_jobs import (
     BatchJobPending,
     BatchJobPoll,
     BatchOutputId,
+    BatchOutputNotFoundError,
 )
 from src.translations.jsonl import aiter_jsonl_lines
 
@@ -134,8 +135,13 @@ class OpenRouterClient(BatchJobClient):
         return BatchJobPending()
 
     async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
-        async with self._client() as client:
-            batch = await self._retrieve(client, output_id)
+        try:
+            async with self._client() as client:
+                batch = await self._retrieve(client, output_id)
+        except httpx2.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                raise BatchOutputNotFoundError(f"OpenRouter batch {output_id} not found: {exc}") from exc
+            raise
         if batch.status != "completed" or batch.results is None:
             raise ValueError("OpenRouter batch results are not available")
         for result in batch.results:

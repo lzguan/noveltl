@@ -66,15 +66,17 @@ def test_translation_task_failures_migration_matches_models_and_round_trips(migr
     )
     assert compare_metadata(context, Base.metadata) == []
 
+    schema = migrated_schema.scalar(select(func.current_schema()))
+    assert schema is not None
     head = _script_directory().get_revision("head")
     assert head is not None and head.module is not None
     with Operations.context(MigrationContext.configure(migrated_schema)):
         head.module.downgrade()
-    assert not inspect(migrated_schema).has_table(TranslationTaskFailure.__tablename__)
+    assert not inspect(migrated_schema).has_table(TranslationTaskFailure.__tablename__, schema=schema)
 
     with Operations.context(MigrationContext.configure(migrated_schema)):
         head.module.upgrade()
-    assert inspect(migrated_schema).has_table(TranslationTaskFailure.__tablename__)
+    assert inspect(migrated_schema).has_table(TranslationTaskFailure.__tablename__, schema=schema)
 
 
 def test_translation_task_failures_constraints_and_recovering_status(migrated_schema: Connection) -> None:

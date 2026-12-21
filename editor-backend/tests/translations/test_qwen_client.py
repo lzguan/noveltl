@@ -10,6 +10,7 @@ from src.translations.clients.batch_jobs import (
     BatchJobFailed,
     BatchJobId,
     BatchOutputId,
+    BatchOutputNotFoundError,
 )
 from src.translations.clients.qwen_client import QwenClient
 
@@ -156,3 +157,23 @@ async def test_fetch_batch_errors_streams_error_file_when_present(
     assert polled == BatchJobComplete(output_id=BatchOutputId("file-out"))
     payload = b"".join([chunk async for chunk in client.fetch_batch_errors(BatchJobId("batch-1"))])
     assert payload == expected
+
+
+async def test_fetch_batch_output_404_raises_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path == "/files/file-expired/content"
+        return httpx2.Response(404, json={"error": {"message": "file expired"}})
+
+    client = QwenClient(api_key="test-key", base_url="https://example.invalid")
+    monkeypatch.setattr(
+        client,
+        "_client",
+        lambda: AsyncOpenAI(
+            api_key="test-key",
+            base_url="https://example.invalid",
+            http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handle)),
+        ),
+    )
+
+    with pytest.raises(BatchOutputNotFoundError):
+        _ = [chunk async for chunk in client.fetch_batch_output(BatchOutputId("file-expired"))]

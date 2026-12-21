@@ -17,8 +17,10 @@ from src.translations.actions.actions import (
     PollSpec,
     RetryPlan,
     StepSpec,
+    TaskUpdate,
     register_steps,
 )
+from src.translations.actions.common.task_updates import apply_task_update, write_task_update
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.models import TranslationTask
 from src.translations.types import TranslationTaskStatus as State
@@ -65,8 +67,9 @@ async def test_wrapper_commits_before_running_next_step(
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     calls = []
 
-    async def first(context: ActionTaskContext) -> None:
-        context.task.provider_batch_id = "committed"
+    @apply_task_update
+    async def first(context: ActionTaskContext) -> TaskUpdate:
+        return TaskUpdate(provider_batch_id="committed")
 
     async def second(context: ActionTaskContext) -> None:
         assert context.task.provider_batch_id == "committed"
@@ -217,13 +220,14 @@ async def test_step_starts_without_a_connection_and_reads_release_theirs(
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     observed: list[bool] = []
 
-    async def step(context: ActionTaskContext) -> None:
+    @apply_task_update
+    async def step(context: ActionTaskContext) -> TaskUpdate:
         observed.append(context.db.in_transaction())
         await context.db.scalar(select(func.clock_timestamp()))
         observed.append(context.db.in_transaction())
         await context.db.commit()
         observed.append(context.db.in_transaction())
-        context.task.provider_batch_id = "staged after the last read"
+        return TaskUpdate(provider_batch_id="staged after the last read")
 
     register_steps(
         callbacks,
@@ -245,7 +249,7 @@ async def test_wrapper_failure_rolls_back_and_blocks_retry(
 
     async def failing(context: ActionTaskContext) -> None:
         calls.append(context.task.task_id)
-        context.task.provider_batch_id = "rolled-back"
+        await write_task_update(context, TaskUpdate(provider_batch_id="rolled-back"))
         raise ValueError("failed preparation")
 
     register_steps(

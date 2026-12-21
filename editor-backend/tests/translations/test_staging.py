@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.files.access import insert_file, upload_file
-from src.translations.actions.actions import ActionTaskContext
+from src.translations.actions.actions import ActionTaskContext, TaskSnapshot, TaskUpdate
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.staging import stage_chapter_outputs
 from src.translations.clients.batch_jobs import BatchOutputId
@@ -289,18 +289,28 @@ async def test_stage_chapter_outputs_releases_db_transaction_during_storage_fetc
     store = ObservingStore()
     monkeypatch.setattr("src.translations.actions.common.staging.get_async_object_store", lambda: store)
     job_id, (task,), chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store, stage_count=1)
-    async_test_db.expunge(task)
-    context = ActionTaskContext(db=async_test_db, task=task)
+    snapshot = TaskSnapshot(
+        task_id=task.task_id,
+        stage_id=task.stage_id,
+        batch_id=task.batch_id,
+        request_file_id=task.request_file_id,
+        output_file_id=task.output_file_id,
+        provider_batch_id=task.provider_batch_id,
+        provider_output_id=task.provider_output_id,
+    )
+    context = ActionTaskContext(db=async_test_db, task=snapshot)
 
     @stage_chapter_outputs
-    async def produce(ctx: ActionTaskContext) -> None:
+    async def produce(ctx: ActionTaskContext) -> TaskUpdate:
         async def lines() -> AsyncIterator[bytes]:
             for chapter_id in chapter_ids:
                 yield encode_translation_record(ChapterRecord(chapter_id=chapter_id, stream="chapter", payload="Clean"))
 
-        ctx.task.output_file_id = await store_lines(ctx, store, lines())
+        output_file_id = await store_lines(ctx, store, lines())
+        return TaskUpdate(output_file_id=output_file_id)
 
-    await produce(context)
+    result = await produce(context)
+    assert result.output_file_id is not None
 
     assert observed_in_txn == [False]
     assert async_test_db.in_transaction()

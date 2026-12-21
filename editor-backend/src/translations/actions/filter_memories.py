@@ -18,7 +18,14 @@ from src.memory.plugins.glossary.marks import (
 from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
 from src.memory.schemas import Memory
 from src.memory.types import MemoryType, ReviewStatus
-from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, FinalStepSpec, RetryPlan, register_steps
+from src.translations.actions.actions import (
+    ActionStepSpec,
+    ActionTaskContext,
+    FinalStepSpec,
+    RetryPlan,
+    TaskUpdate,
+    register_steps,
+)
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
     group_by_chapter,
@@ -27,6 +34,7 @@ from src.translations.actions.common.inputs import (
     stage_types,
 )
 from src.translations.actions.common.outputs import output_records
+from src.translations.actions.common.task_updates import apply_task_update
 from src.translations.actions.configs import FilterMemoriesConfig, MemoryFilterCategory
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
@@ -185,7 +193,8 @@ async def _load_glossary_term_links(
     return term_names_by_id, {memory_id: frozenset(term_ids) for memory_id, term_ids in mutable_links.items()}
 
 
-async def filter_stage(context: ActionTaskContext) -> None:
+@apply_task_update
+async def filter_stage(context: ActionTaskContext) -> TaskUpdate:
     stage = await context.db.get(TranslationStage, context.task.stage_id)
     if stage is None or stage.action != "filter_memories":
         raise ValueError("Memory filtering requires a filter_memories stage")
@@ -220,9 +229,8 @@ async def filter_stage(context: ActionTaskContext) -> None:
             )
 
     output = output_records(context, store, stage, filtered(), types)
-    context.task.output_file_id = await store_lines(
-        context, store, (encode_translation_record(record) async for record in output)
-    )
+    output_file_id = await store_lines(context, store, (encode_translation_record(record) async for record in output))
+    return TaskUpdate(output_file_id=output_file_id)
 
 
 def plan_retry(task: TranslationTask) -> RetryPlan:

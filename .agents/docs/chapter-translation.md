@@ -37,20 +37,23 @@ session until the stream closes. Batch clients are async and open their HTTP
 client per operation. OpenRouter streams its upload body; Qwen spools it to a
 temp file first (the SDK reads files synchronously).
 
-Connections and leases: the runner loads the task, commits to release the
-connection (`expire_on_commit=False`), runs the step, then runs `finish_claim`
-and commits. Read helpers commit after reading and before slow I/O (`_stage`,
+Connections and leases: the runner loads the task's 7 scalar columns into a
+frozen `TaskSnapshot` ([actions.py](../../editor-backend/src/translations/actions/actions.py)),
+commits to release the connection, runs the step, then runs `finish_claim` and
+commits. Read helpers commit after reading and before slow I/O (`_stage`,
 `stage_types`, `batch_chapter_ids`, `resolve_inputs`, `get_file` before
 `fetch_file`, `store_lines` before upload). `store_lines`
 ([files.py](../../editor-backend/src/translations/actions/common/files.py)) commits
-`insert_file` immediately after upload (before `finish_claim`), `runner.py`
-calls `session.expunge(task)`, and `finish_claim`
-([claims.py](../../editor-backend/src/translations/tasks/claims.py)) writes the staged
-task fields via one guarded Core `UPDATE`. `@stage_chapter_outputs`
-([staging.py](../../editor-backend/src/translations/actions/common/staging.py)) runs
-inside `translate.finalize` so staged output upserts land behind `finish_claim`'s
-fence. There is no mid-step lease renewal: a step must finish within its 300 s
-lease or it fails at the fence.
+`insert_file` immediately after upload (before `finish_claim`). Steps return
+`TaskUpdate` patches applied via `@apply_task_update` / `write_task_update`
+([task_updates.py](../../editor-backend/src/translations/actions/common/task_updates.py))
+as uncommitted Core `UPDATE`s on `context.db`; `@stage_chapter_outputs`
+([staging.py](../../editor-backend/src/translations/actions/common/staging.py)) sits
+inside `@apply_task_update` on `translate.finalize` so staged output upserts and
+task field updates land atomically behind `finish_claim`'s
+([claims.py](../../editor-backend/src/translations/tasks/claims.py)) lease fence.
+There is no mid-step lease renewal: a step must finish within its 300 s lease or
+it fails at the fence.
 
 Steps run on taskiq ([broker.py](../../editor-backend/src/translations/broker.py),
 [taskiq_actions.py](../../editor-backend/src/translations/actions/execution/taskiq_actions.py)):
@@ -221,7 +224,6 @@ session factory and contain no dispatch.
 
 - **Non-strict partial stage completion:** Currently `finalize_batch_attempt` hard-fails a batch whenever any chapter is missing or errored, blocking downstream stages for the whole batch. A proposed follow-up is to surface partial-completion errors while allowing users to proceed with completed chapters and launch a targeted retry for missing chapters at that stage.
 - **Submit rate-limit / semaphore retries:** `submit` currently fails the task on provider rate limits rather than backing off or gating concurrency with a semaphore/retry policy.
-- **Detached-ORM `context.task` cleanup:** `runner.py` currently passes a `session.expunge(task)` ORM instance in `ActionTaskContext` that callbacks mutate in memory before `finish_claim` writes a fixed allowlist of columns. Replacing this with a frozen `TaskSnapshot` + explicit returned field patch across `ActionCallback` / `runner.py` / `claims.py` is deferred to a standalone refactor PR.
 
 ### Source typo resilience in term and memory matching
 

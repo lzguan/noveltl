@@ -103,17 +103,19 @@ async def test_stale_callback_writes_roll_back(
     async with testing_async_session_local.begin() as db:
         assert await acquire(db, task_id, token)
     async with testing_async_session_local() as stale:
-        task = await stale.get(TranslationTask, task_id)
-        assert task is not None
-        stale.expunge(task)
-        task.provider_batch_id = "must not commit"
-        # The stale transaction began before expiry; completion must use wall-clock time.
+        # Open the stale transaction before expiry so finish_claim must use wall-clock time.
+        await stale.get(TranslationTask, task_id)
         async with testing_async_session_local.begin() as db:
             await expire(db, task_id)
             if replace:
                 assert await acquire(db, task_id, replacement)
+        await stale.execute(
+            update(TranslationTask)
+            .where(TranslationTask.task_id == task_id)
+            .values(provider_batch_id="must not commit")
+        )
         with pytest.raises(TranslationClaimLostError):
-            await finish_claim(stale, task, token, during=State.PREPARING, finish=State.PREPARED)
+            await finish_claim(stale, task_id, token, during=State.PREPARING, finish=State.PREPARED)
         await stale.rollback()
     async with testing_async_session_local.begin() as db:
         assert not await fail_claim(db, task_id, token, during=State.PREPARING, error="stale failure")
@@ -130,11 +132,10 @@ async def test_complete_claim_commits_callback_fields_and_releases(
     async with testing_async_session_local.begin() as db:
         assert await acquire(db, task_id, token)
     async with testing_async_session_local.begin() as db:
-        task = await db.get(TranslationTask, task_id)
-        assert task is not None
-        db.expunge(task)
-        task.provider_batch_id = "provider-job"
-        await finish_claim(db, task, token, during=State.PREPARING, finish=State.PREPARED)
+        await db.execute(
+            update(TranslationTask).where(TranslationTask.task_id == task_id).values(provider_batch_id="provider-job")
+        )
+        await finish_claim(db, task_id, token, during=State.PREPARING, finish=State.PREPARED)
     async with testing_async_session_local.begin() as db:
         task = await db.get(TranslationTask, task_id)
         assert task is not None

@@ -8,34 +8,36 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from src.files.access import fetch_file, get_file
 from src.files.dependencies import get_async_object_store
 from src.novels.constants import MAX_CHAPTER_TITLE_LEN
-from src.translations.actions.actions import ActionCallback, ActionTaskContext
+from src.translations.actions.actions import UNSET, ActionCallback, ActionTaskContext, TaskUpdate
 from src.translations.jsonl import aiter_translation_records
 from src.translations.models import TranslationChapterOutput, TranslationStage
 from src.translations.records import ChapterRecord
 
 
 @overload
-def stage_chapter_outputs(callback: ActionCallback, *, stream: str = "chapter") -> ActionCallback: ...
+def stage_chapter_outputs(
+    callback: ActionCallback[TaskUpdate], *, stream: str = "chapter"
+) -> ActionCallback[TaskUpdate]: ...
 
 
 @overload
 def stage_chapter_outputs(
     callback: None = None, *, stream: str = "chapter"
-) -> Callable[[ActionCallback], ActionCallback]: ...
+) -> Callable[[ActionCallback[TaskUpdate]], ActionCallback[TaskUpdate]]: ...
 
 
 def stage_chapter_outputs(
-    callback: ActionCallback | None = None,
+    callback: ActionCallback[TaskUpdate] | None = None,
     *,
     stream: str = "chapter",
-) -> ActionCallback | Callable[[ActionCallback], ActionCallback]:
-    def decorate(fn: ActionCallback) -> ActionCallback:
+) -> ActionCallback[TaskUpdate] | Callable[[ActionCallback[TaskUpdate]], ActionCallback[TaskUpdate]]:
+    def decorate(fn: ActionCallback[TaskUpdate]) -> ActionCallback[TaskUpdate]:
         @wraps(fn)
-        async def wrapped(context: ActionTaskContext) -> None:
-            await fn(context)
-            output_file_id = context.task.output_file_id
-            if output_file_id is None:
-                return
+        async def wrapped(context: ActionTaskContext) -> TaskUpdate:
+            patch = await fn(context)
+            if patch.output_file_id is UNSET or patch.output_file_id is None:
+                return patch
+            output_file_id = patch.output_file_id
 
             stage_row = (
                 await context.db.execute(
@@ -64,7 +66,7 @@ def stage_chapter_outputs(
                 if isinstance(record, ChapterRecord) and record.stream == stream
             ]
             if not rows:
-                return
+                return patch
 
             stmt = pg_insert(TranslationChapterOutput).values(rows)
             stmt = stmt.on_conflict_do_update(
@@ -76,6 +78,7 @@ def stage_chapter_outputs(
                 },
             )
             await context.db.execute(stmt)
+            return patch
 
         return wrapped
 

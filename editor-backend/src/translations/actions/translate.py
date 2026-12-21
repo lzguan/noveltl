@@ -16,6 +16,7 @@ from src.translations.actions.actions import (
     FinalStepSpec,
     PollSpec,
     StepSpec,
+    TaskUpdate,
     register_steps,
 )
 from src.translations.actions.common.files import store_lines
@@ -34,6 +35,7 @@ from src.translations.actions.common.recovery import (
     recover_batch_attempt,
 )
 from src.translations.actions.common.staging import stage_chapter_outputs
+from src.translations.actions.common.task_updates import apply_task_update
 from src.translations.actions.configs import TranslateConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
@@ -185,18 +187,19 @@ async def _encode_requests(
         yield codec.encode_request(item)
 
 
-async def prepare(context: ActionTaskContext) -> None:
+@apply_task_update
+async def prepare(context: ActionTaskContext) -> TaskUpdate:
     stage, config = await _stage(context)
     store, codec = get_async_object_store(), get_codec(config.model)
     types = await stage_types(context.db, stage)
-    context.task.request_file_id = await store_lines(
-        context, store, _encode_requests(context, store, stage, config, codec, types)
-    )
+    request_file_id = await store_lines(context, store, _encode_requests(context, store, stage, config, codec, types))
+    return TaskUpdate(request_file_id=request_file_id)
 
 
-async def submit(context: ActionTaskContext) -> None:
+@apply_task_update
+async def submit(context: ActionTaskContext) -> TaskUpdate:
     if context.task.provider_batch_id is not None:
-        return
+        return TaskUpdate()
     if context.task.request_file_id is None:
         raise ValueError("Submission requires a prepared request file")
     _, config = await _stage(context)
@@ -209,13 +212,13 @@ async def submit(context: ActionTaskContext) -> None:
     job_id = await client.create_batch_job(fetch_file(store, stored_file))
     if not job_id:
         raise ValueError("Batch client returned an empty job ID")
-    context.task.provider_batch_id = job_id
     logger.info(
         "Translation batch submitted task_id=%s model=%s provider_batch_id=%s",
         context.task.task_id,
         config.model,
         job_id,
     )
+    return TaskUpdate(provider_batch_id=job_id)
 
 
 async def poll(context: ActionTaskContext) -> bool:
@@ -223,8 +226,9 @@ async def poll(context: ActionTaskContext) -> bool:
     return await poll_batch_attempt(context, store=get_async_object_store(), client=get_batch_client(config.model))
 
 
+@apply_task_update
 @stage_chapter_outputs
-async def finalize(context: ActionTaskContext) -> None:
+async def finalize(context: ActionTaskContext) -> TaskUpdate:
     if context.task.provider_output_id is None:
         raise ValueError("Finalization requires a provider output ID")
     stage, config = await _stage(context)
@@ -232,7 +236,7 @@ async def finalize(context: ActionTaskContext) -> None:
     client = get_batch_client(config.model)
     store = get_async_object_store()
     types = await stage_types(context.db, stage)
-    await finalize_batch_attempt(
+    return await finalize_batch_attempt(
         context,
         stage=stage,
         store=store,
@@ -244,13 +248,14 @@ async def finalize(context: ActionTaskContext) -> None:
     )
 
 
-async def recover(context: ActionTaskContext) -> None:
+@apply_task_update
+async def recover(context: ActionTaskContext) -> TaskUpdate:
     stage, config = await _stage(context)
     store = get_async_object_store()
     codec = get_codec(config.model)
     client = get_batch_client(config.model)
     types = await stage_types(context.db, stage)
-    await recover_batch_attempt(
+    return await recover_batch_attempt(
         context,
         stage=stage,
         store=store,

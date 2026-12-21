@@ -23,6 +23,7 @@ from src.translations.actions.common.inputs import (
 from src.translations.actions.common.memory_selections import apply_memory_selections, parse_memory_selection
 from src.translations.actions.common.outputs import output_records
 from src.translations.actions.common.prompts import format_memories
+from src.translations.actions.common.recovery import plan_batch_retry
 from src.translations.actions.configs import PruneMemoriesConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
@@ -209,4 +210,4 @@ STEPS: tuple[ActionStepSpec, ...] = (
 )
 
 callbacks = TaskiqActionCallbacks(broker, schedule_source, ACTION_CALLBACKS)
-register_steps(callbacks, STEPS)
+register_steps(callbacks, STEPS, retry_planner=plan_batch_retry)

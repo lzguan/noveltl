@@ -21,9 +21,12 @@ from src.translations.actions.actions import (
     FinalStepSpec,
     PollCallback,
     PollSpec,
+    RetryPlan,
+    RetryPlanner,
     StepSpec,
 )
 from src.translations.actions.execution.runner import ready_next_task, run_claimed_step
+from src.translations.models import TranslationTask
 from src.translations.types import ActionName, TranslationTaskStatus
 
 
@@ -56,6 +59,7 @@ class TaskiqActionCallbacks(ActionCallbacks):
         self._intermediate: list[AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]] = []
         self._tasks_by_name: dict[str, AsyncTaskiqDecoratedTask[..., Coroutine[Any, Any, None]]] = {}
         self._steps: list[ActionStep] = []
+        self._retry_planner: RetryPlanner | None = None
         self._callbacks_dict = callbacks_dict
 
     def register(self, spec: ActionStepSpec) -> ActionTask:
@@ -139,6 +143,14 @@ class TaskiqActionCallbacks(ActionCallbacks):
 
         self._steps.append(ActionStep(spec.expect, spec.during, spec.finish, dispatch))
         return run_step
+
+    def register_retry(self, planner: RetryPlanner) -> None:
+        self._retry_planner = planner
+
+    def plan_retry(self, task: TranslationTask) -> RetryPlan:
+        if self._retry_planner is None:
+            raise ValueError("No retry planner registered for action")
+        return self._retry_planner(task)
 
     def resume_step(self, state: TranslationTaskStatus) -> ActionStep | None:
         if state == TranslationTaskStatus.COMPLETE:

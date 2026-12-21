@@ -86,7 +86,7 @@ async def test_viewer_counts_pagination_and_access(
         cancelled_batches=1,
         startable_batches=1,
         resumable_batches=2,
-        retryable_batches=4,
+        retryable_batches=2,
     )
     last = await read_translation_batches(async_test_db, user, job.job_id, offset=5, limit=5)
     assert [batch.batch_num for batch in last.items] == [5]

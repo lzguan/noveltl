@@ -18,7 +18,7 @@ from src.memory.plugins.glossary.marks import (
 from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
 from src.memory.schemas import Memory
 from src.memory.types import MemoryType, ReviewStatus
-from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, FinalStepSpec, register_steps
+from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, FinalStepSpec, RetryPlan, register_steps
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
     group_by_chapter,
@@ -32,7 +32,7 @@ from src.translations.actions.execution.taskiq_actions import TaskiqActionCallba
 from src.translations.actions.registry import ACTION_CALLBACKS
 from src.translations.broker import broker, schedule_source
 from src.translations.jsonl import encode_translation_record
-from src.translations.models import TranslationJob, TranslationJobChapter, TranslationStage
+from src.translations.models import TranslationJob, TranslationJobChapter, TranslationStage, TranslationTask
 from src.translations.records import ChapterRecord, MemoriesRecord
 from src.translations.task_names import FILTER_MEMORIES_FILTER
 from src.translations.types import TranslationTaskStatus as State
@@ -225,6 +225,12 @@ async def filter_stage(context: ActionTaskContext) -> None:
     )
 
 
+def plan_retry(task: TranslationTask) -> RetryPlan:
+    if task.status == State.COMPLETE:
+        raise ValueError("Cannot retry a completed task")
+    return RetryPlan(status=State.READY, clear_output_file=True, clear_next_poll=True)
+
+
 STEPS: tuple[ActionStepSpec, ...] = (
     FinalStepSpec(
         filter_stage,
@@ -236,4 +242,4 @@ STEPS: tuple[ActionStepSpec, ...] = (
 )
 
 callbacks = TaskiqActionCallbacks(broker, schedule_source, ACTION_CALLBACKS)
-register_steps(callbacks, STEPS)
+register_steps(callbacks, STEPS, retry_planner=plan_retry)

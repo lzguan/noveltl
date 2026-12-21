@@ -35,6 +35,19 @@ class ActionStep:
     dispatch: StepDispatcher
 
 
+@dataclass(frozen=True)
+class RetryPlan:
+    status: TranslationTaskStatus
+    clear_request_file: bool = False
+    clear_output_file: bool = False
+    clear_provider_batch: bool = False
+    clear_provider_output: bool = False
+    clear_next_poll: bool = False
+
+
+type RetryPlanner = Callable[[TranslationTask], RetryPlan]
+
+
 type NonCompleteTaskStatus = Literal[
     TranslationTaskStatus.WAITING,
     TranslationTaskStatus.READY,
@@ -91,8 +104,17 @@ class ActionCallbacks(Protocol):
 
     def register(self, spec: ActionStepSpec) -> ActionTask: ...
 
+    def register_retry(self, planner: RetryPlanner) -> None: ...
 
-def register_steps(callbacks: ActionCallbacks, steps: Sequence[ActionStepSpec]) -> tuple[ActionTask, ...]:
+    def plan_retry(self, task: TranslationTask) -> RetryPlan: ...
+
+
+def register_steps(
+    callbacks: ActionCallbacks,
+    steps: Sequence[ActionStepSpec],
+    *,
+    retry_planner: RetryPlanner,
+) -> tuple[ActionTask, ...]:
     by_name: dict[str, ActionStepSpec] = {}
     for step in steps:
         if step.step_name in by_name:
@@ -110,4 +132,6 @@ def register_steps(callbacks: ActionCallbacks, steps: Sequence[ActionStepSpec]) 
                 f"expects {target.expect.value!r}"
             )
 
-    return tuple(callbacks.register(step) for step in steps)
+    registered = tuple(callbacks.register(step) for step in steps)
+    callbacks.register_retry(retry_planner)
+    return registered

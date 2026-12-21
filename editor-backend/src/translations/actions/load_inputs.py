@@ -1,5 +1,5 @@
 from src.files.dependencies import get_async_object_store
-from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, FinalStepSpec, register_steps
+from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, FinalStepSpec, RetryPlan, register_steps
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import iter_initial_records, stage_types
 from src.translations.actions.common.outputs import output_records
@@ -8,7 +8,7 @@ from src.translations.actions.execution.taskiq_actions import TaskiqActionCallba
 from src.translations.actions.registry import ACTION_CALLBACKS
 from src.translations.broker import broker, schedule_source
 from src.translations.jsonl import encode_translation_record
-from src.translations.models import TranslationStage
+from src.translations.models import TranslationStage, TranslationTask
 from src.translations.task_names import LOAD_INPUTS_LOAD
 from src.translations.types import TranslationTaskStatus
 
@@ -27,6 +27,12 @@ async def load(context: ActionTaskContext) -> None:
     )
 
 
+def plan_retry(task: TranslationTask) -> RetryPlan:
+    if task.status == TranslationTaskStatus.COMPLETE:
+        raise ValueError("Cannot retry a completed task")
+    return RetryPlan(status=TranslationTaskStatus.READY, clear_output_file=True, clear_next_poll=True)
+
+
 STEPS: tuple[ActionStepSpec, ...] = (
     FinalStepSpec(
         load,
@@ -38,4 +44,4 @@ STEPS: tuple[ActionStepSpec, ...] = (
 )
 
 callbacks = TaskiqActionCallbacks(broker, schedule_source, ACTION_CALLBACKS)
-register_steps(callbacks, STEPS)
+register_steps(callbacks, STEPS, retry_planner=plan_retry)

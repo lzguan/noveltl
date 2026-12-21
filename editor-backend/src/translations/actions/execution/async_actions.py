@@ -20,10 +20,14 @@ from src.translations.actions.actions import (
     FinalStepSpec,
     PollCallback,
     PollSpec,
+    RetryPlan,
+    RetryPlanner,
     StepSpec,
     register_steps,
 )
+from src.translations.actions.common.recovery import plan_batch_retry
 from src.translations.actions.execution.runner import StepOutcome, ready_next_task, run_claimed_step
+from src.translations.models import TranslationTask
 from src.translations.types import ActionName, TranslationTaskStatus
 
 
@@ -60,6 +64,7 @@ class AsyncActionCallbacks(ActionCallbacks):
         self._registered: list[_Step] = []
         self._index_by_name: dict[str, int] = {}
         self._steps: list[ActionStep] = []
+        self._retry_planner: RetryPlanner | None = None
 
     def register(self, spec: ActionStepSpec) -> ActionTask:
         match spec:
@@ -137,6 +142,14 @@ class AsyncActionCallbacks(ActionCallbacks):
             index = self._index_by_name[step.next_step]
         await self.exitpoint(task_id)
 
+    def register_retry(self, planner: RetryPlanner) -> None:
+        self._retry_planner = planner
+
+    def plan_retry(self, task: TranslationTask) -> RetryPlan:
+        if self._retry_planner is None:
+            raise ValueError("No retry planner registered for action")
+        return self._retry_planner(task)
+
     def resume_step(self, state: TranslationTaskStatus) -> ActionStep | None:
         if state == TranslationTaskStatus.COMPLETE:
             return None
@@ -162,11 +175,11 @@ class AsyncActionCallbacks(ActionCallbacks):
         await self._callbacks_dict[TypeAdapter(ActionName).validate_python(next_action)].entrypoint(next_task_id)
 
 
-_ACTION_STEPS: tuple[tuple[ActionName, tuple[ActionStepSpec, ...]], ...] = (
-    ("load_inputs", load_inputs.STEPS),
-    ("filter_memories", filter_memories.STEPS),
-    ("prune_memories", prune_memories.STEPS),
-    ("translate", translate.STEPS),
+_ACTION_SPECS: tuple[tuple[ActionName, tuple[ActionStepSpec, ...], RetryPlanner], ...] = (
+    ("load_inputs", load_inputs.STEPS, load_inputs.plan_retry),
+    ("filter_memories", filter_memories.STEPS, filter_memories.plan_retry),
+    ("prune_memories", prune_memories.STEPS, plan_batch_retry),
+    ("translate", translate.STEPS, plan_batch_retry),
 )
 
 
@@ -177,8 +190,8 @@ def build_async_registry(
         raise ValueError("max_concurrent_steps must be positive")
     registry: dict[ActionName, ActionCallbacks] = {}
     semaphore = asyncio.Semaphore(max_concurrent_steps)
-    for name, steps in _ACTION_STEPS:
+    for name, steps, retry_planner in _ACTION_SPECS:
         callbacks = AsyncActionCallbacks(session_factory, registry, semaphore)
-        register_steps(callbacks, steps)
+        register_steps(callbacks, steps, retry_planner=retry_planner)
         registry[name] = callbacks
     return registry

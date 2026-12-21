@@ -25,6 +25,7 @@ from src.translations.schemas import (
     TranslationTaskRead,
 )
 from src.translations.service import TranslationNotFoundError, _job
+from src.translations.tasks.retry import CANCELLED_ERROR
 from src.translations.types import TranslationTaskStatus as State
 
 
@@ -42,7 +43,7 @@ async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[Trans
             func.count(task.task_id).label("total"),
             func.count(task.task_id).filter(task.status == State.COMPLETE).label("completed"),
             func.count(task.task_id).filter(failed).label("failed"),
-            func.count(task.task_id).filter(and_(failed, task.error == "Cancelled by user")).label("cancelled"),
+            func.count(task.task_id).filter(and_(failed, task.error == CANCELLED_ERROR)).label("cancelled"),
             func.count(task.task_id).filter(live).label("live"),
             func.count(task.task_id)
             .filter(and_(unfinished, or_(live, task.status == State.PROCESSING)))
@@ -72,7 +73,7 @@ async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[Trans
         func.count().filter(and_(b.failed == 0, b.active > 0)).label("active_batches"),
         func.count().filter(and_(recoverable, b.failed == 0, b.ready > 0)).label("startable_batches"),
         func.count().filter(and_(recoverable, b.failed == 0)).label("resumable_batches"),
-        func.count().filter(recoverable).label("retryable_batches"),
+        func.count().filter(and_(recoverable, b.failed > 0)).label("retryable_batches"),
     ).group_by(b.job_id)
     progress = {row["job_id"]: TranslationProgress.model_validate(row) for row in (await db.execute(query)).mappings()}
     stages: dict[UUID, list[TranslationStageRead]] = {job_id: [] for job_id in ids}

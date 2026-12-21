@@ -11,11 +11,22 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from taskiq import InMemoryBroker, ScheduledTask, ScheduleSource
 from taskiq_redis import ListRedisScheduleSource
 
-from src.translations.actions.actions import ActionTaskContext, FinalStepSpec, PollSpec, StepSpec, register_steps
+from src.translations.actions.actions import (
+    ActionTaskContext,
+    FinalStepSpec,
+    PollSpec,
+    RetryPlan,
+    StepSpec,
+    register_steps,
+)
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.models import TranslationTask
 from src.translations.types import TranslationTaskStatus as State
 from tests.translations.test_claims import next_task_id, task_id  # noqa: F401  fixtures
+
+
+def _unused_retry(task: TranslationTask) -> RetryPlan:
+    return RetryPlan(status=State.READY)
 
 
 class RecordingSource(ScheduleSource):
@@ -79,6 +90,7 @@ async def test_wrapper_commits_before_running_next_step(
                 during=State.FINALIZING,
             ),
         ),
+        retry_planner=_unused_retry,
     )
 
     await callbacks.entrypoint(task_id)
@@ -133,6 +145,7 @@ async def test_step_routing_skips_recovery_on_normal_path_and_rejoins_from_recov
                 next_step="test.route.finish",
             ),
         ),
+        retry_planner=_unused_retry,
     )
 
     await callbacks.entrypoint(task_id)
@@ -169,6 +182,7 @@ def test_register_steps_validates_explicit_transitions(broker: InMemoryBroker) -
                     next_step="missing",
                 ),
             ),
+            retry_planner=_unused_retry,
         )
 
     with pytest.raises(ValueError, match="expects"):
@@ -190,6 +204,7 @@ def test_register_steps_validates_explicit_transitions(broker: InMemoryBroker) -
                     during=State.FINALIZING,
                 ),
             ),
+            retry_planner=_unused_retry,
         )
 
 
@@ -213,6 +228,7 @@ async def test_step_starts_without_a_connection_and_reads_release_theirs(
     register_steps(
         callbacks,
         (FinalStepSpec(step, step_name="test.release", expect=State.READY, during=State.PREPARING),),
+        retry_planner=_unused_retry,
     )
 
     await callbacks.entrypoint(task_id)
@@ -235,6 +251,7 @@ async def test_wrapper_failure_rolls_back_and_blocks_retry(
     register_steps(
         callbacks,
         (FinalStepSpec(failing, step_name="test.failing", expect=State.READY, during=State.PREPARING),),
+        retry_planner=_unused_retry,
     )
 
     # A worker logs a step's exception; the task row records it.
@@ -277,6 +294,7 @@ async def test_pending_poll_is_scheduled_after_its_interval_instead_of_kicked(
             ),
             FinalStepSpec(done, step_name="test.poll.done", expect=State.PROCESSED, during=State.FINALIZING),
         ),
+        retry_planner=_unused_retry,
     )
 
     before = datetime.now(UTC)
@@ -321,6 +339,7 @@ async def test_recovery_dispatch_sends_due_polls_at_once_and_schedules_later_one
             ),
             FinalStepSpec(done, step_name="test.recover.done", expect=State.PROCESSED, during=State.FINALIZING),
         ),
+        retry_planner=_unused_retry,
     )
 
     step = callbacks.resume_step(State.READY)

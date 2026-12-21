@@ -25,6 +25,7 @@ from src.translations.schemas import (
     TranslationTaskRead,
 )
 from src.translations.tasks.jobs import create_job
+from src.translations.tasks.retry import CANCELLED_ERROR, retry_failed_tasks
 from src.translations.types import ActionName
 from src.translations.types import TranslationTaskStatus as State
 
@@ -103,30 +104,6 @@ async def read_translation_job(db: AsyncSession, user: User, job_id: UUID) -> Tr
     )
 
 
-def _restart_state_sql():
-    """Walk back to the earliest missing artifact before resolving an action step."""
-    state = TranslationTask.status
-    state = case(
-        (
-            and_(state.in_((State.PROCESSED, State.FINALIZING)), TranslationTask.provider_output_id.is_(None)),
-            str(State.PROCESSING),
-        ),
-        else_=state,
-    )
-    state = case(
-        (and_(state == State.PROCESSING, TranslationTask.provider_batch_id.is_(None)), str(State.PREPARED)), else_=state
-    )
-    state = case(
-        (
-            and_(state.in_((State.PREPARED, State.SUBMITTING)), TranslationTask.request_file_id.is_(None)),
-            str(State.READY),
-        ),
-        else_=state,
-    )
-    # The loader has a single step, so its recorded status is already its restart state.
-    return case((TranslationStage.action == "load_inputs", TranslationTask.status), else_=state)
-
-
 def _cancel_statement(job_id: UUID, batch_id: UUID | None):
     """Cancel every unfinished task in scope and return affected batch IDs.
 
@@ -145,35 +122,26 @@ def _cancel_statement(job_id: UUID, batch_id: UUID | None):
         statement = statement.where(task.batch_id == batch_id)
     return (
         statement.values(
-            failed_at=func.clock_timestamp(), error="Cancelled by user", claim_token=None, claim_expires_at=None
+            failed_at=func.clock_timestamp(), error=CANCELLED_ERROR, claim_token=None, claim_expires_at=None
         )
         .returning(task.batch_id)
         .execution_options(synchronize_session=False)
     )
 
 
-def _restart_statement(job_id: UUID, operation: Literal["start", "resume", "retry"], batch_id: UUID | None):
-    """
-    Heavenly sql good luck reading ts
+def _start_or_resume_statement(job_id: UUID, operation: Literal["start", "resume"], batch_id: UUID | None):
+    """Build the UPDATE for job-wide or single-batch start/resume.
 
-    Build the UPDATE for job-wide or single-batch start/resume/retry.
-    Skip completed tasks and batches with live claims, then rank unfinished
-    tasks by stage to restart only the first task in each batch. Start requires
-    a ready first stage; resume preserves progress; retry clears failures on
-    later tasks too and uses available artifacts to choose the restart step.
-
-    Compare the target row with its snapshot before updating so concurrent
-    worker progress is not overwritten. Return affected tasks and polling
-    delays; the caller executes and commits before dispatching workers.
+    Skip completed tasks, failed batches, and batches with live claims, then
+    rank unfinished tasks by stage to dispatch only the first unfinished task
+    in each batch. Compare the target row with its snapshot before updating so
+    concurrent worker progress is not overwritten.
     """
     task = TranslationTask
     scope = [TranslationStage.job_id == job_id, task.status != State.COMPLETE]
     if batch_id is not None:
         scope.append(task.batch_id == batch_id)
     live = and_(task.claim_token.is_not(None), task.claim_expires_at > func.clock_timestamp())
-    state = _restart_state_sql() if operation == "retry" else task.status
-    # Rank only unfinished tasks. Retry also clears failures on later tasks, but
-    # only the first unfinished task in each batch is reset and dispatched.
     snapshot = (
         select(
             task.task_id,
@@ -188,19 +156,19 @@ def _restart_statement(job_id: UUID, operation: Literal["start", "resume", "retr
             func.row_number().over(partition_by=task.batch_id, order_by=TranslationStage.stage_num).label("position"),
             func.bool_or(live).over(partition_by=task.batch_id).label("live_batch"),
             func.bool_or(task.failed_at.is_not(None)).over(partition_by=task.batch_id).label("failed_batch"),
-            resume_step_sql(TranslationStage.action, state).label("restart"),
+            resume_step_sql(TranslationStage.action, task.status).label("restart"),
         )
         .join(TranslationStage, TranslationStage.stage_id == task.stage_id)
         .join(TranslationBatch, TranslationBatch.batch_id == task.batch_id)
         .where(*scope)
         .cte("control_candidates")
     )
-    current = snapshot.c.position == 1
-    # Recheck against the UPDATE target: its row may have changed since the CTE
-    # snapshot while PostgreSQL waited for a worker's write to commit.
     eligible = [
         task.task_id == snapshot.c.task_id,
         snapshot.c.live_batch.is_(False),
+        snapshot.c.failed_batch.is_(False),
+        snapshot.c.position == 1,
+        snapshot.c.restart.is_not(None),
         task.status == snapshot.c.old_status,
         task.claim_token.is_not_distinct_from(snapshot.c.old_token),
         task.claim_expires_at.is_not_distinct_from(snapshot.c.old_expiry),
@@ -208,34 +176,21 @@ def _restart_statement(job_id: UUID, operation: Literal["start", "resume", "retr
         task.next_poll_at.is_not_distinct_from(snapshot.c.old_next_poll),
         or_(task.claim_token.is_(None), task.claim_expires_at <= func.clock_timestamp()),
     ]
-    if operation != "retry":
-        eligible.extend([snapshot.c.failed_batch.is_(False), current])
     if operation == "start":
         eligible.extend([snapshot.c.stage_num == 0, task.status == State.READY])
-    eligible.append(or_(~current, snapshot.c.restart.is_not(None)))
     statement = (
         update(task)
         .where(*eligible)
         .values(
-            status=case((current, snapshot.c.restart), else_=task.status),
-            next_poll_at=case((and_(current, snapshot.c.restart != task.status), None), else_=task.next_poll_at),
+            status=snapshot.c.restart,
+            next_poll_at=case((snapshot.c.restart != task.status, None), else_=task.next_poll_at),
             claim_token=None,
             claim_expires_at=None,
         )
     )
-    if operation == "retry":
-        rebuild = and_(current, snapshot.c.restart == State.READY)
-        statement = statement.values(
-            failed_at=None,
-            error=None,
-            provider_batch_id=case((rebuild, None), else_=task.provider_batch_id),
-            provider_output_id=case((rebuild, None), else_=task.provider_output_id),
-            request_file_id=case((rebuild, None), else_=task.request_file_id),
-            output_file_id=case((rebuild, None), else_=task.output_file_id),
-        )
     poll_in = task.next_poll_at - func.clock_timestamp(type_=DateTime(timezone=True))
     return statement.returning(
-        task.task_id, task.batch_id, snapshot.c.action, task.status, snapshot.c.position, poll_in.label("poll_in")
+        task.task_id, task.batch_id, snapshot.c.action, task.status, poll_in.label("poll_in")
     ).execution_options(synchronize_session=False)
 
 
@@ -264,13 +219,16 @@ async def control_translation_job(
             raise TranslationNotFoundError("Translation batch not found")
         if operation == "cancel":
             result.affected_batch_ids = list(dict.fromkeys(await db.scalars(_cancel_statement(job_id, batch_id))))
+        elif operation == "retry":
+            items = await retry_failed_tasks(db, job_id, batch_id=batch_id)
+            result.affected_batch_ids = list(dict.fromkeys(item.batch_id for item in items))
+            for item in items:
+                dispatches.append((item.task_id, partial(item.step.dispatch, delay=item.delay)))
         else:
-            rows = (await db.execute(_restart_statement(job_id, operation, batch_id))).all()
+            rows = (await db.execute(_start_or_resume_statement(job_id, operation, batch_id))).all()
             result.affected_batch_ids = list(dict.fromkeys(row[1] for row in rows))
             for row in rows:
-                task_id, _, name, state, position, poll_in = row
-                if position != 1:
-                    continue
+                task_id, _, name, state, poll_in = row
                 action = TypeAdapter(ActionName).validate_python(name)
                 cb = ACTION_CALLBACKS[action]
                 if operation == "start":

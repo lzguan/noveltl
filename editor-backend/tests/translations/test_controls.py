@@ -13,12 +13,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from src.auth.utils import create_user_access_token
 from src.translations.actions import translate
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
-from src.translations.actions.registry import resume_step
+from src.translations.actions.registry import plan_retry, resume_step
 from src.translations.models import TranslationBatch, TranslationStage, TranslationTask
 from src.translations.schemas import TranslationJobCreate
 from src.translations.service import Control, control_translation_job
 from src.translations.tasks.claims import TranslationClaimLostError, finish_claim
 from src.translations.tasks.jobs import create_job
+from src.translations.tasks.retry import CANCELLED_ERROR
 from src.translations.types import TranslationTaskStatus as State
 from test_support.steps import step_task
 from test_support.test_data.scenarios import DatabaseScenario
@@ -268,8 +269,13 @@ def test_router_controls_and_permissions(
         assert response.status_code == 200 and response.json()["affectedBatchIds"] == [batch_id]
     assert client.post(f"/translation-jobs/{job_id}/resume-all", headers=headers).json()["dispatchedTaskIds"] == []
     for suffix in (f"batches/{batch_id}/retry", "retry-all"):
+        cancel_resp = client.post(f"/translation-jobs/{job_id}/batches/{batch_id}/cancel", headers=headers)
+        assert cancel_resp.status_code == 200
         response = client.post(f"/translation-jobs/{job_id}/{suffix}", headers=headers)
         assert response.status_code == 200 and response.json()["dispatchedTaskIds"] == [task_id]
+        # Healthy (non-failed) batches are ignored by retry.
+        noop = client.post(f"/translation-jobs/{job_id}/{suffix}", headers=headers)
+        assert noop.status_code == 200 and noop.json()["dispatchedTaskIds"] == []
     assert client.post(f"/translation-jobs/{job_id}/batches/{uuid4()}/cancel", headers=headers).status_code == 404
     viewer_headers = {
         "Authorization": "Bearer "
@@ -346,6 +352,10 @@ async def test_recovery_schedules_poll_at_persisted_deadline(
     queued = AsyncMock()
     monkeypatch.setattr(step_task("src.translations.actions.translate.poll"), "schedule_by_time", queued)
     for operation in ("resume", "retry"):
+        if operation == "retry":
+            task.failed_at = await async_test_db.scalar(select(func.clock_timestamp()))
+            task.error = CANCELLED_ERROR
+            await async_test_db.commit()
         result = await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, operation)
         assert result.dispatched_task_ids == [task.task_id]
         # The remaining duration is added to the dispatcher's clock, never the database
@@ -358,6 +368,8 @@ async def test_recovery_schedules_poll_at_persisted_deadline(
 
     # If retry has to rebuild input, that old provider's deadline is irrelevant.
     task.provider_batch_id = None
+    task.failed_at = await async_test_db.scalar(select(func.clock_timestamp()))
+    task.error = "Lost provider handle"
     await async_test_db.commit()
     prepare = AsyncMock()
     monkeypatch.setattr(step_task("src.translations.actions.translate.prepare"), "kiq", prepare)
@@ -365,3 +377,118 @@ async def test_recovery_schedules_poll_at_persisted_deadline(
     await async_test_db.refresh(task)
     assert task.status == State.READY and task.next_poll_at is None
     prepare.assert_called_once_with(str(task.task_id))
+
+
+async def test_retry_only_targets_failed_batches_and_skips_healthy_batches(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    job_id, (failed_task, _) = await make_job(async_test_db, sample_scenario)
+    healthy_batch = TranslationBatch(job_id=job_id, batch_num=1)
+    async_test_db.add(healthy_batch)
+    await async_test_db.flush()
+    healthy_task = TranslationTask(
+        batch_id=healthy_batch.batch_id,
+        stage_id=failed_task.stage_id,
+        status=State.PROCESSING,
+        provider_batch_id="healthy-provider-job",
+    )
+    async_test_db.add(healthy_task)
+    failed_task.status = State.PREPARING
+    failed_task.failed_at = await async_test_db.scalar(select(func.clock_timestamp()))
+    failed_task.error = "prepare failed"
+    await async_test_db.commit()
+
+    prepare = AsyncMock()
+    poll = AsyncMock()
+    monkeypatch.setattr(step_task("src.translations.actions.translate.prepare"), "kiq", prepare)
+    monkeypatch.setattr(step_task("src.translations.actions.translate.poll"), "kiq", poll)
+
+    result = await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
+    assert result.affected_batch_ids == [failed_task.batch_id]
+    assert result.dispatched_task_ids == [failed_task.task_id]
+    prepare.assert_called_once_with(str(failed_task.task_id))
+    poll.assert_not_called()
+
+    await async_test_db.refresh(healthy_task)
+    assert healthy_task.status == State.PROCESSING and healthy_task.provider_batch_id == "healthy-provider-job"
+
+
+def test_retry_planners_cover_recovery_and_fallback_transitions() -> None:
+    req_id = uuid4()
+
+    def make_task(
+        status: State,
+        *,
+        request_file_id: UUID | None = None,
+        provider_batch_id: str | None = None,
+        provider_output_id: str | None = None,
+        error: str | None = None,
+    ) -> TranslationTask:
+        return TranslationTask(
+            stage_id=uuid4(),
+            batch_id=uuid4(),
+            status=status,
+            request_file_id=request_file_id,
+            provider_batch_id=provider_batch_id,
+            provider_output_id=provider_output_id,
+            error=error,
+        )
+
+    assert plan_retry("load_inputs", make_task(State.FINALIZING)).status == State.READY
+    assert plan_retry("filter_memories", make_task(State.FINALIZING)).clear_output_file is True
+
+    submitting_with_req = plan_retry("translate", make_task(State.SUBMITTING, request_file_id=req_id))
+    assert submitting_with_req.status == State.PREPARED and submitting_with_req.clear_provider_batch is True
+    assert submitting_with_req.clear_request_file is False
+
+    submitting_no_req = plan_retry("translate", make_task(State.SUBMITTING))
+    assert submitting_no_req.status == State.READY and submitting_no_req.clear_request_file is True
+
+    cancelled_poll = plan_retry(
+        "translate",
+        make_task(State.PROCESSING, request_file_id=req_id, provider_batch_id="b-1", error=CANCELLED_ERROR),
+    )
+    assert cancelled_poll.status == State.PROCESSING and cancelled_poll.clear_next_poll is False
+
+    failed_poll = plan_retry(
+        "prune_memories",
+        make_task(
+            State.PROCESSING,
+            request_file_id=req_id,
+            provider_batch_id="b-1",
+            error="Provider batch failed: expired",
+        ),
+    )
+    assert failed_poll.status == State.RECOVERING and failed_poll.clear_provider_batch is False
+
+    cancelled_finalize = plan_retry(
+        "translate",
+        make_task(
+            State.FINALIZING,
+            request_file_id=req_id,
+            provider_batch_id="b-1",
+            provider_output_id="out-1",
+            error=CANCELLED_ERROR,
+        ),
+    )
+    assert cancelled_finalize.status == State.PROCESSED and cancelled_finalize.clear_provider_output is False
+
+    failed_finalize = plan_retry(
+        "translate",
+        make_task(
+            State.FINALIZING,
+            request_file_id=req_id,
+            provider_batch_id="b-1",
+            provider_output_id="out-1",
+            error="Missing 2 output record(s)",
+        ),
+    )
+    assert failed_finalize.status == State.RECOVERING and failed_finalize.clear_provider_output is False
+
+    recovering = plan_retry(
+        "prune_memories",
+        make_task(State.RECOVERING, request_file_id=req_id, provider_batch_id="b-1", provider_output_id="out-1"),
+    )
+    assert recovering.status == State.RECOVERING and recovering.clear_provider_output is False

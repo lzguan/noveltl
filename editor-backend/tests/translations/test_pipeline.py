@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from src.files.models import StoredFile
+from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.conventions.models import TranslationConvention
 from src.memory.plugins.conventions.types import ConventionCategory
@@ -64,6 +65,9 @@ class EchoClient:
                 json.dumps({"custom_id": request["custom_id"], "response": {"status_code": 200, "body": body}}).encode()
                 + b"\n"
             )
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        return as_async_iter(())
 
 
 @pytest.fixture

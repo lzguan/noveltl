@@ -29,9 +29,9 @@ const batches: TranslationBatchDetail[] = Array.from({ length: 6 }, (_, index) =
 			taskId: `task-${index}`,
 			batchId: `batch-${index}`,
 			stageId: "stage-1",
-			status: index === 0 ? "complete" : "ready",
-			failedAt: null,
-			error: null,
+			status: index === 0 ? "complete" : index === 2 ? "finalizing" : "ready",
+			failedAt: index === 2 ? "2026-09-18T00:00:00Z" : null,
+			error: index === 2 ? "Missing chapter" : null,
 			claimExpiresAt: null,
 			requestFileId: null,
 			outputFileId: null,
@@ -135,13 +135,21 @@ it("scopes batch controls, prevents duplicate requests, and reports partial disp
 	fireEvent.click(await screen.findByRole("button", { name: "Show details for job job-1" }));
 	const heading = await screen.findByRole("heading", { name: "Batch 2" });
 	const batch = within(heading.closest("section")!);
+	expect(batch.getByRole("button", { name: "Retry" })).toBeDisabled();
+	expect(batch.queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
+	const failedBatch = within(
+		screen.getByRole("heading", { name: "Batch 3" }).closest("section")!,
+	);
+	expect(failedBatch.getByRole("button", { name: "Retry" })).toBeEnabled();
+	expect(failedBatch.getByRole("button", { name: "Resume" })).toBeDisabled();
+	expect(failedBatch.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
 	fireEvent.click(batch.getByRole("button", { name: "Start" }));
 	fireEvent.click(batch.getByRole("button", { name: "Start" }));
 	expect(batch.getByRole("button", { name: "Start" })).toBeDisabled();
 	expect(posts).toEqual(["/api/translation-jobs/job-1/batches/batch-1/start"]);
 	release();
 	await within(screen.getByRole("dialog")).findByText(/tasks could not be queued/);
-	await waitFor(() => expect(batch.getByRole("button", { name: "Resume" })).toBeEnabled());
+	await waitFor(() => expect(batch.getByRole("button", { name: "Start" })).toBeEnabled());
 });
 it("retains the previous snapshot and shows a refresh error", async () => {
 	const { failReads } = setup();

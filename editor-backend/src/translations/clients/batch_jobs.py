@@ -6,6 +6,10 @@ BatchJobId = NewType("BatchJobId", str)
 BatchOutputId = NewType("BatchOutputId", str)
 
 
+class BatchOutputNotFoundError(Exception):
+    """The provider batch output file or results no longer exist (e.g. expired or 404)."""
+
+
 @dataclass(frozen=True)
 class BatchJobPending:
     """The provider has accepted the batch job but has not completed it."""
@@ -49,4 +53,8 @@ class BatchJobClient(Protocol):
 
         Each call starts a new download so finalization can retry independently.
         """
+        ...
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        """Stream provider-side batch error file bytes when the provider separates them from output."""
         ...

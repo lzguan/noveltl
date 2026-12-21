@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from src.files.access import insert_file, upload_file
 from src.files.models import StoredFile
+from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.conventions.types import ConventionCategory
 from src.memory.schemas import Memory as MemorySchema
@@ -28,7 +29,7 @@ from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
 from src.translations.codecs.batch_lines import BatchItem, BatchItemResult
 from src.translations.codecs.registry import MODEL_CODECS
 from src.translations.jsonl import encode_translation_record, iter_translation_records
-from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask
+from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskFailure
 from src.translations.records import (
     ChapterRecord,
     ConventionContent,
@@ -96,6 +97,9 @@ class FakeBatchClient:
     async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
         raise AssertionError("Polling must not download results")
         yield b""
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        return as_async_iter(())
 
 
 @pytest.fixture
@@ -521,9 +525,19 @@ async def test_finalize_publishes_only_the_complete_state_after_translation(
     assert task.claim_token is None and task.claim_expires_at is None
     if failure is not None:
         assert task.status == State.FINALIZING and task.failed_at is not None
-        # Only the loader's file exists.
-        assert task.output_file_id is None and len(worker.objects) == 1
-        assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == 1
+        assert task.output_file_id is None
+        failures = list(
+            await async_test_db.scalars(
+                select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task_id)
+            )
+        )
+        if failure in ("download", "upload"):
+            # Transient transport errors must not archive a failure or leave extra stored files.
+            assert failures == []
+            assert len(worker.objects) == 1
+            assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == 1
+        else:
+            assert len(failures) == 1 and failures[0].error_file_id is not None
         return
     assert task.status == State.COMPLETE and task.failed_at is None
     assert task.output_file_id is not None

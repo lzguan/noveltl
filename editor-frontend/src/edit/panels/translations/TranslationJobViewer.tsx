@@ -46,16 +46,20 @@ function Controls({
 	pending,
 	onControl,
 }: ViewerControls & { progress: TranslationProgress; jobId: string; batchId?: string }) {
+	const startable = progress.startableBatches ?? 0;
+	const resumable = progress.resumableBatches ?? 0;
+	const primaryControl: "Start" | "Resume" =
+		startable > 0 && startable === resumable ? "Start" : "Resume";
 	const available = {
-		Start: (progress.startableBatches ?? 0) > 0,
-		Resume: (progress.resumableBatches ?? 0) > 0,
+		Start: startable > 0,
+		Resume: resumable > 0,
 		Retry: (progress.retryableBatches ?? 0) > 0,
 		Cancel:
 			(progress.totalTasks ?? 0) > (progress.completedTasks ?? 0) &&
 			(progress.totalBatches ?? 0) >
 				(progress.completedBatches ?? 0) + (progress.cancelledBatches ?? 0),
 	};
-	const controls: Control[] = ["Start", "Resume", "Cancel", "Retry"];
+	const controls: Control[] = [primaryControl, "Cancel", "Retry"];
 	return (
 		<div className="flex flex-wrap gap-1">
 			{controls.map((control) => (
@@ -204,7 +208,7 @@ function batchProgress(batch: TranslationBatchDetail, observedAt: string): Trans
 		startableBatches:
 			recoverable && !failures.length && batch.tasks[0]?.status === "ready" ? 1 : 0,
 		resumableBatches: recoverable && !failures.length ? 1 : 0,
-		retryableBatches: recoverable ? 1 : 0,
+		retryableBatches: recoverable && failures.length > 0 ? 1 : 0,
 	};
 }
 function BatchPage({

@@ -6,6 +6,7 @@ from uuid import uuid4
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 
 from src.files.async_storage import AsyncObjectStore
+from src.lib.aiter import as_async_iter
 from src.lib.async_buffer import async_buffer
 from src.translations.clients.batch_jobs import (
     BatchJobClient,
@@ -55,6 +56,9 @@ class SyncChatClient(BatchJobClient):
     async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
         async for chunk in self.store.fetch(output_id):
             yield chunk
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        return as_async_iter(())
 
     async def _complete(self, client: AsyncOpenAI, line: bytes) -> bytes:
         request = json.loads(line)

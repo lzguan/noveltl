@@ -1,44 +1,62 @@
 """Prune persisted candidates through provider-neutral batch inference."""
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Collection
+from uuid import UUID
 
 from src.files.access import fetch_file, get_file
+from src.files.async_storage import AsyncObjectStore
 from src.files.dependencies import get_async_object_store
-from src.translations.actions.actions import ActionStepSpec, ActionTaskContext, PollSpec, StepSpec, register_steps
+from src.translations.actions.actions import (
+    ActionStepSpec,
+    ActionTaskContext,
+    FinalStepSpec,
+    PollSpec,
+    StepSpec,
+    register_steps,
+)
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
+    StageTypes,
     group_by_chapter,
     resolve_inputs,
     select_streams,
     stage_types,
 )
-from src.translations.actions.common.memory_selections import apply_memory_selections, parse_memory_selection
-from src.translations.actions.common.outputs import output_records
+from src.translations.actions.common.memory_selections import (
+    parse_memory_selection,
+    select_memories,
+)
 from src.translations.actions.common.prompts import format_memories
+from src.translations.actions.common.recovery import (
+    finalize_batch_attempt,
+    plan_batch_retry,
+    poll_batch_attempt,
+    recover_batch_attempt,
+)
 from src.translations.actions.configs import PruneMemoriesConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
 from src.translations.broker import broker, schedule_source
-from src.translations.clients.batch_jobs import (
-    BatchJobComplete,
-    BatchJobFailed,
-    BatchJobId,
-    BatchJobPending,
-    BatchOutputId,
-)
 from src.translations.clients.registry import get_batch_client
-from src.translations.codecs.batch_lines import BatchItem, InferenceMessage, InferenceRequest
+from src.translations.codecs.batch_lines import (
+    BatchItem,
+    BatchItemSuccess,
+    BatchLineCodec,
+    InferenceMessage,
+    InferenceRequest,
+)
 from src.translations.codecs.registry import get_codec
-from src.translations.jsonl import aiter_jsonl_lines, encode_translation_record
 from src.translations.models import TranslationStage
 from src.translations.records import ChapterRecord, MemoriesRecord
 from src.translations.task_names import (
     PRUNE_MEMORIES_FINALIZE,
     PRUNE_MEMORIES_POLL,
     PRUNE_MEMORIES_PREPARE,
+    PRUNE_MEMORIES_RECOVER,
     PRUNE_MEMORIES_SUBMIT,
 )
+from src.translations.types import TranslationDataKey
 from src.translations.types import TranslationTaskStatus as State
 
 _LEASE_SECONDS = 300
@@ -53,9 +71,16 @@ async def _stage(context: ActionTaskContext) -> tuple[TranslationStage, PruneMem
     return stage, PruneMemoriesConfig.model_validate(stage.config)
 
 
-async def prepare(context: ActionTaskContext) -> None:
-    stage, config = await _stage(context)
-    store, codec = get_async_object_store(), get_codec(config.model)
+async def _encode_requests(
+    context: ActionTaskContext,
+    store: AsyncObjectStore,
+    stage: TranslationStage,
+    config: PruneMemoriesConfig,
+    codec: BatchLineCodec[TranslationDataKey],
+    types: StageTypes,
+    *,
+    skip_chapter_ids: Collection[UUID] = (),
+) -> AsyncIterator[bytes]:
     instructions = (
         "Select the context memories relevant to translating the supplied novel chapter. "
         "Keep memories useful for names, meaning, relationships, or narrative continuity. "
@@ -64,37 +89,44 @@ async def prepare(context: ActionTaskContext) -> None:
     )
     if config.instructions:
         instructions += "\n\n" + config.instructions
-    types = await stage_types(context.db, stage)
-
-    async def requests() -> AsyncIterator[bytes]:
-        records = select_streams(resolve_inputs(context, store, stage, types.before), types.signature.inputs)
-        async for inputs in group_by_chapter(records, types.signature.inputs):
-            chapter, memories = inputs["chapter"], inputs["memories"]
-            if not isinstance(chapter, ChapterRecord) or not isinstance(memories, MemoriesRecord):
-                raise ValueError("Memory pruning requires chapter and memories records in their respective streams")
-            chapter_section = (
-                f"Chapter title: {chapter.title}\n\nChapter:\n{chapter.payload}"
-                if chapter.title
-                else f"Chapter:\n{chapter.payload}"
-            )
-            item = BatchItem(
-                key=memories.key,
-                request=InferenceRequest(
-                    model=config.model,
-                    messages=(
-                        InferenceMessage(role="system", content=instructions),
-                        InferenceMessage(
-                            role="user",
-                            content=f"Candidate memories:\n{format_memories(memories.payload)}\n\n{chapter_section}",
-                        ),
+    skipped = frozenset(skip_chapter_ids)
+    records = select_streams(resolve_inputs(context, store, stage, types.before), types.signature.inputs)
+    async for inputs in group_by_chapter(records, types.signature.inputs):
+        chapter, memories = inputs["chapter"], inputs["memories"]
+        if not isinstance(chapter, ChapterRecord) or not isinstance(memories, MemoriesRecord):
+            raise ValueError("Memory pruning requires chapter and memories records in their respective streams")
+        if chapter.chapter_id in skipped:
+            continue
+        chapter_section = (
+            f"Chapter title: {chapter.title}\n\nChapter:\n{chapter.payload}"
+            if chapter.title
+            else f"Chapter:\n{chapter.payload}"
+        )
+        item = BatchItem(
+            key=memories.key,
+            request=InferenceRequest(
+                model=config.model,
+                messages=(
+                    InferenceMessage(role="system", content=instructions),
+                    InferenceMessage(
+                        role="user",
+                        content=f"Candidate memories:\n{format_memories(memories.payload)}\n\n{chapter_section}",
                     ),
-                    temperature=config.temperature,
-                    max_output_tokens=config.max_output_tokens,
                 ),
-            )
-            yield codec.encode_request(item)
+                temperature=config.temperature,
+                max_output_tokens=config.max_output_tokens,
+            ),
+        )
+        yield codec.encode_request(item)
 
-    context.task.request_file_id = await store_lines(context, store, requests())
+
+async def prepare(context: ActionTaskContext) -> None:
+    stage, config = await _stage(context)
+    store, codec = get_async_object_store(), get_codec(config.model)
+    types = await stage_types(context.db, stage)
+    context.task.request_file_id = await store_lines(
+        context, store, _encode_requests(context, store, stage, config, codec, types)
+    )
 
 
 async def submit(context: ActionTaskContext) -> None:
@@ -122,25 +154,35 @@ async def submit(context: ActionTaskContext) -> None:
 
 async def poll(context: ActionTaskContext) -> bool:
     _, config = await _stage(context)
-    if context.task.provider_batch_id is None:
-        raise ValueError("Polling requires a provider batch ID")
-    result = await get_batch_client(config.model).poll_batch_job(BatchJobId(context.task.provider_batch_id))
-    match result:
-        case BatchJobPending():
-            return False
-        case BatchJobComplete(output_id=output_id):
-            if not output_id:
-                raise ValueError("Batch client returned an empty output ID")
-            context.task.provider_output_id = output_id
-            logger.info(
-                "Prune memories batch ready task_id=%s provider_batch_id=%s provider_output_id=%s",
-                context.task.task_id,
-                context.task.provider_batch_id,
-                output_id,
-            )
-            return True
-        case BatchJobFailed(error=error):
-            raise RuntimeError(f"Provider batch failed: {error}")
+    return await poll_batch_attempt(context, store=get_async_object_store(), client=get_batch_client(config.model))
+
+
+async def _load_candidates_by_chapter(
+    context: ActionTaskContext,
+    store: AsyncObjectStore,
+    stage: TranslationStage,
+    types: StageTypes,
+) -> dict[UUID, MemoriesRecord]:
+    # The candidates the model indexed are the previous stage's records for the streams this stage rewrites.
+    candidates_by_chapter: dict[UUID, MemoriesRecord] = {}
+    candidates = select_streams(resolve_inputs(context, store, stage, types.before), types.signature.outputs)
+    async for record in candidates:
+        if isinstance(record, MemoriesRecord):
+            candidates_by_chapter[record.chapter_id] = record
+    return candidates_by_chapter
+
+
+def _make_record_builder(
+    candidates_by_chapter: dict[UUID, MemoriesRecord],
+) -> Callable[[BatchItemSuccess[TranslationDataKey]], MemoriesRecord]:
+    def build_record(result: BatchItemSuccess[TranslationDataKey]) -> MemoriesRecord:
+        selection = parse_memory_selection(result)
+        candidate = candidates_by_chapter.get(selection.chapter_id)
+        if candidate is None:
+            raise ValueError(f"Missing candidate memories for chapter {selection.chapter_id}")
+        return select_memories(candidate, selection)
+
+    return build_record
 
 
 async def finalize(context: ActionTaskContext) -> None:
@@ -150,54 +192,89 @@ async def finalize(context: ActionTaskContext) -> None:
     store, codec = get_async_object_store(), get_codec(config.model)
     client = get_batch_client(config.model)
     types = await stage_types(context.db, stage)
-    output_id = BatchOutputId(context.task.provider_output_id)
-
-    # The candidates the model indexed are the previous stage's records for the streams this stage rewrites.
-    candidates = select_streams(resolve_inputs(context, store, stage, types.before), types.signature.outputs)
-    selections = (
-        parse_memory_selection(codec.decode_result(line))
-        async for line in aiter_jsonl_lines(client.fetch_batch_output(output_id))
+    candidates_by_chapter = await _load_candidates_by_chapter(context, store, stage, types)
+    await finalize_batch_attempt(
+        context,
+        stage=stage,
+        store=store,
+        client=client,
+        codec=codec,
+        stream="memories",
+        types=types,
+        build_record=_make_record_builder(candidates_by_chapter),
     )
-    output = output_records(context, store, stage, apply_memory_selections(selections, candidates), types)
-    context.task.output_file_id = await store_lines(
-        context, store, (encode_translation_record(record) async for record in output)
+
+
+async def recover(context: ActionTaskContext) -> None:
+    stage, config = await _stage(context)
+    store = get_async_object_store()
+    codec = get_codec(config.model)
+    client = get_batch_client(config.model)
+    types = await stage_types(context.db, stage)
+    candidates_by_chapter = (
+        await _load_candidates_by_chapter(context, store, stage, types)
+        if context.task.provider_output_id is not None
+        else {}
+    )
+    await recover_batch_attempt(
+        context,
+        stage=stage,
+        store=store,
+        client=client,
+        codec=codec,
+        stream="memories",
+        build_record=_make_record_builder(candidates_by_chapter),
+        build_requests=lambda skip_ids: _encode_requests(
+            context, store, stage, config, codec, types, skip_chapter_ids=skip_ids
+        ),
     )
 
 
 STEPS: tuple[ActionStepSpec, ...] = (
     StepSpec(
         prepare,
-        name=PRUNE_MEMORIES_PREPARE,
+        step_name=PRUNE_MEMORIES_PREPARE,
         expect=State.READY,
         during=State.PREPARING,
         finish=State.PREPARED,
+        next_step=PRUNE_MEMORIES_SUBMIT,
         lease_seconds=_LEASE_SECONDS,
     ),
     StepSpec(
         submit,
-        name=PRUNE_MEMORIES_SUBMIT,
+        step_name=PRUNE_MEMORIES_SUBMIT,
         expect=State.PREPARED,
         during=State.SUBMITTING,
         finish=State.PROCESSING,
+        next_step=PRUNE_MEMORIES_POLL,
         lease_seconds=_LEASE_SECONDS,
     ),
     PollSpec(
         poll,
-        name=PRUNE_MEMORIES_POLL,
+        step_name=PRUNE_MEMORIES_POLL,
         expect=State.PROCESSING,
         during=State.PROCESSING,
         finish=State.PROCESSED,
+        next_step=PRUNE_MEMORIES_FINALIZE,
         interval_seconds=60,
     ),
-    StepSpec(
+    FinalStepSpec(
         finalize,
-        name=PRUNE_MEMORIES_FINALIZE,
+        step_name=PRUNE_MEMORIES_FINALIZE,
         expect=State.PROCESSED,
         during=State.FINALIZING,
-        finish=State.COMPLETE,
+        lease_seconds=_LEASE_SECONDS,
+    ),
+    StepSpec(
+        recover,
+        step_name=PRUNE_MEMORIES_RECOVER,
+        expect=State.RECOVERING,
+        during=State.RECOVERING,
+        finish=State.PREPARED,
+        next_step=PRUNE_MEMORIES_SUBMIT,
         lease_seconds=_LEASE_SECONDS,
     ),
 )
 
 callbacks = TaskiqActionCallbacks(broker, schedule_source, ACTION_CALLBACKS)
-register_steps(callbacks, STEPS)
+register_steps(callbacks, STEPS, retry_planner=plan_batch_retry)

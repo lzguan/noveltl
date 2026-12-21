@@ -10,13 +10,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from src.files.access import insert_file, upload_file
 from src.files.models import StoredFile
+from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType
 from src.translations.clients.batch_jobs import BatchJobComplete, BatchJobId, BatchJobPoll, BatchOutputId
 from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
 from src.translations.jsonl import encode_translation_record, iter_translation_records
-from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask
+from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskFailure
 from src.translations.records import ChapterRecord, MemoriesRecord, TranslationRecord
 from src.translations.schemas import TranslationJobCreate
 from src.translations.task_names import (
@@ -76,6 +77,9 @@ class PruningClient:
         )
         for offset in range(0, len(output), 7):
             yield output[offset : offset + 7]
+
+    def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
+        return as_async_iter(())
 
 
 def _by_key(records: list[TranslationRecord]) -> list[TranslationRecord]:
@@ -201,6 +205,7 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
         assert "Loaded chapter" in prompt
     await poll(task_id)
     count_before = await async_test_db.scalar(select(func.count()).select_from(StoredFile))
+    assert count_before is not None
     if response in ("[99]", "[true]"):
         with pytest.raises(ValueError):
             await finalize(task_id)
@@ -208,7 +213,12 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
         await async_test_db.refresh(following)
         assert task.failed_at is not None and task.status == State.FINALIZING
         assert task.output_file_id is None and following.status == State.WAITING
-        assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == count_before
+        failures = list(
+            await async_test_db.scalars(select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task_id))
+        )
+        assert len(failures) == 1
+        assert failures[0].partial_output_file_id is None and failures[0].error_file_id is not None
+        assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == count_before + 1
         dispatch.assert_not_called()
         return
     await finalize(task_id)

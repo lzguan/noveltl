@@ -4,6 +4,7 @@ from uuid import UUID
 import pytest
 from pydantic import TypeAdapter
 
+from src.lib.aiter import as_async_iter
 from src.translations.codecs.batch_lines import (
     BatchItem,
     BatchItemFailure,
@@ -11,6 +12,7 @@ from src.translations.codecs.batch_lines import (
     BatchLineCodec,
     InferenceMessage,
     InferenceRequest,
+    RawBatchError,
 )
 from src.translations.codecs.openai_chat import OpenAIChatBatchCodec
 from src.translations.types import TranslationDataKey
@@ -127,3 +129,43 @@ def test_unfinished_text_is_not_success(reason: str) -> None:
 def test_malformed_results_raise(line: bytes) -> None:
     with pytest.raises(ValueError):
         OpenAIChatBatchCodec(TypeAdapter(str)).decode_result(line)
+
+
+async def test_decode_errors_streams_structured_failures_and_raw_fallbacks() -> None:
+    codec = OpenAIChatBatchCodec(TypeAdapter(str))
+    failure_line = (
+        json.dumps(
+            {
+                "custom_id": '"req-1"',
+                "response": {
+                    "status_code": 400,
+                    "body": {"error": {"code": "data_inspection_failed", "message": "blocked"}},
+                },
+            }
+        ).encode()
+        + b"\n"
+    )
+    success_line = (
+        json.dumps(
+            {
+                "custom_id": '"req-2"',
+                "response": {
+                    "status_code": 200,
+                    "body": {
+                        "choices": [
+                            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}
+                        ]
+                    },
+                },
+            }
+        ).encode()
+        + b"\n"
+    )
+    raw_line = b"not json\n"
+
+    items = [item async for item in codec.decode_errors(as_async_iter([failure_line, raw_line, success_line]))]
+    assert items == [
+        BatchItemFailure(key="req-1", error="blocked", code="data_inspection_failed"),
+        RawBatchError(raw="not json"),
+        RawBatchError(raw=success_line.decode().strip()),
+    ]

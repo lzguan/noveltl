@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -42,7 +43,13 @@ class BatchItemFailure[KeyT]:
     code: str | None = None
 
 
+@dataclass(frozen=True)
+class RawBatchError:
+    raw: str
+
+
 type BatchItemResult[KeyT] = BatchItemSuccess[KeyT] | BatchItemFailure[KeyT]
+type BatchErrorItem[KeyT] = BatchItemFailure[KeyT] | RawBatchError
 
 
 class BatchLineCodec[KeyT](Protocol):
@@ -67,6 +74,10 @@ class BatchLineCodec[KeyT](Protocol):
         ValueError for malformed records, including missing or invalid keys.
         Stream framing and task-level key validation belong to the caller.
         """
+        ...
+
+    def decode_errors(self, content: AsyncIterable[bytes]) -> AsyncIterator[BatchErrorItem[KeyT]]:
+        """Decode a provider-specific batch error stream into structured item failures or raw entries."""
         ...
 
 

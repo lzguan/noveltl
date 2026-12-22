@@ -213,6 +213,31 @@ class TranslationBatchPage(Model):
     observed_at: datetime
 
 
+class TranslationTaskFailureErrorEntry(Model):
+    source: str
+    chapter_id: uuid.UUID | None = None
+    chapter_num: int | None = None
+    stream: str | None = None
+    code: str | None = None
+    error: str | None = None
+    raw: str | None = None
+
+
+class TranslationTaskFailureRead(Model):
+    failure_id: uuid.UUID
+    attempt_num: int
+    created_at: datetime
+    provider_batch_id: str | None = None
+    error: str | None = None
+    salvaged_chapter_nums: list[int] = Field(default_factory=list)
+    errors: list[TranslationTaskFailureErrorEntry] = Field(default_factory=list)
+
+
+class TranslationTaskFailuresRead(Model):
+    task_id: uuid.UUID
+    failures: list[TranslationTaskFailureRead]
+
+
 class TranslationTargetNovel(Model):
     model_config = ConfigDict(from_attributes=True)
     novel_id: uuid.UUID

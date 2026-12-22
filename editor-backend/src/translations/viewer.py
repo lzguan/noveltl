@@ -1,20 +1,29 @@
 """Bounded viewer reads; aggregate task progress in SQL, never load chapter rows."""
 
+import logging
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.files.access import fetch_file
+from src.files.dependencies import get_async_object_store
+from src.files.models import StoredFile
 from src.novels.models import Novel
 from src.novels.permissions import novel_mod_access_select
+from src.translations.jsonl import aiter_jsonl_lines, aiter_translation_records
 from src.translations.models import (
     TranslationBatch,
     TranslationChapterOutput,
     TranslationJob,
+    TranslationJobChapter,
     TranslationStage,
     TranslationTask,
+    TranslationTaskFailure,
 )
+from src.translations.records import FailureErrorEntry
 from src.translations.schemas import (
     TranslationBatchDetail,
     TranslationBatchPage,
@@ -22,11 +31,16 @@ from src.translations.schemas import (
     TranslationJobSummary,
     TranslationProgress,
     TranslationStageRead,
+    TranslationTaskFailureErrorEntry,
+    TranslationTaskFailureRead,
+    TranslationTaskFailuresRead,
     TranslationTaskRead,
 )
 from src.translations.service import TranslationNotFoundError, _job
 from src.translations.tasks.retry import CANCELLED_ERROR
 from src.translations.types import TranslationTaskStatus as State
+
+logger = logging.getLogger(__name__)
 
 
 async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[TranslationJobSummary]:
@@ -164,3 +178,133 @@ async def read_translation_batches(
             for batch in batches
         ],
     )
+
+
+def _parse_failure_error_entry(line: bytes, chapter_nums_by_id: dict[UUID, int]) -> TranslationTaskFailureErrorEntry:
+    try:
+        stored = FailureErrorEntry.model_validate_json(line)
+    except ValidationError:
+        return TranslationTaskFailureErrorEntry(source="unknown", raw=line.decode("utf-8", errors="replace"))
+    return TranslationTaskFailureErrorEntry(
+        source=stored.source,
+        chapter_id=stored.chapter_id,
+        chapter_num=chapter_nums_by_id.get(stored.chapter_id) if stored.chapter_id is not None else None,
+        stream=stored.stream,
+        code=stored.code,
+        error=stored.error,
+        raw=stored.raw,
+    )
+
+
+async def read_translation_task_failures(
+    db: AsyncSession, user: User, job_id: UUID, task_id: UUID
+) -> TranslationTaskFailuresRead:
+    await _job(db, user, job_id)
+    batch_id = await db.scalar(
+        select(TranslationTask.batch_id)
+        .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
+        .where(TranslationTask.task_id == task_id, TranslationStage.job_id == job_id)
+    )
+    if batch_id is None:
+        raise TranslationNotFoundError("Translation task not found")
+
+    failure_rows = list(
+        await db.scalars(
+            select(TranslationTaskFailure)
+            .where(TranslationTaskFailure.task_id == task_id)
+            .order_by(TranslationTaskFailure.attempt_num)
+        )
+    )
+    if not failure_rows:
+        return TranslationTaskFailuresRead(task_id=task_id, failures=[])
+
+    chapter_nums_by_id = {
+        chapter_id: chapter_num
+        for chapter_id, chapter_num in (
+            await db.execute(
+                select(TranslationJobChapter.chapter_id, TranslationJobChapter.chapter_num).where(
+                    TranslationJobChapter.job_id == job_id,
+                    TranslationJobChapter.batch_id == batch_id,
+                )
+            )
+        ).all()
+    }
+    file_ids = {
+        file_id
+        for row in failure_rows
+        for file_id in (row.partial_output_file_id, row.error_file_id)
+        if file_id is not None
+    }
+    files_by_id: dict[UUID, StoredFile] = {}
+    if file_ids:
+        for stored_file in await db.scalars(select(StoredFile).where(StoredFile.file_id.in_(file_ids))):
+            files_by_id[stored_file.file_id] = stored_file
+            db.expunge(stored_file)
+
+    snapshots = [
+        (
+            row.failure_id,
+            row.attempt_num,
+            row.created_at,
+            row.provider_batch_id,
+            row.error,
+            row.partial_output_file_id,
+            row.error_file_id,
+        )
+        for row in failure_rows
+    ]
+    await db.commit()
+
+    store = get_async_object_store()
+    failures: list[TranslationTaskFailureRead] = []
+    for failure_id, attempt_num, created_at, provider_batch_id, error, partial_file_id, error_file_id in snapshots:
+        salvaged_nums: set[int] = set()
+        errors: list[TranslationTaskFailureErrorEntry] = []
+
+        if partial_file_id is not None and (partial_file := files_by_id.get(partial_file_id)) is not None:
+            try:
+                async for record in aiter_translation_records(fetch_file(store, partial_file)):
+                    chapter_num = chapter_nums_by_id.get(record.chapter_id)
+                    if chapter_num is not None:
+                        salvaged_nums.add(chapter_num)
+            except Exception as exc:
+                logger.warning(
+                    "Failed to read partial output file task_id=%s attempt=%s file_id=%s: %s",
+                    task_id,
+                    attempt_num,
+                    partial_file_id,
+                    exc,
+                )
+
+        if error_file_id is not None and (error_file := files_by_id.get(error_file_id)) is not None:
+            try:
+                async for line in aiter_jsonl_lines(fetch_file(store, error_file)):
+                    errors.append(_parse_failure_error_entry(line, chapter_nums_by_id))
+            except Exception as exc:
+                logger.warning(
+                    "Failed to read failure error file task_id=%s attempt=%s file_id=%s: %s",
+                    task_id,
+                    attempt_num,
+                    error_file_id,
+                    exc,
+                )
+                errors.append(
+                    TranslationTaskFailureErrorEntry(
+                        source="storage_error",
+                        error=f"Failed to read archived error file: {exc}",
+                    )
+                )
+
+        failures.append(
+            TranslationTaskFailureRead(
+                failure_id=failure_id,
+                attempt_num=attempt_num,
+                created_at=created_at,
+                provider_batch_id=provider_batch_id,
+                error=error,
+                salvaged_chapter_nums=sorted(salvaged_nums),
+                errors=errors,
+            )
+        )
+
+    return TranslationTaskFailuresRead(task_id=task_id, failures=failures)

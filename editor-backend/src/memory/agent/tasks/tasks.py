@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
+from src.jobs.heartbeat import with_heartbeat
 from src.languages.models import Language
 from src.memory.access import MemAccessContext
 from src.memory.agent.capabilities.continuity import ContinuitySummaryOutput
@@ -59,6 +60,7 @@ from src.novels.models import Chapter, ChapterContent
 
 logger = logging.getLogger(__name__)
 DEFAULT_CLAIM_DURATION = timedelta(minutes=5)
+DEFAULT_HEARTBEAT_INTERVAL = timedelta(minutes=1)
 DEFAULT_MAX_TASK_RETRIES = 3
 DEFAULT_RETRY_BASE_DELAY_SECONDS = 2.0
 DEFAULT_RETRY_MAX_DELAY_SECONDS = 30.0
@@ -359,6 +361,7 @@ async def run_tasks(
     claim_next_task: Callable[[AsyncSession, uuid.UUID, TaskSchedule], Awaitable[MemoryChapterTask | None]],
     *,
     claim_duration: timedelta = DEFAULT_CLAIM_DURATION,
+    heartbeat_interval: timedelta = DEFAULT_HEARTBEAT_INTERVAL,
     max_retries: int = DEFAULT_MAX_TASK_RETRIES,
     retry_base_delay: float = DEFAULT_RETRY_BASE_DELAY_SECONDS,
 ) -> AsyncGenerator[CompletedMemoryTask]:
@@ -377,10 +380,17 @@ async def run_tasks(
     claim_token = uuid.uuid4()
     owns_claim = False
 
-    async def _ensure_claim_alive(_task: ClaimedTask) -> None:
+    async def _renew_claim() -> bool:
         async with session_factory() as db:
-            if not await refresh_job(db, memory_job_id, claim_token, claim_duration):
-                raise MemoryJobClaimLostException(f"Lost claim while refreshing memory job {memory_job_id}")
+            return await refresh_job(db, memory_job_id, claim_token, claim_duration)
+
+    def _claim_lost_error() -> MemoryJobClaimLostException:
+        logger.warning("Lost memory job claim during heartbeat job_id=%s claim_token=%s", memory_job_id, claim_token)
+        return MemoryJobClaimLostException(f"Lost claim while refreshing memory job {memory_job_id}")
+
+    async def _ensure_claim_alive(_task: ClaimedTask) -> None:
+        if not await _renew_claim():
+            raise MemoryJobClaimLostException(f"Lost claim while refreshing memory job {memory_job_id}")
 
     try:
         async with session_factory() as db:
@@ -409,11 +419,19 @@ async def run_tasks(
             [stage.stage_name for stage in stages.values()],
         )
 
+        @with_heartbeat(
+            renew=_renew_claim,
+            interval=heartbeat_interval,
+            on_lost=_claim_lost_error,
+        )
+        async def _run_task(task: ClaimedTask) -> CompletedMemoryTask:
+            return await _run_single_task(session_factory, stages, memory_group_id, task, lang_name)
+
         async for completed_task in arun_tasks(
             session_factory,
             claim_token,
             lambda db, token: claim_next_task(db, token, schedule),
-            lambda task: _run_single_task(session_factory, stages, memory_group_id, task, lang_name),
+            _run_task,
             max_retries=max_retries,
             retry_base_delay=retry_base_delay,
             before_retry=_ensure_claim_alive,
@@ -440,6 +458,7 @@ async def run_one_task(
     stage_num: int = 0,
     *,
     claim_duration: timedelta = DEFAULT_CLAIM_DURATION,
+    heartbeat_interval: timedelta = DEFAULT_HEARTBEAT_INTERVAL,
     max_retries: int = DEFAULT_MAX_TASK_RETRIES,
     retry_base_delay: float = DEFAULT_RETRY_BASE_DELAY_SECONDS,
 ) -> CompletedMemoryTask | None:
@@ -452,6 +471,7 @@ async def run_one_task(
             db, memory_job_id, chapter_id, claim_token, schedule, stage_num=stage_num
         ),
         claim_duration=claim_duration,
+        heartbeat_interval=heartbeat_interval,
         max_retries=max_retries,
         retry_base_delay=retry_base_delay,
     ):
@@ -464,6 +484,7 @@ async def run_all_tasks(
     memory_job_id: uuid.UUID,
     *,
     claim_duration: timedelta = DEFAULT_CLAIM_DURATION,
+    heartbeat_interval: timedelta = DEFAULT_HEARTBEAT_INTERVAL,
     max_retries: int = DEFAULT_MAX_TASK_RETRIES,
     retry_base_delay: float = DEFAULT_RETRY_BASE_DELAY_SECONDS,
 ) -> AsyncGenerator[CompletedMemoryTask]:
@@ -474,6 +495,7 @@ async def run_all_tasks(
             memory_job_id,
             lambda db, claim_token, schedule: claim_next_task(db, memory_job_id, claim_token, schedule),
             claim_duration=claim_duration,
+            heartbeat_interval=heartbeat_interval,
             max_retries=max_retries,
             retry_base_delay=retry_base_delay,
         )

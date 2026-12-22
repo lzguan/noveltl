@@ -1,6 +1,6 @@
 # Memory-job implementation
 
-Code checked 2026-12-07.
+Code checked 2026-12-22.
 
 ## Source map
 
@@ -11,7 +11,7 @@ Code checked 2026-12-07.
 | Job/task rows & typed workspace/shadow schema | [models.py](../../editor-backend/src/memory/models.py), [shadow_models.py](../../editor-backend/src/memory/shadow_models.py) |
 | Publication, cleanup, read overlay, staging | [workspaces.py](../../editor-backend/src/memory/workspaces.py), [overlay.py](../../editor-backend/src/memory/overlay.py), [staging.py](../../editor-backend/src/memory/staging.py) |
 | Tool/workspace transaction helpers | [transactions.py](../../editor-backend/src/memory/agent/transactions.py) |
-| Creation, claims, schedule, execution, retries | [tasks/jobs.py](../../editor-backend/src/memory/agent/tasks/jobs.py), [tasks/schedule.py](../../editor-backend/src/memory/agent/tasks/schedule.py), [tasks/tasks.py](../../editor-backend/src/memory/agent/tasks/tasks.py) |
+| Creation, claims, heartbeat, schedule, execution, retries | [tasks/jobs.py](../../editor-backend/src/memory/agent/tasks/jobs.py), [jobs/heartbeat.py](../../editor-backend/src/jobs/heartbeat.py), [tasks/schedule.py](../../editor-backend/src/memory/agent/tasks/schedule.py), [tasks/tasks.py](../../editor-backend/src/memory/agent/tasks/tasks.py) |
 | Continuity summary & glossary queries/marks | [memory/access.py](../../editor-backend/src/memory/access.py), [glossary/access.py](../../editor-backend/src/memory/plugins/glossary/access.py), [glossary/marks.py](../../editor-backend/src/memory/plugins/glossary/marks.py) |
 | Agent factories, model registry, thin stage runners | [agents/](../../editor-backend/src/memory/agent/agents/), [registry.py](../../editor-backend/src/memory/agent/registry.py), [stages/](../../editor-backend/src/memory/agent/stages/) |
 | Access checks, dispatch, response construction | [service.py](../../editor-backend/src/memory/agent/service.py) |
@@ -100,11 +100,15 @@ no JSONL file sink or full `messages` dump) plus per-job totals via
   sleeping (`MemoryJobClaimLostException` is never retried). Publication
   (`_complete_workspace_task`) sits outside the retry loop.
 - **Failure, claim leases, and sweeping:** `DEFAULT_CLAIM_DURATION` is 5
-  minutes (refreshed after each completed task and around retry backoffs).
-  Non-retryable or exhausted errors mark the task failed only while the
-  original claim is still owned. An expired/replaced claim cannot publish
-  drafts or overwrite the replacement worker's task state. A minute sweeper on
-  `jobs-worker`/`jobs-scheduler`
+  minutes, renewed mid-task every `DEFAULT_HEARTBEAT_INTERVAL` (1 minute) via
+  `@with_heartbeat` ([jobs/heartbeat.py](../../editor-backend/src/jobs/heartbeat.py))
+  and after each completed task / around retry backoffs. If a heartbeat tick sees
+  the claim lost (`refresh_job` returns `False`), it immediately cancels the
+  in-flight agent task (triggering workspace cleanup) and raises
+  `MemoryJobClaimLostException`. Non-retryable or exhausted errors mark the task
+  failed only while the original claim is still owned. An expired/replaced claim
+  cannot publish drafts or overwrite the replacement worker's task state. A minute
+  sweeper on `jobs-worker`/`jobs-scheduler`
   ([sweeper.py](../../editor-backend/src/memory/agent/sweeper.py),
   [sweeper_tasks.py](../../editor-backend/src/memory/agent/sweeper_tasks.py) —
   kept free of agent SDK imports) re-enqueues expired-claim jobs with runnable
@@ -116,7 +120,16 @@ no JSONL file sink or full `messages` dump) plus per-job totals via
 - **Stage context:** Each stage loads the latest chapter content; no agent run
   context or source revision is persisted between stages. Agent creation happens
   per stage (naming and conventions skip agent creation when there is no work,
-  still completing and cleaning up their workspace).
+  still completing and cleaning up their workspace). `get_terms_in_chapter_range`
+  ([glossary/access.py](../../editor-backend/src/memory/plugins/glossary/access.py))
+  loads candidate terms once and streams latest chapters in `chapter_num ASC`
+  order (`yield_per=50`) through `SubstringMatcher`
+  ([substring_match.py](../../editor-backend/src/lib/substring_match.py), 2-char
+  bigram prefilter) with early stop at `limit + 1` instead of a Cartesian SQL
+  `strpos()` join (which took ~10 min on a 2,174-chapter prod novel). If
+  multi-term scanning across full novels ever becomes hot again, `SubstringMatcher`
+  can be swapped to a C/Rust Aho-Corasick automaton (e.g. `pyahocorasick`) without
+  changing callers.
 
 ## Shadow workspaces, provenance, and publication
 

@@ -9,6 +9,7 @@ from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from src.lib.substring_match import SubstringMatcher
 from src.memory.access import MemAccessContext, check_mem_access_ctx, write_memory
 from src.memory.exceptions import (
     GlossaryTermAlreadyExistsException,
@@ -109,8 +110,17 @@ async def get_terms_in_chapter_range(
     limit: int,
     include_rejected: bool = False,
 ) -> tuple[list[RangeTerm], bool]:
+    """Return up to ``limit`` terms occurring in ``[start_chapter_num, ctx chapter]`` ordered by first chapter, plus whether more matched."""
     term_rows = visible_rows(GlossaryTerm, ShadowTerm, ctx.workspace_id)
     end_chapter_num, novel_id = await check_mem_access_ctx(db, ctx)
+
+    term_query = select(term_rows).where(term_rows.memory_group_id == ctx.memory_group_id)
+    if not include_rejected:
+        term_query = term_query.where(term_rows.review_status != ReviewStatus.REJECTED)
+    terms = list((await db.scalars(workspace_read(term_query, ctx.workspace_id))).all())
+    if not terms:
+        return [], False
+
     latest = (
         select(Chapter.chapter_num, ChapterContent.chapter_content_text)
         .join(ChapterContent, ChapterContent.chapter_id == Chapter.chapter_id)
@@ -121,25 +131,27 @@ async def get_terms_in_chapter_range(
     if start_chapter_num is not None:
         latest = latest.where(Chapter.chapter_num >= start_chapter_num)
     contents = latest.subquery()
-    first_chapter_num = func.min(contents.c.chapter_num).label("first_chapter_num")
-    statement = (
-        select(term_rows, first_chapter_num)
-        .join(contents, contains_query(contents.c.chapter_content_text, term_rows.term))
-        .where(term_rows.memory_group_id == ctx.memory_group_id)
-        .group_by(
-            *(getattr(term_rows, column.name) for column in GlossaryTerm.__table__.columns)
-            if ctx.workspace_id is not None
-            else (term_rows.term_id,)
-        )
-        .order_by(first_chapter_num, term_rows.term)
+    chapters_query = (
+        select(contents.c.chapter_num, contents.c.chapter_content_text)
+        .order_by(contents.c.chapter_num.asc())
+        .execution_options(yield_per=50)
     )
-    if not include_rejected:
-        statement = statement.where(term_rows.review_status != ReviewStatus.REJECTED)
-    rows = [
-        RangeTerm(term, first)
-        for term, first in await db.execute(workspace_read(statement.limit(limit + 1), ctx.workspace_id))
-    ]
-    return rows[:limit], len(rows) > limit
+
+    matcher = SubstringMatcher(terms, key=lambda term: term.term)
+    found: list[RangeTerm] = []
+    stream = await db.stream(chapters_query)
+    try:
+        async for chapter_num, text in stream:
+            chapter_matches = matcher.pop_matches(text)
+            if chapter_matches:
+                chapter_matches.sort(key=lambda term: term.term)
+                found.extend(RangeTerm(term, chapter_num) for term in chapter_matches)
+                if len(found) > limit or matcher.empty:
+                    break
+    finally:
+        await stream.close()
+
+    return found[:limit], len(found) > limit
 
 
 async def inspect_terms(

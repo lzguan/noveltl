@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.memory.access import MemAccessContext
@@ -152,3 +152,50 @@ async def test_context_shows_alias_relations_for_listed_terms(async_test_db: Asy
         "方亭市": ["白玫 is the codename used in 方亭市."],
         "种级": [],
     }
+
+
+async def test_get_terms_in_chapter_range_avoids_cartesian_sql_strpos_and_handles_short_and_tied_terms(
+    async_test_db: AsyncSession,
+) -> None:
+    filler = "这是一段用于测试章节检索性能的普通正文内容。" * 60
+    chapter_texts: dict[int, list[str]] = {chapter_num: [filler] for chapter_num in range(1, 31)}
+    chapter_texts[1] = [f"{filler} 乙词 甲词"]
+    chapter_texts[2] = [f"{filler} 旧版词", f"{filler} 单"]
+    chapter_texts[3] = [f"{filler} 丙词"]
+    chapter_texts[25] = [f"{filler} 晚词"]
+
+    _, group, contexts = await seed_memory_novel(async_test_db, chapter_texts, name="RangePerf")
+    for term in ["甲词", "乙词", "单", "旧版词", "丙词", "晚词", *(f"未出现词{i}" for i in range(100))]:
+        await access.create_term(async_test_db, group.memory_group_id, term, TermKind.PERSON)
+    await async_test_db.commit()
+
+    executed_sql: list[str] = []
+    engine = async_test_db.bind
+    assert engine is not None
+    sync_engine = engine.sync_engine
+
+    def _record_sql(_conn, _cursor, statement, _parameters, _context, _executemany) -> None:
+        executed_sql.append(statement)
+
+    event.listen(sync_engine, "before_cursor_execute", _record_sql)
+    try:
+        capped, truncated = await access.get_terms_in_chapter_range(async_test_db, contexts[30], None, limit=3)
+        full, full_truncated = await access.get_terms_in_chapter_range(async_test_db, contexts[30], None, limit=20)
+    finally:
+        event.remove(sync_engine, "before_cursor_execute", _record_sql)
+
+    assert not any("strpos(" in sql.lower() for sql in executed_sql)
+    assert [(row.term.term, row.first_chapter_num) for row in capped] == [
+        ("乙词", 1),
+        ("甲词", 1),
+        ("单", 2),
+    ]
+    assert truncated is True
+    assert [(row.term.term, row.first_chapter_num) for row in full] == [
+        ("乙词", 1),
+        ("甲词", 1),
+        ("单", 2),
+        ("丙词", 3),
+        ("晚词", 25),
+    ]
+    assert full_truncated is False

@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { vi } from "vitest";
 import { RightPanelTabActiveContext } from "../rightPanelTabActive";
 import { TranslationsPanel } from "./TranslationsPanel";
-import type { TranslationJobSummary, TranslationBatchDetail } from "@/api/models";
+import type {
+	TranslationBatchDetail,
+	TranslationJobSummary,
+	TranslationTaskFailureRead,
+} from "@/api/models";
 
 const job: TranslationJobSummary = {
 	jobId: "job-1",
@@ -44,17 +48,25 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
 });
-function setup(jobOverrides: Partial<TranslationJobSummary> = {}) {
+function setup(
+	jobOverrides: Partial<TranslationJobSummary> = {},
+	options: {
+		failuresByTaskId?: Record<string, TranslationTaskFailureRead[]>;
+		failFailures?: boolean;
+		onSelectChapter?: (chapterId: string) => void;
+	} = {},
+) {
 	const activeJob: TranslationJobSummary = { ...job, ...jobOverrides };
 	const reads: string[] = [];
 	const posts: string[] = [];
+	const onSelectChapter = options.onSelectChapter ?? vi.fn();
 	let readFails = false;
 	let release: (() => void) | undefined;
 	vi.stubGlobal(
 		"fetch",
-		vi.fn(async (url: string, options?: RequestInit) => {
+		vi.fn(async (url: string, fetchOptions?: RequestInit) => {
 			const parsed = new URL(url, "http://localhost");
-			if (options?.method === "POST") {
+			if (fetchOptions?.method === "POST") {
 				posts.push(parsed.pathname);
 				await new Promise<void>((resolve) => {
 					release = resolve;
@@ -66,6 +78,17 @@ function setup(jobOverrides: Partial<TranslationJobSummary> = {}) {
 				});
 			}
 			reads.push(url);
+			const failureMatch = parsed.pathname.match(/\/tasks\/([^/]+)\/failures$/);
+			if (failureMatch) {
+				if (options.failFailures) {
+					return Response.json({ detail: "Failures unavailable" }, { status: 503 });
+				}
+				const taskId = failureMatch[1];
+				return Response.json({
+					taskId,
+					failures: options.failuresByTaskId?.[taskId] ?? [],
+				});
+			}
 			if (readFails) return Response.json({ detail: "Read unavailable" }, { status: 503 });
 			if (parsed.pathname.endsWith("/outputs")) {
 				return Response.json({
@@ -97,6 +120,7 @@ function setup(jobOverrides: Partial<TranslationJobSummary> = {}) {
 				sourceWorkId="work-1"
 				currentChapterId="ch-1"
 				chapterNumbers={[1, 2]}
+				onSelectChapter={onSelectChapter}
 			/>
 		</RightPanelTabActiveContext>
 	);
@@ -106,6 +130,7 @@ function setup(jobOverrides: Partial<TranslationJobSummary> = {}) {
 		setTabActive: (active: boolean) => view.rerender(panel(active)),
 		reads,
 		posts,
+		onSelectChapter,
 		failReads: () => {
 			readFails = true;
 		},
@@ -223,4 +248,72 @@ it("enables Review and opens the inline right-panel review view when outputs are
 
 	fireEvent.click(screen.getByRole("button", { name: "Jobs" }));
 	await screen.findByRole("heading", { name: "Job job-1" });
+});
+
+it("lazy-loads task failure attempts, links errored chapters, and collapses salvaged chapters", async () => {
+	const { reads, onSelectChapter } = setup(
+		{},
+		{
+			failuresByTaskId: {
+				"task-2": [
+					{
+						failureId: "fail-1",
+						attemptNum: 1,
+						createdAt: "2026-09-18T03:10:00Z",
+						providerBatchId: "batch_abc123",
+						error: "Batch item failed",
+						salvagedChapterNums: [1, 2],
+						errors: [
+							{
+								source: "provider_error",
+								chapterId: "ch-4",
+								chapterNum: 4,
+								code: "data_inspection_failed",
+								error: "Input data may contain inappropriate content.",
+							},
+							{
+								source: "missing",
+								chapterId: "ch-5",
+								chapterNum: 5,
+								error: "Missing output record",
+							},
+						],
+					},
+				],
+			},
+		},
+	);
+	fireEvent.click(await screen.findByRole("button", { name: "Show details for job job-1" }));
+	const failedBatch = within(
+		(await screen.findByRole("heading", { name: "Batch 3" })).closest("section")!,
+	);
+	expect(reads.some((url) => url.includes("/failures"))).toBe(false);
+
+	fireEvent.click(failedBatch.getByRole("button", { name: "Show error" }));
+	await failedBatch.findByText("Attempt 1");
+	expect(reads.filter((url) => url.includes("/tasks/task-2/failures"))).toHaveLength(1);
+	expect(failedBatch.getByText("batch_abc123")).toBeInTheDocument();
+	expect(failedBatch.getByText("data_inspection_failed")).toBeInTheDocument();
+	expect(
+		failedBatch.getByText("Input data may contain inappropriate content."),
+	).toBeInTheDocument();
+	expect(failedBatch.getByText("missing")).toBeInTheDocument();
+	expect(failedBatch.getByText("2 salvaged chapters")).toBeInTheDocument();
+
+	fireEvent.click(failedBatch.getByRole("button", { name: "Ch. 4" }));
+	expect(onSelectChapter).toHaveBeenCalledWith("ch-4");
+	expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("keeps task summary error visible when fetching archived failures fails", async () => {
+	setup({}, { failFailures: true });
+	fireEvent.click(await screen.findByRole("button", { name: "Show details for job job-1" }));
+	const failedBatch = within(
+		(await screen.findByRole("heading", { name: "Batch 3" })).closest("section")!,
+	);
+
+	fireEvent.click(failedBatch.getByRole("button", { name: "Show error" }));
+	expect(failedBatch.getByText("Missing chapter")).toBeInTheDocument();
+	await failedBatch.findByRole("alert");
+	expect(failedBatch.getByRole("alert")).toHaveTextContent("Failures unavailable");
 });

@@ -23,7 +23,8 @@ import type {
   TranslationJobRead,
   TranslationOutputChapterDetail,
   TranslationOutputsRead,
-  TranslationPipelineCheck
+  TranslationPipelineCheck,
+  TranslationTaskFailuresRead
 } from '../../models';
 
 import { customFetch } from '../../custom-fetch';
@@ -882,6 +883,55 @@ export const startTranslationJobsJobIdStartPost = async (jobId: string, options?
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+export type listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse200 = {
+  data: TranslationTaskFailuresRead
+  status: 200
+}
+
+export type listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
+export type listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponseSuccess = (listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse200) & {
+  headers: Headers;
+};
+export type listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponseError = (listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse401 | listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse422) & {
+  headers: Headers;
+};
+
+export type listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse = (listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponseSuccess | listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponseError)
+
+export const getListTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetUrl = (jobId: string,
+    taskId: string,) => {
+
+
+
+
+  return `/api/translation-jobs/${jobId}/tasks/${taskId}/failures`
+}
+
+/**
+ * @summary List Task Failures
+ */
+export const listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGet = async (jobId: string,
+    taskId: string, options?: Parameters<typeof customFetch>[1]): Promise<listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse> => {
+
+  return customFetch<listTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetResponse>(getListTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetUrl(jobId,taskId),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

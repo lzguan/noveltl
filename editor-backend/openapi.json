@@ -8190,6 +8190,77 @@
         }
       }
     },
+    "/translation-jobs/{jobId}/tasks/{taskId}/failures": {
+      "get": {
+        "tags": [
+          "translations"
+        ],
+        "summary": "List Task Failures",
+        "operationId": "list_task_failures_translation_jobs__jobId__tasks__taskId__failures_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Jobid"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Taskid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationTaskFailuresRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailHTTPErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/translation-jobs/{jobId}/outputs": {
       "get": {
         "tags": [
@@ -14929,6 +15000,169 @@
           "novelType"
         ],
         "title": "TranslationTargetNovel"
+      },
+      "TranslationTaskFailureErrorEntry": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "chapterId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapterid"
+          },
+          "chapterNum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapternum"
+          },
+          "stream": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stream"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "TranslationTaskFailureErrorEntry"
+      },
+      "TranslationTaskFailureRead": {
+        "properties": {
+          "failureId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Failureid"
+          },
+          "attemptNum": {
+            "type": "integer",
+            "title": "Attemptnum"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "providerBatchId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerbatchid"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "salvagedChapterNums": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Salvagedchapternums"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/TranslationTaskFailureErrorEntry"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "failureId",
+          "attemptNum",
+          "createdAt"
+        ],
+        "title": "TranslationTaskFailureRead"
+      },
+      "TranslationTaskFailuresRead": {
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Taskid"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/TranslationTaskFailureRead"
+            },
+            "type": "array",
+            "title": "Failures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "taskId",
+          "failures"
+        ],
+        "title": "TranslationTaskFailuresRead"
       },
       "TranslationTaskRead": {
         "properties": {

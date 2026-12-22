@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +36,17 @@ class AppSettings(EditorConfig):
 
 class LogSettings(BaseConfig):
     LOG_LEVEL: Literal["INFO", "WARNING", "ERROR", "DEBUG"] = Field(default="INFO", min_length=1)
+    LOGFIRE_TOKEN: SecretStr | None = None
+    LOGFIRE_ENVIRONMENT: str | None = None
+    LOGFIRE_SERVICE_NAME: str | None = None
+
+    @field_validator("LOGFIRE_TOKEN", "LOGFIRE_ENVIRONMENT", "LOGFIRE_SERVICE_NAME", mode="before")
+    @classmethod
+    def _strip_empty_to_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
 
 
 database_settings = DatabaseSettings()

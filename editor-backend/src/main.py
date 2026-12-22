@@ -19,7 +19,7 @@ from src.database import async_engine, engine
 from src.editing.router import router as editing_router
 from src.labels.router import router as label_router
 from src.languages.router import router as language_router
-from src.logging_config import configure_logging
+from src.logging_config import configure_logging, instrument_fastapi
 from src.memory.agent.router import router as memory_agent_router
 from src.memory.plugins.conventions.router import router as conventions_router
 from src.memory.plugins.glossary.router import router as glossary_memory_router
@@ -32,7 +32,7 @@ from src.requests.router import router as requests_router
 from src.schemas import DetailHTTPErrorResponse
 from src.translations.router import router as translations_router
 
-configure_logging()
+configure_logging(service_name="editor-api")
 logger = logging.getLogger(__name__)
 SLOW_REQUEST_THRESHOLD_SECONDS = 2.0
 
@@ -141,6 +141,7 @@ def create_app(*, enable_docs: bool = app_settings.ENABLE_DOCS) -> FastAPI:
     application.include_router(memory_agent_router)
     application.include_router(translations_router)
     application.include_router(publishing_router)
+    instrument_fastapi(application)
     return application
 
 

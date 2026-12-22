@@ -18,7 +18,7 @@ def make_jobs_broker(url: str, queue_name: str = "jobs") -> RedisStreamBroker:
 
     @broker.on_event(TaskiqEvents.WORKER_STARTUP)
     async def _configure_worker_logging(_state: TaskiqState) -> None:
-        configure_logging()
+        configure_logging(service_name=f"{queue_name}-worker")
 
     return broker
 

@@ -9,6 +9,8 @@ x-base-env: &base-env
   EDITOR_REDIS_HOST: editor-redis
   EDITOR_REDIS_PORT: "6379"
   LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+  LOGFIRE_TOKEN: "${LOGFIRE_TOKEN:-}"
+  LOGFIRE_ENVIRONMENT: "${LOGFIRE_ENVIRONMENT:-}"
 
 x-s3-env: &s3-env
   FILE_STORE_NAME: "${FILE_STORE_NAME:-default}"

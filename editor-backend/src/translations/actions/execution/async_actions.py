@@ -125,6 +125,7 @@ class AsyncActionCallbacks(ActionCallbacks):
             finish=step.finish,
             duration=step.duration,
             interval_seconds=step.interval_seconds,
+            step_name=step.step_name,
         )
 
     async def _run_from(self, index: int, task_id: uuid.UUID) -> None:

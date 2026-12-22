@@ -98,6 +98,7 @@ class TaskiqActionCallbacks(ActionCallbacks):
                 finish=spec.finish,
                 duration=duration,
                 interval_seconds=interval_seconds,
+                step_name=spec.step_name,
             )
             elapsed = time.monotonic() - started_at
             if outcome == "unclaimed":

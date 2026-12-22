@@ -1,6 +1,6 @@
 # Background services and stored files
 
-Code checked 2026-12-03. Use each service's own worker and progress model when
+Code checked 2026-12-22. Use each service's own worker and progress model when
 debugging; the request-result cache is a different subsystem.
 
 ## Worker map
@@ -43,6 +43,19 @@ persistence and worker logs for progress and failures.
   [compose.ner.yaml](../../compose.ner.yaml) (`.env.ner`, where `ner-worker`
   lives). Test DB/Redis services stay under the `test` profile. App services use
   `pull_policy: missing` with `build:` targets.
+- **Observability (Logfire):** All `logfire` SDK imports are isolated in
+  [logging_config.py](../../editor-backend/src/logging_config.py) (`logfire` in base
+  dependencies for all 4 editor containers; `logfire[fastapi]` only in the `backend`
+  group). `configure_logging(..., service_name=...)` uses `LogSettings`
+  ([config.py](../../editor-backend/src/config.py): `LOGFIRE_TOKEN`,
+  `LOGFIRE_ENVIRONMENT`, `LOGFIRE_SERVICE_NAME`), `send_to_logfire="if-token-present"`
+  (disabled under pytest), `console=False`, and idempotent `LogfireLoggingHandler`.
+  [main.py](../../editor-backend/src/main.py) wires `service_name="editor-api"` and
+  `instrument_fastapi(app)` (excluding `/healthz`); `make_jobs_broker`
+  ([jobs/broker.py](../../editor-backend/src/jobs/broker.py)) configures
+  `service_name=f"{queue_name}-worker"` on `WORKER_STARTUP`.
+  `deploy/editor/compose.yaml` passes `LOGFIRE_TOKEN` and `LOGFIRE_ENVIRONMENT` via
+  `x-base-env`; `compose.yaml` passes optional `LOGFIRE_READ_TOKEN` to `dev` only.
 - **Memory result sink:** Configured in
   [memory/agent/settings.py](../../editor-backend/src/memory/agent/settings.py) via
   `MEMORY_AGENT_LOG_DIR` and `MEMORY_AGENT_LOG_FILENAME`; it logs completed and

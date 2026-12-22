@@ -17,6 +17,7 @@ dependencies = [
     "cryptography>=50.0.2",
     "httpx2>=2.16.0",
     "jsonschema>=4.23.0",
+    "logfire>=6.3.0",
 ]
 
 [dependency-groups]
@@ -31,6 +32,7 @@ backend = [
     "argon2-cffi>=25.1.0",
     "pwdlib>=0.3.0",
     "python-multipart>=0.0.32",
+    "logfire[fastapi]>=6.3.0",
 ]
 dev = [
     "pytest>=9.0.0",

@@ -17,4 +17,6 @@ services:
       - .env.editor
       - .env.reader
       - .env.ner
+    environment:
+      LOGFIRE_READ_TOKEN: "${LOGFIRE_READ_TOKEN:-}"
     command: sleep infinity

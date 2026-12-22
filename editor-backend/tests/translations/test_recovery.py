@@ -923,3 +923,130 @@ async def test_transient_transport_error_preserves_state_and_fallback_rebuilds_v
     async_test_db.expunge_all()
     done = await async_test_db.get(TranslationTask, task.task_id)
     assert done is not None and done.status == State.COMPLETE
+
+
+def _qwen_response_err_line(custom_id: str, message: str, code: str) -> bytes:
+    return (
+        json.dumps(
+            {
+                "custom_id": custom_id,
+                "response": {
+                    "status_code": 400,
+                    "body": {"error": {"message": message, "code": code}},
+                },
+                "error": None,
+            }
+        ).encode()
+        + b"\n"
+    )
+
+
+async def test_finalize_decodes_provider_error_file_and_avoids_redundant_missing(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, _ = patched_env
+    _, task, chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store, chapter_count=3)
+    ch1, ch2, ch3 = chapter_ids
+    cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
+    cid2 = json.dumps({"chapter_id": str(ch2), "stream": "chapter"})
+
+    client = ScriptedBatchClient(
+        [
+            {
+                "output": _ok_line(cid1, "Body one."),
+                "errors": _qwen_response_err_line(
+                    cid2, "Input data may contain inappropriate content.", "data_inspection_failed"
+                )
+                + b'{"unparseable":"raw-line"}\n',
+            }
+        ]
+    )
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
+
+    await translate_prepare(task.task_id)
+    await translate_submit(task.task_id)
+    await translate_poll(task.task_id)
+    with pytest.raises(ValueError, match=r"data_inspection_failed.*inappropriate content"):
+        await translate_finalize(task.task_id)
+
+    async_test_db.expunge_all()
+    failed = await async_test_db.get(TranslationTask, task.task_id)
+    assert failed is not None and failed.error is not None
+    assert "data_inspection_failed" in failed.error
+    assert "Input data may contain inappropriate content." in failed.error
+
+    failures = list(
+        await async_test_db.scalars(
+            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+        )
+    )
+    assert len(failures) == 1 and failures[0].error_file_id is not None
+    error_file = await async_test_db.get(StoredFile, failures[0].error_file_id)
+    assert error_file is not None
+    error_lines = [json.loads(line) for line in store.objects[error_file.object_key].splitlines()]
+
+    # ch2 was decoded from the provider error file and must not also be recorded as "missing".
+    assert any(
+        e.get("source") == "provider_error"
+        and e.get("chapter_id") == str(ch2)
+        and e.get("code") == "data_inspection_failed"
+        and e.get("error") == "Input data may contain inappropriate content."
+        for e in error_lines
+    )
+    assert any(e.get("source") == "provider_error" and "raw" in e for e in error_lines)
+    missing_ids = [e.get("chapter_id") for e in error_lines if e.get("source") == "missing"]
+    assert missing_ids == [str(ch3)]
+
+
+async def test_poll_failed_batch_surfaces_decoded_provider_error_file_reason(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, _ = patched_env
+    _, task, chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store, chapter_count=1)
+    ch1 = chapter_ids[0]
+    cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
+
+    client = ScriptedBatchClient(
+        [
+            {
+                "failed": "Batch job batch-1 completed without an output file ID (error_file_id=err-1)",
+                "errors": _qwen_response_err_line(
+                    cid1, "Input data may contain inappropriate content.", "data_inspection_failed"
+                ),
+            }
+        ]
+    )
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
+
+    await translate_prepare(task.task_id)
+    await translate_submit(task.task_id)
+    with pytest.raises(RuntimeError, match=r"data_inspection_failed.*inappropriate content"):
+        await translate_poll(task.task_id)
+
+    async_test_db.expunge_all()
+    failed = await async_test_db.get(TranslationTask, task.task_id)
+    assert failed is not None and failed.error is not None
+    assert "data_inspection_failed" in failed.error
+    assert "completed without an output file ID" in failed.error
+
+    failures = list(
+        await async_test_db.scalars(
+            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+        )
+    )
+    assert len(failures) == 1 and failures[0].error_file_id is not None
+    error_file = await async_test_db.get(StoredFile, failures[0].error_file_id)
+    assert error_file is not None
+    error_lines = [json.loads(line) for line in store.objects[error_file.object_key].splitlines()]
+    assert any(
+        e.get("source") == "provider_error"
+        and e.get("chapter_id") == str(ch1)
+        and e.get("code") == "data_inspection_failed"
+        for e in error_lines
+    )

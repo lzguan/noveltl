@@ -82,3 +82,14 @@ type TranslationRecord = Annotated[
 ]
 
 translation_record_adapter = TypeAdapter(TranslationRecord)
+
+
+class FailureErrorEntry(Model):
+    model_config = ConfigDict(alias_generator=None)
+
+    source: str
+    chapter_id: UUID | None = None
+    stream: str | None = None
+    code: str | None = None
+    error: str | None = None
+    raw: str | None = None

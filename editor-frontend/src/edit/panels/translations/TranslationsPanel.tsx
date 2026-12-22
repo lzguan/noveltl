@@ -185,7 +185,7 @@ export function TranslationsPanel({
 	currentChapterId?: string | null;
 	currentChapterContentId?: string | null;
 	editorScrollElement?: HTMLElement | null;
-	onSelectChapter?: (chapterId: string) => void;
+	onSelectChapter: (chapterId: string) => void;
 }) {
 	const [creating, setCreating] = useState(false);
 	const [details, setDetails] = useState<string>();
@@ -267,6 +267,10 @@ export function TranslationsPanel({
 					onOpenReview={(job) => {
 						setDetails(undefined);
 						setReviewing(job);
+					}}
+					onSelectChapter={(chapterId) => {
+						setDetails(undefined);
+						onSelectChapter(chapterId);
 					}}
 					pending={pending}
 					onControl={control}

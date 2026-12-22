@@ -45,7 +45,7 @@ export function TranslationReviewPanel({
 	currentChapterId: string | null;
 	currentChapterContentId?: string | null;
 	editorScrollElement?: HTMLElement | null;
-	onSelectChapter?: (chapterId: string) => void;
+	onSelectChapter: (chapterId: string) => void;
 	onClose: () => void;
 	onAccepted?: () => void;
 }) {
@@ -114,10 +114,10 @@ export function TranslationReviewPanel({
 	const activeChapter = useMemo(() => {
 		if (items.length === 0) return null;
 		if (manualChapterId !== null) {
-			return items.find((item) => item.chapterId === manualChapterId) ?? items[0];
+			return items.find((item) => item.chapterId === manualChapterId) ?? null;
 		}
 		if (currentChapterId !== null) {
-			return items.find((item) => item.chapterId === currentChapterId) ?? items[0];
+			return items.find((item) => item.chapterId === currentChapterId) ?? null;
 		}
 		return items[0];
 	}, [items, manualChapterId, currentChapterId]);
@@ -126,11 +126,6 @@ export function TranslationReviewPanel({
 		? items.findIndex((item) => item.chapterId === activeChapter.chapterId)
 		: -1;
 	const activeChapterId = activeChapter?.chapterId ?? null;
-	const currentChapterNotStaged =
-		outputs !== null &&
-		items.length > 0 &&
-		currentChapterId !== null &&
-		!items.some((item) => item.chapterId === currentChapterId);
 
 	const detailKey = activeChapterId !== null ? `${activeStageId ?? ""}:${activeChapterId}` : null;
 
@@ -251,7 +246,7 @@ export function TranslationReviewPanel({
 
 	function selectChapter(chapterId: string) {
 		setManualChapter({ forEditorChapterId: currentChapterId, chapterId });
-		onSelectChapter?.(chapterId);
+		onSelectChapter(chapterId);
 	}
 
 	const targetNovels = useMemo(() => {
@@ -292,21 +287,47 @@ export function TranslationReviewPanel({
 	return (
 		<section aria-label="Review translation outputs" className="flex h-full min-h-0 flex-col">
 			<header className="shrink-0 border-b px-2 py-1.5">
-				<div className="flex items-center gap-1">
+				<div className="flex items-center gap-1.5">
 					<Button
 						type="button"
 						size="sm"
 						variant="ghost"
-						className="mr-auto h-7 px-1.5"
+						className="mr-auto h-7 shrink-0 px-1.5"
 						onClick={onClose}
 					>
 						<ArrowLeft className="size-3.5" />
 						Jobs
 					</Button>
+					{outputs && stagedStages.length > 0 && (
+						<>
+							<label htmlFor="review-staged-stage-select" className="sr-only">
+								Staged stage
+							</label>
+							<select
+								id="review-staged-stage-select"
+								aria-label="Staged stage"
+								className="h-7 min-w-0 max-w-48 rounded-md border bg-background px-2 text-xs"
+								value={activeStageId ?? ""}
+								onChange={(event) => {
+									const nextStageId = event.target.value;
+									setSelectedStageId(nextStageId);
+									void loadOutputs(nextStageId);
+								}}
+							>
+								{stagedStages.map((stage) => (
+									<option key={stage.stageId} value={stage.stageId}>
+										Stage {stage.stageNum}: {stage.action.replaceAll("_", " ")}{" "}
+										({stage.chapterCount})
+									</option>
+								))}
+							</select>
+						</>
+					)}
 					<Button
 						type="button"
 						size="icon-sm"
 						variant={scrollSynced ? "secondary" : "ghost"}
+						className="shrink-0"
 						aria-label={scrollSynced ? "Detach scroll sync" : "Sync scroll with source"}
 						aria-pressed={scrollSynced}
 						title={
@@ -324,41 +345,6 @@ export function TranslationReviewPanel({
 					</Button>
 				</div>
 
-				{outputs && activeChapter && stagedStages.length > 1 && (
-					<div className="mt-1.5 flex items-center gap-2 border-t pt-1.5">
-						<label
-							htmlFor="review-staged-stage-select"
-							className="text-xs text-muted-foreground"
-						>
-							Stage
-						</label>
-						<select
-							id="review-staged-stage-select"
-							aria-label="Staged stage"
-							className="h-8 flex-1 rounded-md border bg-background px-2 text-xs"
-							value={activeStageId ?? ""}
-							onChange={(event) => {
-								const nextStageId = event.target.value;
-								setSelectedStageId(nextStageId);
-								void loadOutputs(nextStageId);
-							}}
-						>
-							{stagedStages.map((stage) => (
-								<option key={stage.stageId} value={stage.stageId}>
-									Stage {stage.stageNum}: {stage.action.replaceAll("_", " ")} (
-									{stage.chapterCount})
-								</option>
-							))}
-						</select>
-					</div>
-				)}
-
-				{outputs && activeChapter && currentChapterNotStaged && (
-					<p className="mt-1 px-1 text-xs text-muted-foreground">
-						Current editor chapter is not staged in this job; starting at Ch.{" "}
-						{items[0].chapterNum}.
-					</p>
-				)}
 				{outputs && activeChapter && sourceEditedSinceSnapshot && (
 					<div className="mt-1 flex items-center justify-between gap-2 px-1 text-xs text-amber-700 dark:text-amber-300">
 						<span>Source chapter changed since this job ran.</span>
@@ -406,6 +392,25 @@ export function TranslationReviewPanel({
 						<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
 							No staged translated chapters are available for this job yet.
 						</p>
+					</div>
+				)}
+
+				{outputs && items.length > 0 && activeChapter === null && (
+					<div className="p-4">
+						<div className="space-y-2 rounded-lg border border-dashed p-6 text-center">
+							<p className="text-sm text-muted-foreground">
+								Current editor chapter does not have a staged translation in this
+								job yet.
+							</p>
+							<Button
+								type="button"
+								size="sm"
+								variant="outline"
+								onClick={() => selectChapter(items[0].chapterId)}
+							>
+								Go to Ch. {items[0].chapterNum}
+							</Button>
+						</div>
 					</div>
 				)}
 
@@ -488,7 +493,7 @@ export function TranslationReviewPanel({
 				)}
 			</div>
 
-			{outputs && activeChapter && (
+			{outputs && items.length > 0 && (
 				<footer
 					aria-label="Review navigation and accept"
 					className="shrink-0 border-t bg-muted/20 px-2 py-1.5"
@@ -514,9 +519,16 @@ export function TranslationReviewPanel({
 						<select
 							id="review-staged-chapter-select"
 							className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs"
-							value={activeChapter.chapterId}
-							onChange={(event) => selectChapter(event.target.value)}
+							value={activeChapter?.chapterId ?? ""}
+							onChange={(event) => {
+								if (event.target.value) selectChapter(event.target.value);
+							}}
 						>
+							{activeChapter === null && (
+								<option value="" disabled>
+									Select staged chapter…
+								</option>
+							)}
 							{items.map((item) => {
 								const acceptedIds = item.acceptedNovelIds ?? [];
 								const isAccepted =
@@ -559,33 +571,40 @@ export function TranslationReviewPanel({
 						>
 							<ChevronRight className="size-4" />
 						</Button>
-						<Button type="button" size="sm" onClick={() => setAcceptDialogOpen(true)}>
+						<Button
+							type="button"
+							size="sm"
+							disabled={activeChapter === null}
+							onClick={() => setAcceptDialogOpen(true)}
+						>
 							Accept
 						</Button>
 					</div>
 
-					<AcceptTranslationDialog
-						open={acceptDialogOpen}
-						onOpenChange={setAcceptDialogOpen}
-						jobId={jobId}
-						activeStageId={activeStageId}
-						activeChapter={activeChapter}
-						items={items}
-						targetNovels={targetNovels}
-						activeTargetNovelId={activeTargetNovelId}
-						onSelectTargetNovelId={setSelectedTargetNovelId}
-						onNovelCreated={(novel) => {
-							setCreatedNovels((prev) => [...prev, novel]);
-							setSelectedTargetNovelId(novel.novelId);
-						}}
-						sourceWorkId={sourceWorkId}
-						preferredLanguage={preferredLanguage}
-						onAccepted={(targetNovelId) => {
-							setSelectedTargetNovelId(targetNovelId);
-							void loadOutputs(selectedStageId);
-							onAccepted?.();
-						}}
-					/>
+					{activeChapter !== null && (
+						<AcceptTranslationDialog
+							open={acceptDialogOpen}
+							onOpenChange={setAcceptDialogOpen}
+							jobId={jobId}
+							activeStageId={activeStageId}
+							activeChapter={activeChapter}
+							items={items}
+							targetNovels={targetNovels}
+							activeTargetNovelId={activeTargetNovelId}
+							onSelectTargetNovelId={setSelectedTargetNovelId}
+							onNovelCreated={(novel) => {
+								setCreatedNovels((prev) => [...prev, novel]);
+								setSelectedTargetNovelId(novel.novelId);
+							}}
+							sourceWorkId={sourceWorkId}
+							preferredLanguage={preferredLanguage}
+							onAccepted={(targetNovelId) => {
+								setSelectedTargetNovelId(targetNovelId);
+								void loadOutputs(selectedStageId);
+								onAccepted?.();
+							}}
+						/>
+					)}
 				</footer>
 			)}
 		</section>

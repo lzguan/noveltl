@@ -1,6 +1,6 @@
 # Chapter-translation pipeline
 
-Code checked 2026-12-21. This is the batch chapter-translation subsystem, distinct
+Code checked 2026-12-22. This is the batch chapter-translation subsystem, distinct
 from the memory recording and glossary [term-naming jobs](memory-jobs.md).
 Term translations and conventions can be loaded as artifact streams and consumed
 as optional context by translation prompts.
@@ -22,7 +22,7 @@ as optional context by translation prompts.
 | Lease ownership | [claims.py](../../editor-backend/src/translations/tasks/claims.py) |
 | Normalized data, JSONL, output completeness | [records.py](../../editor-backend/src/translations/records.py), [jsonl.py](../../editor-backend/src/translations/jsonl.py), [validation.py](../../editor-backend/src/translations/validation.py) |
 | Provider transport and response codecs | [clients/](../../editor-backend/src/translations/clients/), [codecs/](../../editor-backend/src/translations/codecs/) |
-| Frontend pipeline builder, results viewer, review/accept | [translations panel](../../editor-frontend/src/edit/panels/translations/), [TranslationReviewPanel.tsx](../../editor-frontend/src/edit/panels/translations/TranslationReviewPanel.tsx) |
+| Frontend pipeline builder, results viewer, failure inspector, review/accept | [translations panel](../../editor-frontend/src/edit/panels/translations/), [TaskFailureInspector.tsx](../../editor-frontend/src/edit/panels/translations/TaskFailureInspector.tsx), [TranslationReviewPanel.tsx](../../editor-frontend/src/edit/panels/translations/TranslationReviewPanel.tsx) |
 
 ## API and worker sessions
 
@@ -195,7 +195,8 @@ session factory and contain no dispatch.
     attempt (`UNIQUE(task_id, attempt_num)`, `attempt_num >= 1`, `ON DELETE CASCADE` on
     `task_id`) holding `request_file_id`, `partial_output_file_id`, `error_file_id`,
     `provider_batch_id`, `provider_output_id`, and `error`.
-  - **Lease-fenced archive writes:** `runner.py:run_claimed_step` catches `ArchiveFailureError(cause, archive)` and inserts `TranslationTaskFailure` inside the same transaction as `fail_claim(...)`, **only if `fail_claim` still owns the claim**, then re-raises `cause`. Plain exceptions fail the claim without archiving.
+  - **Lease-fenced archive writes & step spans:** `runner.py:run_claimed_step` joins `TranslationStage` on its initial task load, wraps step execution in a `translation.step` span ([logging_config.py](../../editor-backend/src/logging_config.py)) carrying job/stage/task/model/file/provider/outcome metadata, catches `ArchiveFailureError(cause, archive)` to attach archived file IDs to the span and insert `TranslationTaskFailure` inside the same transaction as `fail_claim(...)` (**only if `fail_claim` still owns the claim**), then re-raises `cause`. Plain exceptions fail the claim without archiving.
+  - **Structured provider error decoding & failure inspector:** `BatchLineCodec.decode_errors` ([batch_lines.py](../../editor-backend/src/translations/codecs/batch_lines.py), implemented for OpenAI/Qwen in [openai_chat.py](../../editor-backend/src/translations/codecs/openai_chat.py)) decodes provider error streams into typed `FailureErrorEntry` JSONL rows ([records.py](../../editor-backend/src/translations/records.py)). `poll_batch_attempt` and `finalize_batch_attempt` surface decoded `[code] error` messages in `TranslationTask.error` and skip redundant `"missing"` rows for chapters explained by `provider_error`. `GET /translation-jobs/{jobId}/tasks/{taskId}/failures` ([viewer.py](../../editor-backend/src/translations/viewer.py), [router.py](../../editor-backend/src/translations/router.py)) streams archived `error_file_id` / `partial_output_file_id` after releasing the DB session (mapping `chapter_id → chapter_num` via `TranslationJobChapter`, returning no full prompt/output text), consumed lazily by [TaskFailureInspector.tsx](../../editor-frontend/src/edit/panels/translations/TaskFailureInspector.tsx).
   - **`poll_batch_attempt` (`recovery.py`):** on `BatchJobFailed`, pulls the provider's separate error file via `client.fetch_batch_errors` (best-effort), writes `error_file_id`, and raises `ArchiveFailureError` (`partial_output_file_id=None`).
   - **`finalize_batch_attempt` (`recovery.py`):** streams `client.fetch_batch_output` via `_parse_provider_output` alongside previously archived partials (`_load_archived_failures` / `_iter_archived_records`).
     - All expected chapters present with zero errors → chains archived partials + new records through `output_records` and writes `output_file_id`.

@@ -1,12 +1,21 @@
 """OpenAI-compatible Chat Completions batch JSONL, without transport or SDK state."""
 
 import json
+from collections.abc import AsyncIterable, AsyncIterator
 from typing import Literal
 
 from pydantic import ConfigDict, Field, TypeAdapter
 
 from src.schemas import Model
-from src.translations.codecs.batch_lines import BatchItem, BatchItemFailure, BatchItemResult, BatchItemSuccess
+from src.translations.codecs.batch_lines import (
+    BatchErrorItem,
+    BatchItem,
+    BatchItemFailure,
+    BatchItemResult,
+    BatchItemSuccess,
+    RawBatchError,
+)
+from src.translations.jsonl import aiter_jsonl_lines
 
 
 class _WireModel(Model):
@@ -128,3 +137,15 @@ class OpenAIChatBatchCodec[KeyT]:
         if choice.message.content is None:
             raise ValueError("Chat completion has no text content")
         return BatchItemSuccess(key=key, text=choice.message.content, finish_reason=choice.finish_reason)
+
+    async def decode_errors(self, content: AsyncIterable[bytes]) -> AsyncIterator[BatchErrorItem[KeyT]]:
+        async for line in aiter_jsonl_lines(content):
+            try:
+                result = self.decode_result(line)
+            except Exception:
+                yield RawBatchError(raw=line.decode("utf-8", errors="replace"))
+                continue
+            if isinstance(result, BatchItemFailure):
+                yield result
+            else:
+                yield RawBatchError(raw=line.decode("utf-8", errors="replace"))

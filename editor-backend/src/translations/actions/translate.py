@@ -223,7 +223,12 @@ async def submit(context: ActionTaskContext) -> TaskUpdate:
 
 async def poll(context: ActionTaskContext) -> bool:
     _, config = await _stage(context)
-    return await poll_batch_attempt(context, store=get_async_object_store(), client=get_batch_client(config.model))
+    return await poll_batch_attempt(
+        context,
+        store=get_async_object_store(),
+        client=get_batch_client(config.model),
+        codec=get_codec(config.model),
+    )
 
 
 @apply_task_update

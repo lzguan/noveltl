@@ -31,6 +31,7 @@ from src.translations.schemas import (
     TranslationJobRead,
     TranslationOutputChapterDetail,
     TranslationOutputsRead,
+    TranslationTaskFailuresRead,
 )
 from src.translations.service import (
     Control,
@@ -39,13 +40,14 @@ from src.translations.service import (
     create_translation_job,
     read_translation_job,
 )
-from src.translations.viewer import list_translation_jobs, read_translation_batches
+from src.translations.viewer import list_translation_jobs, read_translation_batches, read_translation_task_failures
 
 router = APIRouter(prefix="/translation-jobs", tags=["translations"])
 type DB = Annotated[AsyncSession, Depends(get_async_db)]
 type CurrentUser = Annotated[User, Depends(get_current_user)]
 type JobId = Annotated[UUID, Path(alias="jobId")]
 type BatchId = Annotated[UUID, Path(alias="batchId")]
+type TaskId = Annotated[UUID, Path(alias="taskId")]
 type ChapterId = Annotated[UUID, Path(alias="chapterId")]
 
 
@@ -99,6 +101,19 @@ async def list_batches(
 ) -> TranslationBatchPage:
     try:
         return await read_translation_batches(db, current_user, job_id, offset=offset, limit=limit)
+    except TranslationNotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.get("/{jobId}/tasks/{taskId}/failures", response_model=TranslationTaskFailuresRead)
+async def list_task_failures(
+    job_id: JobId,
+    task_id: TaskId,
+    db: DB,
+    current_user: CurrentUser,
+) -> TranslationTaskFailuresRead:
+    try:
+        return await read_translation_task_failures(db, current_user, job_id, task_id)
     except TranslationNotFoundError as error:
         raise HTTPException(404, str(error)) from error
 

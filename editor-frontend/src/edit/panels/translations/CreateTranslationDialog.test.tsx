@@ -216,7 +216,11 @@ function setup({
 	);
 	render(
 		<MemoryGroupsProvider novelId="novel-1">
-			<TranslationsPanel novelId="novel-1" chapterNumbers={[3, 5, 8]} />
+			<TranslationsPanel
+				novelId="novel-1"
+				chapterNumbers={[3, 5, 8]}
+				onSelectChapter={() => {}}
+			/>
 		</MemoryGroupsProvider>,
 	);
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));

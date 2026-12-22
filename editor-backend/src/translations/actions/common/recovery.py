@@ -1,6 +1,5 @@
 """Shared retry planning, eager failure archiving, and partial-failure recovery helpers for batch actions."""
 
-import json
 import logging
 from collections.abc import AsyncIterator, Callable, Collection, Sequence
 from dataclasses import dataclass
@@ -27,10 +26,10 @@ from src.translations.clients.batch_jobs import (
     BatchOutputId,
     BatchOutputNotFoundError,
 )
-from src.translations.codecs.batch_lines import BatchItemFailure, BatchItemSuccess, BatchLineCodec
+from src.translations.codecs.batch_lines import BatchItemFailure, BatchItemSuccess, BatchLineCodec, RawBatchError
 from src.translations.jsonl import aiter_jsonl_lines, aiter_translation_records, encode_translation_record
 from src.translations.models import TranslationStage, TranslationTask, TranslationTaskFailure
-from src.translations.records import TranslationRecord
+from src.translations.records import FailureErrorEntry, TranslationRecord
 from src.translations.tasks.retry import CANCELLED_ERROR
 from src.translations.types import TranslationDataKey
 from src.translations.types import TranslationTaskStatus as State
@@ -129,14 +128,14 @@ async def _iter_archived_records(
                 yield record
 
 
-def _encode_error_entry(entry: dict[str, object]) -> bytes:
-    return json.dumps(entry, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8") + b"\n"
+def _encode_error_entry(entry: FailureErrorEntry) -> bytes:
+    return entry.model_dump_json(exclude_none=True).encode("utf-8") + b"\n"
 
 
 async def _store_error_entries(
     context: ActionTaskContext,
     store: AsyncObjectStore,
-    entries: Sequence[dict[str, object]],
+    entries: Sequence[FailureErrorEntry],
 ) -> UUID | None:
     if not entries:
         return None
@@ -147,7 +146,19 @@ async def _store_error_entries(
 class _ParsedProviderOutput:
     records: dict[UUID, TranslationRecord]
     error_chapters: set[UUID]
-    error_entries: list[dict[str, object]]
+    error_entries: list[FailureErrorEntry]
+
+
+def _error_entry_chapters(entries: Sequence[FailureErrorEntry]) -> set[UUID]:
+    return {entry.chapter_id for entry in entries if entry.chapter_id is not None}
+
+
+def _first_provider_error_message(entries: Sequence[FailureErrorEntry]) -> str | None:
+    for entry in entries:
+        if entry.source == "provider_error" and entry.chapter_id is not None and entry.error is not None:
+            detail = f"[{entry.code}] {entry.error}" if entry.code else entry.error
+            return f"Batch item failed for chapter {entry.chapter_id}: {detail}"
+    return None
 
 
 async def _parse_provider_output(
@@ -167,57 +178,59 @@ async def _parse_provider_output(
     """
     salvaged: dict[UUID, TranslationRecord] = {}
     recorded_error_chapters: set[UUID] = set()
-    error_entries: list[dict[str, object]] = []
+    error_entries: list[FailureErrorEntry] = []
 
     async for line in aiter_jsonl_lines(client.fetch_batch_output(provider_output_id)):
         try:
             result = codec.decode_result(line)
         except Exception as exc:
-            error_entries.append({"source": "output", "error": str(exc), "raw": line.decode("utf-8", errors="replace")})
+            error_entries.append(
+                FailureErrorEntry(source="output", error=str(exc), raw=line.decode("utf-8", errors="replace"))
+            )
             continue
 
         if isinstance(result, BatchItemFailure):
             recorded_error_chapters.add(result.key.chapter_id)
             error_entries.append(
-                {
-                    "source": "output",
-                    "chapter_id": str(result.key.chapter_id),
-                    "stream": result.key.stream,
-                    "code": result.code,
-                    "error": f"Batch item failed for {result.key}: {result.error}",
-                }
+                FailureErrorEntry(
+                    source="output",
+                    chapter_id=result.key.chapter_id,
+                    stream=result.key.stream,
+                    code=result.code,
+                    error=f"Batch item failed for {result.key}: {result.error}",
+                )
             )
             continue
 
         chapter_id = result.key.chapter_id
         if chapter_id not in expected_chapters:
             error_entries.append(
-                {
-                    "source": "output",
-                    "chapter_id": str(chapter_id),
-                    "stream": result.key.stream,
-                    "error": f"Unexpected chapter in output: {chapter_id}",
-                }
+                FailureErrorEntry(
+                    source="output",
+                    chapter_id=chapter_id,
+                    stream=result.key.stream,
+                    error=f"Unexpected chapter in output: {chapter_id}",
+                )
             )
             continue
         if result.key.stream != stream:
             error_entries.append(
-                {
-                    "source": "output",
-                    "chapter_id": str(chapter_id),
-                    "stream": result.key.stream,
-                    "error": f"Unexpected output stream: {result.key.stream} for chapter {chapter_id}",
-                }
+                FailureErrorEntry(
+                    source="output",
+                    chapter_id=chapter_id,
+                    stream=result.key.stream,
+                    error=f"Unexpected output stream: {result.key.stream} for chapter {chapter_id}",
+                )
             )
             continue
         if chapter_id in archived_ids or chapter_id in salvaged:
             error_entries.append(
-                {
-                    "source": "output",
-                    "chapter_id": str(chapter_id),
-                    "stream": result.key.stream,
-                    "error": f"Duplicate output stream: {result.key.stream} for chapter {chapter_id}",
-                }
+                FailureErrorEntry(
+                    source="output",
+                    chapter_id=chapter_id,
+                    stream=result.key.stream,
+                    error=f"Duplicate output stream: {result.key.stream} for chapter {chapter_id}",
+                )
             )
             continue
 
@@ -226,12 +239,12 @@ async def _parse_provider_output(
         except Exception as exc:
             recorded_error_chapters.add(chapter_id)
             error_entries.append(
-                {
-                    "source": "output",
-                    "chapter_id": str(chapter_id),
-                    "stream": result.key.stream,
-                    "error": str(exc),
-                }
+                FailureErrorEntry(
+                    source="output",
+                    chapter_id=chapter_id,
+                    stream=result.key.stream,
+                    error=str(exc),
+                )
             )
             continue
 
@@ -241,13 +254,28 @@ async def _parse_provider_output(
 
 
 async def _fetch_provider_error_file(
-    client: BatchJobClient, provider_batch_id: BatchJobId, task_id: UUID
-) -> list[dict[str, object]]:
-    """Fetch the provider's separate batch error file as best-effort audit entries; never raises."""
-    entries: list[dict[str, object]] = []
+    client: BatchJobClient,
+    codec: BatchLineCodec[TranslationDataKey],
+    provider_batch_id: BatchJobId,
+    task_id: UUID,
+) -> list[FailureErrorEntry]:
+    """Fetch and decode the provider's separate batch error stream as best-effort audit entries; never raises."""
+    entries: list[FailureErrorEntry] = []
     try:
-        async for line in aiter_jsonl_lines(client.fetch_batch_errors(provider_batch_id)):
-            entries.append({"source": "provider_error", "raw": line.decode("utf-8", errors="replace")})
+        async for item in codec.decode_errors(client.fetch_batch_errors(provider_batch_id)):
+            match item:
+                case BatchItemFailure():
+                    entries.append(
+                        FailureErrorEntry(
+                            source="provider_error",
+                            chapter_id=item.key.chapter_id,
+                            stream=item.key.stream,
+                            code=item.code,
+                            error=item.error,
+                        )
+                    )
+                case RawBatchError(raw=raw):
+                    entries.append(FailureErrorEntry(source="provider_error", raw=raw))
     except Exception as exc:
         logger.warning(
             "Could not fetch provider error file task_id=%s provider_batch_id=%s: %s",
@@ -255,7 +283,7 @@ async def _fetch_provider_error_file(
             provider_batch_id,
             exc,
         )
-        entries.append({"source": "provider_error", "error": f"Failed to fetch provider errors: {exc}"})
+        entries.append(FailureErrorEntry(source="provider_error", error=f"Failed to fetch provider errors: {exc}"))
     return entries
 
 
@@ -264,6 +292,7 @@ async def poll_batch_attempt(
     *,
     store: AsyncObjectStore,
     client: BatchJobClient,
+    codec: BatchLineCodec[TranslationDataKey],
 ) -> bool:
     provider_batch_id = context.task.provider_batch_id
     if provider_batch_id is None:
@@ -286,10 +315,14 @@ async def poll_batch_attempt(
         case BatchJobFailed(error=error):
             failures = await _load_archived_failures(context)
             error_entries = await _fetch_provider_error_file(
-                client, BatchJobId(provider_batch_id), context.task.task_id
+                client, codec, BatchJobId(provider_batch_id), context.task.task_id
             )
-            cause = RuntimeError(f"Provider batch failed: {error}")
-            error_entries.append({"source": "provider_error", "error": str(cause)})
+            decoded_message = _first_provider_error_message(error_entries)
+            if decoded_message is not None:
+                cause = RuntimeError(f"Provider batch failed: {decoded_message} ({error})")
+            else:
+                cause = RuntimeError(f"Provider batch failed: {error}")
+            error_entries.append(FailureErrorEntry(source="provider_error", error=f"Provider batch failed: {error}"))
             error_file_id = await _store_error_entries(context, store, error_entries)
             raise ArchiveFailureError(
                 cause,
@@ -348,7 +381,7 @@ async def finalize_batch_attempt(
         outcome = _ParsedProviderOutput(
             records={},
             error_chapters=set(),
-            error_entries=[{"source": "provider_error", "error": f"Provider output unavailable: {exc}"}],
+            error_entries=[FailureErrorEntry(source="provider_error", error=f"Provider output unavailable: {exc}")],
         )
     remaining_ids = expected_chapters - (archived_ids | outcome.records.keys())
 
@@ -363,18 +396,21 @@ async def finalize_batch_attempt(
         return TaskUpdate(output_file_id=output_file_id)
 
     error_entries = list(outcome.error_entries)
+    provider_error_entries: list[FailureErrorEntry] = []
     if context.task.provider_batch_id is not None:
-        error_entries.extend(
-            await _fetch_provider_error_file(client, BatchJobId(context.task.provider_batch_id), context.task.task_id)
+        provider_error_entries = await _fetch_provider_error_file(
+            client, codec, BatchJobId(context.task.provider_batch_id), context.task.task_id
         )
-    for chapter_id in sorted(remaining_ids - outcome.error_chapters):
+        error_entries.extend(provider_error_entries)
+    explained_chapters = outcome.error_chapters | _error_entry_chapters(provider_error_entries)
+    for chapter_id in sorted(remaining_ids - explained_chapters):
         error_entries.append(
-            {
-                "source": "missing",
-                "chapter_id": str(chapter_id),
-                "stream": stream,
-                "error": "Missing from provider output",
-            }
+            FailureErrorEntry(
+                source="missing",
+                chapter_id=chapter_id,
+                stream=stream,
+                error="Missing from provider output",
+            )
         )
 
     salvaged_to_archive = outcome.records if remaining_ids else {}
@@ -388,7 +424,10 @@ async def finalize_batch_attempt(
     error_file_id = await _store_error_entries(context, store, error_entries)
 
     if outcome.error_entries:
-        message = str(outcome.error_entries[0]["error"])
+        first_error = outcome.error_entries[0]
+        message = first_error.error or first_error.raw or "Provider output failed"
+    elif (decoded_message := _first_provider_error_message(provider_error_entries)) is not None:
+        message = decoded_message
     else:
         first_missing = min(remaining_ids)
         message = f"Missing {len(remaining_ids)} output record(s); first: {stream} for chapter {first_missing}"
@@ -459,7 +498,7 @@ async def recover_batch_attempt(
 
     salvaged: dict[UUID, TranslationRecord] = {}
     recorded_error_chapters: set[UUID] = set()
-    error_entries: list[dict[str, object]] = []
+    error_entries: list[FailureErrorEntry] = []
     if old_provider_output_id is not None:
         try:
             outcome = await _parse_provider_output(
@@ -481,12 +520,14 @@ async def recover_batch_attempt(
                 old_provider_output_id,
                 exc,
             )
-            error_entries = [{"source": "provider_error", "error": f"Provider output unavailable: {exc}"}]
+            error_entries = [FailureErrorEntry(source="provider_error", error=f"Provider output unavailable: {exc}")]
 
     if old_provider_batch_id is not None:
-        error_entries.extend(
-            await _fetch_provider_error_file(client, BatchJobId(old_provider_batch_id), context.task.task_id)
+        provider_error_entries = await _fetch_provider_error_file(
+            client, codec, BatchJobId(old_provider_batch_id), context.task.task_id
         )
+        error_entries.extend(provider_error_entries)
+        recorded_error_chapters |= _error_entry_chapters(provider_error_entries)
 
     completed_ids = archived_ids | salvaged.keys()
     remaining_ids = expected_chapters - completed_ids
@@ -504,12 +545,12 @@ async def recover_batch_attempt(
 
     for chapter_id in sorted(remaining_ids - recorded_error_chapters):
         error_entries.append(
-            {
-                "source": "missing",
-                "chapter_id": str(chapter_id),
-                "stream": stream,
-                "error": "Missing from provider output",
-            }
+            FailureErrorEntry(
+                source="missing",
+                chapter_id=chapter_id,
+                stream=stream,
+                error="Missing from provider output",
+            )
         )
 
     partial_output_file_id = (

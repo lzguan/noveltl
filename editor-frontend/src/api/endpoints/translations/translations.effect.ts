@@ -774,3 +774,48 @@ export const StartTranslationJobsJobIdStartPost422Response = S.Struct({
 })))
 })
 
+/**
+ * @summary List Task Failures
+ */
+export const ListTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGetParams = S.Struct({
+  "jobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "taskId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})
+
+export const ListTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGet200Response = S.Struct({
+  "failures": S.Array(S.Struct({
+  "attemptNum": S.Number,
+  "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
+  "error": S.optional(S.Union([S.String, S.Null])),
+  "errors": S.optional(S.Array(S.Struct({
+  "chapterId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
+  "chapterNum": S.optional(S.Union([S.Number, S.Null])),
+  "code": S.optional(S.Union([S.String, S.Null])),
+  "error": S.optional(S.Union([S.String, S.Null])),
+  "raw": S.optional(S.Union([S.String, S.Null])),
+  "source": S.String,
+  "stream": S.optional(S.Union([S.String, S.Null]))
+}))),
+  "failureId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "providerBatchId": S.optional(S.Union([S.String, S.Null])),
+  "salvagedChapterNums": S.optional(S.Array(S.Number))
+})),
+  "taskId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})
+
+export const ListTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
+
+export const ListTaskFailuresTranslationJobsJobIdTasksTaskIdFailuresGet422Response = S.Struct({
+  "detail": S.optional(S.Array(S.Struct({
+  "ctx": S.optional(S.StructWithRest(S.Struct({
+
+}), [S.Record(S.String, S.Unknown)])),
+  "input": S.optional(S.Unknown),
+  "loc": S.Array(S.Union([S.String, S.Number])),
+  "msg": S.String,
+  "type": S.String
+})))
+})
+

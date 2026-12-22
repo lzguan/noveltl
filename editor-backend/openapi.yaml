@@ -3699,6 +3699,101 @@ components:
       - novelType
       title: TranslationTargetNovel
       type: object
+    TranslationTaskFailureErrorEntry:
+      properties:
+        chapterId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Chapterid
+        chapterNum:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Chapternum
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        raw:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Raw
+        source:
+          title: Source
+          type: string
+        stream:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Stream
+      required:
+      - source
+      title: TranslationTaskFailureErrorEntry
+      type: object
+    TranslationTaskFailureRead:
+      properties:
+        attemptNum:
+          title: Attemptnum
+          type: integer
+        createdAt:
+          format: date-time
+          title: Createdat
+          type: string
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        errors:
+          items:
+            $ref: '#/components/schemas/TranslationTaskFailureErrorEntry'
+          title: Errors
+          type: array
+        failureId:
+          format: uuid
+          title: Failureid
+          type: string
+        providerBatchId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Providerbatchid
+        salvagedChapterNums:
+          items:
+            type: integer
+          title: Salvagedchapternums
+          type: array
+      required:
+      - failureId
+      - attemptNum
+      - createdAt
+      title: TranslationTaskFailureRead
+      type: object
+    TranslationTaskFailuresRead:
+      properties:
+        failures:
+          items:
+            $ref: '#/components/schemas/TranslationTaskFailureRead'
+          title: Failures
+          type: array
+        taskId:
+          format: uuid
+          title: Taskid
+          type: string
+      required:
+      - taskId
+      - failures
+      title: TranslationTaskFailuresRead
+      type: object
     TranslationTaskRead:
       properties:
         batchId:
@@ -10000,6 +10095,49 @@ paths:
       - OAuth2PasswordBearer: []
       - APIKeyCookie: []
       summary: Start
+      tags:
+      - translations
+  /translation-jobs/{jobId}/tasks/{taskId}/failures:
+    get:
+      operationId: list_task_failures_translation_jobs__jobId__tasks__taskId__failures_get
+      parameters:
+      - in: path
+        name: jobId
+        required: true
+        schema:
+          format: uuid
+          title: Jobid
+          type: string
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          format: uuid
+          title: Taskid
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslationTaskFailuresRead'
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
+      summary: List Task Failures
       tags:
       - translations
   /users/me:

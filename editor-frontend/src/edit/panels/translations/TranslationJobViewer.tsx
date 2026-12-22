@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/loading-state";
 import { apiErrorMessage } from "@/lib/apiErrors";
+import { TaskFailureInspector } from "./TaskFailureInspector";
 import { useTranslationRead } from "./useTranslationRead";
 
 export type Control = "Start" | "Resume" | "Cancel" | "Retry";
@@ -217,6 +218,7 @@ function BatchPage({
 	revision,
 	onPage,
 	onOpenReview,
+	onSelectChapter,
 	...controls
 }: ViewerControls & {
 	jobId: string;
@@ -224,6 +226,7 @@ function BatchPage({
 	revision: number;
 	onPage: (page: number) => void;
 	onOpenReview: (job: TranslationJobSummary) => void;
+	onSelectChapter: (chapterId: string) => void;
 }) {
 	const load = useCallback(
 		async (signal: AbortSignal) => {
@@ -297,14 +300,11 @@ function BatchPage({
 											.find((stage) => stage.stageId === task.stageId)
 											?.action.replaceAll("_", " ")}{" "}
 										· {task.failedAt ? "Failed" : task.status}
-										{task.error && (
-											<details className="text-destructive">
-												<summary>Show error</summary>
-												<p className="whitespace-pre-wrap wrap-break-word">
-													{task.error}
-												</p>
-											</details>
-										)}
+										<TaskFailureInspector
+											jobId={jobId}
+											task={task}
+											onSelectChapter={onSelectChapter}
+										/>
 									</div>
 								))}
 								<Controls
@@ -328,6 +328,7 @@ export function BatchDialog({
 	notice,
 	onClose,
 	onOpenReview,
+	onSelectChapter,
 	...controls
 }: ViewerControls & {
 	jobId: string;
@@ -335,6 +336,7 @@ export function BatchDialog({
 	notice: string;
 	onClose: () => void;
 	onOpenReview: (job: TranslationJobSummary) => void;
+	onSelectChapter: (chapterId: string) => void;
 }) {
 	const [page, setPage] = useState(0);
 	return (
@@ -362,6 +364,7 @@ export function BatchDialog({
 					revision={revision}
 					onPage={setPage}
 					onOpenReview={onOpenReview}
+					onSelectChapter={onSelectChapter}
 					{...controls}
 				/>
 			</DialogContent>

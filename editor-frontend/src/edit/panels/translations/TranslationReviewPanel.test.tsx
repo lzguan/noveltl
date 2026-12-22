@@ -307,13 +307,22 @@ it("warns when the open source chapter changed since the job snapshot and lets t
 	expect(screen.queryByText("Second source chapter")).not.toBeInTheDocument();
 });
 
-it("falls back to the first staged chapter with a note when the open chapter is not staged", async () => {
-	setup({ currentChapterId: "ch-missing" });
+it("shows an empty state instead of falling back to chapter 1 when the open chapter is not staged", async () => {
+	const { onSelectChapter } = setup({ currentChapterId: "ch-missing" });
+	await screen.findByText(
+		"Current editor chapter does not have a staged translation in this job yet.",
+	);
+	expect(screen.queryByText(/Translated line 1/)).not.toBeInTheDocument();
+	expect(screen.getByLabelText("Staged chapter")).toHaveValue("");
+	expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+	expect(screen.getByRole("button", { name: "Previous staged chapter" })).toBeDisabled();
+	expect(screen.getByRole("button", { name: "Next staged chapter" })).toBeDisabled();
+
+	fireEvent.click(screen.getByRole("button", { name: "Go to Ch. 1" }));
+	expect(onSelectChapter).toHaveBeenCalledWith("ch-1");
 	await screen.findByText(/Translated line 1/);
 	expect(screen.getByLabelText("Staged chapter")).toHaveValue("ch-1");
-	expect(
-		screen.getByText(/Current editor chapter is not staged in this job; starting at Ch\. 1\./),
-	).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Accept" })).toBeEnabled();
 });
 
 it("switches chapters with prev/next buttons, notifies editor, and aborts stale preview requests", async () => {

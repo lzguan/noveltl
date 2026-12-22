@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import timedelta
 
@@ -751,3 +752,84 @@ async def test_run_one_task_stops_retrying_when_claim_is_lost(
         await agent_tasks.run_one_task(testing_async_session_local, memory_job_id, chapter_id, retry_base_delay=0.0)
 
     assert attempts == 1
+
+
+async def test_run_one_task_renews_claim_heartbeat_during_long_task(
+    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    memory_job_id, [chapter_id] = await _make_memory_job(async_test_db, chapter_count=1)
+    initial_expires_at = None
+    renewed_expires_at = None
+
+    async def respond(_messages, _info):
+        nonlocal initial_expires_at, renewed_expires_at
+        async with testing_async_session_local() as db:
+            job = await db.get(MemoryJob, memory_job_id)
+            assert job is not None
+            initial_expires_at = job.claim_expires_at
+        await asyncio.sleep(1.1)
+        async with testing_async_session_local() as db:
+            job = await db.get(MemoryJob, memory_job_id)
+            assert job is not None
+            renewed_expires_at = job.claim_expires_at
+        return ModelResponse(parts=[TextPart("done")])
+
+    agent = Agent(FunctionModel(respond), deps_type=MemAgentDeps)
+    monkeypatch.setattr(recording, "create_recording_agent", lambda _model_name, _toolsets: agent)
+
+    completed = await agent_tasks.run_one_task(
+        testing_async_session_local,
+        memory_job_id,
+        chapter_id,
+        claim_duration=timedelta(milliseconds=800),
+        heartbeat_interval=timedelta(milliseconds=150),
+        retry_base_delay=0.0,
+    )
+    assert completed is not None
+    assert initial_expires_at is not None and renewed_expires_at is not None
+    assert renewed_expires_at > initial_expires_at
+
+    async_test_db.expunge_all()
+    task = await async_test_db.get(MemoryChapterTask, (memory_job_id, chapter_id, 0))
+    assert task is not None and task.task_status == JobStatus.COMPLETED
+
+
+async def test_run_one_task_cancels_in_flight_agent_when_heartbeat_loses_claim(
+    async_test_db: AsyncSession,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    memory_job_id, [chapter_id] = await _make_memory_job(async_test_db, chapter_count=1)
+    cancelled = asyncio.Event()
+
+    async def respond(_messages, _info):
+        async with testing_async_session_local.begin() as db:
+            await db.execute(
+                update(MemoryJob)
+                .where(MemoryJob.memory_job_id == memory_job_id)
+                .values(claim_token=None, claim_expires_at=None)
+            )
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return ModelResponse(parts=[TextPart("unreachable")])
+
+    agent = Agent(FunctionModel(respond), deps_type=MemAgentDeps)
+    monkeypatch.setattr(recording, "create_recording_agent", lambda _model_name, _toolsets: agent)
+
+    with pytest.raises(MemoryJobClaimLostException):
+        await agent_tasks.run_one_task(
+            testing_async_session_local,
+            memory_job_id,
+            chapter_id,
+            claim_duration=timedelta(seconds=5),
+            heartbeat_interval=timedelta(milliseconds=50),
+            retry_base_delay=0.0,
+        )
+
+    assert cancelled.is_set()
+    assert await async_test_db.scalar(select(func.count()).select_from(MemoryWorkspace)) == 0

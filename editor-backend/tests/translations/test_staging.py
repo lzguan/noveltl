@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.files.access import insert_file, upload_file
+from src.novels.models import Chapter, ChapterContent
 from src.translations.actions.actions import ActionTaskContext, TaskSnapshot, TaskUpdate
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.staging import stage_chapter_outputs
@@ -20,10 +21,11 @@ from src.translations.models import (
     TranslationJobChapter,
     TranslationStage,
     TranslationTask,
+    TranslationTaskFailure,
 )
 from src.translations.records import ChapterRecord
 from src.translations.schemas import TranslationJobCreate
-from src.translations.task_names import TRANSLATE_FINALIZE
+from src.translations.task_names import TRANSLATE_FINALIZE, TRANSLATE_RECOVER
 from src.translations.tasks.claims import TranslationClaimLostError
 from src.translations.tasks.jobs import create_job
 from src.translations.types import TranslationTaskStatus as State
@@ -33,6 +35,7 @@ from tests.files.test_access import MemoryObjectStore
 from tests.translations.test_translate import FakeBatchClient
 
 finalize = run_step(TRANSLATE_FINALIZE)
+recover = run_step(TRANSLATE_RECOVER)
 
 
 async def _seed_translate_job(
@@ -41,13 +44,43 @@ async def _seed_translate_job(
     store: MemoryObjectStore,
     *,
     stage_count: int = 1,
+    min_chapters: int = 1,
 ) -> tuple[UUID, list[TranslationTask], list[UUID]]:
+    novel_id = scenario.novels["novel_1"].novel_id
+    existing = dict(
+        (await db.execute(select(Chapter.chapter_num, Chapter.chapter_id).where(Chapter.novel_id == novel_id))).all()
+    )
+    with_content = set(
+        await db.scalars(
+            select(Chapter.chapter_num)
+            .join(ChapterContent, ChapterContent.chapter_id == Chapter.chapter_id)
+            .where(Chapter.novel_id == novel_id)
+        )
+    )
+    for num in range(1, min_chapters + 1):
+        if num in with_content:
+            continue
+        chapter_id = existing.get(num)
+        if chapter_id is None:
+            chapter = Chapter(novel_id=novel_id, chapter_num=num, chapter_title=f"Chapter {num}")
+            db.add(chapter)
+            await db.flush()
+            chapter_id = chapter.chapter_id
+        db.add(
+            ChapterContent(
+                chapter_id=chapter_id,
+                chapter_content_text=f"Source {num}",
+                chapter_content_version=1,
+            )
+        )
+    await db.commit()
+
     stages = [{"action": "translate", "config": {"model": "qwen-plus"}} for _ in range(stage_count)]
     job_id = await create_job(
         db,
         TranslationJobCreate.model_validate(
             {
-                "novel_id": scenario.novels["novel_1"].novel_id,
+                "novel_id": novel_id,
                 "config": {"batch_size": 10},
                 "stages": stages,
             }
@@ -319,3 +352,256 @@ async def test_stage_chapter_outputs_releases_db_transaction_during_storage_fetc
     )
     assert staged_count == len(chapter_ids)
     await async_test_db.rollback()
+
+
+async def test_partial_failure_stages_salvaged_chapters_and_preserves_staged_at_on_retry(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = MemoryObjectStore()
+    monkeypatch.setattr(
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
+    )
+    monkeypatch.setattr("src.translations.actions.translate.get_async_object_store", lambda: store)
+    monkeypatch.setattr("src.translations.actions.common.staging.get_async_object_store", lambda: store)
+    monkeypatch.setattr(step_task("src.translations.actions.translate.submit"), "kiq", AsyncMock())
+
+    job_id, (task,), chapter_ids = await _seed_translate_job(
+        async_test_db, sample_scenario, store, stage_count=1, min_chapters=2
+    )
+    assert len(chapter_ids) >= 2
+    ok_id, failed_id = chapter_ids[0], chapter_ids[1]
+
+    partial_payload = (
+        json.dumps(
+            {
+                "custom_id": json.dumps({"chapter_id": str(ok_id), "stream": "chapter"}),
+                "response": {
+                    "status_code": 200,
+                    "body": {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {
+                                    "role": "assistant",
+                                    "content": "<title>  Staged   Title </title>\n\nBody 1",
+                                },
+                                "finish_reason": "stop",
+                            }
+                        ]
+                    },
+                },
+            }
+        ).encode()
+        + b"\n"
+        + json.dumps(
+            {
+                "custom_id": json.dumps({"chapter_id": str(failed_id), "stream": "chapter"}),
+                "error": {"code": "data_inspection_failed", "message": "Inappropriate content"},
+            }
+        ).encode()
+        + b"\n"
+    )
+
+    class PartialClient(FakeBatchClient):
+        async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
+            yield partial_payload
+
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", PartialClient)
+
+    with pytest.raises(ValueError, match="Inappropriate content"):
+        await finalize(task.task_id)
+
+    async_test_db.expunge_all()
+    refreshed = await async_test_db.get(TranslationTask, task.task_id)
+    assert refreshed is not None
+    assert refreshed.status == State.FINALIZING
+    assert refreshed.failed_at is not None
+    assert refreshed.output_file_id is None
+
+    staged = list(
+        await async_test_db.scalars(select(TranslationChapterOutput).where(TranslationChapterOutput.job_id == job_id))
+    )
+    assert len(staged) == 1
+    assert staged[0].chapter_id == ok_id
+    assert staged[0].translated_title == "Staged Title"
+    assert staged[0].translated_text == "Body 1"
+    first_staged_at = staged[0].updated_at
+
+    # Simulate retry succeeding for the remaining chapters only.
+    remaining_ids = [cid for cid in chapter_ids if cid != ok_id]
+    retry_payload = b"".join(
+        json.dumps(
+            {
+                "custom_id": json.dumps({"chapter_id": str(cid), "stream": "chapter"}),
+                "response": {
+                    "status_code": 200,
+                    "body": {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {"role": "assistant", "content": f"Body retry {idx}"},
+                                "finish_reason": "stop",
+                            }
+                        ]
+                    },
+                },
+            }
+        ).encode()
+        + b"\n"
+        for idx, cid in enumerate(remaining_ids, start=2)
+    )
+
+    class RetryClient(FakeBatchClient):
+        async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
+            yield retry_payload
+
+    refreshed.status = State.PROCESSED
+    refreshed.failed_at = None
+    refreshed.error = None
+    refreshed.provider_output_id = "provider-output-2"
+    await async_test_db.commit()
+
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", RetryClient)
+    await finalize(task.task_id)
+
+    async_test_db.expunge_all()
+    all_staged = {
+        row.chapter_id: row
+        for row in await async_test_db.scalars(
+            select(TranslationChapterOutput).where(TranslationChapterOutput.job_id == job_id)
+        )
+    }
+    assert set(all_staged) == set(chapter_ids)
+    # Previously salvaged chapter was unchanged, so updated_at must stay intact while the new chapter has a later timestamp.
+    assert all_staged[ok_id].updated_at == first_staged_at
+    assert all_staged[failed_id].updated_at > first_staged_at
+    assert all_staged[failed_id].translated_text == "Body retry 2"
+
+
+async def test_partial_failure_does_not_stage_when_claim_is_lost(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = MemoryObjectStore()
+    monkeypatch.setattr(
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
+    )
+    monkeypatch.setattr("src.translations.actions.translate.get_async_object_store", lambda: store)
+    monkeypatch.setattr("src.translations.actions.common.staging.get_async_object_store", lambda: store)
+
+    job_id, (task,), chapter_ids = await _seed_translate_job(
+        async_test_db, sample_scenario, store, stage_count=1, min_chapters=2
+    )
+    ok_id = chapter_ids[0]
+    partial_payload = (
+        json.dumps(
+            {
+                "custom_id": json.dumps({"chapter_id": str(ok_id), "stream": "chapter"}),
+                "response": {
+                    "status_code": 200,
+                    "body": {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {"role": "assistant", "content": "Stale salvaged"},
+                                "finish_reason": "stop",
+                            }
+                        ]
+                    },
+                },
+            }
+        ).encode()
+        + b"\n"
+    )
+
+    class StealingPartialClient(FakeBatchClient):
+        async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
+            async with testing_async_session_local.begin() as other_session:
+                stolen = await other_session.get(TranslationTask, task.task_id)
+                assert stolen is not None
+                stolen.claim_token = uuid4()
+            yield partial_payload
+
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", StealingPartialClient)
+
+    with pytest.raises(ValueError, match="Missing"):
+        await finalize(task.task_id)
+
+    async_test_db.expunge_all()
+    staged_count = await async_test_db.scalar(
+        select(func.count()).select_from(TranslationChapterOutput).where(TranslationChapterOutput.job_id == job_id)
+    )
+    failure_count = await async_test_db.scalar(
+        select(func.count()).select_from(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+    )
+    assert staged_count == 0
+    assert failure_count == 0
+
+
+async def test_recover_unarchived_fallback_stages_salvaged_chapters(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = MemoryObjectStore()
+    monkeypatch.setattr(
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
+    )
+    monkeypatch.setattr("src.translations.actions.translate.get_async_object_store", lambda: store)
+    monkeypatch.setattr("src.translations.actions.common.staging.get_async_object_store", lambda: store)
+    monkeypatch.setattr(step_task("src.translations.actions.translate.submit"), "kiq", AsyncMock())
+
+    job_id, (task,), chapter_ids = await _seed_translate_job(
+        async_test_db, sample_scenario, store, stage_count=1, min_chapters=2
+    )
+    assert len(chapter_ids) >= 2
+    ok_id = chapter_ids[0]
+
+    task.status = State.RECOVERING
+    task.provider_batch_id = "provider-batch-unarchived"
+    task.provider_output_id = "provider-output-unarchived"
+    await async_test_db.commit()
+
+    partial_payload = (
+        json.dumps(
+            {
+                "custom_id": json.dumps({"chapter_id": str(ok_id), "stream": "chapter"}),
+                "response": {
+                    "status_code": 200,
+                    "body": {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {"role": "assistant", "content": "Recovered body"},
+                                "finish_reason": "stop",
+                            }
+                        ]
+                    },
+                },
+            }
+        ).encode()
+        + b"\n"
+    )
+
+    class PartialClient(FakeBatchClient):
+        async def fetch_batch_output(self, output_id: BatchOutputId) -> AsyncIterator[bytes]:
+            yield partial_payload
+
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", PartialClient)
+
+    await recover(task.task_id)
+
+    async_test_db.expunge_all()
+    staged = list(
+        await async_test_db.scalars(select(TranslationChapterOutput).where(TranslationChapterOutput.job_id == job_id))
+    )
+    assert [(row.chapter_id, row.translated_text) for row in staged] == [(ok_id, "Recovered body")]

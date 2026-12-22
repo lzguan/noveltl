@@ -3,13 +3,14 @@
 import json
 import logging
 import re
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncIterator, Collection, Sequence
 from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.files.access import fetch_file, get_file
 from src.files.async_storage import AsyncObjectStore
 from src.files.dependencies import get_async_object_store
-from src.novels.constants import MAX_CHAPTER_TITLE_LEN
 from src.translations.actions.actions import (
     ActionStepSpec,
     ActionTaskContext,
@@ -34,7 +35,12 @@ from src.translations.actions.common.recovery import (
     poll_batch_attempt,
     recover_batch_attempt,
 )
-from src.translations.actions.common.staging import stage_chapter_outputs
+from src.translations.actions.common.staging import (
+    build_staged_chapter_output,
+    normalize_translated_title,
+    stage_chapter_outputs,
+    upsert_staged_chapter_outputs,
+)
 from src.translations.actions.common.task_updates import apply_task_update
 from src.translations.actions.configs import TranslateConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
@@ -50,7 +56,7 @@ from src.translations.codecs.batch_lines import (
 )
 from src.translations.codecs.registry import get_codec
 from src.translations.models import TranslationStage
-from src.translations.records import ChapterRecord, ConventionsRecord, MemoriesRecord, TermsRecord
+from src.translations.records import ChapterRecord, ConventionsRecord, MemoriesRecord, TermsRecord, TranslationRecord
 from src.translations.task_names import (
     TRANSLATE_FINALIZE,
     TRANSLATE_POLL,
@@ -68,22 +74,27 @@ _TITLE_LINE_RE = re.compile(r"^\s*<title>(.*?)</title>\s*(?:\r?\n|$)", re.IGNORE
 logger = logging.getLogger(__name__)
 
 
-def _normalize_translated_title(raw: str) -> str | None:
-    normalized = " ".join(raw.split())
-    if not normalized:
-        return None
-    if len(normalized) > MAX_CHAPTER_TITLE_LEN:
-        return normalized[:MAX_CHAPTER_TITLE_LEN].rstrip()
-    return normalized
-
-
 def _parse_translated_chapter(text: str) -> tuple[str | None, str]:
     match = _TITLE_LINE_RE.match(text)
     if match is None:
         return None, text
-    title = _normalize_translated_title(match.group(1))
+    title = normalize_translated_title(match.group(1))
     body = text[match.end() :].lstrip("\r\n")
     return title, body
+
+
+async def _stage_salvaged(
+    session: AsyncSession,
+    job_id: UUID,
+    stage_id: UUID,
+    records: Sequence[TranslationRecord],
+) -> None:
+    rows = [
+        build_staged_chapter_output(job_id, stage_id, record)
+        for record in records
+        if isinstance(record, ChapterRecord) and record.stream == "chapter"
+    ]
+    await upsert_staged_chapter_outputs(session, rows)
 
 
 def _build_chapter_record(result: BatchItemSuccess[TranslationDataKey]) -> ChapterRecord:
@@ -241,6 +252,7 @@ async def finalize(context: ActionTaskContext) -> TaskUpdate:
     client = get_batch_client(config.model)
     store = get_async_object_store()
     types = await stage_types(context.db, stage)
+    job_id, stage_id = stage.job_id, stage.stage_id
     return await finalize_batch_attempt(
         context,
         stage=stage,
@@ -250,6 +262,7 @@ async def finalize(context: ActionTaskContext) -> TaskUpdate:
         stream="chapter",
         types=types,
         build_record=_build_chapter_record,
+        on_salvaged=lambda db, records: _stage_salvaged(db, job_id, stage_id, records),
     )
 
 
@@ -260,6 +273,7 @@ async def recover(context: ActionTaskContext) -> TaskUpdate:
     codec = get_codec(config.model)
     client = get_batch_client(config.model)
     types = await stage_types(context.db, stage)
+    job_id, stage_id = stage.job_id, stage.stage_id
     return await recover_batch_attempt(
         context,
         stage=stage,
@@ -271,6 +285,7 @@ async def recover(context: ActionTaskContext) -> TaskUpdate:
         build_requests=lambda skip_ids: _encode_requests(
             context, store, stage, config, codec, types, skip_chapter_ids=skip_ids
         ),
+        on_salvaged=lambda db, records: _stage_salvaged(db, job_id, stage_id, records),
     )
 
 

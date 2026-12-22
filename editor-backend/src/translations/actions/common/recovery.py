@@ -1,11 +1,12 @@
 """Shared retry planning, eager failure archiving, and partial-failure recovery helpers for batch actions."""
 
 import logging
-from collections.abc import AsyncIterator, Callable, Collection, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import insert, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.files.access import fetch_file
 from src.files.async_storage import AsyncObjectStore
@@ -348,6 +349,8 @@ async def finalize_batch_attempt(
     stream: str,
     types: StageTypes,
     build_record: Callable[[BatchItemSuccess[TranslationDataKey]], TranslationRecord],
+    # TODO(#222): Remove once collect -> finalize handles local staging directly.
+    on_salvaged: Callable[[AsyncSession, Sequence[TranslationRecord]], Awaitable[None]] | None = None,
 ) -> TaskUpdate:
     if context.task.provider_output_id is None:
         raise ValueError("Finalization requires a provider output ID")
@@ -437,6 +440,12 @@ async def finalize_batch_attempt(
         f"Archived attempt {attempt_num}: salvaged {len(salvaged_to_archive)} chapter(s), "
         f"{len(remaining_ids)} remaining ({message})"
     )
+    salvaged_records = tuple(salvaged_to_archive.values())
+
+    async def _on_archive(session: AsyncSession) -> None:
+        if on_salvaged is not None and salvaged_records:
+            await on_salvaged(session, salvaged_records)
+
     raise ArchiveFailureError(
         ValueError(message),
         TaskFailureArchive(
@@ -448,6 +457,7 @@ async def finalize_batch_attempt(
             provider_output_id=context.task.provider_output_id,
             error=summary,
         ),
+        on_archive=_on_archive if (on_salvaged is not None and salvaged_records) else None,
     )
 
 
@@ -461,6 +471,8 @@ async def recover_batch_attempt(
     stream: str,
     build_record: Callable[[BatchItemSuccess[TranslationDataKey]], TranslationRecord],
     build_requests: Callable[[Collection[UUID]], AsyncIterator[bytes]],
+    # TODO(#222): Remove once collect -> finalize eliminates provider-fetch fallback in recover.
+    on_salvaged: Callable[[AsyncSession, Sequence[TranslationRecord]], Awaitable[None]] | None = None,
 ) -> TaskUpdate:
     expected_chapters = set(await batch_chapter_ids(context, stage))
     failures = await _load_archived_failures(context)
@@ -579,6 +591,8 @@ async def recover_batch_attempt(
             error=summary,
         )
     )
+    if on_salvaged is not None and salvaged:
+        await on_salvaged(context.db, tuple(salvaged.values()))
     logger.info(
         "Batch recovery prepared retry task_id=%s attempt=%s salvaged=%s remaining=%s",
         context.task.task_id,

@@ -1,5 +1,6 @@
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
@@ -30,10 +31,18 @@ class TaskFailureArchive:
 
 
 class ArchiveFailureError(Exception):
-    def __init__(self, cause: Exception, archive: TaskFailureArchive) -> None:
+    def __init__(
+        self,
+        cause: Exception,
+        archive: TaskFailureArchive,
+        *,
+        # TODO(#222): Remove once collect -> finalize separates provider ingestion from local staging.
+        on_archive: Callable[[AsyncSession], Awaitable[None]] | None = None,
+    ) -> None:
         super().__init__(str(cause))
         self.cause = cause
         self.archive = archive
+        self.on_archive = on_archive
 
 
 async def run_claimed_step(
@@ -136,6 +145,8 @@ async def run_claimed_step(
                             error=archive.error,
                         )
                     )
+                    if archived_error.on_archive is not None:
+                        await archived_error.on_archive(session)
             raise archived_error.cause from None
         except Exception as error:
             set_span_attributes(step_span, outcome="failed")

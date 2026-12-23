@@ -29,7 +29,7 @@ build-backend = "uv_build"
 ml = [
     "hf>=2.4.0",
     "torch>=2.15.0",
-    "transformers>=5.22.1",
+    "transformers>=5.25.0",
 ]
 dev = [
     "httpx2>=2.16.0",

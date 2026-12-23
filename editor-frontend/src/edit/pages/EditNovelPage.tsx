@@ -284,6 +284,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		);
 		Effect.runFork(ctrl.start());
 
+		// oxlint-disable-next-line react/set-state-in-effect
 		setManagers({
 			chapterMgr,
 			labelGroupMgr,

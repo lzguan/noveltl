@@ -1,6 +1,7 @@
 """Bounded viewer reads; aggregate task progress in SQL, never load chapter rows."""
 
 import logging
+from typing import NamedTuple
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -36,11 +37,19 @@ from src.translations.schemas import (
     TranslationTaskFailuresRead,
     TranslationTaskRead,
 )
-from src.translations.service import TranslationNotFoundError, _job
+from src.translations.service import TranslationNotFoundError, get_job
 from src.translations.tasks.retry import CANCELLED_ERROR
 from src.translations.types import TranslationTaskStatus as State
 
 logger = logging.getLogger(__name__)
+
+
+class _ChapterCounts(NamedTuple):
+    total: int
+    staged: int
+
+
+_ZERO_COUNTS = _ChapterCounts(0, 0)
 
 
 async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[TranslationJobSummary]:
@@ -95,16 +104,24 @@ async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[Trans
         select(TranslationStage).where(TranslationStage.job_id.in_(ids)).order_by(TranslationStage.stage_num)
     ):
         stages[stage.job_id].append(TranslationStageRead.model_validate(stage))
-    staged_counts = {
-        job_id: count
-        for job_id, count in (
+    chapter_counts = {
+        job_id: _ChapterCounts(expected, staged)
+        for job_id, expected, staged in (
             await db.execute(
                 select(
-                    TranslationChapterOutput.job_id,
+                    TranslationJobChapter.job_id,
+                    func.count(func.distinct(TranslationJobChapter.chapter_id)),
                     func.count(func.distinct(TranslationChapterOutput.chapter_id)),
                 )
-                .where(TranslationChapterOutput.job_id.in_(ids))
-                .group_by(TranslationChapterOutput.job_id)
+                .outerjoin(
+                    TranslationChapterOutput,
+                    and_(
+                        TranslationChapterOutput.job_id == TranslationJobChapter.job_id,
+                        TranslationChapterOutput.chapter_id == TranslationJobChapter.chapter_id,
+                    ),
+                )
+                .where(TranslationJobChapter.job_id.in_(ids))
+                .group_by(TranslationJobChapter.job_id)
             )
         ).all()
     }
@@ -114,7 +131,8 @@ async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[Trans
             config=job.config,
             stages=stages[job.job_id],
             progress=progress.get(job.job_id, TranslationProgress()),
-            staged_chapter_count=staged_counts.get(job.job_id, 0),
+            staged_chapter_count=chapter_counts.get(job.job_id, _ZERO_COUNTS).staged,
+            chapter_count=chapter_counts.get(job.job_id, _ZERO_COUNTS).total,
         )
         for job in jobs
     ]
@@ -144,7 +162,7 @@ async def list_translation_jobs(
 async def read_translation_batches(
     db: AsyncSession, user: User, job_id: UUID, *, offset: int, limit: int
 ) -> TranslationBatchPage:
-    job = await _job(db, user, job_id)
+    job = await get_job(db, user, job_id)
     observed_at = (await db.execute(select(func.now()))).scalar_one()
     summary = (await _summaries(db, [job]))[0]
     batches = list(
@@ -157,6 +175,7 @@ async def read_translation_batches(
         )
     )
     tasks: dict[UUID, list[TranslationTaskRead]] = {batch.batch_id: [] for batch in batches}
+    batch_counts: dict[UUID, _ChapterCounts] = {}
     if tasks:
         for task in await db.scalars(
             select(TranslationTask)
@@ -165,6 +184,30 @@ async def read_translation_batches(
             .order_by(TranslationStage.stage_num)
         ):
             tasks[task.batch_id].append(TranslationTaskRead.model_validate(task))
+        batch_counts = {
+            batch_id: _ChapterCounts(chapter_count, staged_count)
+            for batch_id, chapter_count, staged_count in (
+                await db.execute(
+                    select(
+                        TranslationJobChapter.batch_id,
+                        func.count(func.distinct(TranslationJobChapter.chapter_id)),
+                        func.count(func.distinct(TranslationChapterOutput.chapter_id)),
+                    )
+                    .outerjoin(
+                        TranslationChapterOutput,
+                        and_(
+                            TranslationChapterOutput.job_id == TranslationJobChapter.job_id,
+                            TranslationChapterOutput.chapter_id == TranslationJobChapter.chapter_id,
+                        ),
+                    )
+                    .where(
+                        TranslationJobChapter.job_id == job_id,
+                        TranslationJobChapter.batch_id.in_(tasks),
+                    )
+                    .group_by(TranslationJobChapter.batch_id)
+                )
+            ).all()
+        }
     return TranslationBatchPage(
         job=summary,
         total=summary.progress.total_batches,
@@ -174,6 +217,8 @@ async def read_translation_batches(
                 batch_id=batch.batch_id,
                 batch_num=batch.batch_num,
                 tasks=tasks[batch.batch_id],
+                chapter_count=batch_counts.get(batch.batch_id, _ZERO_COUNTS).total,
+                staged_chapter_count=batch_counts.get(batch.batch_id, _ZERO_COUNTS).staged,
             )
             for batch in batches
         ],
@@ -199,7 +244,7 @@ def _parse_failure_error_entry(line: bytes, chapter_nums_by_id: dict[UUID, int])
 async def read_translation_task_failures(
     db: AsyncSession, user: User, job_id: UUID, task_id: UUID
 ) -> TranslationTaskFailuresRead:
-    await _job(db, user, job_id)
+    await get_job(db, user, job_id)
     batch_id = await db.scalar(
         select(TranslationTask.batch_id)
         .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)

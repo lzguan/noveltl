@@ -37,7 +37,7 @@ class TranslationNotFoundError(LookupError):
     pass
 
 
-async def _job(db: AsyncSession, user: User, job_id: UUID) -> TranslationJob:
+async def get_job(db: AsyncSession, user: User, job_id: UUID) -> TranslationJob:
     query = (
         select(TranslationJob)
         .join(Novel, Novel.novel_id == TranslationJob.novel_id)
@@ -75,7 +75,7 @@ async def create_translation_job(db: AsyncSession, user: User, request: Translat
 
 
 async def read_translation_job(db: AsyncSession, user: User, job_id: UUID) -> TranslationJobRead:
-    job = await _job(db, user, job_id)
+    job = await get_job(db, user, job_id)
     stages = (
         await db.scalars(
             select(TranslationStage).where(TranslationStage.job_id == job_id).order_by(TranslationStage.stage_num)
@@ -205,7 +205,7 @@ async def control_translation_job(
     result = TranslationControlResult()
     dispatches: list[tuple[UUID, Callable[[UUID], Awaitable[None]]]] = []
     try:
-        await _job(db, user, job_id)
+        await get_job(db, user, job_id)
         if (
             batch_id is not None
             and await db.scalar(

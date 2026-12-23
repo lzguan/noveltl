@@ -123,7 +123,7 @@ async def list_outputs(
     job_id: JobId,
     db: DB,
     current_user: CurrentUser,
-    stage_id: Annotated[UUID | None, Query(alias="stageId")] = None,
+    stage_id: Annotated[UUID, Query(alias="stageId")],
 ) -> TranslationOutputsRead:
     try:
         return await list_translation_outputs(db, current_user, job_id, stage_id=stage_id)
@@ -137,7 +137,7 @@ async def read_output(
     chapter_id: ChapterId,
     db: DB,
     current_user: CurrentUser,
-    stage_id: Annotated[UUID | None, Query(alias="stageId")] = None,
+    stage_id: Annotated[UUID, Query(alias="stageId")],
 ) -> TranslationOutputChapterDetail:
     try:
         return await read_translation_output(db, current_user, job_id, chapter_id, stage_id=stage_id)

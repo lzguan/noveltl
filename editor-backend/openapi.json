@@ -8290,17 +8290,10 @@
           {
             "name": "stageId",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "string",
+              "format": "uuid",
               "title": "Stageid"
             }
           }
@@ -8378,17 +8371,10 @@
           {
             "name": "stageId",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "string",
+              "format": "uuid",
               "title": "Stageid"
             }
           }
@@ -13972,15 +13958,8 @@
             "$ref": "#/components/schemas/TranslationAcceptScope"
           },
           "stageId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "uuid",
             "title": "Stageid"
           },
           "onExisting": {
@@ -13996,7 +13975,8 @@
         "type": "object",
         "required": [
           "targetNovelId",
-          "scope"
+          "scope",
+          "stageId"
         ],
         "title": "TranslationAcceptRequest"
       },
@@ -14140,6 +14120,16 @@
             },
             "type": "array",
             "title": "Tasks"
+          },
+          "chapterCount": {
+            "type": "integer",
+            "title": "Chaptercount",
+            "default": 0
+          },
+          "stagedChapterCount": {
+            "type": "integer",
+            "title": "Stagedchaptercount",
+            "default": 0
           }
         },
         "type": "object",
@@ -14523,6 +14513,11 @@
             "type": "integer",
             "title": "Stagedchaptercount",
             "default": 0
+          },
+          "chapterCount": {
+            "type": "integer",
+            "title": "Chaptercount",
+            "default": 0
           }
         },
         "type": "object",
@@ -14715,15 +14710,8 @@
       "TranslationOutputsRead": {
         "properties": {
           "selectedStageId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "uuid",
             "title": "Selectedstageid"
           },
           "stages": {
@@ -14740,6 +14728,13 @@
             "type": "array",
             "title": "Items"
           },
+          "unstagedBatches": {
+            "items": {
+              "$ref": "#/components/schemas/TranslationUnstagedBatchSummary"
+            },
+            "type": "array",
+            "title": "Unstagedbatches"
+          },
           "targetNovels": {
             "items": {
               "$ref": "#/components/schemas/TranslationTargetNovel"
@@ -14747,7 +14742,7 @@
             "type": "array",
             "title": "Targetnovels"
           },
-          "lastTargetNovelId": {
+          "defaultTargetNovelId": {
             "anyOf": [
               {
                 "type": "string",
@@ -14757,13 +14752,12 @@
                 "type": "null"
               }
             ],
-            "title": "Lasttargetnovelid"
+            "title": "Defaulttargetnovelid"
           }
         },
         "type": "object",
         "required": [
-          "items",
-          "targetNovels"
+          "selectedStageId"
         ],
         "title": "TranslationOutputsRead"
       },
@@ -14959,9 +14953,9 @@
             "type": "string",
             "title": "Action"
           },
-          "chapterCount": {
+          "stagedChapterCount": {
             "type": "integer",
-            "title": "Chaptercount"
+            "title": "Stagedchaptercount"
           }
         },
         "type": "object",
@@ -14969,7 +14963,7 @@
           "stageId",
           "stageNum",
           "action",
-          "chapterCount"
+          "stagedChapterCount"
         ],
         "title": "TranslationStagedStage"
       },
@@ -15273,6 +15267,92 @@
           "complete"
         ],
         "title": "TranslationTaskStatus"
+      },
+      "TranslationUnstagedBatchSummary": {
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batchid"
+          },
+          "batchNum": {
+            "type": "integer",
+            "title": "Batchnum"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UnstagedBatchStatus"
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Taskid"
+          },
+          "stageNum": {
+            "type": "integer",
+            "title": "Stagenum"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/TranslationUnstagedChapter"
+            },
+            "type": "array",
+            "title": "Chapters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batchId",
+          "batchNum",
+          "status",
+          "taskId",
+          "stageNum",
+          "chapters"
+        ],
+        "title": "TranslationUnstagedBatchSummary"
+      },
+      "TranslationUnstagedChapter": {
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Chapterid"
+          },
+          "chapterNum": {
+            "type": "integer",
+            "title": "Chapternum"
+          },
+          "chapterTitle": {
+            "type": "string",
+            "title": "Chaptertitle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chapterId",
+          "chapterNum",
+          "chapterTitle"
+        ],
+        "title": "TranslationUnstagedChapter"
+      },
+      "UnstagedBatchStatus": {
+        "type": "string",
+        "enum": [
+          "failed",
+          "cancelled",
+          "processing",
+          "pending"
+        ]
       },
       "UpdateChapter": {
         "properties": {

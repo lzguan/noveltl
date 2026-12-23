@@ -9,9 +9,9 @@ import type { TranslationProgress } from './translationProgress';
 import type { TranslationStageRead } from './translationStageRead';
 
 export interface TranslationJobSummary {
+  chapterCount?: number;
   config: TranslationJobSummaryConfig;
   jobId: string;
   progress: TranslationProgress;
-  stagedChapterCount?: number;
   stages: TranslationStageRead[];
 }

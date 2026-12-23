@@ -14,6 +14,7 @@ export interface TranslationTaskRead {
   outputFileId: string | null;
   requestFileId: string | null;
   stageId: string;
+  stagedChapterCount?: number | null;
   status: TranslationTaskStatus;
   taskId: string;
 }

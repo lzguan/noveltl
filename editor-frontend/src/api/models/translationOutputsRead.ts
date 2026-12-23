@@ -7,11 +7,13 @@
 import type { TranslationOutputChapterSummary } from './translationOutputChapterSummary';
 import type { TranslationStagedStage } from './translationStagedStage';
 import type { TranslationTargetNovel } from './translationTargetNovel';
+import type { TranslationUnstagedBatchSummary } from './translationUnstagedBatchSummary';
 
 export interface TranslationOutputsRead {
-  items: TranslationOutputChapterSummary[];
-  lastTargetNovelId?: string | null;
-  selectedStageId?: string | null;
+  defaultTargetNovelId?: string | null;
+  items?: TranslationOutputChapterSummary[];
+  selectedStageId: string;
   stages?: TranslationStagedStage[];
-  targetNovels: TranslationTargetNovel[];
+  targetNovels?: TranslationTargetNovel[];
+  unstagedBatches?: TranslationUnstagedBatchSummary[];
 }

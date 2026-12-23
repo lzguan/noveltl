@@ -28,6 +28,7 @@ export const ListJobsTranslationJobsGetQueryParams = S.Struct({
   "limit": S.Number.check(S.isGreaterThanOrEqualTo(listJobsTranslationJobsGetQueryLimitMin), S.isLessThanOrEqualTo(listJobsTranslationJobsGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(listJobsTranslationJobsGetQueryLimitDefault)))
 })
 
+export const listJobsTranslationJobsGet200ResponseItemsItemChapterCountDefault = 0;
 export const listJobsTranslationJobsGet200ResponseItemsItemProgressActiveBatchesDefault = 0;
 export const listJobsTranslationJobsGet200ResponseItemsItemProgressCancelledBatchesDefault = 0;
 export const listJobsTranslationJobsGet200ResponseItemsItemProgressCompletedBatchesDefault = 0;
@@ -38,10 +39,10 @@ export const listJobsTranslationJobsGet200ResponseItemsItemProgressRetryableBatc
 export const listJobsTranslationJobsGet200ResponseItemsItemProgressStartableBatchesDefault = 0;
 export const listJobsTranslationJobsGet200ResponseItemsItemProgressTotalBatchesDefault = 0;
 export const listJobsTranslationJobsGet200ResponseItemsItemProgressTotalTasksDefault = 0;
-export const listJobsTranslationJobsGet200ResponseItemsItemStagedChapterCountDefault = 0;
 
 export const ListJobsTranslationJobsGet200Response = S.Struct({
   "items": S.Array(S.Struct({
+  "chapterCount": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listJobsTranslationJobsGet200ResponseItemsItemChapterCountDefault))),
   "config": S.Record(S.String, S.Unknown),
   "jobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "progress": S.Struct({
@@ -56,12 +57,12 @@ export const ListJobsTranslationJobsGet200Response = S.Struct({
   "totalBatches": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listJobsTranslationJobsGet200ResponseItemsItemProgressTotalBatchesDefault))),
   "totalTasks": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listJobsTranslationJobsGet200ResponseItemsItemProgressTotalTasksDefault)))
 }),
-  "stagedChapterCount": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listJobsTranslationJobsGet200ResponseItemsItemStagedChapterCountDefault))),
   "stages": S.Array(S.Struct({
   "action": S.String,
   "config": S.Record(S.String, S.Unknown),
   "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "stageNum": S.Number
+  "stageNum": S.Number,
+  "stagedChapterCount": S.optional(S.Union([S.Number, S.Null]))
 }))
 })),
   "total": S.Number
@@ -264,7 +265,8 @@ export const ReadTranslationJobsJobIdGet200Response = S.Struct({
   "action": S.String,
   "config": S.Record(S.String, S.Unknown),
   "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "stageNum": S.Number
+  "stageNum": S.Number,
+  "stagedChapterCount": S.optional(S.Union([S.Number, S.Null]))
 })),
   "tasks": S.Array(S.Struct({
   "batchId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -274,6 +276,7 @@ export const ReadTranslationJobsJobIdGet200Response = S.Struct({
   "outputFileId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]),
   "requestFileId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]),
   "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "stagedChapterCount": S.optional(S.Union([S.Number, S.Null])),
   "status": S.Literals(['waiting', 'ready', 'preparing', 'prepared', 'submitting', 'processing', 'processed', 'finalizing', 'recovering', 'complete']),
   "taskId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }))
@@ -321,7 +324,7 @@ export const AcceptOutputsTranslationJobsJobIdAcceptPostBody = S.Struct({
   "mode": S.Literals(['range']),
   "startChapterNum": S.Number.check(S.isGreaterThanOrEqualTo(acceptOutputsTranslationJobsJobIdAcceptPostBodyScopeThreeStartChapterNumMin))
 })]),
-  "stageId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
+  "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "targetNovelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
@@ -370,6 +373,8 @@ export const ListBatchesTranslationJobsJobIdBatchesGetQueryParams = S.Struct({
   "limit": S.Number.check(S.isGreaterThanOrEqualTo(listBatchesTranslationJobsJobIdBatchesGetQueryLimitMin), S.isLessThanOrEqualTo(listBatchesTranslationJobsJobIdBatchesGetQueryLimitMax)).pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGetQueryLimitDefault)))
 })
 
+export const listBatchesTranslationJobsJobIdBatchesGet200ResponseItemsItemChapterCountDefault = 0;
+export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobChapterCountDefault = 0;
 export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressActiveBatchesDefault = 0;
 export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressCancelledBatchesDefault = 0;
 export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressCompletedBatchesDefault = 0;
@@ -380,12 +385,12 @@ export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressRetr
 export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressStartableBatchesDefault = 0;
 export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressTotalBatchesDefault = 0;
 export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressTotalTasksDefault = 0;
-export const listBatchesTranslationJobsJobIdBatchesGet200ResponseJobStagedChapterCountDefault = 0;
 
 export const ListBatchesTranslationJobsJobIdBatchesGet200Response = S.Struct({
   "items": S.Array(S.Struct({
   "batchId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "batchNum": S.Number,
+  "chapterCount": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGet200ResponseItemsItemChapterCountDefault))),
   "tasks": S.Array(S.Struct({
   "batchId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "claimExpiresAt": S.Union([S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)), S.Null]),
@@ -394,11 +399,13 @@ export const ListBatchesTranslationJobsJobIdBatchesGet200Response = S.Struct({
   "outputFileId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]),
   "requestFileId": S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]),
   "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "stagedChapterCount": S.optional(S.Union([S.Number, S.Null])),
   "status": S.Literals(['waiting', 'ready', 'preparing', 'prepared', 'submitting', 'processing', 'processed', 'finalizing', 'recovering', 'complete']),
   "taskId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 }))
 })),
   "job": S.Struct({
+  "chapterCount": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGet200ResponseJobChapterCountDefault))),
   "config": S.Record(S.String, S.Unknown),
   "jobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "progress": S.Struct({
@@ -413,12 +420,12 @@ export const ListBatchesTranslationJobsJobIdBatchesGet200Response = S.Struct({
   "totalBatches": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressTotalBatchesDefault))),
   "totalTasks": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGet200ResponseJobProgressTotalTasksDefault)))
 }),
-  "stagedChapterCount": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(listBatchesTranslationJobsJobIdBatchesGet200ResponseJobStagedChapterCountDefault))),
   "stages": S.Array(S.Struct({
   "action": S.String,
   "config": S.Record(S.String, S.Unknown),
   "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "stageNum": S.Number
+  "stageNum": S.Number,
+  "stagedChapterCount": S.optional(S.Union([S.Number, S.Null]))
 }))
 }),
   "observedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
@@ -598,11 +605,12 @@ export const ListOutputsTranslationJobsJobIdOutputsGetParams = S.Struct({
 })
 
 export const ListOutputsTranslationJobsJobIdOutputsGetQueryParams = S.Struct({
-  "stageId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
+  "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
 export const ListOutputsTranslationJobsJobIdOutputsGet200Response = S.Struct({
-  "items": S.Array(S.Struct({
+  "defaultTargetNovelId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
+  "items": S.optional(S.Array(S.Struct({
   "acceptedNovelIds": S.optional(S.Array(S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)))),
   "batchId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "batchNum": S.Number,
@@ -611,21 +619,33 @@ export const ListOutputsTranslationJobsJobIdOutputsGet200Response = S.Struct({
   "chapterTitle": S.String,
   "stagedAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "translatedTitle": S.optional(S.Union([S.String, S.Null]))
-})),
-  "lastTargetNovelId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
-  "selectedStageId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null])),
+}))),
+  "selectedStageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "stages": S.optional(S.Array(S.Struct({
   "action": S.String,
-  "chapterCount": S.Number,
   "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "stageNum": S.Number
+  "stageNum": S.Number,
+  "stagedChapterCount": S.Number
 }))),
-  "targetNovels": S.Array(S.Struct({
+  "targetNovels": S.optional(S.Array(S.Struct({
   "languageCode": S.String,
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "novelTitle": S.String,
   "novelType": S.Literals(['original', 'translation', 'other'])
-}))
+}))),
+  "unstagedBatches": S.optional(S.Array(S.Struct({
+  "batchId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "batchNum": S.Number,
+  "chapters": S.Array(S.Struct({
+  "chapterId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "chapterNum": S.Number,
+  "chapterTitle": S.String
+})),
+  "error": S.optional(S.Union([S.String, S.Null])),
+  "stageNum": S.Number,
+  "status": S.Literals(['failed', 'cancelled', 'processing', 'pending']),
+  "taskId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
+})))
 })
 
 export const ListOutputsTranslationJobsJobIdOutputsGet401Response = S.Struct({
@@ -653,7 +673,7 @@ export const ReadOutputTranslationJobsJobIdOutputsChapterIdGetParams = S.Struct(
 })
 
 export const ReadOutputTranslationJobsJobIdOutputsChapterIdGetQueryParams = S.Struct({
-  "stageId": S.optional(S.Union([S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)), S.Null]))
+  "stageId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/))
 })
 
 export const ReadOutputTranslationJobsJobIdOutputsChapterIdGet200Response = S.Struct({

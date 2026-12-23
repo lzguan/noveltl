@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Link2, Unlink2 } from "lucide-react";
+import {
+	ArrowLeft,
+	ChevronLeft,
+	ChevronRight,
+	Info,
+	Link2,
+	TriangleAlert,
+	Unlink2,
+} from "lucide-react";
 import {
 	listOutputsTranslationJobsJobIdOutputsGet,
 	readOutputTranslationJobsJobIdOutputsChapterIdGet,
@@ -17,6 +25,7 @@ import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import { useLoadEffect } from "@/lib/hooks/useLoadEffect";
 import type { Loadable } from "@/lib/loadable";
 import { AcceptTranslationDialog } from "./AcceptTranslationDialog";
+import { UnstagedChaptersDialog } from "./UnstagedChaptersDialog";
 
 function findTargetLanguage(stages: readonly TranslationStageRead[]): string | null {
 	for (let index = stages.length - 1; index >= 0; index -= 1) {
@@ -26,6 +35,13 @@ function findTargetLanguage(stages: readonly TranslationStageRead[]): string | n
 		if (typeof raw === "string" && raw.trim().length > 0) return raw.trim();
 	}
 	return null;
+}
+
+function findDefaultOutputStageId(stages: readonly TranslationStageRead[]): string | null {
+	for (let index = stages.length - 1; index >= 0; index -= 1) {
+		if (stages[index].action === "translate") return stages[index].stageId;
+	}
+	return stages.at(-1)?.stageId ?? null;
 }
 
 export function TranslationReviewPanel({
@@ -38,6 +54,7 @@ export function TranslationReviewPanel({
 	onSelectChapter,
 	onClose,
 	onAccepted,
+	onRetried,
 }: {
 	jobId: string;
 	stages: TranslationStageRead[];
@@ -47,7 +64,8 @@ export function TranslationReviewPanel({
 	editorScrollElement?: HTMLElement | null;
 	onSelectChapter: (chapterId: string) => void;
 	onClose: () => void;
-	onAccepted?: () => void;
+	onAccepted: () => void;
+	onRetried: () => void;
 }) {
 	const [outputs, setOutputs] = useState<TranslationOutputsRead | null>(null);
 	const [outputsError, setOutputsError] = useState<string | null>(null);
@@ -65,6 +83,7 @@ export function TranslationReviewPanel({
 	const [scrollSynced, setScrollSynced] = useState(true);
 	const [showSnapshotSource, setShowSnapshotSource] = useState(false);
 	const [acceptDialogOpen, setAcceptDialogOpen] = useState(false);
+	const [unstagedDialogOpen, setUnstagedDialogOpen] = useState(false);
 
 	const [createdNovels, setCreatedNovels] = useState<TranslationTargetNovel[]>([]);
 	const [selectedTargetNovelId, setSelectedTargetNovelId] = useState<string | null>(null);
@@ -74,12 +93,16 @@ export function TranslationReviewPanel({
 	const outputsRequest = useLatestRequest();
 	const detailRequest = useLatestRequest();
 
+	const defaultStageId = useMemo(() => findDefaultOutputStageId(stages), [stages]);
+	const activeStageId = selectedStageId ?? defaultStageId;
+
 	function loadOutputs(stageId: string | null) {
+		if (stageId === null) return Promise.resolve();
 		return outputsRequest.run(async (signal) => {
 			try {
 				const response = await listOutputsTranslationJobsJobIdOutputsGet(
 					jobId,
-					stageId ? { stageId } : undefined,
+					{ stageId },
 					{ signal },
 				);
 				if (signal.aborted) return;
@@ -100,11 +123,32 @@ export function TranslationReviewPanel({
 		});
 	}
 
-	useLoadEffect(() => loadOutputs(selectedStageId));
+	useLoadEffect(() => loadOutputs(activeStageId));
 
 	const stagedStages = useMemo(() => outputs?.stages ?? [], [outputs]);
-	const activeStageId = selectedStageId ?? outputs?.selectedStageId ?? null;
+	const selectedStageNum = useMemo(
+		() =>
+			stagedStages.find((stage) => stage.stageId === outputs?.selectedStageId)?.stageNum ??
+			null,
+		[stagedStages, outputs],
+	);
+	const previousStagedStage = useMemo(() => {
+		if (selectedStageNum === null) return null;
+		for (let index = stagedStages.length - 1; index >= 0; index -= 1) {
+			const stage = stagedStages[index];
+			if (stage.stageNum < selectedStageNum && stage.stagedChapterCount > 0) {
+				return stage;
+			}
+		}
+		return null;
+	}, [stagedStages, selectedStageNum]);
 	const items = useMemo(() => outputs?.items ?? [], [outputs]);
+	const unstagedBatches = useMemo(() => outputs?.unstagedBatches ?? [], [outputs]);
+	const unstagedChapterCount = useMemo(
+		() => unstagedBatches.reduce((sum, batch) => sum + batch.chapters.length, 0),
+		[unstagedBatches],
+	);
+	const expectedChapterCount = items.length + unstagedChapterCount;
 
 	const manualChapterId =
 		manualChapter !== null && manualChapter.forEditorChapterId === currentChapterId
@@ -119,24 +163,47 @@ export function TranslationReviewPanel({
 		if (currentChapterId !== null) {
 			return items.find((item) => item.chapterId === currentChapterId) ?? null;
 		}
-		return items[0];
+		return null;
 	}, [items, manualChapterId, currentChapterId]);
 
 	const activeIndex = activeChapter
 		? items.findIndex((item) => item.chapterId === activeChapter.chapterId)
 		: -1;
 	const activeChapterId = activeChapter?.chapterId ?? null;
+	const currentChapterUnstaged = (() => {
+		if (currentChapterId === null) return null;
+		for (const batch of unstagedBatches) {
+			const chapter = batch.chapters.find((ch) => ch.chapterId === currentChapterId);
+			if (chapter) return { batch, chapter };
+		}
+		return null;
+	})();
+	const failedBatches = useMemo(
+		() => unstagedBatches.filter((batch) => batch.status === "failed"),
+		[unstagedBatches],
+	);
+	const activeBatchFailed =
+		activeChapter !== null &&
+		failedBatches.some((batch) => batch.batchId === activeChapter.batchId);
+	const unstagedButtonLabel = activeBatchFailed
+		? "Some chapters in this batch failed"
+		: failedBatches.length > 0
+			? "Some chapters in this job failed"
+			: "Some chapters in this job are not staged yet";
 
-	const detailKey = activeChapterId !== null ? `${activeStageId ?? ""}:${activeChapterId}` : null;
+	const detailKey =
+		activeChapterId !== null && activeStageId !== null
+			? `${activeStageId}:${activeChapterId}`
+			: null;
 
 	useEffect(() => {
-		if (activeChapterId === null || detailKey === null) return;
+		if (activeChapterId === null || activeStageId === null || detailKey === null) return;
 		void detailRequest.run(async (signal) => {
 			try {
 				const response = await readOutputTranslationJobsJobIdOutputsChapterIdGet(
 					jobId,
 					activeChapterId,
-					activeStageId ? { stageId: activeStageId } : undefined,
+					{ stageId: activeStageId },
 					{ signal },
 				);
 				if (signal.aborted) return;
@@ -249,6 +316,11 @@ export function TranslationReviewPanel({
 		onSelectChapter(chapterId);
 	}
 
+	function selectStage(stageId: string) {
+		setSelectedStageId(stageId);
+		void loadOutputs(stageId);
+	}
+
 	const targetNovels = useMemo(() => {
 		const fromServer = outputs?.targetNovels ?? [];
 		const seen = new Set(fromServer.map((novel) => novel.novelId));
@@ -263,10 +335,10 @@ export function TranslationReviewPanel({
 			return selectedTargetNovelId;
 		}
 		if (
-			outputs?.lastTargetNovelId &&
-			targetNovels.some((novel) => novel.novelId === outputs.lastTargetNovelId)
+			outputs?.defaultTargetNovelId &&
+			targetNovels.some((novel) => novel.novelId === outputs.defaultTargetNovelId)
 		) {
-			return outputs.lastTargetNovelId;
+			return outputs.defaultTargetNovelId;
 		}
 		return targetNovels[0]?.novelId ?? "";
 	}, [selectedTargetNovelId, outputs, targetNovels]);
@@ -309,19 +381,34 @@ export function TranslationReviewPanel({
 								className="h-7 min-w-0 max-w-48 rounded-md border bg-background px-2 text-xs"
 								value={activeStageId ?? ""}
 								onChange={(event) => {
-									const nextStageId = event.target.value;
-									setSelectedStageId(nextStageId);
-									void loadOutputs(nextStageId);
+									selectStage(event.target.value);
 								}}
 							>
 								{stagedStages.map((stage) => (
 									<option key={stage.stageId} value={stage.stageId}>
 										Stage {stage.stageNum}: {stage.action.replaceAll("_", " ")}{" "}
-										({stage.chapterCount})
+										({stage.stagedChapterCount})
 									</option>
 								))}
 							</select>
 						</>
+					)}
+					{unstagedBatches.length > 0 && (
+						<Button
+							type="button"
+							size="icon-sm"
+							variant="ghost"
+							className="shrink-0"
+							aria-label={unstagedButtonLabel}
+							title={unstagedButtonLabel}
+							onClick={() => setUnstagedDialogOpen(true)}
+						>
+							{failedBatches.length > 0 ? (
+								<TriangleAlert className="size-3.5 text-amber-600 dark:text-amber-400" />
+							) : (
+								<Info className="size-3.5 text-muted-foreground" />
+							)}
+						</Button>
 					)}
 					<Button
 						type="button"
@@ -363,7 +450,15 @@ export function TranslationReviewPanel({
 			</header>
 
 			<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-				{!outputs && !outputsError && (
+				{activeStageId === null && (
+					<div className="p-4">
+						<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+							No staged translated chapters are available for this job yet.
+						</p>
+					</div>
+				)}
+
+				{activeStageId !== null && !outputs && !outputsError && (
 					<LoadingState label="Loading staged outputs…" className="flex-1 p-4" />
 				)}
 
@@ -378,7 +473,7 @@ export function TranslationReviewPanel({
 								variant="outline"
 								onClick={() => {
 									setOutputsError(null);
-									void loadOutputs(selectedStageId);
+									void loadOutputs(activeStageId);
 								}}
 							>
 								Retry loading
@@ -389,9 +484,37 @@ export function TranslationReviewPanel({
 
 				{outputs && items.length === 0 && (
 					<div className="p-4">
-						<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-							No staged translated chapters are available for this job yet.
-						</p>
+						<div className="space-y-2 rounded-lg border border-dashed p-6 text-center">
+							<p className="text-sm text-muted-foreground">
+								{unstagedBatches.length > 0
+									? "No staged translated chapters are available for this stage yet."
+									: "No staged translated chapters are available for this job yet."}
+							</p>
+							{(previousStagedStage !== null || failedBatches.length > 0) && (
+								<div className="flex flex-wrap items-center justify-center gap-2">
+									{previousStagedStage !== null && (
+										<Button
+											type="button"
+											size="sm"
+											variant="secondary"
+											onClick={() => selectStage(previousStagedStage.stageId)}
+										>
+											Go to Stage {previousStagedStage.stageNum}
+										</Button>
+									)}
+									{failedBatches.length > 0 && (
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											onClick={() => setUnstagedDialogOpen(true)}
+										>
+											Show errors
+										</Button>
+									)}
+								</div>
+							)}
+						</div>
 					</div>
 				)}
 
@@ -399,17 +522,55 @@ export function TranslationReviewPanel({
 					<div className="p-4">
 						<div className="space-y-2 rounded-lg border border-dashed p-6 text-center">
 							<p className="text-sm text-muted-foreground">
-								Current editor chapter does not have a staged translation in this
-								job yet.
+								{currentChapterUnstaged?.batch.status === "failed"
+									? `Ch. ${currentChapterUnstaged.chapter.chapterNum} failed in Batch ${currentChapterUnstaged.batch.batchNum + 1}.`
+									: currentChapterUnstaged
+										? `Ch. ${currentChapterUnstaged.chapter.chapterNum} is ${currentChapterUnstaged.batch.status} in Batch ${currentChapterUnstaged.batch.batchNum + 1}.`
+										: currentChapterId === null
+											? "Select a chapter to preview its translation."
+											: "Current editor chapter does not have a staged translation in this job yet."}
 							</p>
-							<Button
-								type="button"
-								size="sm"
-								variant="outline"
-								onClick={() => selectChapter(items[0].chapterId)}
-							>
-								Go to Ch. {items[0].chapterNum}
-							</Button>
+							{currentChapterUnstaged?.batch.error && (
+								<p className="text-xs wrap-break-word text-destructive">
+									{currentChapterUnstaged.batch.error}
+								</p>
+							)}
+							{(!currentChapterUnstaged ||
+								previousStagedStage !== null ||
+								currentChapterUnstaged.batch.status === "failed") && (
+								<div className="flex flex-wrap items-center justify-center gap-2">
+									{currentChapterUnstaged && previousStagedStage !== null && (
+										<Button
+											type="button"
+											size="sm"
+											variant="secondary"
+											onClick={() => selectStage(previousStagedStage.stageId)}
+										>
+											Go to Stage {previousStagedStage.stageNum}
+										</Button>
+									)}
+									{currentChapterUnstaged?.batch.status === "failed" && (
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											onClick={() => setUnstagedDialogOpen(true)}
+										>
+											Show errors
+										</Button>
+									)}
+									{!currentChapterUnstaged && (
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											onClick={() => selectChapter(items[0].chapterId)}
+										>
+											Go to Ch. {items[0].chapterNum}
+										</Button>
+									)}
+								</div>
+							)}
 						</div>
 					</div>
 				)}
@@ -482,6 +643,9 @@ export function TranslationReviewPanel({
 									<span className="shrink-0 tabular-nums">
 										Batch {activeChapter.batchNum + 1} · {activeIndex + 1} /{" "}
 										{items.length}
+										{expectedChapterCount > items.length
+											? ` (${expectedChapterCount} total)`
+											: ""}
 									</span>
 								</div>
 								<div className="font-reading whitespace-pre-wrap">
@@ -493,7 +657,7 @@ export function TranslationReviewPanel({
 				)}
 			</div>
 
-			{outputs && items.length > 0 && (
+			{outputs && (items.length > 0 || acceptDialogOpen) && (
 				<footer
 					aria-label="Review navigation and accept"
 					className="shrink-0 border-t bg-muted/20 px-2 py-1.5"
@@ -574,38 +738,58 @@ export function TranslationReviewPanel({
 						<Button
 							type="button"
 							size="sm"
-							disabled={activeChapter === null}
+							disabled={items.length === 0}
 							onClick={() => setAcceptDialogOpen(true)}
 						>
 							Accept
 						</Button>
 					</div>
 
-					{activeChapter !== null && (
-						<AcceptTranslationDialog
-							open={acceptDialogOpen}
-							onOpenChange={setAcceptDialogOpen}
-							jobId={jobId}
-							activeStageId={activeStageId}
-							activeChapter={activeChapter}
-							items={items}
-							targetNovels={targetNovels}
-							activeTargetNovelId={activeTargetNovelId}
-							onSelectTargetNovelId={setSelectedTargetNovelId}
-							onNovelCreated={(novel) => {
-								setCreatedNovels((prev) => [...prev, novel]);
-								setSelectedTargetNovelId(novel.novelId);
-							}}
-							sourceWorkId={sourceWorkId}
-							preferredLanguage={preferredLanguage}
-							onAccepted={(targetNovelId) => {
-								setSelectedTargetNovelId(targetNovelId);
-								void loadOutputs(selectedStageId);
-								onAccepted?.();
-							}}
-						/>
-					)}
+					<AcceptTranslationDialog
+						open={acceptDialogOpen}
+						onOpenChange={setAcceptDialogOpen}
+						jobId={jobId}
+						stages={stagedStages}
+						activeStageId={activeStageId ?? outputs.selectedStageId}
+						stageLoading={
+							activeStageId !== null && outputs.selectedStageId !== activeStageId
+						}
+						onSelectStage={selectStage}
+						activeChapter={activeChapter}
+						items={items}
+						unstagedBatches={unstagedBatches}
+						targetNovels={targetNovels}
+						activeTargetNovelId={activeTargetNovelId}
+						onSelectTargetNovelId={setSelectedTargetNovelId}
+						onNovelCreated={(novel) => {
+							setCreatedNovels((prev) => [...prev, novel]);
+							setSelectedTargetNovelId(novel.novelId);
+						}}
+						sourceWorkId={sourceWorkId}
+						preferredLanguage={preferredLanguage}
+						onAccepted={(targetNovelId) => {
+							setSelectedTargetNovelId(targetNovelId);
+							void loadOutputs(activeStageId);
+							onAccepted();
+						}}
+					/>
 				</footer>
+			)}
+
+			{outputs && (
+				<UnstagedChaptersDialog
+					open={unstagedDialogOpen}
+					onOpenChange={setUnstagedDialogOpen}
+					jobId={jobId}
+					selectedStageNum={selectedStageNum}
+					activeBatchId={activeChapter?.batchId ?? null}
+					unstagedBatches={unstagedBatches}
+					onSelectChapter={selectChapter}
+					onRetried={() => {
+						void loadOutputs(activeStageId);
+						onRetried();
+					}}
+				/>
 			)}
 		</section>
 	);

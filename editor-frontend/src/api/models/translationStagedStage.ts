@@ -7,7 +7,7 @@
 
 export interface TranslationStagedStage {
   action: string;
-  chapterCount: number;
   stageId: string;
   stageNum: number;
+  stagedChapterCount: number;
 }

@@ -659,7 +659,7 @@ export type listOutputsTranslationJobsJobIdOutputsGetResponseError = (listOutput
 export type listOutputsTranslationJobsJobIdOutputsGetResponse = (listOutputsTranslationJobsJobIdOutputsGetResponseSuccess | listOutputsTranslationJobsJobIdOutputsGetResponseError)
 
 export const getListOutputsTranslationJobsJobIdOutputsGetUrl = (jobId: string,
-    params?: ListOutputsTranslationJobsJobIdOutputsGetParams,) => {
+    params: ListOutputsTranslationJobsJobIdOutputsGetParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -678,7 +678,7 @@ export const getListOutputsTranslationJobsJobIdOutputsGetUrl = (jobId: string,
  * @summary List Outputs
  */
 export const listOutputsTranslationJobsJobIdOutputsGet = async (jobId: string,
-    params?: ListOutputsTranslationJobsJobIdOutputsGetParams, options?: Parameters<typeof customFetch>[1]): Promise<listOutputsTranslationJobsJobIdOutputsGetResponse> => {
+    params: ListOutputsTranslationJobsJobIdOutputsGetParams, options?: Parameters<typeof customFetch>[1]): Promise<listOutputsTranslationJobsJobIdOutputsGetResponse> => {
 
   return customFetch<listOutputsTranslationJobsJobIdOutputsGetResponse>(getListOutputsTranslationJobsJobIdOutputsGetUrl(jobId,params),
   {
@@ -716,7 +716,7 @@ export type readOutputTranslationJobsJobIdOutputsChapterIdGetResponse = (readOut
 
 export const getReadOutputTranslationJobsJobIdOutputsChapterIdGetUrl = (jobId: string,
     chapterId: string,
-    params?: ReadOutputTranslationJobsJobIdOutputsChapterIdGetParams,) => {
+    params: ReadOutputTranslationJobsJobIdOutputsChapterIdGetParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -736,7 +736,7 @@ export const getReadOutputTranslationJobsJobIdOutputsChapterIdGetUrl = (jobId: s
  */
 export const readOutputTranslationJobsJobIdOutputsChapterIdGet = async (jobId: string,
     chapterId: string,
-    params?: ReadOutputTranslationJobsJobIdOutputsChapterIdGetParams, options?: Parameters<typeof customFetch>[1]): Promise<readOutputTranslationJobsJobIdOutputsChapterIdGetResponse> => {
+    params: ReadOutputTranslationJobsJobIdOutputsChapterIdGetParams, options?: Parameters<typeof customFetch>[1]): Promise<readOutputTranslationJobsJobIdOutputsChapterIdGetResponse> => {
 
   return customFetch<readOutputTranslationJobsJobIdOutputsChapterIdGetResponse>(getReadOutputTranslationJobsJobIdOutputsChapterIdGetUrl(jobId,chapterId,params),
   {

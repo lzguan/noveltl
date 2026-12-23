@@ -11,7 +11,15 @@ import type {
 const job: TranslationJobSummary = {
 	jobId: "job-1",
 	config: {},
-	stages: [{ stageId: "stage-1", stageNum: 0, action: "translate", config: {} }],
+	stages: [
+		{
+			stageId: "stage-1",
+			stageNum: 0,
+			action: "translate",
+			config: {},
+			stagedChapterCount: 0,
+		},
+	],
 	progress: {
 		totalTasks: 6,
 		completedTasks: 1,
@@ -92,9 +100,11 @@ function setup(
 			if (readFails) return Response.json({ detail: "Read unavailable" }, { status: 503 });
 			if (parsed.pathname.endsWith("/outputs")) {
 				return Response.json({
+					selectedStageId: parsed.searchParams.get("stageId") ?? "stage-1",
 					items: [],
+					unstagedBatches: [],
 					targetNovels: [],
-					lastTargetNovelId: null,
+					defaultTargetNovelId: null,
 				});
 			}
 			if (parsed.pathname.endsWith("/batches")) {
@@ -220,7 +230,17 @@ it("pauses polling while its tab is hidden and reloads when shown again", async 
 });
 
 it("disables Review and hints when completed batches have no staged outputs", async () => {
-	setup({ stagedChapterCount: 0 });
+	setup({
+		stages: [
+			{
+				stageId: "stage-1",
+				stageNum: 0,
+				action: "translate",
+				config: {},
+				stagedChapterCount: 0,
+			},
+		],
+	});
 	await screen.findByRole("heading", { name: "Job job-1" });
 	expect(screen.getByText("Outputs not staged")).toBeInTheDocument();
 	expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
@@ -233,7 +253,17 @@ it("disables Review and hints when completed batches have no staged outputs", as
 });
 
 it("enables Review and opens the inline right-panel review view when outputs are staged", async () => {
-	setup({ stagedChapterCount: 3 });
+	setup({
+		stages: [
+			{
+				stageId: "stage-1",
+				stageNum: 0,
+				action: "translate",
+				config: {},
+				stagedChapterCount: 3,
+			},
+		],
+	});
 	await screen.findByRole("heading", { name: "Job job-1" });
 	expect(screen.getByText(/3 staged/)).toBeInTheDocument();
 	expect(screen.queryByText("Outputs not staged")).not.toBeInTheDocument();
@@ -316,4 +346,39 @@ it("keeps task summary error visible when fetching archived failures fails", asy
 	expect(failedBatch.getByText("Missing chapter")).toBeInTheDocument();
 	await failedBatch.findByRole("alert");
 	expect(failedBatch.getByRole("alert")).toHaveTextContent("Failures unavailable");
+});
+
+it("displays final-stage staged counts on job cards and per-stage counts in details", async () => {
+	setup({
+		chapterCount: 99,
+		stages: [
+			{
+				stageId: "stage-0",
+				stageNum: 0,
+				action: "load_inputs",
+				config: {},
+				stagedChapterCount: null,
+			},
+			{
+				stageId: "stage-1",
+				stageNum: 1,
+				action: "translate",
+				config: {},
+				stagedChapterCount: 99,
+			},
+			{
+				stageId: "stage-2",
+				stageNum: 2,
+				action: "translate",
+				config: {},
+				stagedChapterCount: 95,
+			},
+		],
+	});
+	await screen.findByRole("heading", { name: "Job job-1" });
+	expect(screen.getByText(/95 \/ 99 staged/)).toBeInTheDocument();
+
+	fireEvent.click(screen.getByRole("button", { name: "Show details for job job-1" }));
+	const dialog = within(await screen.findByRole("dialog"));
+	await dialog.findByText("load inputs → translate (99/99) → translate (95/99)");
 });

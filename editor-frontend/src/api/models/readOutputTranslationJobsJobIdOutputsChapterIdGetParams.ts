@@ -6,5 +6,5 @@
  */
 
 export type ReadOutputTranslationJobsJobIdOutputsChapterIdGetParams = {
-  stageId?: string | null;
+  stageId: string;
 };

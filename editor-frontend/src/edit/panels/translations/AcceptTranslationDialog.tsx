@@ -14,7 +14,9 @@ import type {
 	TranslationAcceptRequest,
 	TranslationAcceptScope,
 	TranslationOutputChapterSummary,
+	TranslationStagedStage,
 	TranslationTargetNovel,
+	TranslationUnstagedBatchSummary,
 } from "@/api/models";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,9 +34,205 @@ import { apiErrorMessage, requestErrorMessage } from "@/lib/apiErrors";
 
 type ScopeMode = "chapter" | "job" | "batch" | "range";
 
+type ScopeDraft =
+	| { mode: "chapter" }
+	| { mode: "job" }
+	| { mode: "batch"; batchId: string | null }
+	| { mode: "range"; start: string | null; end: string | null };
+
+type ResolvedScope =
+	| {
+			mode: "chapter";
+			chapterNum: number;
+			payload: TranslationAcceptScope;
+			omittedCount: number;
+	  }
+	| {
+			mode: "job";
+			payload: TranslationAcceptScope;
+			omittedCount: number;
+	  }
+	| {
+			mode: "batch";
+			batchId: string;
+			payload: TranslationAcceptScope | null;
+			omittedCount: number;
+	  }
+	| {
+			mode: "range";
+			start: string;
+			end: string;
+			payload: TranslationAcceptScope | null;
+			omittedCount: number;
+	  };
+
 function parseScopeMode(value: string): ScopeMode {
 	if (value === "job" || value === "batch" || value === "range") return value;
 	return "chapter";
+}
+
+function useAcceptScope({
+	activeChapter,
+	items,
+	unstagedBatches,
+}: {
+	activeChapter: TranslationOutputChapterSummary | null;
+	items: readonly TranslationOutputChapterSummary[];
+	unstagedBatches: readonly TranslationUnstagedBatchSummary[];
+}) {
+	const [draft, setDraft] = useState<ScopeDraft>({ mode: "chapter" });
+
+	const batches = useMemo(() => {
+		const unstagedByBatch = new Map(
+			unstagedBatches.map((batch) => [batch.batchId, batch.chapters.length]),
+		);
+		const map = new Map<
+			string,
+			{ batchId: string; batchNum: number; count: number; unstagedCount: number }
+		>();
+		for (const item of items) {
+			const existing = map.get(item.batchId);
+			if (existing) {
+				existing.count += 1;
+			} else {
+				map.set(item.batchId, {
+					batchId: item.batchId,
+					batchNum: item.batchNum,
+					count: 1,
+					unstagedCount: unstagedByBatch.get(item.batchId) ?? 0,
+				});
+			}
+		}
+		return Array.from(map.values()).sort((a, b) => a.batchNum - b.batchNum);
+	}, [items, unstagedBatches]);
+
+	const defaultBatch =
+		(activeChapter ? batches.find((batch) => batch.batchId === activeChapter.batchId) : null) ??
+		batches[0] ??
+		null;
+
+	const chapterBounds = useMemo(() => {
+		if (items.length === 0) return { min: 0, max: 0 };
+		let min = items[0].chapterNum;
+		let max = items[0].chapterNum;
+		for (const item of items) {
+			if (item.chapterNum < min) min = item.chapterNum;
+			if (item.chapterNum > max) max = item.chapterNum;
+		}
+		return { min, max };
+	}, [items]);
+
+	const scope: ResolvedScope = (() => {
+		if (draft.mode === "chapter" && activeChapter !== null) {
+			return {
+				mode: "chapter",
+				chapterNum: activeChapter.chapterNum,
+				payload: {
+					mode: TranslationAcceptRangeScopeMode.range,
+					startChapterNum: activeChapter.chapterNum,
+					endChapterNum: activeChapter.chapterNum,
+				},
+				omittedCount: 0,
+			};
+		}
+		if (draft.mode === "batch") {
+			const selectedBatch =
+				(draft.batchId ? batches.find((batch) => batch.batchId === draft.batchId) : null) ??
+				defaultBatch;
+			const batchId = selectedBatch?.batchId ?? "";
+			return {
+				mode: "batch",
+				batchId,
+				payload: batchId ? { mode: TranslationAcceptBatchScopeMode.batch, batchId } : null,
+				omittedCount:
+					unstagedBatches.find((batch) => batch.batchId === batchId)?.chapters.length ??
+					0,
+			};
+		}
+		if (draft.mode === "range") {
+			const start = draft.start ?? String(chapterBounds.min);
+			const end = draft.end ?? String(chapterBounds.max);
+			const parsed = parseChapterRange(start, end);
+			let omittedCount = 0;
+			if (parsed) {
+				for (const batch of unstagedBatches) {
+					for (const chapter of batch.chapters) {
+						if (
+							chapter.chapterNum >= parsed.start &&
+							chapter.chapterNum <= parsed.end
+						) {
+							omittedCount += 1;
+						}
+					}
+				}
+			}
+			return {
+				mode: "range",
+				start,
+				end,
+				payload: parsed
+					? {
+							mode: TranslationAcceptRangeScopeMode.range,
+							startChapterNum: parsed.start,
+							endChapterNum: parsed.end,
+						}
+					: null,
+				omittedCount,
+			};
+		}
+		return {
+			mode: "job",
+			payload: { mode: TranslationAcceptJobScopeMode.job },
+			omittedCount: unstagedBatches.reduce((sum, batch) => sum + batch.chapters.length, 0),
+		};
+	})();
+
+	const activeBatchNum =
+		(scope.mode === "batch"
+			? batches.find((batch) => batch.batchId === scope.batchId)?.batchNum
+			: defaultBatch?.batchNum) ?? 0;
+
+	function setMode(mode: ScopeMode) {
+		if (mode === "chapter") setDraft({ mode: "chapter" });
+		else if (mode === "job") setDraft({ mode: "job" });
+		else if (mode === "batch") setDraft({ mode: "batch", batchId: null });
+		else setDraft({ mode: "range", start: null, end: null });
+	}
+
+	function setBatchId(batchId: string) {
+		setDraft({ mode: "batch", batchId });
+	}
+
+	function setRangeStart(start: string) {
+		setDraft((prev) => ({
+			mode: "range",
+			start,
+			end: prev.mode === "range" ? prev.end : null,
+		}));
+	}
+
+	function setRangeEnd(end: string) {
+		setDraft((prev) => ({
+			mode: "range",
+			start: prev.mode === "range" ? prev.start : null,
+			end,
+		}));
+	}
+
+	function reset() {
+		setDraft({ mode: "chapter" });
+	}
+
+	return {
+		scope,
+		batches,
+		activeBatchNum,
+		setMode,
+		setBatchId,
+		setRangeStart,
+		setRangeEnd,
+		reset,
+	};
 }
 
 function parseOnExisting(value: string): TranslationAcceptRequestOnExisting {
@@ -269,9 +467,13 @@ export function AcceptTranslationDialog({
 	open,
 	onOpenChange,
 	jobId,
+	stages,
 	activeStageId,
+	stageLoading,
+	onSelectStage,
 	activeChapter,
 	items,
+	unstagedBatches,
 	targetNovels,
 	activeTargetNovelId,
 	onSelectTargetNovelId,
@@ -283,9 +485,13 @@ export function AcceptTranslationDialog({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	jobId: string;
-	activeStageId: string | null;
-	activeChapter: TranslationOutputChapterSummary;
+	stages: readonly TranslationStagedStage[];
+	activeStageId: string;
+	stageLoading: boolean;
+	onSelectStage: (stageId: string) => void;
+	activeChapter: TranslationOutputChapterSummary | null;
 	items: readonly TranslationOutputChapterSummary[];
+	unstagedBatches: readonly TranslationUnstagedBatchSummary[];
 	targetNovels: readonly TranslationTargetNovel[];
 	activeTargetNovelId: string;
 	onSelectTargetNovelId: (novelId: string) => void;
@@ -295,74 +501,36 @@ export function AcceptTranslationDialog({
 	onAccepted: (targetNovelId: string) => void;
 }) {
 	const [showCreateNovel, setShowCreateNovel] = useState(false);
-	const [scopeMode, setScopeMode] = useState<ScopeMode>("chapter");
-	const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
-	const [rangeStartInput, setRangeStartInput] = useState<string | null>(null);
-	const [rangeEndInput, setRangeEndInput] = useState<string | null>(null);
 	const [onExisting, setOnExisting] = useState<TranslationAcceptRequestOnExisting>(
 		TranslationAcceptRequestOnExisting.skip,
 	);
+	const {
+		scope,
+		batches,
+		activeBatchNum,
+		setMode,
+		setBatchId,
+		setRangeStart,
+		setRangeEnd,
+		reset: resetScope,
+	} = useAcceptScope({ activeChapter, items, unstagedBatches });
 
 	const [accepting, setAccepting] = useState(false);
 	const acceptingRef = useRef(false);
 	const [acceptStatus, setAcceptStatus] = useState<string | null>(null);
 	const [acceptError, setAcceptError] = useState<string | null>(null);
 
-	const batches = useMemo(() => {
-		const map = new Map<string, { batchId: string; batchNum: number; count: number }>();
-		for (const item of items) {
-			const existing = map.get(item.batchId);
-			if (existing) {
-				existing.count += 1;
-			} else {
-				map.set(item.batchId, {
-					batchId: item.batchId,
-					batchNum: item.batchNum,
-					count: 1,
-				});
-			}
-		}
-		return Array.from(map.values()).sort((a, b) => a.batchNum - b.batchNum);
-	}, [items]);
-
-	const activeBatchId = useMemo(() => {
-		if (selectedBatchId && batches.some((batch) => batch.batchId === selectedBatchId)) {
-			return selectedBatchId;
-		}
-		if (batches.some((batch) => batch.batchId === activeChapter.batchId)) {
-			return activeChapter.batchId;
-		}
-		return batches[0]?.batchId ?? "";
-	}, [selectedBatchId, activeChapter, batches]);
-
-	const activeBatch = batches.find((batch) => batch.batchId === activeBatchId) ?? null;
-
-	const chapterBounds = useMemo(() => {
-		if (items.length === 0) return { min: 0, max: 0 };
-		let min = items[0].chapterNum;
-		let max = items[0].chapterNum;
-		for (const item of items) {
-			if (item.chapterNum < min) min = item.chapterNum;
-			if (item.chapterNum > max) max = item.chapterNum;
-		}
-		return { min, max };
-	}, [items]);
-
-	const rangeStartValue = rangeStartInput ?? String(chapterBounds.min);
-	const rangeEndValue = rangeEndInput ?? String(chapterBounds.max);
-	const parsedRange = parseChapterRange(rangeStartValue, rangeEndValue);
-
 	function handleOpenChange(nextOpen: boolean) {
 		if (!nextOpen) {
 			setShowCreateNovel(false);
-			setScopeMode("chapter");
+			resetScope();
 			setAcceptStatus(null);
 			setAcceptError(null);
 		}
 		onOpenChange(nextOpen);
 	}
 
-	async function runAccept(scope: TranslationAcceptScope) {
+	async function runAccept(acceptScope: TranslationAcceptScope) {
 		if (acceptingRef.current || !activeTargetNovelId) return;
 		acceptingRef.current = true;
 		setAccepting(true);
@@ -370,8 +538,8 @@ export function AcceptTranslationDialog({
 		setAcceptStatus(null);
 		const payload: TranslationAcceptRequest = {
 			targetNovelId: activeTargetNovelId,
-			scope,
-			...(activeStageId ? { stageId: activeStageId } : {}),
+			scope: acceptScope,
+			stageId: activeStageId,
 			onExisting,
 		};
 		try {
@@ -396,46 +564,24 @@ export function AcceptTranslationDialog({
 	}
 
 	function handleAccept() {
-		if (scopeMode === "chapter") {
-			void runAccept({
-				mode: TranslationAcceptRangeScopeMode.range,
-				startChapterNum: activeChapter.chapterNum,
-				endChapterNum: activeChapter.chapterNum,
-			});
-			return;
-		}
-		if (scopeMode === "job") {
-			void runAccept({ mode: TranslationAcceptJobScopeMode.job });
-			return;
-		}
-		if (scopeMode === "batch") {
-			if (!activeBatchId) return;
-			void runAccept({
-				mode: TranslationAcceptBatchScopeMode.batch,
-				batchId: activeBatchId,
-			});
-			return;
-		}
-		if (!parsedRange) return;
-		void runAccept({
-			mode: TranslationAcceptRangeScopeMode.range,
-			startChapterNum: parsedRange.start,
-			endChapterNum: parsedRange.end,
-		});
+		if (scope.payload === null) return;
+		void runAccept(scope.payload);
 	}
 
 	const acceptDisabled =
 		accepting ||
+		stageLoading ||
 		!activeTargetNovelId ||
 		items.length === 0 ||
-		(scopeMode === "batch" && !activeBatchId) ||
-		(scopeMode === "range" && parsedRange === null);
+		scope.payload === null;
 
 	const submitLabel = accepting
 		? "Accepting…"
-		: scopeMode === "chapter"
-			? `Accept Ch. ${activeChapter.chapterNum}`
-			: "Accept chapters";
+		: stageLoading
+			? "Loading stage…"
+			: scope.mode === "chapter"
+				? `Accept Ch. ${scope.chapterNum}`
+				: "Accept chapters";
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
@@ -500,6 +646,35 @@ export function AcceptTranslationDialog({
 						/>
 					)}
 
+					{stages.length > 1 && (
+						<div className="space-y-1">
+							<label
+								htmlFor="review-accept-stage-select"
+								className="text-xs font-medium"
+							>
+								Stage
+							</label>
+							<select
+								id="review-accept-stage-select"
+								className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+								value={activeStageId}
+								onChange={(event) => {
+									setAcceptStatus(null);
+									setAcceptError(null);
+									onSelectStage(event.target.value);
+								}}
+								disabled={accepting}
+							>
+								{stages.map((stage) => (
+									<option key={stage.stageId} value={stage.stageId}>
+										Stage {stage.stageNum}: {stage.action.replaceAll("_", " ")}{" "}
+										({stage.stagedChapterCount})
+									</option>
+								))}
+							</select>
+						</div>
+					)}
+
 					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 						<div className="space-y-1">
 							<label
@@ -511,19 +686,17 @@ export function AcceptTranslationDialog({
 							<select
 								id="review-accept-scope-select"
 								className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-								value={scopeMode}
-								onChange={(event) =>
-									setScopeMode(parseScopeMode(event.target.value))
-								}
+								value={scope.mode}
+								onChange={(event) => setMode(parseScopeMode(event.target.value))}
 								disabled={accepting}
 							>
-								<option value="chapter">
-									Current chapter (Ch. {activeChapter.chapterNum})
-								</option>
+								{activeChapter !== null && (
+									<option value="chapter">
+										Current chapter (Ch. {activeChapter.chapterNum})
+									</option>
+								)}
 								<option value="job">Whole job ({items.length} staged)</option>
-								<option value="batch">
-									Batch {activeBatch ? activeBatch.batchNum + 1 : 1}
-								</option>
+								<option value="batch">Batch {activeBatchNum + 1}</option>
 								<option value="range">Range (start–end)</option>
 							</select>
 						</div>
@@ -554,7 +727,7 @@ export function AcceptTranslationDialog({
 						</div>
 					</div>
 
-					{scopeMode === "batch" && (
+					{scope.mode === "batch" && (
 						<div className="space-y-1">
 							<label
 								htmlFor="review-accept-batch-select"
@@ -565,20 +738,24 @@ export function AcceptTranslationDialog({
 							<select
 								id="review-accept-batch-select"
 								className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-								value={activeBatchId}
-								onChange={(event) => setSelectedBatchId(event.target.value)}
+								value={scope.batchId}
+								onChange={(event) => setBatchId(event.target.value)}
 								disabled={accepting}
 							>
 								{batches.map((batch) => (
 									<option key={batch.batchId} value={batch.batchId}>
-										Batch {batch.batchNum + 1} ({batch.count} ch.)
+										Batch {batch.batchNum + 1} (
+										{batch.unstagedCount > 0
+											? `${batch.count} / ${batch.count + batch.unstagedCount} staged`
+											: `${batch.count} ch.`}
+										)
 									</option>
 								))}
 							</select>
 						</div>
 					)}
 
-					{scopeMode === "range" && (
+					{scope.mode === "range" && (
 						<div className="grid grid-cols-2 gap-3">
 							<div className="space-y-1">
 								<label htmlFor="review-range-start" className="text-xs font-medium">
@@ -588,8 +765,8 @@ export function AcceptTranslationDialog({
 									id="review-range-start"
 									type="number"
 									min={0}
-									value={rangeStartValue}
-									onChange={(event) => setRangeStartInput(event.target.value)}
+									value={scope.start}
+									onChange={(event) => setRangeStart(event.target.value)}
 									disabled={accepting}
 								/>
 							</div>
@@ -601,18 +778,27 @@ export function AcceptTranslationDialog({
 									id="review-range-end"
 									type="number"
 									min={0}
-									value={rangeEndValue}
-									onChange={(event) => setRangeEndInput(event.target.value)}
+									value={scope.end}
+									onChange={(event) => setRangeEnd(event.target.value)}
 									disabled={accepting}
 								/>
 							</div>
 						</div>
 					)}
 
-					{scopeMode === "range" && parsedRange === null && (
+					{scope.mode === "range" && scope.payload === null && (
 						<p role="alert" className="text-xs text-destructive">
 							Enter a valid non-negative chapter range where start is less than or
 							equal to end.
+						</p>
+					)}
+
+					{scope.omittedCount > 0 && (
+						<p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-200">
+							{scope.omittedCount} {scope.omittedCount === 1 ? "chapter" : "chapters"}{" "}
+							in this scope {scope.omittedCount === 1 ? "is" : "are"} not staged yet
+							and will be omitted. You can accept{" "}
+							{scope.omittedCount === 1 ? "it" : "them"} later after retrying.
 						</p>
 					)}
 

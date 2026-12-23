@@ -32,7 +32,7 @@ const defaultLanguages: Language[] = [
 
 const defaultOutputs: TranslationOutputsRead = {
 	selectedStageId: "stage-1",
-	stages: [{ stageId: "stage-1", stageNum: 1, action: "translate", chapterCount: 3 }],
+	stages: [{ stageId: "stage-1", stageNum: 1, action: "translate", stagedChapterCount: 3 }],
 	items: [
 		{
 			chapterId: "ch-1",
@@ -62,6 +62,7 @@ const defaultOutputs: TranslationOutputsRead = {
 			acceptedNovelIds: ["target-1"],
 		},
 	],
+	unstagedBatches: [],
 	targetNovels: [
 		{
 			novelId: "target-1",
@@ -76,7 +77,7 @@ const defaultOutputs: TranslationOutputsRead = {
 			novelType: "translation",
 		},
 	],
-	lastTargetNovelId: "target-2",
+	defaultTargetNovelId: "target-2",
 };
 
 const detailsByChapter: Record<string, TranslationOutputChapterDetail> = {
@@ -154,6 +155,7 @@ function setup({
 	let outputsSnapshot: TranslationOutputsRead = structuredClone(initialOutputs);
 	const acceptPayloads: unknown[] = [];
 	const createNovelPayloads: unknown[] = [];
+	const retryPosts: string[] = [];
 	const outputListRequests: string[] = [];
 	const detailSignals: Record<string, AbortSignal | null | undefined> = {};
 	let releaseDelayedDetail: (() => void) | undefined;
@@ -211,6 +213,27 @@ function setup({
 				return Response.json(created);
 			}
 			if (
+				parsed.pathname.startsWith("/api/translation-jobs/job-1/batches/") &&
+				parsed.pathname.endsWith("/retry") &&
+				options?.method === "POST"
+			) {
+				retryPosts.push(parsed.pathname);
+				const batchId = parsed.pathname.split("/")[5] ?? "";
+				outputsSnapshot = {
+					...outputsSnapshot,
+					unstagedBatches: (outputsSnapshot.unstagedBatches ?? []).map((batch) =>
+						batch.batchId === batchId
+							? { ...batch, status: "processing", error: null }
+							: batch,
+					),
+				};
+				return Response.json({
+					affectedBatchIds: [batchId],
+					dispatchedTaskIds: ["task-retry-1"],
+					dispatchFailedTaskIds: [],
+				});
+			}
+			if (
 				parsed.pathname === "/api/translation-jobs/job-1/accept" &&
 				options?.method === "POST"
 			) {
@@ -227,8 +250,8 @@ function setup({
 				acceptPayloads.push(body);
 				outputsSnapshot = {
 					...outputsSnapshot,
-					lastTargetNovelId: body.targetNovelId,
-					items: outputsSnapshot.items.map((item) => {
+					defaultTargetNovelId: body.targetNovelId,
+					items: (outputsSnapshot.items ?? []).map((item) => {
 						const matches =
 							body.scope.mode === "job" ||
 							(body.scope.mode === "batch" && item.batchId === body.scope.batchId) ||
@@ -256,6 +279,7 @@ function setup({
 
 	const onClose = vi.fn();
 	const onAccepted = vi.fn();
+	const onRetried = vi.fn();
 	const onSelectChapter = vi.fn();
 	const view = render(
 		<LanguagesProvider>
@@ -269,6 +293,7 @@ function setup({
 				onSelectChapter={onSelectChapter}
 				onClose={onClose}
 				onAccepted={onAccepted}
+				onRetried={onRetried}
 			/>
 		</LanguagesProvider>,
 	);
@@ -276,12 +301,14 @@ function setup({
 		view,
 		acceptPayloads,
 		createNovelPayloads,
+		retryPosts,
 		outputListRequests,
 		detailSignals,
 		releaseDelayedDetail: () => releaseDelayedDetail?.(),
 		onSelectChapter,
 		onClose,
 		onAccepted,
+		onRetried,
 	};
 }
 
@@ -314,7 +341,7 @@ it("shows an empty state instead of falling back to chapter 1 when the open chap
 	);
 	expect(screen.queryByText(/Translated line 1/)).not.toBeInTheDocument();
 	expect(screen.getByLabelText("Staged chapter")).toHaveValue("");
-	expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+	expect(screen.getByRole("button", { name: "Accept" })).toBeEnabled();
 	expect(screen.getByRole("button", { name: "Previous staged chapter" })).toBeDisabled();
 	expect(screen.getByRole("button", { name: "Next staged chapter" })).toBeDisabled();
 
@@ -327,6 +354,7 @@ it("shows an empty state instead of falling back to chapter 1 when the open chap
 
 it("switches chapters with prev/next buttons, notifies editor, and aborts stale preview requests", async () => {
 	const { detailSignals, releaseDelayedDetail, onSelectChapter } = setup({
+		currentChapterId: "ch-1",
 		delayChapterId: "ch-1",
 	});
 	await screen.findByLabelText("Staged chapter");
@@ -389,9 +417,10 @@ it("scroll-locks the translated pane with the editor scroll element and supports
 it("renders an empty state and back button when no staged outputs are available", async () => {
 	const { onClose } = setup({
 		initialOutputs: {
+			selectedStageId: "stage-1",
 			items: [],
 			targetNovels: [],
-			lastTargetNovelId: null,
+			defaultTargetNovelId: null,
 		},
 	});
 	await screen.findByText("No staged translated chapters are available for this job yet.");
@@ -402,7 +431,7 @@ it("renders an empty state and back button when no staged outputs are available"
 });
 
 it("creates a translated novel inside the accept dialog with matched target language and selects it", async () => {
-	const { createNovelPayloads } = setup({ sourceWorkId: "work-42" });
+	const { createNovelPayloads } = setup({ currentChapterId: "ch-1", sourceWorkId: "work-42" });
 	await screen.findByText(/Translated line 1/);
 
 	fireEvent.click(screen.getByRole("button", { name: "Accept" }));
@@ -460,10 +489,10 @@ it("accepts the currently viewed chapter and refreshes outputs metadata", async 
 
 it("supports bulk accept for job, batch, and range scopes with skip or overwrite", async () => {
 	const { acceptPayloads } = setup();
-	await screen.findByText(/Translated line 1/);
+	await screen.findByText("Select a chapter to preview its translation.");
 
 	fireEvent.click(screen.getByRole("button", { name: "Accept" }));
-	fireEvent.change(screen.getByLabelText("Scope"), { target: { value: "job" } });
+	expect(screen.getByLabelText("Scope")).toHaveValue("job");
 
 	fireEvent.click(screen.getByRole("button", { name: "Accept chapters" }));
 	await waitFor(() =>
@@ -512,12 +541,27 @@ it("supports bulk accept for job, batch, and range scopes with skip or overwrite
 
 it("shows a stage switcher when multiple stages have staged outputs and forwards stageId", async () => {
 	const { acceptPayloads } = setup({
+		currentChapterId: "ch-1",
+		stages: [
+			{
+				stageId: "stage-1",
+				stageNum: 1,
+				action: "translate",
+				config: { model: "qwen-plus", target_language: "Japanese" },
+			},
+			{
+				stageId: "stage-2",
+				stageNum: 2,
+				action: "translate",
+				config: { model: "qwen-plus", target_language: "Japanese" },
+			},
+		],
 		initialOutputs: {
 			...defaultOutputs,
 			selectedStageId: "stage-2",
 			stages: [
-				{ stageId: "stage-1", stageNum: 1, action: "translate", chapterCount: 3 },
-				{ stageId: "stage-2", stageNum: 2, action: "translate", chapterCount: 3 },
+				{ stageId: "stage-1", stageNum: 1, action: "translate", stagedChapterCount: 3 },
+				{ stageId: "stage-2", stageNum: 2, action: "translate", stagedChapterCount: 3 },
 			],
 		},
 	});
@@ -529,11 +573,16 @@ it("shows a stage switcher when multiple stages have staged outputs and forwards
 	await screen.findByText(/^Translated line 1/);
 
 	fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+	const acceptStageSelect = screen.getByLabelText("Stage");
+	expect(acceptStageSelect).toHaveValue("stage-1");
+	fireEvent.change(acceptStageSelect, { target: { value: "stage-2" } });
+	await waitFor(() => expect(stageSelect).toHaveValue("stage-2"));
+
 	fireEvent.click(screen.getByRole("button", { name: "Accept Ch. 1" }));
 	await waitFor(() => expect(acceptPayloads).toHaveLength(1));
 	expect(acceptPayloads[0]).toMatchObject({
 		targetNovelId: "target-2",
-		stageId: "stage-1",
+		stageId: "stage-2",
 		scope: { mode: "range", startChapterNum: 1, endChapterNum: 1 },
 	});
 });
@@ -543,7 +592,7 @@ it("displays translated chapter title and flags untranslated source titles", asy
 		currentChapterId: "ch-1",
 		initialOutputs: {
 			...defaultOutputs,
-			items: defaultOutputs.items.map((item) =>
+			items: (defaultOutputs.items ?? []).map((item) =>
 				item.chapterId === "ch-1"
 					? { ...item, chapterTitle: "黎明", translatedTitle: "First Light" }
 					: item,
@@ -565,4 +614,119 @@ it("displays translated chapter title and flags untranslated source titles", asy
 	const ch2Preview = within(screen.getByTestId("review-translated-scroll"));
 	expect(ch2Preview.getByText("Ch. 2: Dusk")).toBeInTheDocument();
 	expect(ch2Preview.getByText("Title not translated")).toBeInTheDocument();
+});
+
+it("shows a failed-chapters alert dialog with batch retry and warns about omitted chapters on accept", async () => {
+	const { retryPosts, outputListRequests, onRetried, onSelectChapter } = setup({
+		currentChapterId: "ch-4",
+		initialOutputs: {
+			...defaultOutputs,
+			unstagedBatches: [
+				{
+					batchId: "batch-2",
+					batchNum: 1,
+					status: "failed",
+					taskId: "task-b2",
+					stageNum: 1,
+					error: "Batch item failed: data_inspection_failed",
+					chapters: [
+						{
+							chapterId: "ch-4",
+							chapterNum: 4,
+							chapterTitle: "Eclipse",
+						},
+					],
+				},
+			],
+		},
+	});
+
+	await screen.findByText("Ch. 4 failed in Batch 2.");
+	expect(screen.getByText("Batch item failed: data_inspection_failed")).toBeInTheDocument();
+	expect(screen.queryByRole("button", { name: "Go to Ch. 1" })).not.toBeInTheDocument();
+
+	// Jump to a staged chapter via the footer picker and verify omitted-chapter warning per Accept scope.
+	fireEvent.change(screen.getByLabelText("Staged chapter"), { target: { value: "ch-1" } });
+	await screen.findByText(/Translated line 1/);
+	fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+	expect(screen.queryByText(/not staged yet and will be omitted/)).not.toBeInTheDocument();
+	fireEvent.change(screen.getByLabelText("Scope"), { target: { value: "job" } });
+	expect(
+		screen.getByText(/1 chapter in this scope is not staged yet and will be omitted/),
+	).toBeInTheDocument();
+	fireEvent.change(screen.getByLabelText("Scope"), { target: { value: "batch" } });
+	fireEvent.change(screen.getByLabelText("Batch"), { target: { value: "batch-2" } });
+	expect(
+		screen.getByText(/1 chapter in this scope is not staged yet and will be omitted/),
+	).toBeInTheDocument();
+	fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+	// Open the failed-chapters dialog via the header alert icon and retry Batch 2.
+	fireEvent.click(screen.getByRole("button", { name: "Some chapters in this job failed" }));
+	const dialog = within(await screen.findByRole("dialog"));
+	expect(dialog.getByRole("button", { name: "Ch. 4: Eclipse" })).toBeInTheDocument();
+	expect(dialog.getByText("Batch item failed: data_inspection_failed")).toBeInTheDocument();
+
+	fireEvent.click(dialog.getByRole("button", { name: "Retry batch 2" }));
+	await waitFor(() =>
+		expect(retryPosts).toEqual(["/api/translation-jobs/job-1/batches/batch-2/retry"]),
+	);
+	expect(dialog.getByRole("status")).toHaveTextContent("Retry queued for Batch 2.");
+	await waitFor(() => expect(outputListRequests).toHaveLength(2));
+	expect(onRetried).toHaveBeenCalledTimes(1);
+	await waitFor(() => expect(dialog.getByText("Processing")).toBeInTheDocument());
+
+	// Clicking an unstaged chapter navigates the editor and closes the dialog.
+	fireEvent.click(dialog.getByRole("button", { name: "Ch. 4: Eclipse" }));
+	expect(onSelectChapter).toHaveBeenCalledWith("ch-4");
+	expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("offers jumping to an earlier staged stage when the current stage fails", async () => {
+	const { outputListRequests } = setup({
+		currentChapterId: "ch-4",
+		stages: [
+			{
+				stageId: "stage-1",
+				stageNum: 1,
+				action: "translate",
+				config: { model: "qwen-plus", target_language: "English" },
+			},
+			{
+				stageId: "stage-2",
+				stageNum: 2,
+				action: "translate",
+				config: { model: "qwen-plus", target_language: "Chinese" },
+			},
+		],
+		initialOutputs: {
+			...defaultOutputs,
+			selectedStageId: "stage-2",
+			stages: [
+				{ stageId: "stage-1", stageNum: 1, action: "translate", stagedChapterCount: 4 },
+				{ stageId: "stage-2", stageNum: 2, action: "translate", stagedChapterCount: 3 },
+			],
+			unstagedBatches: [
+				{
+					batchId: "batch-2",
+					batchNum: 1,
+					status: "failed",
+					taskId: "task-b2-s2",
+					stageNum: 2,
+					error: "Batch item failed: data_inspection_failed",
+					chapters: [{ chapterId: "ch-4", chapterNum: 4, chapterTitle: "Eclipse" }],
+				},
+			],
+		},
+	});
+
+	await screen.findByText("Ch. 4 failed in Batch 2.");
+	expect(screen.getByRole("button", { name: "Show errors" })).toBeInTheDocument();
+	fireEvent.click(screen.getByRole("button", { name: "Go to Stage 1" }));
+	await waitFor(() =>
+		expect(outputListRequests).toEqual([
+			"/api/translation-jobs/job-1/outputs?stageId=stage-2",
+			"/api/translation-jobs/job-1/outputs?stageId=stage-1",
+		]),
+	);
 });

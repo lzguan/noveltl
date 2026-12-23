@@ -19,9 +19,11 @@ from src.translations.models import (
     TranslationChapterOutput,
     TranslationJobChapter,
     TranslationStage,
+    TranslationTask,
 )
 from src.translations.schemas import TranslationJobCreate
 from src.translations.tasks.jobs import create_job
+from src.translations.types import TranslationTaskStatus as State
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ class OutputsFixture:
     chapters: list[Chapter]
     snapshotted_contents: list[ChapterContent]
     job_id: UUID
+    stage_id: UUID
     batches: list[TranslationBatch]
 
 
@@ -180,6 +183,7 @@ async def _seed_outputs_fixture(db: AsyncSession) -> OutputsFixture:
         chapters=chapters,
         snapshotted_contents=snapshotted_contents,
         job_id=job_id,
+        stage_id=translate_stage.stage_id,
         batches=batches,
     )
 
@@ -201,28 +205,53 @@ async def test_staged_count_and_outputs_preview_endpoints(
     headers = _auth_headers(editor)
     outsider_headers = _auth_headers(outsider)
 
-    # Job list & batch summary report stagedChapterCount = 3.
+    # Job list & batch summary report per-stage/per-task stagedChapterCount and chapterCount = 4.
     jobs_resp = client.get("/translation-jobs", params={"novelId": str(source_novel.novel_id)}, headers=headers)
     assert jobs_resp.status_code == 200
-    assert jobs_resp.json()["items"][0]["stagedChapterCount"] == 3
+    job_item = jobs_resp.json()["items"][0]
+    assert job_item["chapterCount"] == 4
+    assert [(s["action"], s["stagedChapterCount"]) for s in job_item["stages"]] == [
+        ("load_inputs", None),
+        ("translate", 3),
+    ]
 
     batches_resp = client.get(f"/translation-jobs/{job_id}/batches", headers=headers)
     assert batches_resp.status_code == 200
-    assert batches_resp.json()["job"]["stagedChapterCount"] == 3
+    assert batches_resp.json()["job"]["chapterCount"] == 4
+    assert [(s["action"], s["stagedChapterCount"]) for s in batches_resp.json()["job"]["stages"]] == [
+        ("load_inputs", None),
+        ("translate", 3),
+    ]
+    assert [
+        (item["batchNum"], item["chapterCount"], [t["stagedChapterCount"] for t in item["tasks"]])
+        for item in batches_resp.json()["items"]
+    ] == [(0, 2, [None, 2]), (1, 2, [None, 1])]
 
-    # Auth and permission checks.
-    assert client.get(f"/translation-jobs/{job_id}/outputs").status_code == 401
-    assert client.get(f"/translation-jobs/{job_id}/outputs", headers=outsider_headers).status_code == 404
+    # Auth, validation, and permission checks.
+    stage_params = {"stageId": str(fx.stage_id)}
+    assert client.get(f"/translation-jobs/{job_id}/outputs", params=stage_params).status_code == 401
+    assert client.get(f"/translation-jobs/{job_id}/outputs", headers=headers).status_code == 422
     assert (
-        client.get(f"/translation-jobs/{job_id}/outputs/{chapters[0].chapter_id}", headers=outsider_headers).status_code
+        client.get(f"/translation-jobs/{job_id}/outputs", params=stage_params, headers=outsider_headers).status_code
         == 404
+    )
+    assert (
+        client.get(
+            f"/translation-jobs/{job_id}/outputs/{chapters[0].chapter_id}",
+            params=stage_params,
+            headers=outsider_headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        client.get(f"/translation-jobs/{job_id}/outputs/{chapters[0].chapter_id}", headers=headers).status_code == 422
     )
 
     # GET /outputs returns lightweight metadata ordered by chapter_num + editable target novels.
-    outputs_resp = client.get(f"/translation-jobs/{job_id}/outputs", headers=headers)
+    outputs_resp = client.get(f"/translation-jobs/{job_id}/outputs", params=stage_params, headers=headers)
     assert outputs_resp.status_code == 200
     body = outputs_resp.json()
-    assert body["lastTargetNovelId"] is None
+    assert body["defaultTargetNovelId"] is None
     assert [n["novelId"] for n in body["targetNovels"]] == [str(target_a.novel_id), str(target_b.novel_id)]
     assert [
         (item["chapterId"], item["chapterNum"], item["chapterTitle"], item["batchId"], item["batchNum"])
@@ -232,13 +261,31 @@ async def test_staged_count_and_outputs_preview_endpoints(
         (str(chapters[1].chapter_id), 2, "Source Title 2", str(batches[0].batch_id), 0),
         (str(chapters[2].chapter_id), 3, "Source Title 3", str(batches[1].batch_id), 1),
     ]
+    assert [
+        (
+            batch["batchId"],
+            batch["batchNum"],
+            batch["status"],
+            [(ch["chapterId"], ch["chapterNum"], ch["chapterTitle"]) for ch in batch["chapters"]],
+        )
+        for batch in body["unstagedBatches"]
+    ] == [
+        (
+            str(batches[1].batch_id),
+            1,
+            "pending",
+            [(str(chapters[3].chapter_id), 4, "Source Title 4")],
+        )
+    ]
     for item in body["items"]:
         assert "sourceText" not in item and "translatedText" not in item
         assert item["acceptedNovelIds"] == []
         assert item["stagedAt"]
 
     # GET /outputs/{chapterId} returns snapshotted sourceText (v1, not newer v2) + translatedText.
-    detail_resp = client.get(f"/translation-jobs/{job_id}/outputs/{chapters[0].chapter_id}", headers=headers)
+    detail_resp = client.get(
+        f"/translation-jobs/{job_id}/outputs/{chapters[0].chapter_id}", params=stage_params, headers=headers
+    )
     assert detail_resp.status_code == 200
     detail = detail_resp.json()
     assert detail["chapterId"] == str(chapters[0].chapter_id)
@@ -252,9 +299,15 @@ async def test_staged_count_and_outputs_preview_endpoints(
 
     # Unstaged chapter 4 and unknown UUID return 404.
     assert (
-        client.get(f"/translation-jobs/{job_id}/outputs/{chapters[3].chapter_id}", headers=headers).status_code == 404
+        client.get(
+            f"/translation-jobs/{job_id}/outputs/{chapters[3].chapter_id}", params=stage_params, headers=headers
+        ).status_code
+        == 404
     )
-    assert client.get(f"/translation-jobs/{job_id}/outputs/{uuid4()}", headers=headers).status_code == 404
+    assert (
+        client.get(f"/translation-jobs/{job_id}/outputs/{uuid4()}", params=stage_params, headers=headers).status_code
+        == 404
+    )
 
 
 async def test_accept_scopes_skip_overwrite_provenance_and_validation(
@@ -276,16 +329,28 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
     headers = _auth_headers(editor)
     outsider_headers = _auth_headers(outsider)
     accept_url = f"/translation-jobs/{job_id}/accept"
+    stage_id_str = str(fx.stage_id)
 
     # Validation & permission checks.
     assert (
-        client.post(accept_url, json={"targetNovelId": str(target_a.novel_id), "scope": {"mode": "job"}}).status_code
+        client.post(
+            accept_url,
+            json={"targetNovelId": str(target_a.novel_id), "stageId": stage_id_str, "scope": {"mode": "job"}},
+        ).status_code
         == 401
     )
     assert (
         client.post(
             accept_url,
             json={"targetNovelId": str(target_a.novel_id), "scope": {"mode": "job"}},
+            headers=headers,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            accept_url,
+            json={"targetNovelId": str(target_a.novel_id), "stageId": stage_id_str, "scope": {"mode": "job"}},
             headers=outsider_headers,
         ).status_code
         == 404
@@ -294,7 +359,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
     assert (
         client.post(
             accept_url,
-            json={"targetNovelId": str(viewer_only_target.novel_id), "scope": {"mode": "job"}},
+            json={"targetNovelId": str(viewer_only_target.novel_id), "stageId": stage_id_str, "scope": {"mode": "job"}},
             headers=headers,
         ).status_code
         == 404
@@ -302,14 +367,14 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
     # Same novel as source -> 400.
     same_resp = client.post(
         accept_url,
-        json={"targetNovelId": str(source_novel.novel_id), "scope": {"mode": "job"}},
+        json={"targetNovelId": str(source_novel.novel_id), "stageId": stage_id_str, "scope": {"mode": "job"}},
         headers=headers,
     )
     assert same_resp.status_code == 400
     # Cross-source-work novel -> 400.
     cross_resp = client.post(
         accept_url,
-        json={"targetNovelId": str(other_work_novel.novel_id), "scope": {"mode": "job"}},
+        json={"targetNovelId": str(other_work_novel.novel_id), "stageId": stage_id_str, "scope": {"mode": "job"}},
         headers=headers,
     )
     assert cross_resp.status_code == 400
@@ -318,6 +383,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         accept_url,
         json={
             "targetNovelId": str(target_a.novel_id),
+            "stageId": stage_id_str,
             "scope": {"mode": "range", "startChapterNum": 3, "endChapterNum": 2},
         },
         headers=headers,
@@ -328,6 +394,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         accept_url,
         json={
             "targetNovelId": str(target_a.novel_id),
+            "stageId": stage_id_str,
             "scope": {"mode": "range", "startChapterNum": 4, "endChapterNum": 4},
         },
         headers=headers,
@@ -340,6 +407,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         accept_url,
         json={
             "targetNovelId": str(target_a.novel_id),
+            "stageId": stage_id_str,
             "scope": {"mode": "range", "startChapterNum": 2, "endChapterNum": 2},
             "onExisting": "skip",
         },
@@ -372,6 +440,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         accept_url,
         json={
             "targetNovelId": str(target_a.novel_id),
+            "stageId": stage_id_str,
             "scope": {"mode": "batch", "batchId": str(batches[0].batch_id)},
             "onExisting": "skip",
         },
@@ -391,6 +460,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         accept_url,
         json={
             "targetNovelId": str(target_a.novel_id),
+            "stageId": stage_id_str,
             "scope": {"mode": "job"},
             "onExisting": "overwrite",
         },
@@ -467,11 +537,12 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         assert source_content_id == expected_source_content[chapter_num]
         assert acc.source_chapter_id == chapters[chapter_num - 1].chapter_id
 
-    # 4) Accept chapter 1 into target_b so lastTargetNovelId switches to target_b and ch 1 has both targets.
+    # 4) Accept chapter 1 into target_b so defaultTargetNovelId switches to target_b and ch 1 has both targets.
     r4 = client.post(
         accept_url,
         json={
             "targetNovelId": str(target_b.novel_id),
+            "stageId": stage_id_str,
             "scope": {"mode": "range", "startChapterNum": 1, "endChapterNum": 1},
         },
         headers=headers,
@@ -479,8 +550,10 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
     assert r4.status_code == 200
     assert r4.json()["createdChapters"] == 1
 
-    outputs_after = client.get(f"/translation-jobs/{job_id}/outputs", headers=headers).json()
-    assert outputs_after["lastTargetNovelId"] == str(target_b.novel_id)
+    outputs_after = client.get(
+        f"/translation-jobs/{job_id}/outputs", params={"stageId": str(fx.stage_id)}, headers=headers
+    ).json()
+    assert outputs_after["defaultTargetNovelId"] == str(target_b.novel_id)
     accepted_by_num = {item["chapterNum"]: set(item["acceptedNovelIds"]) for item in outputs_after["items"]}
     assert accepted_by_num == {
         1: {str(target_a.novel_id), str(target_b.novel_id)},
@@ -488,7 +561,7 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         3: {str(target_a.novel_id)},
     }
 
-    # If editor loses access to target_b, lastTargetNovelId falls back to None.
+    # If editor loses access to target_b, defaultTargetNovelId falls back to None.
     test_db.execute(
         delete(NovelContributor).where(
             NovelContributor.novel_id == target_b.novel_id,
@@ -496,8 +569,10 @@ async def test_accept_scopes_skip_overwrite_provenance_and_validation(
         )
     )
     test_db.commit()
-    outputs_revoked = client.get(f"/translation-jobs/{job_id}/outputs", headers=headers).json()
-    assert outputs_revoked["lastTargetNovelId"] is None
+    outputs_revoked = client.get(
+        f"/translation-jobs/{job_id}/outputs", params={"stageId": str(fx.stage_id)}, headers=headers
+    ).json()
+    assert outputs_revoked["defaultTargetNovelId"] is None
     assert [n["novelId"] for n in outputs_revoked["targetNovels"]] == [str(target_a.novel_id)]
 
 
@@ -551,18 +626,25 @@ async def test_multistage_outputs_selection_and_accept(
         )
     test_db.commit()
 
-    # stagedChapterCount counts distinct chapters (4), not 8 stage-chapter rows.
+    # Per-stage stagedChapterCount reports each translate stage independently (None for load_inputs).
     jobs_resp = client.get("/translation-jobs", params={"novelId": str(fx.source_novel.novel_id)}, headers=headers)
     assert jobs_resp.status_code == 200
     by_job_id = {item["jobId"]: item for item in jobs_resp.json()["items"]}
-    assert by_job_id[str(job_id)]["stagedChapterCount"] == len(fx.chapters)
+    assert [(s["stageNum"], s["action"], s["stagedChapterCount"]) for s in by_job_id[str(job_id)]["stages"]] == [
+        (0, "load_inputs", None),
+        (1, "translate", len(fx.chapters)),
+        (2, "translate", len(fx.chapters)),
+    ]
 
-    # Default GET /outputs selects the latest staged stage (stage 2) and lists both stages.
-    default_outputs = client.get(f"/translation-jobs/{job_id}/outputs", headers=headers)
-    assert default_outputs.status_code == 200
-    default_body = default_outputs.json()
-    assert default_body["selectedStageId"] == str(stage_2.stage_id)
-    assert [(s["stageId"], s["stageNum"], s["chapterCount"]) for s in default_body["stages"]] == [
+    # GET /outputs requires stageId; selecting stage 2 lists both stages and their staged counts.
+    assert client.get(f"/translation-jobs/{job_id}/outputs", headers=headers).status_code == 422
+    stage2_outputs = client.get(
+        f"/translation-jobs/{job_id}/outputs", params={"stageId": str(stage_2.stage_id)}, headers=headers
+    )
+    assert stage2_outputs.status_code == 200
+    stage2_body = stage2_outputs.json()
+    assert stage2_body["selectedStageId"] == str(stage_2.stage_id)
+    assert [(s["stageId"], s["stageNum"], s["stagedChapterCount"]) for s in stage2_body["stages"]] == [
         (str(stage_1.stage_id), 1, len(fx.chapters)),
         (str(stage_2.stage_id), 2, len(fx.chapters)),
     ]
@@ -579,10 +661,12 @@ async def test_multistage_outputs_selection_and_accept(
     assert stage1_outputs.json()["selectedStageId"] == str(stage_1.stage_id)
 
     ch1_id = fx.chapters[0].chapter_id
-    d_default = client.get(f"/translation-jobs/{job_id}/outputs/{ch1_id}", headers=headers)
-    assert d_default.status_code == 200
-    assert d_default.json()["stageId"] == str(stage_2.stage_id)
-    assert d_default.json()["translatedText"] == "Stage 2 text 1"
+    d_stage2 = client.get(
+        f"/translation-jobs/{job_id}/outputs/{ch1_id}", params={"stageId": str(stage_2.stage_id)}, headers=headers
+    )
+    assert d_stage2.status_code == 200
+    assert d_stage2.json()["stageId"] == str(stage_2.stage_id)
+    assert d_stage2.json()["translatedText"] == "Stage 2 text 1"
 
     d_stage1 = client.get(
         f"/translation-jobs/{job_id}/outputs/{ch1_id}", params={"stageId": str(stage_1.stage_id)}, headers=headers
@@ -652,11 +736,15 @@ async def test_accept_uses_translated_title_and_updates_on_overwrite(
     await async_test_db.commit()
 
     # Outputs list and detail expose translatedTitle.
-    outputs_body = client.get(f"/translation-jobs/{fx.job_id}/outputs", headers=headers).json()
+    outputs_body = client.get(
+        f"/translation-jobs/{fx.job_id}/outputs", params={"stageId": str(fx.stage_id)}, headers=headers
+    ).json()
     assert outputs_body["items"][0]["translatedTitle"] == "Translated Dawn"
     assert outputs_body["items"][1]["translatedTitle"] is None
     detail_body = client.get(
-        f"/translation-jobs/{fx.job_id}/outputs/{fx.chapters[0].chapter_id}", headers=headers
+        f"/translation-jobs/{fx.job_id}/outputs/{fx.chapters[0].chapter_id}",
+        params={"stageId": str(fx.stage_id)},
+        headers=headers,
     ).json()
     assert detail_body["translatedTitle"] == "Translated Dawn"
 
@@ -665,6 +753,7 @@ async def test_accept_uses_translated_title_and_updates_on_overwrite(
         f"/translation-jobs/{fx.job_id}/accept",
         json={
             "targetNovelId": str(fx.target_a.novel_id),
+            "stageId": str(fx.stage_id),
             "scope": {"mode": "range", "startChapterNum": 1, "endChapterNum": 2},
             "onExisting": "skip",
         },
@@ -689,6 +778,7 @@ async def test_accept_uses_translated_title_and_updates_on_overwrite(
         f"/translation-jobs/{fx.job_id}/accept",
         json={
             "targetNovelId": str(fx.target_a.novel_id),
+            "stageId": str(fx.stage_id),
             "scope": {"mode": "range", "startChapterNum": 1, "endChapterNum": 2},
             "onExisting": "overwrite",
         },
@@ -703,3 +793,121 @@ async def test_accept_uses_translated_title_and_updates_on_overwrite(
         for chapter in test_db.scalars(select(Chapter).where(Chapter.novel_id == fx.target_a.novel_id))
     }
     assert titles_after == {1: "Revised Dawn", 2: "Source Title 2"}
+
+
+async def test_outputs_reports_unstaged_chapter_statuses_and_idempotent_partial_accept(
+    client: TestClient, async_test_db: AsyncSession, test_db: Session
+) -> None:
+    fx = await _seed_outputs_fixture(async_test_db)
+    headers = _auth_headers(fx.editor)
+
+    stage = (
+        await async_test_db.scalars(
+            select(TranslationStage).where(TranslationStage.job_id == fx.job_id, TranslationStage.stage_num == 1)
+        )
+    ).one()
+    batch1_task = (
+        await async_test_db.scalars(
+            select(TranslationTask).where(
+                TranslationTask.stage_id == stage.stage_id,
+                TranslationTask.batch_id == fx.batches[1].batch_id,
+            )
+        )
+    ).one()
+    loader_task = (
+        await async_test_db.scalars(
+            select(TranslationTask)
+            .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
+            .where(
+                TranslationStage.job_id == fx.job_id,
+                TranslationStage.stage_num == 0,
+                TranslationTask.batch_id == fx.batches[1].batch_id,
+            )
+        )
+    ).one()
+    loader_task.status = State.COMPLETE
+    batch1_task.status = State.FINALIZING
+    batch1_task.failed_at = test_db.execute(select(TranslationChapterOutput.updated_at).limit(1)).scalar_one()
+    batch1_task.error = "Batch item failed: data_inspection_failed"
+    await async_test_db.commit()
+
+    stage_params = {"stageId": str(stage.stage_id)}
+    resp = client.get(f"/translation-jobs/{fx.job_id}/outputs", params=stage_params, headers=headers)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [item["chapterNum"] for item in body["items"]] == [1, 2, 3]
+    assert body["unstagedBatches"] == [
+        {
+            "batchId": str(fx.batches[1].batch_id),
+            "batchNum": 1,
+            "status": "failed",
+            "taskId": str(batch1_task.task_id),
+            "stageNum": 1,
+            "error": "Batch item failed: data_inspection_failed",
+            "chapters": [
+                {
+                    "chapterId": str(fx.chapters[3].chapter_id),
+                    "chapterNum": 4,
+                    "chapterTitle": "Source Title 4",
+                }
+            ],
+        }
+    ]
+
+    # Accept partial Batch 1 (only chapter 3 staged so far) with onExisting="skip".
+    first_accept = client.post(
+        f"/translation-jobs/{fx.job_id}/accept",
+        json={
+            "targetNovelId": str(fx.target_a.novel_id),
+            "stageId": str(stage.stage_id),
+            "scope": {"mode": "batch", "batchId": str(fx.batches[1].batch_id)},
+            "onExisting": "skip",
+        },
+        headers=headers,
+    )
+    assert first_accept.status_code == 200
+    assert first_accept.json()["createdChapters"] == 1
+    assert first_accept.json()["chapterNums"] == [3]
+
+    # Simulate retry in progress: failed_at cleared and status set to RECOVERING -> status becomes "processing".
+    batch1_task.status = State.RECOVERING
+    batch1_task.failed_at = None
+    batch1_task.error = None
+    await async_test_db.commit()
+    retrying_body = client.get(f"/translation-jobs/{fx.job_id}/outputs", params=stage_params, headers=headers).json()
+    assert retrying_body["unstagedBatches"][0]["status"] == "processing"
+    assert retrying_body["unstagedBatches"][0]["error"] is None
+
+    # Retry completes chapter 4: stage it and re-accept Batch 1 with skip -> creates chapter 4 only, skips chapter 3.
+    async_test_db.add(
+        TranslationChapterOutput(
+            job_id=fx.job_id,
+            chapter_id=fx.chapters[3].chapter_id,
+            stage_id=stage.stage_id,
+            translated_text="Translated chapter 4",
+        )
+    )
+    batch1_task.status = State.COMPLETE
+    await async_test_db.commit()
+
+    second_accept = client.post(
+        f"/translation-jobs/{fx.job_id}/accept",
+        json={
+            "targetNovelId": str(fx.target_a.novel_id),
+            "stageId": str(stage.stage_id),
+            "scope": {"mode": "batch", "batchId": str(fx.batches[1].batch_id)},
+            "onExisting": "skip",
+        },
+        headers=headers,
+    )
+    assert second_accept.status_code == 200
+    assert second_accept.json() == {
+        "targetNovelId": str(fx.target_a.novel_id),
+        "createdChapters": 1,
+        "updatedChapters": 0,
+        "skippedChapters": 1,
+        "chapterNums": [4],
+    }
+    after_body = client.get(f"/translation-jobs/{fx.job_id}/outputs", params=stage_params, headers=headers).json()
+    assert [item["chapterNum"] for item in after_body["items"]] == [1, 2, 3, 4]
+    assert after_body["unstagedBatches"] == []

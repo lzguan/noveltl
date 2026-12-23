@@ -126,7 +126,12 @@ class TranslationJobCreate(Model):
     @model_validator(mode="after")
     def validate_pipeline(self) -> Self:
         # Stage numbers match the stored pipeline, where the loader is stage 0.
-        infer_pipeline([self.loader_config().signature(), *(stage.config.signature() for stage in self.stages)])
+        infer_pipeline(
+            [
+                self.loader_config().signature(),
+                *(stage.config.signature() for stage in self.stages),
+            ]
+        )
         return self
 
 
@@ -151,6 +156,7 @@ class TranslationTaskRead(Model):
     claim_expires_at: datetime | None
     request_file_id: uuid.UUID | None
     output_file_id: uuid.UUID | None
+    staged_chapter_count: int | None = None
 
 
 class TranslationStageRead(Model):
@@ -159,6 +165,7 @@ class TranslationStageRead(Model):
     stage_num: int
     action: str
     config: dict[str, Any]
+    staged_chapter_count: int | None = None
 
 
 class TranslationBatchRead(Model):
@@ -194,7 +201,7 @@ class TranslationJobSummary(Model):
     config: dict[str, Any]
     stages: list[TranslationStageRead]
     progress: TranslationProgress
-    staged_chapter_count: int = 0
+    chapter_count: int = 0
 
 
 class TranslationJobPage(Model):
@@ -204,6 +211,7 @@ class TranslationJobPage(Model):
 
 class TranslationBatchDetail(TranslationBatchRead):
     tasks: list[TranslationTaskRead]
+    chapter_count: int = 0
 
 
 class TranslationBatchPage(Model):
@@ -250,7 +258,7 @@ class TranslationStagedStage(Model):
     stage_id: uuid.UUID
     stage_num: int
     action: str
-    chapter_count: int
+    staged_chapter_count: int
 
 
 class TranslationOutputChapterSummary(Model):
@@ -264,12 +272,33 @@ class TranslationOutputChapterSummary(Model):
     accepted_novel_ids: list[uuid.UUID] = Field(default_factory=list)
 
 
+type UnstagedBatchStatus = Literal["failed", "cancelled", "processing", "pending"]
+
+
+class TranslationUnstagedChapter(Model):
+    chapter_id: uuid.UUID
+    chapter_num: int
+    chapter_title: str
+
+
+class TranslationUnstagedBatchSummary(Model):
+    batch_id: uuid.UUID
+    batch_num: int
+    status: UnstagedBatchStatus
+    task_id: uuid.UUID
+    stage_num: int
+    error: str | None = None
+    chapters: list[TranslationUnstagedChapter]
+
+
+# items should really belong within batches, but we flatten them out for frontend convenience.
 class TranslationOutputsRead(Model):
-    selected_stage_id: uuid.UUID | None = None
+    selected_stage_id: uuid.UUID
     stages: list[TranslationStagedStage] = Field(default_factory=list)
-    items: list[TranslationOutputChapterSummary]
-    target_novels: list[TranslationTargetNovel]
-    last_target_novel_id: uuid.UUID | None = None
+    items: list[TranslationOutputChapterSummary] = Field(default_factory=list)
+    unstaged_batches: list[TranslationUnstagedBatchSummary] = Field(default_factory=list)
+    target_novels: list[TranslationTargetNovel] = Field(default_factory=list)
+    default_target_novel_id: uuid.UUID | None = None
 
 
 class TranslationOutputChapterDetail(Model):
@@ -317,7 +346,7 @@ type TranslationAcceptScope = Annotated[
 class TranslationAcceptRequest(Model):
     target_novel_id: uuid.UUID
     scope: TranslationAcceptScope
-    stage_id: uuid.UUID | None = None
+    stage_id: uuid.UUID
     on_existing: Literal["skip", "overwrite"] = "skip"
 
 

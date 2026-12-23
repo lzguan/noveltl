@@ -10,6 +10,6 @@ import type { TranslationAcceptScope } from './translationAcceptScope';
 export interface TranslationAcceptRequest {
   onExisting?: TranslationAcceptRequestOnExisting;
   scope: TranslationAcceptScope;
-  stageId?: string | null;
+  stageId: string;
   targetNovelId: string;
 }

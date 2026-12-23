@@ -194,7 +194,7 @@ export function TranslationsPanel({
 	const [pending, setPending] = useState(false);
 	const pendingRef = useRef(false);
 	const [page, setPage] = useState(0);
-	const [revision, setRevision] = useState(0);
+	const [revision, setRevision] = useState(0); // escape hatch to trigger useEffect for querying errors
 	async function control(jobId: string, operation: Control, batchId?: string) {
 		if (pendingRef.current) return;
 		pendingRef.current = true;
@@ -239,6 +239,7 @@ export function TranslationsPanel({
 				onSelectChapter={onSelectChapter}
 				onClose={() => setReviewing(null)}
 				onAccepted={() => setRevision((value) => value + 1)}
+				onRetried={() => setRevision((value) => value + 1)}
 			/>
 		);
 	}

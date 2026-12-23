@@ -9,5 +9,6 @@ import type { TranslationTaskRead } from './translationTaskRead';
 export interface TranslationBatchDetail {
   batchId: string;
   batchNum: number;
+  chapterCount?: number;
   tasks: TranslationTaskRead[];
 }

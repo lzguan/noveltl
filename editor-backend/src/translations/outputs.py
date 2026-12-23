@@ -1,4 +1,6 @@
 from collections import defaultdict
+from dataclasses import dataclass
+from itertools import groupby
 from uuid import UUID
 
 from psycopg.errors import UniqueViolation
@@ -21,7 +23,9 @@ from src.translations.models import (
     TranslationChapterOutput,
     TranslationJobChapter,
     TranslationStage,
+    TranslationTask,
 )
+from src.translations.queries import stages_with_staged_counts
 from src.translations.schemas import (
     TranslationAcceptBatchScope,
     TranslationAcceptJobScope,
@@ -33,125 +37,201 @@ from src.translations.schemas import (
     TranslationOutputsRead,
     TranslationStagedStage,
     TranslationTargetNovel,
+    TranslationUnstagedBatchSummary,
+    TranslationUnstagedChapter,
+    UnstagedBatchStatus,
 )
-from src.translations.service import TranslationNotFoundError, _job
+from src.translations.service import TranslationNotFoundError, get_job
+from src.translations.tasks.retry import CANCELLED_ERROR
+from src.translations.types import TranslationTaskStatus as State
 
 
 class TranslationConflictError(Exception):
     pass
 
 
-async def _staged_stages(db: AsyncSession, job_id: UUID) -> list[TranslationStagedStage]:
-    rows = (
-        (
-            await db.execute(
-                select(
-                    TranslationStage.stage_id,
-                    TranslationStage.stage_num,
-                    TranslationStage.action,
-                    func.count(TranslationChapterOutput.chapter_id).label("chapter_count"),
-                )
-                .join(TranslationChapterOutput, TranslationChapterOutput.stage_id == TranslationStage.stage_id)
-                .where(TranslationStage.job_id == job_id)
-                .group_by(TranslationStage.stage_id, TranslationStage.stage_num, TranslationStage.action)
-                .order_by(TranslationStage.stage_num)
+@dataclass(frozen=True)
+class _BatchUnstagedStatus:
+    task_id: UUID
+    stage_num: int
+    status: UnstagedBatchStatus
+    error: str | None
+
+
+def _classify_unstaged_task(task: TranslationTask, *, is_live: bool) -> UnstagedBatchStatus:
+    if task.status == State.COMPLETE:
+        return "pending"
+    if task.failed_at is not None:
+        return "cancelled" if task.error == CANCELLED_ERROR else "failed"
+    if is_live or task.status in (State.PROCESSING, State.RECOVERING):
+        return "processing"
+    return "pending"
+
+
+async def _load_unstaged_batch_statuses(
+    db: AsyncSession,
+    job_id: UUID,
+    max_stage_num: int,
+    batch_ids: set[UUID],
+) -> dict[UUID, _BatchUnstagedStatus]:
+    """Load the blocking task status for each batch with unstaged chapters.
+
+    Inspects tasks for each batch up to ``max_stage_num`` in stage order and
+    selects the earliest non-complete task, falling back to the last task if all
+    are complete. Populates ``error`` only when the derived status is ``"failed"``.
+
+    Args:
+        db: Active database session.
+        job_id: Translation job owning the batches.
+        max_stage_num: Inclusive upper bound on stage number to inspect.
+        batch_ids: Batch IDs that have at least one unstaged chapter.
+
+    Returns:
+        Mapping from batch ID to its derived unstaged status.
+    """
+    if not batch_ids:
+        return {}
+    live_claim = and_(
+        TranslationTask.claim_token.is_not(None),
+        TranslationTask.claim_expires_at > func.now(),
+    )
+    task_rows = (
+        await db.execute(
+            select(TranslationTask, TranslationStage.stage_num, live_claim.label("is_live"))
+            .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
+            .where(
+                TranslationStage.job_id == job_id,
+                TranslationStage.stage_num <= max_stage_num,
+                TranslationTask.batch_id.in_(batch_ids),
+            )
+            .order_by(TranslationTask.batch_id, TranslationStage.stage_num)
+        )
+    ).all()
+
+    statuses: dict[UUID, _BatchUnstagedStatus] = {}
+    for batch_id, group in groupby(task_rows, key=lambda row: row[0].batch_id):
+        entries = list(group)
+        task_row, stage_num, is_live = next(
+            (entry for entry in entries if entry[0].status != State.COMPLETE),
+            entries[-1],
+        )
+        status = _classify_unstaged_task(task_row, is_live=is_live)
+        statuses[batch_id] = _BatchUnstagedStatus(
+            task_id=task_row.task_id,
+            stage_num=stage_num,
+            status=status,
+            error=task_row.error if status == "failed" else None,
+        )
+    return statuses
+
+
+async def _output_stages(db: AsyncSession, job_id: UUID) -> list[TranslationStagedStage]:
+    """List all translate stages for a job with their staged chapter counts.
+
+    Includes translate stages with zero staged chapters, ordered by ``stage_num``.
+
+    Args:
+        db: Active database session.
+        job_id: Translation job ID.
+
+    Returns:
+        Ordered list of translate stages and their staged chapter counts.
+    """
+    stages_with_counts = (await stages_with_staged_counts(db, [job_id], action="translate"))[job_id]
+    return [
+        TranslationStagedStage(
+            stage_id=stage.stage_id,
+            stage_num=stage.stage_num,
+            action=stage.action,
+            staged_chapter_count=count,
+        )
+        for stage, count in stages_with_counts
+    ]
+
+
+async def _job_stage(db: AsyncSession, job_id: UUID, stage_id: UUID) -> tuple[UUID, int]:
+    row = (
+        await db.execute(
+            select(TranslationStage.stage_id, TranslationStage.stage_num).where(
+                TranslationStage.job_id == job_id,
+                TranslationStage.stage_id == stage_id,
             )
         )
-        .mappings()
-        .all()
-    )
-    return [TranslationStagedStage.model_validate(row) for row in rows]
-
-
-async def _validate_job_stage(db: AsyncSession, job_id: UUID, stage_id: UUID) -> UUID:
-    found = await db.scalar(
-        select(TranslationStage.stage_id).where(
-            TranslationStage.job_id == job_id,
-            TranslationStage.stage_id == stage_id,
-        )
-    )
-    if found is None:
+    ).one_or_none()
+    if row is None:
         raise TranslationNotFoundError("Translation stage not found")
-    return found
+    return row[0], row[1]
 
 
 async def list_translation_outputs(
-    db: AsyncSession, user: User, job_id: UUID, *, stage_id: UUID | None = None
+    db: AsyncSession, user: User, job_id: UUID, *, stage_id: UUID
 ) -> TranslationOutputsRead:
-    job = await _job(db, user, job_id)
+    job = await get_job(db, user, job_id)
     source_work_id = await db.scalar(select(Novel.source_work_id).where(Novel.novel_id == job.novel_id))
     if source_work_id is None:
         raise TranslationNotFoundError("Translation job novel not found")
 
-    stages = await _staged_stages(db, job_id)
-    selected_stage_id = (
-        await _validate_job_stage(db, job_id, stage_id)
-        if stage_id is not None
-        else (stages[-1].stage_id if stages else None)
-    )
+    selected_stage_id, selected_stage_num = await _job_stage(db, job_id, stage_id)
+    stages = await _output_stages(db, job_id)
 
-    rows = (
+    all_rows = (
         (
             await db.execute(
                 select(
-                    TranslationChapterOutput.chapter_id,
+                    TranslationJobChapter.chapter_id,
                     TranslationJobChapter.chapter_num,
                     Chapter.chapter_title,
                     TranslationChapterOutput.translated_title,
                     TranslationJobChapter.batch_id,
                     TranslationBatch.batch_num,
                     TranslationChapterOutput.updated_at.label("staged_at"),
-                )
-                .join(
-                    TranslationJobChapter,
-                    and_(
-                        TranslationJobChapter.job_id == TranslationChapterOutput.job_id,
-                        TranslationJobChapter.chapter_id == TranslationChapterOutput.chapter_id,
-                    ),
+                    TranslationChapterOutput.chapter_id.is_not(None).label("is_staged"),
                 )
                 .join(TranslationBatch, TranslationBatch.batch_id == TranslationJobChapter.batch_id)
-                .join(Chapter, Chapter.chapter_id == TranslationChapterOutput.chapter_id)
-                .where(
-                    TranslationChapterOutput.job_id == job_id,
-                    TranslationChapterOutput.stage_id == selected_stage_id,
+                .join(Chapter, Chapter.chapter_id == TranslationJobChapter.chapter_id)
+                .outerjoin(
+                    TranslationChapterOutput,
+                    and_(
+                        TranslationChapterOutput.stage_id == selected_stage_id,
+                        TranslationChapterOutput.chapter_id == TranslationJobChapter.chapter_id,
+                    ),
                 )
-                .order_by(TranslationJobChapter.chapter_num, TranslationChapterOutput.chapter_id)
+                .where(TranslationJobChapter.job_id == job_id)
+                .order_by(TranslationJobChapter.chapter_num, TranslationJobChapter.chapter_id)
             )
         )
         .mappings()
         .all()
-        if selected_stage_id is not None
-        else []
     )
 
-    accepted_by_chapter: dict[UUID, list[UUID]] = defaultdict(list)
-    if selected_stage_id is not None:
-        target_chapter = aliased(Chapter)
-        accept_rows = (
-            await db.execute(
-                select(
-                    TranslationChapterAccept.source_chapter_id,
-                    target_chapter.novel_id,
-                )
-                .join(
-                    ChapterContent,
-                    ChapterContent.chapter_content_id == TranslationChapterAccept.target_chapter_content_id,
-                )
-                .join(target_chapter, target_chapter.chapter_id == ChapterContent.chapter_id)
-                .where(TranslationChapterAccept.stage_id == selected_stage_id)
-                .group_by(
-                    TranslationChapterAccept.source_chapter_id,
-                    target_chapter.novel_id,
-                )
-                .order_by(
-                    func.max(TranslationChapterAccept.created_at).desc(),
-                    target_chapter.novel_id,
-                )
+    accepted_novels_by_chapter: dict[UUID, list[UUID]] = defaultdict(list)
+    target_chapter = aliased(Chapter)
+    accept_rows = (
+        await db.execute(
+            select(
+                TranslationChapterAccept.source_chapter_id,
+                target_chapter.novel_id,
             )
-        ).all()
-        for source_chapter_id, target_novel_id in accept_rows:
-            accepted_by_chapter[source_chapter_id].append(target_novel_id)
+            .join(
+                ChapterContent,
+                ChapterContent.chapter_content_id == TranslationChapterAccept.target_chapter_content_id,
+            )
+            .join(target_chapter, target_chapter.chapter_id == ChapterContent.chapter_id)
+            .where(TranslationChapterAccept.stage_id == selected_stage_id)
+            .group_by(
+                TranslationChapterAccept.source_chapter_id,
+                target_chapter.novel_id,
+            )
+            .order_by(
+                func.max(TranslationChapterAccept.created_at).desc(),
+                target_chapter.novel_id,
+            )
+        )
+    ).all()
+    for source_chapter_id, target_novel_id in accept_rows:
+        accepted_novels_by_chapter[source_chapter_id].append(target_novel_id)
 
+    # TODO(#207): Replace source_work_id lookup with project-scoped target novel lookup.
     target_novel_rows = list(
         await db.scalars(
             novel_mod_access_select(
@@ -183,33 +263,66 @@ async def list_translation_outputs(
         .order_by(TranslationChapterAccept.created_at.desc(), TranslationChapterAccept.accept_id.desc())
         .limit(1)
     )
-    last_target_novel_id = last_accepted if last_accepted in target_novel_ids else None
+    default_target_novel_id = last_accepted if last_accepted in target_novel_ids else None
+
+    items: list[TranslationOutputChapterSummary] = []
+    unstaged_by_batch: dict[UUID, tuple[int, list[TranslationUnstagedChapter]]] = {}
+    for row in all_rows:
+        if row["is_staged"]:
+            items.append(
+                TranslationOutputChapterSummary(
+                    chapter_id=row["chapter_id"],
+                    chapter_num=row["chapter_num"],
+                    chapter_title=row["chapter_title"],
+                    translated_title=row["translated_title"],
+                    batch_id=row["batch_id"],
+                    batch_num=row["batch_num"],
+                    staged_at=row["staged_at"],
+                    accepted_novel_ids=accepted_novels_by_chapter.get(row["chapter_id"], []),
+                )
+            )
+            continue
+        batch_entry = unstaged_by_batch.get(row["batch_id"])
+        if batch_entry is None:
+            batch_entry = (row["batch_num"], [])
+            unstaged_by_batch[row["batch_id"]] = batch_entry
+        batch_entry[1].append(
+            TranslationUnstagedChapter(
+                chapter_id=row["chapter_id"],
+                chapter_num=row["chapter_num"],
+                chapter_title=row["chapter_title"],
+            )
+        )
+
+    batch_statuses = await _load_unstaged_batch_statuses(db, job_id, selected_stage_num, set(unstaged_by_batch))
+    unstaged_batches = [
+        TranslationUnstagedBatchSummary(
+            batch_id=batch_id,
+            batch_num=batch_num,
+            status=batch_status.status,
+            task_id=batch_status.task_id,
+            stage_num=batch_status.stage_num,
+            error=batch_status.error,
+            chapters=chapters,
+        )
+        for batch_id, (batch_num, chapters) in sorted(unstaged_by_batch.items(), key=lambda pair: pair[1][0])
+        if (batch_status := batch_statuses.get(batch_id)) is not None
+    ]
 
     return TranslationOutputsRead(
         selected_stage_id=selected_stage_id,
         stages=stages,
-        items=[
-            TranslationOutputChapterSummary(
-                chapter_id=row["chapter_id"],
-                chapter_num=row["chapter_num"],
-                chapter_title=row["chapter_title"],
-                translated_title=row["translated_title"],
-                batch_id=row["batch_id"],
-                batch_num=row["batch_num"],
-                staged_at=row["staged_at"],
-                accepted_novel_ids=accepted_by_chapter.get(row["chapter_id"], []),
-            )
-            for row in rows
-        ],
+        items=items,
+        unstaged_batches=unstaged_batches,
         target_novels=target_novels,
-        last_target_novel_id=last_target_novel_id,
+        default_target_novel_id=default_target_novel_id,
     )
 
 
 async def read_translation_output(
-    db: AsyncSession, user: User, job_id: UUID, chapter_id: UUID, *, stage_id: UUID | None = None
+    db: AsyncSession, user: User, job_id: UUID, chapter_id: UUID, *, stage_id: UUID
 ) -> TranslationOutputChapterDetail:
-    await _job(db, user, job_id)
+    await get_job(db, user, job_id)
     query = (
         select(
             TranslationChapterOutput.stage_id,
@@ -241,13 +354,10 @@ async def read_translation_output(
         )
         .where(
             TranslationChapterOutput.job_id == job_id,
+            TranslationChapterOutput.stage_id == stage_id,
             TranslationChapterOutput.chapter_id == chapter_id,
         )
     )
-    if stage_id is not None:
-        query = query.where(TranslationChapterOutput.stage_id == stage_id)
-    else:
-        query = query.order_by(TranslationStage.stage_num.desc()).limit(1)
 
     row = (await db.execute(query)).mappings().one_or_none()
     if row is None:
@@ -261,7 +371,7 @@ async def accept_translation_outputs(
     job_id: UUID,
     request: TranslationAcceptRequest,
 ) -> TranslationAcceptResult:
-    job = await _job(db, user, job_id)
+    job = await get_job(db, user, job_id)
     target_novel = await db.scalar(
         novel_mod_access_select(
             select(Novel).where(Novel.novel_id == request.target_novel_id),
@@ -278,13 +388,7 @@ async def accept_translation_outputs(
     if source_work_id is None or target_novel.source_work_id != source_work_id:
         raise ValueError("Target novel must belong to the same source work")
 
-    if request.stage_id is not None:
-        selected_stage_id = await _validate_job_stage(db, job_id, request.stage_id)
-    else:
-        stages = await _staged_stages(db, job_id)
-        if not stages:
-            raise ValueError("No staged translated chapters match the selected scope.")
-        selected_stage_id = stages[-1].stage_id
+    selected_stage_id, _ = await _job_stage(db, job_id, request.stage_id)
 
     scope_filters = [
         TranslationChapterOutput.job_id == job_id,

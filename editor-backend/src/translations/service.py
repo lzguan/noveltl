@@ -16,6 +16,7 @@ from src.novels.models import Novel
 from src.novels.permissions import novel_mod_access_select
 from src.translations.actions.registry import ACTION_CALLBACKS, resume_step, resume_step_sql
 from src.translations.models import TranslationBatch, TranslationJob, TranslationStage, TranslationTask
+from src.translations.queries import stages_with_staged_counts, tasks_with_staged_counts
 from src.translations.schemas import (
     TranslationBatchRead,
     TranslationControlResult,
@@ -37,7 +38,7 @@ class TranslationNotFoundError(LookupError):
     pass
 
 
-async def _job(db: AsyncSession, user: User, job_id: UUID) -> TranslationJob:
+async def get_job(db: AsyncSession, user: User, job_id: UUID) -> TranslationJob:
     query = (
         select(TranslationJob)
         .join(Novel, Novel.novel_id == TranslationJob.novel_id)
@@ -75,32 +76,27 @@ async def create_translation_job(db: AsyncSession, user: User, request: Translat
 
 
 async def read_translation_job(db: AsyncSession, user: User, job_id: UUID) -> TranslationJobRead:
-    job = await _job(db, user, job_id)
-    stages = (
-        await db.scalars(
-            select(TranslationStage).where(TranslationStage.job_id == job_id).order_by(TranslationStage.stage_num)
-        )
-    ).all()
+    job = await get_job(db, user, job_id)
+    stages_with_counts = (await stages_with_staged_counts(db, [job_id]))[job_id]
     batches = (
         await db.scalars(
             select(TranslationBatch).where(TranslationBatch.job_id == job_id).order_by(TranslationBatch.batch_num)
         )
     ).all()
-    tasks = (
-        await db.scalars(
-            select(TranslationTask)
-            .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
-            .where(TranslationStage.job_id == job_id)
-            .order_by(TranslationTask.batch_id, TranslationStage.stage_num)
-        )
-    ).all()
+    tasks_with_counts = await tasks_with_staged_counts(db, job_id)
     return TranslationJobRead(
         job_id=job.job_id,
         novel_id=job.novel_id,
         config=job.config,
-        stages=[TranslationStageRead.model_validate(stage) for stage in stages],
+        stages=[
+            TranslationStageRead.model_validate(stage).model_copy(update={"staged_chapter_count": count})
+            for stage, count in stages_with_counts
+        ],
         batches=[TranslationBatchRead.model_validate(batch) for batch in batches],
-        tasks=[TranslationTaskRead.model_validate(task) for task in tasks],
+        tasks=[
+            TranslationTaskRead.model_validate(task).model_copy(update={"staged_chapter_count": count})
+            for task, count in tasks_with_counts
+        ],
     )
 
 
@@ -205,7 +201,7 @@ async def control_translation_job(
     result = TranslationControlResult()
     dispatches: list[tuple[UUID, Callable[[UUID], Awaitable[None]]]] = []
     try:
-        await _job(db, user, job_id)
+        await get_job(db, user, job_id)
         if (
             batch_id is not None
             and await db.scalar(

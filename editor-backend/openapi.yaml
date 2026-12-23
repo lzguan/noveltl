@@ -2976,11 +2976,9 @@ components:
         scope:
           $ref: '#/components/schemas/TranslationAcceptScope'
         stageId:
-          anyOf:
-          - format: uuid
-            type: string
-          - type: 'null'
+          format: uuid
           title: Stageid
+          type: string
         targetNovelId:
           format: uuid
           title: Targetnovelid
@@ -2988,6 +2986,7 @@ components:
       required:
       - targetNovelId
       - scope
+      - stageId
       title: TranslationAcceptRequest
       type: object
     TranslationAcceptResult:
@@ -3081,6 +3080,10 @@ components:
           type: string
         batchNum:
           title: Batchnum
+          type: integer
+        chapterCount:
+          default: 0
+          title: Chaptercount
           type: integer
         tasks:
           items:
@@ -3336,6 +3339,10 @@ components:
       type: object
     TranslationJobSummary:
       properties:
+        chapterCount:
+          default: 0
+          title: Chaptercount
+          type: integer
         config:
           additionalProperties: true
           title: Config
@@ -3346,10 +3353,6 @@ components:
           type: string
         progress:
           $ref: '#/components/schemas/TranslationProgress'
-        stagedChapterCount:
-          default: 0
-          title: Stagedchaptercount
-          type: integer
         stages:
           items:
             $ref: '#/components/schemas/TranslationStageRead'
@@ -3494,23 +3497,21 @@ components:
       type: object
     TranslationOutputsRead:
       properties:
+        defaultTargetNovelId:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Defaulttargetnovelid
         items:
           items:
             $ref: '#/components/schemas/TranslationOutputChapterSummary'
           title: Items
           type: array
-        lastTargetNovelId:
-          anyOf:
-          - format: uuid
-            type: string
-          - type: 'null'
-          title: Lasttargetnovelid
         selectedStageId:
-          anyOf:
-          - format: uuid
-            type: string
-          - type: 'null'
+          format: uuid
           title: Selectedstageid
+          type: string
         stages:
           items:
             $ref: '#/components/schemas/TranslationStagedStage'
@@ -3521,9 +3522,13 @@ components:
             $ref: '#/components/schemas/TranslationTargetNovel'
           title: Targetnovels
           type: array
+        unstagedBatches:
+          items:
+            $ref: '#/components/schemas/TranslationUnstagedBatchSummary'
+          title: Unstagedbatches
+          type: array
       required:
-      - items
-      - targetNovels
+      - selectedStageId
       title: TranslationOutputsRead
       type: object
     TranslationPipelineCheck:
@@ -3636,6 +3641,11 @@ components:
         stageNum:
           title: Stagenum
           type: integer
+        stagedChapterCount:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Stagedchaptercount
       required:
       - stageId
       - stageNum
@@ -3661,9 +3671,6 @@ components:
         action:
           title: Action
           type: string
-        chapterCount:
-          title: Chaptercount
-          type: integer
         stageId:
           format: uuid
           title: Stageid
@@ -3671,11 +3678,14 @@ components:
         stageNum:
           title: Stagenum
           type: integer
+        stagedChapterCount:
+          title: Stagedchaptercount
+          type: integer
       required:
       - stageId
       - stageNum
       - action
-      - chapterCount
+      - stagedChapterCount
       title: TranslationStagedStage
       type: object
     TranslationTargetNovel:
@@ -3833,6 +3843,11 @@ components:
           format: uuid
           title: Stageid
           type: string
+        stagedChapterCount:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Stagedchaptercount
         status:
           $ref: '#/components/schemas/TranslationTaskStatus'
         taskId:
@@ -3864,6 +3879,68 @@ components:
       - recovering
       - complete
       title: TranslationTaskStatus
+      type: string
+    TranslationUnstagedBatchSummary:
+      properties:
+        batchId:
+          format: uuid
+          title: Batchid
+          type: string
+        batchNum:
+          title: Batchnum
+          type: integer
+        chapters:
+          items:
+            $ref: '#/components/schemas/TranslationUnstagedChapter'
+          title: Chapters
+          type: array
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        stageNum:
+          title: Stagenum
+          type: integer
+        status:
+          $ref: '#/components/schemas/UnstagedBatchStatus'
+        taskId:
+          format: uuid
+          title: Taskid
+          type: string
+      required:
+      - batchId
+      - batchNum
+      - status
+      - taskId
+      - stageNum
+      - chapters
+      title: TranslationUnstagedBatchSummary
+      type: object
+    TranslationUnstagedChapter:
+      properties:
+        chapterId:
+          format: uuid
+          title: Chapterid
+          type: string
+        chapterNum:
+          title: Chapternum
+          type: integer
+        chapterTitle:
+          title: Chaptertitle
+          type: string
+      required:
+      - chapterId
+      - chapterNum
+      - chapterTitle
+      title: TranslationUnstagedChapter
+      type: object
+    UnstagedBatchStatus:
+      enum:
+      - failed
+      - cancelled
+      - processing
+      - pending
       type: string
     UpdateChapter:
       description: "Pydantic schema to validate data for updating chapter metadata.\n\
@@ -9905,13 +9982,11 @@ paths:
           type: string
       - in: query
         name: stageId
-        required: false
+        required: true
         schema:
-          anyOf:
-          - format: uuid
-            type: string
-          - type: 'null'
+          format: uuid
           title: Stageid
+          type: string
       responses:
         '200':
           content:
@@ -9957,13 +10032,11 @@ paths:
           type: string
       - in: query
         name: stageId
-        required: false
+        required: true
         schema:
-          anyOf:
-          - format: uuid
-            type: string
-          - type: 'null'
+          format: uuid
           title: Stageid
+          type: string
       responses:
         '200':
           content:

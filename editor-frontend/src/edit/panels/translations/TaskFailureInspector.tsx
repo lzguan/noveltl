@@ -36,7 +36,7 @@ function failureEntryMessage(entry: TranslationTaskFailureErrorEntry) {
 	return entry.error ?? entry.raw ?? entry.source.replaceAll("_", " ");
 }
 
-function TaskFailureHistory({
+export function TaskFailureHistory({
 	jobId,
 	taskId,
 	onSelectChapter,

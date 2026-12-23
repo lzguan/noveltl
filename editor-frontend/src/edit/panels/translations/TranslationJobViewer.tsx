@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
 import { Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import type {
+	TranslationBatchDetail,
 	TranslationJobSummary,
 	TranslationProgress,
-	TranslationBatchDetail,
+	TranslationStageRead,
 } from "@/api/models";
 import { listBatchesTranslationJobsJobIdBatchesGet } from "@/api/endpoints/translations/translations";
 import {
@@ -88,6 +89,17 @@ function state(progress: TranslationProgress) {
 	if (progress.startableBatches === progress.totalBatches) return "Ready to start";
 	return "Pending / resumable";
 }
+function jobStagedSummary(stages: readonly TranslationStageRead[]) {
+	let hasAnyStaged = false;
+	let finalStagedCount = 0;
+	for (const stage of stages) {
+		if (stage.stagedChapterCount == null) continue;
+		if (stage.stagedChapterCount > 0) hasAnyStaged = true;
+		finalStagedCount = stage.stagedChapterCount;
+	}
+	return { hasAnyStaged, finalStagedCount };
+}
+
 export function JobCard({
 	job,
 	onDetails,
@@ -99,8 +111,9 @@ export function JobCard({
 	onOpenReview: () => void;
 }) {
 	const progress = job.progress;
-	const stagedCount = job.stagedChapterCount ?? 0;
-	const outputsNotStaged = (progress.completedBatches ?? 0) > 0 && stagedCount === 0;
+	const { hasAnyStaged, finalStagedCount } = jobStagedSummary(job.stages);
+	const totalCount = job.chapterCount ?? 0;
+	const outputsNotStaged = (progress.completedBatches ?? 0) > 0 && !hasAnyStaged;
 	return (
 		<article className="rounded-lg border bg-card p-3 space-y-3">
 			<div className="flex items-center gap-2">
@@ -125,8 +138,10 @@ export function JobCard({
 				</Button>
 			</div>
 			<p className="text-xs text-muted-foreground">
-				{job.stages.length} stages · {progress.totalBatches ?? 0} batches · {stagedCount}{" "}
-				staged
+				{job.stages.length} stages · {progress.totalBatches ?? 0} batches ·{" "}
+				{totalCount > 0
+					? `${finalStagedCount} / ${totalCount} staged`
+					: `${finalStagedCount} staged`}
 			</p>
 			<Progress completed={progress.completedTasks ?? 0} total={progress.totalTasks ?? 0} />
 			<p className="text-xs text-muted-foreground">
@@ -141,7 +156,7 @@ export function JobCard({
 				<Button
 					size="sm"
 					variant="secondary"
-					disabled={stagedCount === 0}
+					disabled={!hasAnyStaged}
 					onClick={onOpenReview}
 				>
 					Review
@@ -242,8 +257,9 @@ function BatchPage({
 		[jobId, page],
 	);
 	const { data, error, refreshing, refresh } = useTranslationRead(load, revision);
-	const stagedCount = data?.job.stagedChapterCount ?? 0;
-	const outputsNotStaged = (data?.job.progress.completedBatches ?? 0) > 0 && stagedCount === 0;
+	const { hasAnyStaged } = jobStagedSummary(data?.job.stages ?? []);
+	const totalCount = data?.job.chapterCount ?? 0;
+	const outputsNotStaged = (data?.job.progress.completedBatches ?? 0) > 0 && !hasAnyStaged;
 	return (
 		<>
 			{!data && !error && <LoadingState label="Loading batches…" className="py-4 text-xs" />}
@@ -260,9 +276,14 @@ function BatchPage({
 				<>
 					<p className="text-xs">
 						{data.job.stages
-							.map((stage) => stage.action.replaceAll("_", " "))
-							.join(" → ")}{" "}
-						· {stagedCount} staged
+							.map((stage) => {
+								const label = stage.action.replaceAll("_", " ");
+								if (stage.stagedChapterCount == null) return label;
+								return totalCount > 0
+									? `${label} (${stage.stagedChapterCount}/${totalCount})`
+									: `${label} (${stage.stagedChapterCount})`;
+							})
+							.join(" → ")}
 					</p>
 					{outputsNotStaged && (
 						<p className="text-xs text-muted-foreground">Outputs not staged</p>
@@ -272,7 +293,7 @@ function BatchPage({
 						<Button
 							size="sm"
 							variant="secondary"
-							disabled={stagedCount === 0}
+							disabled={!hasAnyStaged}
 							onClick={() => onOpenReview(data.job)}
 						>
 							Review
@@ -281,13 +302,22 @@ function BatchPage({
 					{data.items.length === 0 && <p>No batches on this page.</p>}
 					{data.items.map((batch) => {
 						const progress = batchProgress(batch, data.observedAt);
+						const batchChapterCount = batch.chapterCount ?? 0;
 						return (
 							<section
 								key={batch.batchId}
 								className="rounded-md bg-muted/40 p-3 space-y-2"
 							>
 								<div className="flex justify-between gap-2 text-sm">
-									<h4 className="font-medium">Batch {batch.batchNum + 1}</h4>
+									<div className="flex items-baseline gap-2">
+										<h4 className="font-medium">Batch {batch.batchNum + 1}</h4>
+										{batchChapterCount > 0 && (
+											<span className="text-xs text-muted-foreground tabular-nums">
+												{batchChapterCount}{" "}
+												{batchChapterCount === 1 ? "chapter" : "chapters"}
+											</span>
+										)}
+									</div>
 									<span>{state(progress)}</span>
 								</div>
 								<Progress
@@ -300,6 +330,10 @@ function BatchPage({
 											.find((stage) => stage.stageId === task.stageId)
 											?.action.replaceAll("_", " ")}{" "}
 										· {task.failedAt ? "Failed" : task.status}
+										{task.stagedChapterCount != null &&
+											(batchChapterCount > 0
+												? ` · ${task.stagedChapterCount} / ${batchChapterCount} staged`
+												: ` · ${task.stagedChapterCount} staged`)}
 										<TaskFailureInspector
 											jobId={jobId}
 											task={task}

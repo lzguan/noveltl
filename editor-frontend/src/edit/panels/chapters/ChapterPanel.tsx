@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pencil, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,10 +18,17 @@ function ChapterListItem({
 	onSwitchChapter: (id: CProvId) => void;
 	onRenameChapter: (id: CProvId, nextTitle: string) => Promise<string | null>;
 }) {
+	const itemRef = useRef<HTMLDivElement>(null);
 	const [editing, setEditing] = useState(false);
 	const [draftTitle, setDraftTitle] = useState(chapter.chapterTitle);
 	const [saving, setSaving] = useState(false);
 	const [renameError, setRenameError] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (isCurrent) {
+			itemRef.current?.scrollIntoView?.({ block: "nearest" });
+		}
+	}, [isCurrent]);
 
 	function startEditing() {
 		setDraftTitle(chapter.chapterTitle);
@@ -56,7 +63,7 @@ function ChapterListItem({
 
 	if (editing) {
 		return (
-			<div className="space-y-1 rounded bg-sidebar-accent/60 p-1">
+			<div ref={itemRef} className="space-y-1 rounded bg-sidebar-accent/60 p-1">
 				<div className="flex items-center gap-1">
 					<span className="inline-flex w-9 shrink-0 items-center justify-end rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums text-muted-foreground">
 						{chapter.chapterNum}
@@ -115,6 +122,7 @@ function ChapterListItem({
 
 	return (
 		<div
+			ref={itemRef}
 			className={cn(
 				"group flex items-center gap-1 rounded px-1.5 py-1 text-xs [content-visibility:auto] [contain-intrinsic-size:auto_28px]",
 				isCurrent

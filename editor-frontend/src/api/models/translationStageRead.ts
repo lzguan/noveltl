@@ -11,4 +11,5 @@ export interface TranslationStageRead {
   config: TranslationStageReadConfig;
   stageId: string;
   stageNum: number;
+  stagedChapterCount?: number | null;
 }

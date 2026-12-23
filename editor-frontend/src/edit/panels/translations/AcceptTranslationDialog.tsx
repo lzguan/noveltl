@@ -143,9 +143,7 @@ function useAcceptScope({
 			return {
 				mode: "batch",
 				batchId,
-				payload: batchId
-					? { mode: TranslationAcceptBatchScopeMode.batch, batchId }
-					: null,
+				payload: batchId ? { mode: TranslationAcceptBatchScopeMode.batch, batchId } : null,
 				omittedCount:
 					unstagedBatches.find((batch) => batch.batchId === batchId)?.chapters.length ??
 					0,

@@ -1,7 +1,6 @@
 """Bounded viewer reads; aggregate task progress in SQL, never load chapter rows."""
 
 import logging
-from typing import NamedTuple
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -17,12 +16,17 @@ from src.novels.permissions import novel_mod_access_select
 from src.translations.jsonl import aiter_jsonl_lines, aiter_translation_records
 from src.translations.models import (
     TranslationBatch,
-    TranslationChapterOutput,
     TranslationJob,
     TranslationJobChapter,
     TranslationStage,
     TranslationTask,
     TranslationTaskFailure,
+)
+from src.translations.queries import (
+    batch_chapter_counts,
+    job_chapter_counts,
+    stages_with_staged_counts,
+    tasks_with_staged_counts,
 )
 from src.translations.records import FailureErrorEntry
 from src.translations.schemas import (
@@ -42,14 +46,6 @@ from src.translations.tasks.retry import CANCELLED_ERROR
 from src.translations.types import TranslationTaskStatus as State
 
 logger = logging.getLogger(__name__)
-
-
-class _ChapterCounts(NamedTuple):
-    total: int
-    staged: int
-
-
-_ZERO_COUNTS = _ChapterCounts(0, 0)
 
 
 async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[TranslationJobSummary]:
@@ -99,31 +95,14 @@ async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[Trans
         func.count().filter(and_(recoverable, b.failed > 0)).label("retryable_batches"),
     ).group_by(b.job_id)
     progress = {row["job_id"]: TranslationProgress.model_validate(row) for row in (await db.execute(query)).mappings()}
-    stages: dict[UUID, list[TranslationStageRead]] = {job_id: [] for job_id in ids}
-    for stage in await db.scalars(
-        select(TranslationStage).where(TranslationStage.job_id.in_(ids)).order_by(TranslationStage.stage_num)
-    ):
-        stages[stage.job_id].append(TranslationStageRead.model_validate(stage))
-    chapter_counts = {
-        job_id: _ChapterCounts(expected, staged)
-        for job_id, expected, staged in (
-            await db.execute(
-                select(
-                    TranslationJobChapter.job_id,
-                    func.count(func.distinct(TranslationJobChapter.chapter_id)),
-                    func.count(func.distinct(TranslationChapterOutput.chapter_id)),
-                )
-                .outerjoin(
-                    TranslationChapterOutput,
-                    and_(
-                        TranslationChapterOutput.job_id == TranslationJobChapter.job_id,
-                        TranslationChapterOutput.chapter_id == TranslationJobChapter.chapter_id,
-                    ),
-                )
-                .where(TranslationJobChapter.job_id.in_(ids))
-                .group_by(TranslationJobChapter.job_id)
-            )
-        ).all()
+    stages_by_job = await stages_with_staged_counts(db, ids)
+    chapter_counts = await job_chapter_counts(db, ids)
+    stages: dict[UUID, list[TranslationStageRead]] = {
+        job_id: [
+            TranslationStageRead.model_validate(stage).model_copy(update={"staged_chapter_count": count})
+            for stage, count in job_stages
+        ]
+        for job_id, job_stages in stages_by_job.items()
     }
     return [
         TranslationJobSummary(
@@ -131,8 +110,7 @@ async def _summaries(db: AsyncSession, jobs: list[TranslationJob]) -> list[Trans
             config=job.config,
             stages=stages[job.job_id],
             progress=progress.get(job.job_id, TranslationProgress()),
-            staged_chapter_count=chapter_counts.get(job.job_id, _ZERO_COUNTS).staged,
-            chapter_count=chapter_counts.get(job.job_id, _ZERO_COUNTS).total,
+            chapter_count=chapter_counts.get(job.job_id, 0),
         )
         for job in jobs
     ]
@@ -175,39 +153,13 @@ async def read_translation_batches(
         )
     )
     tasks: dict[UUID, list[TranslationTaskRead]] = {batch.batch_id: [] for batch in batches}
-    batch_counts: dict[UUID, _ChapterCounts] = {}
+    batch_counts: dict[UUID, int] = {}
     if tasks:
-        for task in await db.scalars(
-            select(TranslationTask)
-            .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
-            .where(TranslationTask.batch_id.in_(tasks))
-            .order_by(TranslationStage.stage_num)
-        ):
-            tasks[task.batch_id].append(TranslationTaskRead.model_validate(task))
-        batch_counts = {
-            batch_id: _ChapterCounts(chapter_count, staged_count)
-            for batch_id, chapter_count, staged_count in (
-                await db.execute(
-                    select(
-                        TranslationJobChapter.batch_id,
-                        func.count(func.distinct(TranslationJobChapter.chapter_id)),
-                        func.count(func.distinct(TranslationChapterOutput.chapter_id)),
-                    )
-                    .outerjoin(
-                        TranslationChapterOutput,
-                        and_(
-                            TranslationChapterOutput.job_id == TranslationJobChapter.job_id,
-                            TranslationChapterOutput.chapter_id == TranslationJobChapter.chapter_id,
-                        ),
-                    )
-                    .where(
-                        TranslationJobChapter.job_id == job_id,
-                        TranslationJobChapter.batch_id.in_(tasks),
-                    )
-                    .group_by(TranslationJobChapter.batch_id)
-                )
-            ).all()
-        }
+        batch_counts = await batch_chapter_counts(db, job_id, tasks)
+        for task, count in await tasks_with_staged_counts(db, job_id, batch_ids=tasks):
+            tasks[task.batch_id].append(
+                TranslationTaskRead.model_validate(task).model_copy(update={"staged_chapter_count": count})
+            )
     return TranslationBatchPage(
         job=summary,
         total=summary.progress.total_batches,
@@ -217,8 +169,7 @@ async def read_translation_batches(
                 batch_id=batch.batch_id,
                 batch_num=batch.batch_num,
                 tasks=tasks[batch.batch_id],
-                chapter_count=batch_counts.get(batch.batch_id, _ZERO_COUNTS).total,
-                staged_chapter_count=batch_counts.get(batch.batch_id, _ZERO_COUNTS).staged,
+                chapter_count=batch_counts.get(batch.batch_id, 0),
             )
             for batch in batches
         ],

@@ -14125,11 +14125,6 @@
             "type": "integer",
             "title": "Chaptercount",
             "default": 0
-          },
-          "stagedChapterCount": {
-            "type": "integer",
-            "title": "Stagedchaptercount",
-            "default": 0
           }
         },
         "type": "object",
@@ -14508,11 +14503,6 @@
           },
           "progress": {
             "$ref": "#/components/schemas/TranslationProgress"
-          },
-          "stagedChapterCount": {
-            "type": "integer",
-            "title": "Stagedchaptercount",
-            "default": 0
           },
           "chapterCount": {
             "type": "integer",
@@ -14909,6 +14899,17 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Config"
+          },
+          "stagedChapterCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stagedchaptercount"
           }
         },
         "type": "object",
@@ -15236,6 +15237,17 @@
               }
             ],
             "title": "Outputfileid"
+          },
+          "stagedChapterCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stagedchaptercount"
           }
         },
         "type": "object",

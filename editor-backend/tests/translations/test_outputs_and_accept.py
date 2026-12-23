@@ -205,19 +205,27 @@ async def test_staged_count_and_outputs_preview_endpoints(
     headers = _auth_headers(editor)
     outsider_headers = _auth_headers(outsider)
 
-    # Job list & batch summary report stagedChapterCount = 3, chapterCount = 4, and per-batch counts.
+    # Job list & batch summary report per-stage/per-task stagedChapterCount and chapterCount = 4.
     jobs_resp = client.get("/translation-jobs", params={"novelId": str(source_novel.novel_id)}, headers=headers)
     assert jobs_resp.status_code == 200
-    assert jobs_resp.json()["items"][0]["stagedChapterCount"] == 3
-    assert jobs_resp.json()["items"][0]["chapterCount"] == 4
+    job_item = jobs_resp.json()["items"][0]
+    assert job_item["chapterCount"] == 4
+    assert [(s["action"], s["stagedChapterCount"]) for s in job_item["stages"]] == [
+        ("load_inputs", None),
+        ("translate", 3),
+    ]
 
     batches_resp = client.get(f"/translation-jobs/{job_id}/batches", headers=headers)
     assert batches_resp.status_code == 200
-    assert batches_resp.json()["job"]["stagedChapterCount"] == 3
     assert batches_resp.json()["job"]["chapterCount"] == 4
+    assert [(s["action"], s["stagedChapterCount"]) for s in batches_resp.json()["job"]["stages"]] == [
+        ("load_inputs", None),
+        ("translate", 3),
+    ]
     assert [
-        (item["batchNum"], item["stagedChapterCount"], item["chapterCount"]) for item in batches_resp.json()["items"]
-    ] == [(0, 2, 2), (1, 1, 2)]
+        (item["batchNum"], item["chapterCount"], [t["stagedChapterCount"] for t in item["tasks"]])
+        for item in batches_resp.json()["items"]
+    ] == [(0, 2, [None, 2]), (1, 2, [None, 1])]
 
     # Auth, validation, and permission checks.
     stage_params = {"stageId": str(fx.stage_id)}
@@ -618,11 +626,15 @@ async def test_multistage_outputs_selection_and_accept(
         )
     test_db.commit()
 
-    # stagedChapterCount counts distinct chapters (4), not 8 stage-chapter rows.
+    # Per-stage stagedChapterCount reports each translate stage independently (None for load_inputs).
     jobs_resp = client.get("/translation-jobs", params={"novelId": str(fx.source_novel.novel_id)}, headers=headers)
     assert jobs_resp.status_code == 200
     by_job_id = {item["jobId"]: item for item in jobs_resp.json()["items"]}
-    assert by_job_id[str(job_id)]["stagedChapterCount"] == len(fx.chapters)
+    assert [(s["stageNum"], s["action"], s["stagedChapterCount"]) for s in by_job_id[str(job_id)]["stages"]] == [
+        (0, "load_inputs", None),
+        (1, "translate", len(fx.chapters)),
+        (2, "translate", len(fx.chapters)),
+    ]
 
     # GET /outputs requires stageId; selecting stage 2 lists both stages and their staged counts.
     assert client.get(f"/translation-jobs/{job_id}/outputs", headers=headers).status_code == 422

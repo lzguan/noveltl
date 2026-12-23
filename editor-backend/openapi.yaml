@@ -3085,10 +3085,6 @@ components:
           default: 0
           title: Chaptercount
           type: integer
-        stagedChapterCount:
-          default: 0
-          title: Stagedchaptercount
-          type: integer
         tasks:
           items:
             $ref: '#/components/schemas/TranslationTaskRead'
@@ -3357,10 +3353,6 @@ components:
           type: string
         progress:
           $ref: '#/components/schemas/TranslationProgress'
-        stagedChapterCount:
-          default: 0
-          title: Stagedchaptercount
-          type: integer
         stages:
           items:
             $ref: '#/components/schemas/TranslationStageRead'
@@ -3649,6 +3641,11 @@ components:
         stageNum:
           title: Stagenum
           type: integer
+        stagedChapterCount:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Stagedchaptercount
       required:
       - stageId
       - stageNum
@@ -3846,6 +3843,11 @@ components:
           format: uuid
           title: Stageid
           type: string
+        stagedChapterCount:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Stagedchaptercount
         status:
           $ref: '#/components/schemas/TranslationTaskStatus'
         taskId:

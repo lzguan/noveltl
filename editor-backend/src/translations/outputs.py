@@ -25,6 +25,7 @@ from src.translations.models import (
     TranslationStage,
     TranslationTask,
 )
+from src.translations.queries import stages_with_staged_counts
 from src.translations.schemas import (
     TranslationAcceptBatchScope,
     TranslationAcceptJobScope,
@@ -136,25 +137,16 @@ async def _output_stages(db: AsyncSession, job_id: UUID) -> list[TranslationStag
     Returns:
         Ordered list of translate stages and their staged chapter counts.
     """
-    rows = (
-        (
-            await db.execute(
-                select(
-                    TranslationStage.stage_id,
-                    TranslationStage.stage_num,
-                    TranslationStage.action,
-                    func.count(TranslationChapterOutput.chapter_id).label("staged_chapter_count"),
-                )
-                .outerjoin(TranslationChapterOutput, TranslationChapterOutput.stage_id == TranslationStage.stage_id)
-                .where(TranslationStage.job_id == job_id, TranslationStage.action == "translate")
-                .group_by(TranslationStage.stage_id, TranslationStage.stage_num, TranslationStage.action)
-                .order_by(TranslationStage.stage_num)
-            )
+    stages_with_counts = (await stages_with_staged_counts(db, [job_id], action="translate"))[job_id]
+    return [
+        TranslationStagedStage(
+            stage_id=stage.stage_id,
+            stage_num=stage.stage_num,
+            action=stage.action,
+            staged_chapter_count=count,
         )
-        .mappings()
-        .all()
-    )
-    return [TranslationStagedStage.model_validate(row) for row in rows]
+        for stage, count in stages_with_counts
+    ]
 
 
 async def _job_stage(db: AsyncSession, job_id: UUID, stage_id: UUID) -> tuple[UUID, int]:

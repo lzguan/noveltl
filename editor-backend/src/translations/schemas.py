@@ -156,6 +156,7 @@ class TranslationTaskRead(Model):
     claim_expires_at: datetime | None
     request_file_id: uuid.UUID | None
     output_file_id: uuid.UUID | None
+    staged_chapter_count: int | None = None
 
 
 class TranslationStageRead(Model):
@@ -164,6 +165,7 @@ class TranslationStageRead(Model):
     stage_num: int
     action: str
     config: dict[str, Any]
+    staged_chapter_count: int | None = None
 
 
 class TranslationBatchRead(Model):
@@ -199,7 +201,6 @@ class TranslationJobSummary(Model):
     config: dict[str, Any]
     stages: list[TranslationStageRead]
     progress: TranslationProgress
-    staged_chapter_count: int = 0
     chapter_count: int = 0
 
 
@@ -211,7 +212,6 @@ class TranslationJobPage(Model):
 class TranslationBatchDetail(TranslationBatchRead):
     tasks: list[TranslationTaskRead]
     chapter_count: int = 0
-    staged_chapter_count: int = 0
 
 
 class TranslationBatchPage(Model):

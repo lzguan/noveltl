@@ -63,7 +63,9 @@ async def make_job(
         (State.SUBMITTING, State.PREPARED),
         (State.PROCESSING, State.PROCESSING),
         (State.PROCESSED, State.PROCESSED),
-        (State.FINALIZING, State.PROCESSED),
+        (State.COLLECTING, State.PROCESSED),
+        (State.COLLECTED, State.COLLECTED),
+        (State.FINALIZING, State.COLLECTED),
         (State.RECOVERING, State.RECOVERING),
     ],
 )
@@ -113,7 +115,7 @@ async def test_cancel_fences_worker_and_retry_preserves_provider_output(
             task = db.get(TranslationTask, current.task_id)
             attempt = db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == current.task_id))
             next_task = db.get(TranslationTask, following.task_id)
-            assert task is not None and task.status == State.PROCESSED and task.failed_at is None
+            assert task is not None and task.status == State.COLLECTED and task.failed_at is None
             assert attempt is not None and attempt.provider_output_id == "output"
             assert next_task is not None and next_task.failed_at is None and next_task.status == State.WAITING
 
@@ -444,17 +446,14 @@ def test_retry_planners_cover_recovery_and_fallback_transitions() -> None:
     submitting = plan_retry("translate", make_task(State.SUBMITTING))
     assert submitting.status == State.PREPARED and submitting.clear_next_poll is True
 
-    cancelled_poll = plan_retry("translate", make_task(State.PROCESSING, error=CANCELLED_ERROR))
-    assert cancelled_poll.status == State.PROCESSING and cancelled_poll.clear_next_poll is False
+    failed_poll = plan_retry("prune_memories", make_task(State.PROCESSING, error="502 Bad Gateway"))
+    assert failed_poll.status == State.PROCESSING and failed_poll.clear_next_poll is False
 
-    failed_poll = plan_retry("prune_memories", make_task(State.PROCESSING, error="Provider batch failed: expired"))
-    assert failed_poll.status == State.RECOVERING and failed_poll.clear_next_poll is True
+    failed_collect = plan_retry("translate", make_task(State.COLLECTING, error="temporary S3 error"))
+    assert failed_collect.status == State.PROCESSED and failed_collect.clear_next_poll is True
 
-    cancelled_finalize = plan_retry("translate", make_task(State.FINALIZING, error=CANCELLED_ERROR))
-    assert cancelled_finalize.status == State.PROCESSED and cancelled_finalize.clear_next_poll is True
+    failed_finalize = plan_retry("translate", make_task(State.FINALIZING, error="transient DB error"))
+    assert failed_finalize.status == State.COLLECTED and failed_finalize.clear_next_poll is True
 
-    failed_finalize = plan_retry("translate", make_task(State.FINALIZING, error="Missing 2 output record(s)"))
-    assert failed_finalize.status == State.RECOVERING and failed_finalize.clear_next_poll is True
-
-    recovering = plan_retry("prune_memories", make_task(State.RECOVERING))
+    recovering = plan_retry("prune_memories", make_task(State.RECOVERING, error="Missing 2 output record(s)"))
     assert recovering.status == State.RECOVERING and recovering.clear_next_poll is True

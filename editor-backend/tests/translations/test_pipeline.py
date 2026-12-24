@@ -25,10 +25,12 @@ from src.translations.records import ChapterRecord, MemoriesRecord, TranslationR
 from src.translations.schemas import TranslationJobCreate
 from src.translations.task_names import (
     LOAD_INPUTS_LOAD,
+    PRUNE_MEMORIES_COLLECT,
     PRUNE_MEMORIES_FINALIZE,
     PRUNE_MEMORIES_POLL,
     PRUNE_MEMORIES_PREPARE,
     PRUNE_MEMORIES_SUBMIT,
+    TRANSLATE_COLLECT,
     TRANSLATE_FINALIZE,
     TRANSLATE_POLL,
     TRANSLATE_PREPARE,
@@ -79,7 +81,7 @@ def pipeline(
         "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
         lambda: testing_async_session_local,
     )
-    for module in ("load_inputs", "prune_memories", "translate", "common.staging"):
+    for module in ("load_inputs", "prune_memories", "translate"):
         monkeypatch.setattr(f"src.translations.actions.{module}.get_async_object_store", lambda: store)
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
     for task in broker.get_all_tasks().values():
@@ -177,11 +179,17 @@ async def test_job_loads_prunes_and_translates_with_each_stage_carrying_the_full
     loader, pruning, translation, revision = await _tasks(async_test_db, sample_scenario, stages, inputs)
 
     await run_step(LOAD_INPUTS_LOAD)(loader.task_id)
-    for step in (PRUNE_MEMORIES_PREPARE, PRUNE_MEMORIES_SUBMIT, PRUNE_MEMORIES_POLL, PRUNE_MEMORIES_FINALIZE):
+    for step in (
+        PRUNE_MEMORIES_PREPARE,
+        PRUNE_MEMORIES_SUBMIT,
+        PRUNE_MEMORIES_POLL,
+        PRUNE_MEMORIES_COLLECT,
+        PRUNE_MEMORIES_FINALIZE,
+    ):
         await run_step(step)(pruning.task_id)
-    for step in (TRANSLATE_PREPARE, TRANSLATE_SUBMIT, TRANSLATE_POLL, TRANSLATE_FINALIZE):
+    for step in (TRANSLATE_PREPARE, TRANSLATE_SUBMIT, TRANSLATE_POLL, TRANSLATE_COLLECT, TRANSLATE_FINALIZE):
         await run_step(step)(translation.task_id)
-    for step in (TRANSLATE_PREPARE, TRANSLATE_SUBMIT, TRANSLATE_POLL, TRANSLATE_FINALIZE):
+    for step in (TRANSLATE_PREPARE, TRANSLATE_SUBMIT, TRANSLATE_POLL, TRANSLATE_COLLECT, TRANSLATE_FINALIZE):
         await run_step(step)(revision.task_id)
 
     loaded = await _output(async_test_db, store, loader)
@@ -238,7 +246,7 @@ async def test_translation_without_a_memories_stream_sends_only_the_chapter(
     )
 
     await run_step(LOAD_INPUTS_LOAD)(loader.task_id)
-    for step in (TRANSLATE_PREPARE, TRANSLATE_SUBMIT, TRANSLATE_POLL, TRANSLATE_FINALIZE):
+    for step in (TRANSLATE_PREPARE, TRANSLATE_SUBMIT, TRANSLATE_POLL, TRANSLATE_COLLECT, TRANSLATE_FINALIZE):
         await run_step(step)(translation.task_id)
 
     source_records = [

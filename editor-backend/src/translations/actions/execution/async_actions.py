@@ -26,7 +26,7 @@ from src.translations.actions.actions import (
     StepSpec,
     register_steps,
 )
-from src.translations.actions.common.recovery import plan_batch_retry
+from src.translations.actions.common.batch_recovery import plan_batch_retry
 from src.translations.actions.execution.runner import StepOutcome, ready_next_task, run_claimed_step
 from src.translations.models import TranslationTask
 from src.translations.types import ActionName, TranslationTaskStatus

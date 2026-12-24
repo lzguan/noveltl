@@ -1,12 +1,9 @@
 """Translate chapters through provider-neutral batch inference, using memories when the job loads them."""
 
 import json
-import logging
 import re
-from collections.abc import AsyncIterator, Collection, Sequence
+from collections.abc import AsyncIterator, Collection
 from uuid import UUID
-
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.files.async_storage import AsyncObjectStore
 from src.files.dependencies import get_async_object_store
@@ -15,11 +12,18 @@ from src.translations.actions.actions import (
     ActionTaskContext,
     FinalStepSpec,
     PollSpec,
+    StepSoftFail,
     StepSpec,
-    TaskUpdate,
     register_steps,
 )
-from src.translations.actions.common.batch_attempts import create_batch_attempt, submit_batch_attempt
+from src.translations.actions.common.batch_attempts import (
+    create_batch_attempt,
+    poll_batch_attempt,
+    submit_batch_attempt,
+)
+from src.translations.actions.common.batch_collect import collect_batch_attempt
+from src.translations.actions.common.batch_finalize import finalize_batch_attempt
+from src.translations.actions.common.batch_recovery import plan_batch_retry, recover_batch_attempt
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
     StageTypes,
@@ -29,19 +33,7 @@ from src.translations.actions.common.inputs import (
     stage_types,
 )
 from src.translations.actions.common.prompts import format_memories
-from src.translations.actions.common.recovery import (
-    finalize_batch_attempt,
-    plan_batch_retry,
-    poll_batch_attempt,
-    recover_batch_attempt,
-)
-from src.translations.actions.common.staging import (
-    build_staged_chapter_output,
-    normalize_translated_title,
-    stage_chapter_outputs,
-    upsert_staged_chapter_outputs,
-)
-from src.translations.actions.common.task_updates import apply_task_update
+from src.translations.actions.common.staging import normalize_translated_title, stage_chapter_records
 from src.translations.actions.configs import TranslateConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
@@ -56,8 +48,9 @@ from src.translations.codecs.batch_lines import (
 )
 from src.translations.codecs.registry import get_codec
 from src.translations.models import TranslationStage
-from src.translations.records import ChapterRecord, ConventionsRecord, MemoriesRecord, TermsRecord, TranslationRecord
+from src.translations.records import ChapterRecord, ConventionsRecord, MemoriesRecord, TermsRecord
 from src.translations.task_names import (
+    TRANSLATE_COLLECT,
     TRANSLATE_FINALIZE,
     TRANSLATE_POLL,
     TRANSLATE_PREPARE,
@@ -68,37 +61,19 @@ from src.translations.types import TranslationDataKey, TranslationTaskStatus
 
 _PREPARE_LEASE_SECONDS = 300
 _SUBMIT_LEASE_SECONDS = 300
+_COLLECT_LEASE_SECONDS = 300
 _FINALIZE_LEASE_SECONDS = 300
 _RECOVER_LEASE_SECONDS = 300
 _TITLE_LINE_RE = re.compile(r"^\s*<title>(.*?)</title>\s*(?:\r?\n|$)", re.IGNORECASE)
-logger = logging.getLogger(__name__)
-
-
-def _parse_translated_chapter(text: str) -> tuple[str | None, str]:
-    match = _TITLE_LINE_RE.match(text)
-    if match is None:
-        return None, text
-    title = normalize_translated_title(match.group(1))
-    body = text[match.end() :].lstrip("\r\n")
-    return title, body
-
-
-async def _stage_salvaged(
-    session: AsyncSession,
-    job_id: UUID,
-    stage_id: UUID,
-    records: Sequence[TranslationRecord],
-) -> None:
-    rows = [
-        build_staged_chapter_output(job_id, stage_id, record)
-        for record in records
-        if isinstance(record, ChapterRecord) and record.stream == "chapter"
-    ]
-    await upsert_staged_chapter_outputs(session, rows)
 
 
 def _build_chapter_record(result: BatchItemSuccess[TranslationDataKey]) -> ChapterRecord:
-    translated_title, translated_body = _parse_translated_chapter(result.text)
+    match = _TITLE_LINE_RE.match(result.text)
+    if match is None:
+        translated_title, translated_body = None, result.text
+    else:
+        translated_title = normalize_translated_title(match.group(1))
+        translated_body = result.text[match.end() :].lstrip("\r\n")
     return ChapterRecord(
         chapter_id=result.key.chapter_id,
         stream=result.key.stream,
@@ -217,55 +192,43 @@ async def submit(context: ActionTaskContext) -> None:
 
 async def poll(context: ActionTaskContext) -> bool:
     _, config = await _stage(context)
-    return await poll_batch_attempt(
+    return await poll_batch_attempt(context, client=get_batch_client(config.model))
+
+
+async def collect(context: ActionTaskContext) -> None:
+    stage, config = await _stage(context)
+    await collect_batch_attempt(
         context,
+        stage=stage,
         store=get_async_object_store(),
         client=get_batch_client(config.model),
         codec=get_codec(config.model),
+        stream="chapter",
+        build_record=_build_chapter_record,
     )
 
 
-@apply_task_update
-@stage_chapter_outputs
-async def finalize(context: ActionTaskContext) -> TaskUpdate:
-    stage, config = await _stage(context)
-    codec = get_codec(config.model)
-    client = get_batch_client(config.model)
+async def finalize(context: ActionTaskContext) -> StepSoftFail | None:
+    stage, _ = await _stage(context)
     store = get_async_object_store()
     types = await stage_types(context.db, stage)
-    job_id, stage_id = stage.job_id, stage.stage_id
-    return await finalize_batch_attempt(
-        context,
-        stage=stage,
-        store=store,
-        client=client,
-        codec=codec,
-        stream="chapter",
-        types=types,
-        build_record=_build_chapter_record,
-        on_salvaged=lambda db, records: _stage_salvaged(db, job_id, stage_id, records),
-    )
+    result = await finalize_batch_attempt(context, stage=stage, store=store, types=types)
+    await stage_chapter_records(context.db, stage.job_id, stage.stage_id, result.records)
+    return result.soft_fail
 
 
 async def recover(context: ActionTaskContext) -> None:
     stage, config = await _stage(context)
     store = get_async_object_store()
     codec = get_codec(config.model)
-    client = get_batch_client(config.model)
     types = await stage_types(context.db, stage)
-    job_id, stage_id = stage.job_id, stage.stage_id
     await recover_batch_attempt(
         context,
         stage=stage,
         store=store,
-        client=client,
-        codec=codec,
-        stream="chapter",
-        build_record=_build_chapter_record,
         build_requests=lambda skip_ids: _encode_requests(
             context, store, stage, config, codec, types, skip_chapter_ids=skip_ids
         ),
-        on_salvaged=lambda db, records: _stage_salvaged(db, job_id, stage_id, records),
     )
 
 
@@ -294,15 +257,25 @@ STEPS: tuple[ActionStepSpec, ...] = (
         expect=TranslationTaskStatus.PROCESSING,
         during=TranslationTaskStatus.PROCESSING,
         finish=TranslationTaskStatus.PROCESSED,
-        next_step=TRANSLATE_FINALIZE,
+        next_step=TRANSLATE_COLLECT,
         interval_seconds=60,
+    ),
+    StepSpec(
+        collect,
+        step_name=TRANSLATE_COLLECT,
+        expect=TranslationTaskStatus.PROCESSED,
+        during=TranslationTaskStatus.COLLECTING,
+        finish=TranslationTaskStatus.COLLECTED,
+        next_step=TRANSLATE_FINALIZE,
+        lease_seconds=_COLLECT_LEASE_SECONDS,
     ),
     FinalStepSpec(
         finalize,
         step_name=TRANSLATE_FINALIZE,
-        expect=TranslationTaskStatus.PROCESSED,
+        expect=TranslationTaskStatus.COLLECTED,
         during=TranslationTaskStatus.FINALIZING,
         lease_seconds=_FINALIZE_LEASE_SECONDS,
+        soft_fail=TranslationTaskStatus.RECOVERING,
     ),
     StepSpec(
         recover,

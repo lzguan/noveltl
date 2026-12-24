@@ -1,6 +1,5 @@
 import json
 from collections.abc import AsyncIterable, AsyncIterator
-from datetime import UTC, datetime
 from io import BytesIO
 from unittest.mock import AsyncMock
 from uuid import UUID
@@ -36,11 +35,13 @@ from src.translations.records import ChapterRecord, MemoriesRecord, TranslationR
 from src.translations.schemas import TranslationJobCreate
 from src.translations.service import control_translation_job
 from src.translations.task_names import (
+    PRUNE_MEMORIES_COLLECT,
     PRUNE_MEMORIES_FINALIZE,
     PRUNE_MEMORIES_POLL,
     PRUNE_MEMORIES_PREPARE,
     PRUNE_MEMORIES_RECOVER,
     PRUNE_MEMORIES_SUBMIT,
+    TRANSLATE_COLLECT,
     TRANSLATE_FINALIZE,
     TRANSLATE_POLL,
     TRANSLATE_PREPARE,
@@ -54,22 +55,24 @@ from test_support.steps import run_step, step_task
 from test_support.test_data.scenarios import DatabaseScenario
 from tests.files.test_access import MemoryObjectStore
 
-translate_prepare, translate_submit, translate_poll, translate_finalize, translate_recover = (
+translate_prepare, translate_submit, translate_poll, translate_collect, translate_finalize, translate_recover = (
     run_step(name)
     for name in (
         TRANSLATE_PREPARE,
         TRANSLATE_SUBMIT,
         TRANSLATE_POLL,
+        TRANSLATE_COLLECT,
         TRANSLATE_FINALIZE,
         TRANSLATE_RECOVER,
     )
 )
-prune_prepare, prune_submit, prune_poll, prune_finalize, prune_recover = (
+prune_prepare, prune_submit, prune_poll, prune_collect, prune_finalize, prune_recover = (
     run_step(name)
     for name in (
         PRUNE_MEMORIES_PREPARE,
         PRUNE_MEMORIES_SUBMIT,
         PRUNE_MEMORIES_POLL,
+        PRUNE_MEMORIES_COLLECT,
         PRUNE_MEMORIES_FINALIZE,
         PRUNE_MEMORIES_RECOVER,
     )
@@ -249,18 +252,20 @@ def patched_env(
         "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
         lambda: testing_async_session_local,
     )
-    for module in ("translate", "prune_memories", "common.staging"):
+    for module in ("translate", "prune_memories"):
         monkeypatch.setattr(f"src.translations.actions.{module}.get_async_object_store", lambda: store)
     dispatched: dict[str, AsyncMock] = {}
     for name in (
         TRANSLATE_PREPARE,
         TRANSLATE_SUBMIT,
         TRANSLATE_POLL,
+        TRANSLATE_COLLECT,
         TRANSLATE_FINALIZE,
         TRANSLATE_RECOVER,
         PRUNE_MEMORIES_PREPARE,
         PRUNE_MEMORIES_SUBMIT,
         PRUNE_MEMORIES_POLL,
+        PRUNE_MEMORIES_COLLECT,
         PRUNE_MEMORIES_FINALIZE,
         PRUNE_MEMORIES_RECOVER,
     ):
@@ -297,17 +302,18 @@ async def test_translate_partial_failure_recovers_only_failed_chapter_and_merges
     )
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
-    # Attempt 1: prepare -> submit -> poll -> finalize fails on ch2 item failure and eagerly archives ch1 + errors.
+    # Attempt 1: prepare -> submit -> poll -> collect -> finalize soft-fails to RECOVERING and stages ch1.
     await translate_prepare(task.task_id)
     await translate_submit(task.task_id)
     await translate_poll(task.task_id)
-    with pytest.raises(ValueError, match="Batch item failed.*content filtered"):
-        await translate_finalize(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
     failed = await async_test_db.get(TranslationTask, task.task_id)
     assert failed is not None
-    assert failed.status == State.FINALIZING and failed.failed_at is not None
+    assert failed.status == State.RECOVERING and failed.failed_at is not None
+    assert failed.error is not None and "content filtered" in failed.error
 
     # Failure archive is persisted immediately on finalize failure (before Retry is ever clicked).
     failures = list(
@@ -372,6 +378,7 @@ async def test_translate_partial_failure_recovers_only_failed_chapter_and_merges
     assert [_key_for(cid) for cid in client.submitted_custom_ids[1]] == [ch2]
 
     await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
     await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
@@ -421,21 +428,22 @@ async def test_multi_attempt_recovery_handles_batch_job_failed_between_attempts(
     )
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
-    # Attempt 1: ch1 succeeds, ch2 & ch3 missing -> finalize fails.
+    # Attempt 1: ch1 succeeds, ch2 & ch3 missing -> collect + finalize soft-fails to RECOVERING.
     await translate_prepare(task.task_id)
     await translate_submit(task.task_id)
     await translate_poll(task.task_id)
-    with pytest.raises(ValueError, match="Missing 2 output record"):
-        await translate_finalize(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
     await translate_recover(task.task_id)
 
-    # Attempt 2: submits only [ch2, ch3], poll fails with BatchJobFailed and eagerly archives attempt 2.
+    # Attempt 2: submits only [ch2, ch3], poll saves provider_batch_error -> collect fetches errors -> finalize soft-fails.
     await translate_submit(task.task_id)
     assert [_key_for(cid) for cid in client.submitted_custom_ids[1]] == [ch2, ch3]
-    with pytest.raises(RuntimeError, match="Provider batch failed: expired"):
-        await translate_poll(task.task_id)
+    await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
     poll_failures = list(
@@ -446,6 +454,7 @@ async def test_multi_attempt_recovery_handles_batch_job_failed_between_attempts(
         )
     )
     assert [f.attempt_num for f in poll_failures] == [1, 2]
+    assert poll_failures[1].provider_batch_error == "expired"
     assert poll_failures[1].attempt_output_file_id is None and poll_failures[1].error_file_id is not None
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
@@ -459,8 +468,8 @@ async def test_multi_attempt_recovery_handles_batch_job_failed_between_attempts(
     await translate_submit(task.task_id)
     assert [_key_for(cid) for cid in client.submitted_custom_ids[2]] == [ch2, ch3]
     await translate_poll(task.task_id)
-    with pytest.raises(ValueError, match="Missing 1 output record"):
-        await translate_finalize(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
     await translate_recover(task.task_id)
@@ -469,6 +478,7 @@ async def test_multi_attempt_recovery_handles_batch_job_failed_between_attempts(
     await translate_submit(task.task_id)
     assert [_key_for(cid) for cid in client.submitted_custom_ids[3]] == [ch3]
     await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
     await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
@@ -578,10 +588,13 @@ async def test_prune_memories_partial_failure_recovers_only_failed_chapter(
     await prune_prepare(task.task_id)
     await prune_submit(task.task_id)
     await prune_poll(task.task_id)
-    with pytest.raises(ValueError, match="Invalid memory index"):
-        await prune_finalize(task.task_id)
+    await prune_collect(task.task_id)
+    await prune_finalize(task.task_id)
 
     async_test_db.expunge_all()
+    failed = await async_test_db.get(TranslationTask, task.task_id)
+    assert failed is not None and failed.status == State.RECOVERING and failed.failed_at is not None
+    assert failed.error is not None and "Invalid memory index" in failed.error
     archived = list(
         await async_test_db.scalars(
             select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
@@ -600,6 +613,7 @@ async def test_prune_memories_partial_failure_recovers_only_failed_chapter(
     assert [_key_for(cid) for cid in client.submitted_custom_ids[1]] == [ch2]
 
     await prune_poll(task.task_id)
+    await prune_collect(task.task_id)
     await prune_finalize(task.task_id)
 
     async_test_db.expunge_all()
@@ -614,109 +628,7 @@ async def test_prune_memories_partial_failure_recovers_only_failed_chapter(
     assert chapters == {ch1: "Text", ch2: "Text"}
 
 
-async def test_recover_rolls_back_failure_archive_when_claim_is_lost(
-    async_test_db: AsyncSession,
-    sample_scenario: DatabaseScenario,
-    testing_async_session_local: async_sessionmaker[AsyncSession],
-    patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    store, _ = patched_env
-    job_id, task, chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store)
-    ch1, ch2 = chapter_ids
-    cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
-
-    async def revoke_claim() -> None:
-        async with testing_async_session_local() as other_db:
-            await control_translation_job(
-                other_db, sample_scenario.users["admin"], job_id, "cancel", batch_id=task.batch_id
-            )
-
-    client = ScriptedBatchClient([{"output": _ok_line(cid1, "One"), "on_fetch": revoke_claim}])
-    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
-
-    task.status = State.RECOVERING
-    async_test_db.add(
-        TranslationTaskAttempt(
-            task_id=task.task_id, attempt_num=1, provider_batch_id="batch-1", provider_output_id="out-1"
-        )
-    )
-    await async_test_db.commit()
-
-    with pytest.raises(TranslationClaimLostError):
-        await translate_recover(task.task_id)
-
-    async_test_db.expunge_all()
-    attempts = list(
-        await async_test_db.scalars(
-            select(TranslationTaskAttempt)
-            .where(TranslationTaskAttempt.task_id == task.task_id)
-            .order_by(TranslationTaskAttempt.attempt_num)
-        )
-    )
-    assert len(attempts) == 1
-    assert attempts[0].attempt_output_file_id is None and attempts[0].error_file_id is None
-    assert attempts[0].provider_batch_id == "batch-1" and attempts[0].provider_output_id == "out-1"
-    refreshed = await async_test_db.get(TranslationTask, task.task_id)
-    assert refreshed is not None and refreshed.status == State.RECOVERING and refreshed.failed_at is not None
-
-
-async def test_recover_falls_back_to_provider_salvage_when_attempt_not_archived(
-    async_test_db: AsyncSession,
-    sample_scenario: DatabaseScenario,
-    patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    store, _ = patched_env
-    job_id, task, chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store)
-    ch1, ch2 = chapter_ids
-    cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
-    cid2 = json.dumps({"chapter_id": str(ch2), "stream": "chapter"})
-
-    client = ScriptedBatchClient(
-        [
-            {"output": _ok_line(cid1, "Fallback One") + _err_line(cid2, "content filtered")},
-            {"output": _ok_line(cid2, "Retry Two")},
-        ],
-        start_attempt=2,
-    )
-    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
-
-    # Simulate an unarchived attempt row (no error/output archived yet).
-    task.status = State.FINALIZING
-    task.failed_at = datetime.now(UTC)
-    task.error = "legacy failure before eager archiving"
-    async_test_db.add(
-        TranslationTaskAttempt(
-            task_id=task.task_id, attempt_num=1, provider_batch_id="batch-1", provider_output_id="out-1"
-        )
-    )
-    await async_test_db.commit()
-
-    await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
-    await translate_recover(task.task_id)
-    assert client.fetch_output_calls == [BatchOutputId("out-1")]
-    assert client.fetch_error_calls == [BatchJobId("batch-1")]
-
-    await translate_submit(task.task_id)
-    assert [_key_for(cid) for cid in client.submitted_custom_ids[0]] == [ch2]
-    await translate_poll(task.task_id)
-    await translate_finalize(task.task_id)
-
-    async_test_db.expunge_all()
-    done = await async_test_db.get(TranslationTask, task.task_id)
-    assert done is not None and done.status == State.COMPLETE and done.output_file_id is not None
-    out_file = await async_test_db.get(StoredFile, done.output_file_id)
-    assert out_file is not None
-    final_records = {
-        r.chapter_id: r.payload
-        for r in iter_translation_records([store.objects[out_file.object_key]])
-        if isinstance(r, ChapterRecord)
-    }
-    assert final_records == {ch1: "Fallback One", ch2: "Retry Two"}
-
-
-async def test_finalize_skips_failure_archive_when_claim_is_lost(
+async def test_collect_skips_attempt_update_when_claim_is_lost(
     async_test_db: AsyncSession,
     sample_scenario: DatabaseScenario,
     testing_async_session_local: async_sessionmaker[AsyncSession],
@@ -745,8 +657,8 @@ async def test_finalize_skips_failure_archive_when_claim_is_lost(
     )
     await async_test_db.commit()
 
-    with pytest.raises(ValueError, match="Missing 1 output record"):
-        await translate_finalize(task.task_id)
+    with pytest.raises(TranslationClaimLostError):
+        await translate_collect(task.task_id)
 
     async_test_db.expunge_all()
     attempts = list(
@@ -756,9 +668,10 @@ async def test_finalize_skips_failure_archive_when_claim_is_lost(
     )
     assert len(attempts) == 1
     assert attempts[0].attempt_output_file_id is None and attempts[0].error_file_id is None
+    assert attempts[0].error is None
 
 
-async def test_recover_rebuilds_unarchived_chapters_when_provider_output_is_expired(
+async def test_collect_handles_expired_provider_output_and_recover_rebuilds_all_chapters(
     async_test_db: AsyncSession,
     sample_scenario: DatabaseScenario,
     patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
@@ -779,10 +692,7 @@ async def test_recover_rebuilds_unarchived_chapters_when_provider_output_is_expi
     )
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
-    # Simulate an unarchived attempt whose provider output file expired before recovery ran.
-    task.status = State.FINALIZING
-    task.failed_at = datetime.now(UTC)
-    task.error = "previous transient failure"
+    task.status = State.PROCESSED
     async_test_db.add(
         TranslationTaskAttempt(
             task_id=task.task_id, attempt_num=1, provider_batch_id="batch-1", provider_output_id="out-1"
@@ -790,8 +700,13 @@ async def test_recover_rebuilds_unarchived_chapters_when_provider_output_is_expi
     )
     await async_test_db.commit()
 
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
+
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
+    output_calls_before = len(client.fetch_output_calls)
     await translate_recover(task.task_id)
+    assert len(client.fetch_output_calls) == output_calls_before
 
     async_test_db.expunge_all()
     recovered = await async_test_db.get(TranslationTask, task.task_id)
@@ -811,6 +726,7 @@ async def test_recover_rebuilds_unarchived_chapters_when_provider_output_is_expi
     await translate_submit(task.task_id)
     assert [_key_for(cid) for cid in client.submitted_custom_ids[0]] == [ch1, ch2]
     await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
     await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
@@ -840,11 +756,14 @@ async def test_duplicate_output_with_no_missing_chapters_retries_without_collidi
     await translate_prepare(task.task_id)
     await translate_submit(task.task_id)
     await translate_poll(task.task_id)
-    with pytest.raises(ValueError, match="Duplicate output stream"):
-        await translate_finalize(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
 
-    # Because remaining_ids was empty, finalize must NOT archive ch1 as a partial (would block retry).
+    # Because remaining_ids was empty, collect must NOT save ch1 as attempt output (would block retry).
     async_test_db.expunge_all()
+    failed = await async_test_db.get(TranslationTask, task.task_id)
+    assert failed is not None and failed.status == State.RECOVERING
+    assert failed.error is not None and "Duplicate output stream" in failed.error
     failures = list(
         await async_test_db.scalars(
             select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
@@ -858,6 +777,7 @@ async def test_duplicate_output_with_no_missing_chapters_retries_without_collidi
     await translate_submit(task.task_id)
     assert [_key_for(cid) for cid in client.submitted_custom_ids[1]] == [ch1]
     await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
     await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
@@ -871,82 +791,59 @@ async def test_duplicate_output_with_no_missing_chapters_retries_without_collidi
     assert [(r.chapter_id, r.payload) for r in final_records] == [(ch1, "Clean Retry")]
 
 
-async def test_transient_transport_error_preserves_state_and_fallback_rebuilds_valid_batch(
+async def test_transient_transport_errors_retry_in_place_without_rebilling(
     async_test_db: AsyncSession,
     sample_scenario: DatabaseScenario,
     patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store, _ = patched_env
+    store, dispatched = patched_env
     job_id, task, chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store)
     ch1, ch2 = chapter_ids
     cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
     cid2 = json.dumps({"chapter_id": str(ch2), "stream": "chapter"})
 
     attempt1: dict[str, object] = {"fetch_error": ConnectionError("temporary network drop")}
-    client = ScriptedBatchClient(
-        [
-            attempt1,
-            {"output": _ok_line(cid1, "Retry One") + _ok_line(cid2, "Retry Two")},
-        ]
-    )
+    client = ScriptedBatchClient([attempt1])
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
-    # Attempt 1: transient download failure during finalize must NOT archive a failure row.
+    # Attempt 1: transient download failure during collect must stay COLLECTING and retry collect without re-submitting.
     await translate_prepare(task.task_id)
     await translate_submit(task.task_id)
     await translate_poll(task.task_id)
     with pytest.raises(ConnectionError, match="temporary network drop"):
-        await translate_finalize(task.task_id)
+        await translate_collect(task.task_id)
 
     async_test_db.expunge_all()
+    stuck = await async_test_db.get(TranslationTask, task.task_id)
     attempts = list(
         await async_test_db.scalars(
             select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
         )
     )
+    assert stuck is not None and stuck.status == State.COLLECTING and stuck.failed_at is not None
     assert len(attempts) == 1 and attempts[0].error_file_id is None and attempts[0].error is None
 
-    # First retry: transient error during recover must propagate and keep provider_output_id intact.
-    await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
-    with pytest.raises(ConnectionError, match="temporary network drop"):
-        await translate_recover(task.task_id)
-
-    async_test_db.expunge_all()
-    still_recovering = await async_test_db.get(TranslationTask, task.task_id)
-    attempts = list(
-        await async_test_db.scalars(
-            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
-        )
-    )
-    assert still_recovering is not None and still_recovering.status == State.RECOVERING
-    assert len(attempts) == 1
-    assert attempts[0].provider_batch_id == "batch-1" and attempts[0].provider_output_id == "out-1"
-    assert attempts[0].error_file_id is None and attempts[0].error is None
-
-    # Second retry: provider output now downloads cleanly with ALL chapters valid.
-    # Fallback recovery avoids an empty batch by rebuilding all unarchived chapters without archiving a full partial.
+    # Retry resets COLLECTING -> PROCESSED and dispatches collect (zero provider re-submissions).
     attempt1.pop("fetch_error")
     attempt1["output"] = _ok_line(cid1, "Original One") + _ok_line(cid2, "Original Two")
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
-    await translate_recover(task.task_id)
+    dispatched[TRANSLATE_COLLECT].assert_called_with(str(task.task_id))
+    await translate_collect(task.task_id)
 
-    async_test_db.expunge_all()
-    attempts = list(
-        await async_test_db.scalars(
-            select(TranslationTaskAttempt)
-            .where(TranslationTaskAttempt.task_id == task.task_id)
-            .order_by(TranslationTaskAttempt.attempt_num)
-        )
-    )
-    assert [a.attempt_num for a in attempts] == [1, 2]
-    assert attempts[0].attempt_output_file_id is None and attempts[0].error_file_id is not None
+    # Transient S3 upload error during finalize must stay FINALIZING and retry finalize locally (0 provider fetches).
+    store.upload_error = ConnectionError("temporary S3 outage")
+    with pytest.raises(ConnectionError, match="temporary S3 outage"):
+        await translate_finalize(task.task_id)
+    store.upload_error = None
 
-    await translate_submit(task.task_id)
-    assert [_key_for(cid) for cid in client.submitted_custom_ids[1]] == [ch1, ch2]
-    await translate_poll(task.task_id)
+    fetch_calls_before = len(client.fetch_output_calls)
+    await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
+    dispatched[TRANSLATE_FINALIZE].assert_called_with(str(task.task_id))
     await translate_finalize(task.task_id)
 
+    assert len(client.submitted_custom_ids) == 1
+    assert len(client.fetch_output_calls) == fetch_calls_before
     async_test_db.expunge_all()
     done = await async_test_db.get(TranslationTask, task.task_id)
     assert done is not None and done.status == State.COMPLETE
@@ -968,7 +865,7 @@ def _qwen_response_err_line(custom_id: str, message: str, code: str) -> bytes:
     )
 
 
-async def test_finalize_decodes_provider_error_file_and_avoids_redundant_missing(
+async def test_collect_decodes_provider_error_file_and_avoids_redundant_missing(
     async_test_db: AsyncSession,
     sample_scenario: DatabaseScenario,
     patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
@@ -996,12 +893,12 @@ async def test_finalize_decodes_provider_error_file_and_avoids_redundant_missing
     await translate_prepare(task.task_id)
     await translate_submit(task.task_id)
     await translate_poll(task.task_id)
-    with pytest.raises(ValueError, match=r"data_inspection_failed.*inappropriate content"):
-        await translate_finalize(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
     failed = await async_test_db.get(TranslationTask, task.task_id)
-    assert failed is not None and failed.error is not None
+    assert failed is not None and failed.status == State.RECOVERING and failed.error is not None
     assert "data_inspection_failed" in failed.error
     assert "Input data may contain inappropriate content." in failed.error
 
@@ -1053,12 +950,13 @@ async def test_poll_failed_batch_surfaces_decoded_provider_error_file_reason(
 
     await translate_prepare(task.task_id)
     await translate_submit(task.task_id)
-    with pytest.raises(RuntimeError, match=r"data_inspection_failed.*inappropriate content"):
-        await translate_poll(task.task_id)
+    await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
     failed = await async_test_db.get(TranslationTask, task.task_id)
-    assert failed is not None and failed.error is not None
+    assert failed is not None and failed.status == State.RECOVERING and failed.error is not None
     assert "data_inspection_failed" in failed.error
     assert "completed without an output file ID" in failed.error
 

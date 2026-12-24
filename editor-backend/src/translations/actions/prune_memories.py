@@ -1,6 +1,5 @@
 """Prune persisted candidates through provider-neutral batch inference."""
 
-import logging
 from collections.abc import AsyncIterator, Callable, Collection
 from uuid import UUID
 
@@ -11,15 +10,18 @@ from src.translations.actions.actions import (
     ActionTaskContext,
     FinalStepSpec,
     PollSpec,
+    StepSoftFail,
     StepSpec,
-    TaskUpdate,
     register_steps,
 )
 from src.translations.actions.common.batch_attempts import (
     create_batch_attempt,
-    load_latest_attempt,
+    poll_batch_attempt,
     submit_batch_attempt,
 )
+from src.translations.actions.common.batch_collect import collect_batch_attempt
+from src.translations.actions.common.batch_finalize import finalize_batch_attempt
+from src.translations.actions.common.batch_recovery import plan_batch_retry, recover_batch_attempt
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
     StageTypes,
@@ -33,13 +35,6 @@ from src.translations.actions.common.memory_selections import (
     select_memories,
 )
 from src.translations.actions.common.prompts import format_memories
-from src.translations.actions.common.recovery import (
-    finalize_batch_attempt,
-    plan_batch_retry,
-    poll_batch_attempt,
-    recover_batch_attempt,
-)
-from src.translations.actions.common.task_updates import apply_task_update
 from src.translations.actions.configs import PruneMemoriesConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
 from src.translations.actions.registry import ACTION_CALLBACKS
@@ -56,6 +51,7 @@ from src.translations.codecs.registry import get_codec
 from src.translations.models import TranslationStage
 from src.translations.records import ChapterRecord, MemoriesRecord
 from src.translations.task_names import (
+    PRUNE_MEMORIES_COLLECT,
     PRUNE_MEMORIES_FINALIZE,
     PRUNE_MEMORIES_POLL,
     PRUNE_MEMORIES_PREPARE,
@@ -66,7 +62,6 @@ from src.translations.types import TranslationDataKey
 from src.translations.types import TranslationTaskStatus as State
 
 _LEASE_SECONDS = 300
-logger = logging.getLogger(__name__)
 
 
 async def _stage(context: ActionTaskContext) -> tuple[TranslationStage, PruneMemoriesConfig]:
@@ -145,12 +140,7 @@ async def submit(context: ActionTaskContext) -> None:
 
 async def poll(context: ActionTaskContext) -> bool:
     _, config = await _stage(context)
-    return await poll_batch_attempt(
-        context,
-        store=get_async_object_store(),
-        client=get_batch_client(config.model),
-        codec=get_codec(config.model),
-    )
+    return await poll_batch_attempt(context, client=get_batch_client(config.model))
 
 
 async def _load_candidates_by_chapter(
@@ -181,45 +171,38 @@ def _make_record_builder(
     return build_record
 
 
-@apply_task_update
-async def finalize(context: ActionTaskContext) -> TaskUpdate:
+async def collect(context: ActionTaskContext) -> None:
     stage, config = await _stage(context)
     store, codec = get_async_object_store(), get_codec(config.model)
-    client = get_batch_client(config.model)
     types = await stage_types(context.db, stage)
     candidates_by_chapter = await _load_candidates_by_chapter(context, store, stage, types)
-    return await finalize_batch_attempt(
+    await collect_batch_attempt(
         context,
         stage=stage,
         store=store,
-        client=client,
+        client=get_batch_client(config.model),
         codec=codec,
         stream="memories",
-        types=types,
         build_record=_make_record_builder(candidates_by_chapter),
     )
+
+
+async def finalize(context: ActionTaskContext) -> StepSoftFail | None:
+    stage, _ = await _stage(context)
+    store = get_async_object_store()
+    types = await stage_types(context.db, stage)
+    return (await finalize_batch_attempt(context, stage=stage, store=store, types=types)).soft_fail
 
 
 async def recover(context: ActionTaskContext) -> None:
     stage, config = await _stage(context)
     store = get_async_object_store()
     codec = get_codec(config.model)
-    client = get_batch_client(config.model)
     types = await stage_types(context.db, stage)
-    latest = await load_latest_attempt(context.db, context.task.task_id)
-    candidates_by_chapter = (
-        await _load_candidates_by_chapter(context, store, stage, types)
-        if latest is not None and latest.provider_output_id is not None
-        else {}
-    )
     await recover_batch_attempt(
         context,
         stage=stage,
         store=store,
-        client=client,
-        codec=codec,
-        stream="memories",
-        build_record=_make_record_builder(candidates_by_chapter),
         build_requests=lambda skip_ids: _encode_requests(
             context, store, stage, config, codec, types, skip_chapter_ids=skip_ids
         ),
@@ -251,15 +234,25 @@ STEPS: tuple[ActionStepSpec, ...] = (
         expect=State.PROCESSING,
         during=State.PROCESSING,
         finish=State.PROCESSED,
-        next_step=PRUNE_MEMORIES_FINALIZE,
+        next_step=PRUNE_MEMORIES_COLLECT,
         interval_seconds=60,
+    ),
+    StepSpec(
+        collect,
+        step_name=PRUNE_MEMORIES_COLLECT,
+        expect=State.PROCESSED,
+        during=State.COLLECTING,
+        finish=State.COLLECTED,
+        next_step=PRUNE_MEMORIES_FINALIZE,
+        lease_seconds=_LEASE_SECONDS,
     ),
     FinalStepSpec(
         finalize,
         step_name=PRUNE_MEMORIES_FINALIZE,
-        expect=State.PROCESSED,
+        expect=State.COLLECTED,
         during=State.FINALIZING,
         lease_seconds=_LEASE_SECONDS,
+        soft_fail=State.RECOVERING,
     ),
     StepSpec(
         recover,

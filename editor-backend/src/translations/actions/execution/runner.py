@@ -1,7 +1,5 @@
 import logging
 import uuid
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
 
@@ -17,38 +15,12 @@ from src.translations.actions.actions import (
     StepSoftFail,
     TaskSnapshot,
 )
-from src.translations.models import TranslationStage, TranslationTask, TranslationTaskAttempt
+from src.translations.models import TranslationStage, TranslationTask
 from src.translations.tasks.claims import claim_task, fail_claim, finish_claim, soft_fail_claim
 from src.translations.types import TranslationTaskStatus
 
 type StepOutcome = Literal["unclaimed", "advanced", "pending", "soft_failed"]
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class TaskFailureArchive:
-    attempt_id: uuid.UUID
-    request_file_id: uuid.UUID | None
-    attempt_output_file_id: uuid.UUID | None
-    error_file_id: uuid.UUID | None
-    provider_batch_id: str | None
-    provider_output_id: str | None
-    error: str
-
-
-class ArchiveFailureError(Exception):
-    def __init__(
-        self,
-        cause: Exception,
-        archive: TaskFailureArchive,
-        *,
-        # TODO(#222): Remove once collect -> finalize separates provider ingestion from local staging.
-        on_archive: Callable[[AsyncSession], Awaitable[None]] | None = None,
-    ) -> None:
-        super().__init__(str(cause))
-        self.cause = cause
-        self.archive = archive
-        self.on_archive = on_archive
 
 
 async def run_claimed_step(
@@ -157,32 +129,6 @@ async def run_claimed_step(
                         )
                         await session.commit()
                         outcome = "pending"
-        except ArchiveFailureError as archived_error:
-            archive = archived_error.archive
-            set_span_attributes(
-                step_span,
-                outcome="failed",
-                request_file_id=archive.request_file_id,
-                attempt_output_file_id=archive.attempt_output_file_id,
-                error_file_id=archive.error_file_id,
-                provider_batch_id=archive.provider_batch_id,
-                provider_output_id=archive.provider_output_id,
-            )
-            logger.exception("Translation step failed task_id=%s during=%s", task_id, during.value)
-            async with session_factory.begin() as session:
-                if await fail_claim(session, task_id, token, during=during, error=str(archived_error.cause)):
-                    await session.execute(
-                        update(TranslationTaskAttempt)
-                        .where(TranslationTaskAttempt.attempt_id == archive.attempt_id)
-                        .values(
-                            attempt_output_file_id=archive.attempt_output_file_id,
-                            error_file_id=archive.error_file_id,
-                            error=archive.error,
-                        )
-                    )
-                    if archived_error.on_archive is not None:
-                        await archived_error.on_archive(session)
-            raise archived_error.cause from None
         except Exception as error:
             set_span_attributes(step_span, outcome="failed")
             logger.exception("Translation step failed task_id=%s during=%s", task_id, during.value)

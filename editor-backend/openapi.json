@@ -15214,18 +15214,6 @@
             ],
             "title": "Claimexpiresat"
           },
-          "requestFileId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requestfileid"
-          },
           "outputFileId": {
             "anyOf": [
               {
@@ -15259,7 +15247,6 @@
           "failedAt",
           "error",
           "claimExpiresAt",
-          "requestFileId",
           "outputFileId"
         ],
         "title": "TranslationTaskRead"
@@ -15274,6 +15261,8 @@
           "submitting",
           "processing",
           "processed",
+          "collecting",
+          "collected",
           "finalizing",
           "recovering",
           "complete"

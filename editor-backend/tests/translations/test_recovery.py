@@ -1,5 +1,6 @@
 import json
-from collections.abc import AsyncIterable, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator
+from contextlib import asynccontextmanager
 from io import BytesIO
 from unittest.mock import AsyncMock
 from uuid import UUID
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.files.access import insert_file, upload_file
+from src.files.async_storage import AsyncObjectWriter
 from src.files.models import StoredFile
 from src.memory.models import Memory, MemoryGroup
 from src.memory.schemas import Memory as MemorySchema
@@ -125,6 +127,9 @@ class ScriptedBatchClient:
 
     async def poll_batch_job(self, job_id: BatchJobId) -> BatchJobPoll:
         spec = self._attempts[int(job_id.split("-")[1]) - 1]
+        poll_error = spec.get("poll_error")
+        if isinstance(poll_error, Exception):
+            raise poll_error
         if "failed" in spec:
             return BatchJobFailed(str(spec["failed"]))
         return BatchJobComplete(BatchOutputId(f"out-{job_id.split('-')[1]}"))
@@ -803,14 +808,29 @@ async def test_transient_transport_errors_retry_in_place_without_rebilling(
     cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
     cid2 = json.dumps({"chapter_id": str(ch2), "stream": "chapter"})
 
-    attempt1: dict[str, object] = {"fetch_error": ConnectionError("temporary network drop")}
+    attempt1: dict[str, object] = {
+        "poll_error": ConnectionError("temporary poll timeout"),
+        "fetch_error": ConnectionError("temporary network drop"),
+    }
     client = ScriptedBatchClient([attempt1])
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
-    # Attempt 1: transient download failure during collect must stay COLLECTING and retry collect without re-submitting.
+    # Attempt 1: transient poll failure must stay PROCESSING and retry poll without re-submitting.
     await translate_prepare(task.task_id)
     await translate_submit(task.task_id)
+    with pytest.raises(ConnectionError, match="temporary poll timeout"):
+        await translate_poll(task.task_id)
+
+    async_test_db.expunge_all()
+    stuck_poll = await async_test_db.get(TranslationTask, task.task_id)
+    assert stuck_poll is not None and stuck_poll.status == State.PROCESSING and stuck_poll.failed_at is not None
+
+    attempt1.pop("poll_error")
+    await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
+    dispatched[TRANSLATE_POLL].assert_called_with(str(task.task_id))
     await translate_poll(task.task_id)
+
+    # Transient download failure during collect must stay COLLECTING and retry collect without re-submitting.
     with pytest.raises(ConnectionError, match="temporary network drop"):
         await translate_collect(task.task_id)
 
@@ -975,3 +995,57 @@ async def test_poll_failed_batch_surfaces_decoded_provider_error_file_reason(
         and e.get("code") == "data_inspection_failed"
         for e in error_lines
     )
+
+
+async def test_recover_rolls_back_new_attempt_when_claim_is_lost(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, _ = patched_env
+    job_id, task, chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store)
+    ch1, _ = chapter_ids
+    cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
+
+    client = ScriptedBatchClient([{"output": _ok_line(cid1, "One")}])
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
+
+    await translate_prepare(task.task_id)
+    await translate_submit(task.task_id)
+    await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
+    await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
+
+    original_create = store.create
+
+    @asynccontextmanager
+    async def cancelling_create(
+        key: str,
+        *,
+        content_type: str,
+        content_encoding: str | None = None,
+    ) -> AsyncGenerator[AsyncObjectWriter]:
+        async with testing_async_session_local() as other_db:
+            await control_translation_job(
+                other_db, sample_scenario.users["admin"], job_id, "cancel", batch_id=task.batch_id
+            )
+        async with original_create(key, content_type=content_type, content_encoding=content_encoding) as writer:
+            yield writer
+
+    monkeypatch.setattr(store, "create", cancelling_create)
+
+    with pytest.raises(TranslationClaimLostError):
+        await translate_recover(task.task_id)
+
+    async_test_db.expunge_all()
+    attempts = list(
+        await async_test_db.scalars(
+            select(TranslationTaskAttempt)
+            .where(TranslationTaskAttempt.task_id == task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
+        )
+    )
+    assert [a.attempt_num for a in attempts] == [1]

@@ -3833,12 +3833,6 @@ components:
             type: string
           - type: 'null'
           title: Outputfileid
-        requestFileId:
-          anyOf:
-          - format: uuid
-            type: string
-          - type: 'null'
-          title: Requestfileid
         stageId:
           format: uuid
           title: Stageid
@@ -3862,7 +3856,6 @@ components:
       - failedAt
       - error
       - claimExpiresAt
-      - requestFileId
       - outputFileId
       title: TranslationTaskRead
       type: object
@@ -3875,6 +3868,8 @@ components:
       - submitting
       - processing
       - processed
+      - collecting
+      - collected
       - finalizing
       - recovering
       - complete

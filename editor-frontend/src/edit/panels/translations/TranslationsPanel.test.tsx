@@ -45,7 +45,6 @@ const batches: TranslationBatchDetail[] = Array.from({ length: 6 }, (_, index) =
 			failedAt: index === 2 ? "2026-09-18T00:00:00Z" : null,
 			error: index === 2 ? "Missing chapter" : null,
 			claimExpiresAt: null,
-			requestFileId: null,
 			outputFileId: null,
 		},
 	],

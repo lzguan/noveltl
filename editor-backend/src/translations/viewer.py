@@ -20,7 +20,7 @@ from src.translations.models import (
     TranslationJobChapter,
     TranslationStage,
     TranslationTask,
-    TranslationTaskFailure,
+    TranslationTaskAttempt,
 )
 from src.translations.queries import (
     batch_chapter_counts,
@@ -206,9 +206,12 @@ async def read_translation_task_failures(
 
     failure_rows = list(
         await db.scalars(
-            select(TranslationTaskFailure)
-            .where(TranslationTaskFailure.task_id == task_id)
-            .order_by(TranslationTaskFailure.attempt_num)
+            select(TranslationTaskAttempt)
+            .where(
+                TranslationTaskAttempt.task_id == task_id,
+                or_(TranslationTaskAttempt.error.is_not(None), TranslationTaskAttempt.error_file_id.is_not(None)),
+            )
+            .order_by(TranslationTaskAttempt.attempt_num)
         )
     )
     if not failure_rows:
@@ -228,7 +231,7 @@ async def read_translation_task_failures(
     file_ids = {
         file_id
         for row in failure_rows
-        for file_id in (row.partial_output_file_id, row.error_file_id)
+        for file_id in (row.attempt_output_file_id, row.error_file_id)
         if file_id is not None
     }
     files_by_id: dict[UUID, StoredFile] = {}
@@ -239,12 +242,12 @@ async def read_translation_task_failures(
 
     snapshots = [
         (
-            row.failure_id,
+            row.attempt_id,
             row.attempt_num,
             row.created_at,
             row.provider_batch_id,
             row.error,
-            row.partial_output_file_id,
+            row.attempt_output_file_id,
             row.error_file_id,
         )
         for row in failure_rows

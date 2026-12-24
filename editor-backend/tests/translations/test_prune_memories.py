@@ -17,10 +17,11 @@ from src.memory.types import Creator, MemoryType
 from src.translations.clients.batch_jobs import BatchJobComplete, BatchJobId, BatchJobPoll, BatchOutputId
 from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
 from src.translations.jsonl import encode_translation_record, iter_translation_records
-from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskFailure
+from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskAttempt
 from src.translations.records import ChapterRecord, MemoriesRecord, TranslationRecord
 from src.translations.schemas import TranslationJobCreate
 from src.translations.task_names import (
+    PRUNE_MEMORIES_COLLECT,
     PRUNE_MEMORIES_FINALIZE,
     PRUNE_MEMORIES_POLL,
     PRUNE_MEMORIES_PREPARE,
@@ -33,9 +34,15 @@ from test_support.test_data.scenarios import DatabaseScenario
 from tests.files.test_access import MemoryObjectStore
 
 # The registered Taskiq tasks: claim, run the step, then dispatch the next one.
-prepare, submit, poll, finalize = (
+prepare, submit, poll, collect, finalize = (
     run_step(name)
-    for name in (PRUNE_MEMORIES_PREPARE, PRUNE_MEMORIES_SUBMIT, PRUNE_MEMORIES_POLL, PRUNE_MEMORIES_FINALIZE)
+    for name in (
+        PRUNE_MEMORIES_PREPARE,
+        PRUNE_MEMORIES_SUBMIT,
+        PRUNE_MEMORIES_POLL,
+        PRUNE_MEMORIES_COLLECT,
+        PRUNE_MEMORIES_FINALIZE,
+    )
 )
 
 
@@ -168,7 +175,7 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
     monkeypatch.setattr("src.translations.actions.prune_memories.get_async_object_store", lambda: store)
     client = PruningClient(response)
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
-    for name in ("submit", "poll", "finalize"):
+    for name in ("submit", "poll", "collect", "finalize"):
         monkeypatch.setattr(step_task(f"src.translations.actions.prune_memories.{name}"), "kiq", AsyncMock())
 
     def check_dispatch(*args: object, **kwargs: object) -> None:
@@ -185,7 +192,10 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
         with pytest.raises(ConnectionError, match="upload interrupted"):
             await prepare(task_id)
         await async_test_db.refresh(task)
-        assert task.request_file_id is None
+        attempt = await async_test_db.scalar(
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id)
+        )
+        assert attempt is None
         assert task.failed_at is not None and task.status == State.PREPARING
         # Only the loader's file exists.
         assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == 1
@@ -193,7 +203,10 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
         return
     await prepare(task_id)
     await async_test_db.refresh(task)
-    assert task.status == State.PREPARED and task.request_file_id is not None
+    attempt = await async_test_db.scalar(
+        select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id)
+    )
+    assert task.status == State.PREPARED and attempt is not None and attempt.request_file_id is not None
     memory.memory_content = "Changed after loading"
     await async_test_db.commit()
     await submit(task_id)
@@ -206,18 +219,19 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
     await poll(task_id)
     count_before = await async_test_db.scalar(select(func.count()).select_from(StoredFile))
     assert count_before is not None
+    await collect(task_id)
     if response in ("[99]", "[true]"):
-        with pytest.raises(ValueError):
-            await finalize(task_id)
+        await finalize(task_id)
         await async_test_db.refresh(task)
         await async_test_db.refresh(following)
-        assert task.failed_at is not None and task.status == State.FINALIZING
+        await async_test_db.refresh(attempt)
+        assert task.failed_at is not None and task.status == State.RECOVERING
         assert task.output_file_id is None and following.status == State.WAITING
         failures = list(
-            await async_test_db.scalars(select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task_id))
+            await async_test_db.scalars(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
         )
         assert len(failures) == 1
-        assert failures[0].partial_output_file_id is None and failures[0].error_file_id is not None
+        assert failures[0].attempt_output_file_id is None and failures[0].error_file_id is not None
         assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == count_before + 1
         dispatch.assert_not_called()
         return

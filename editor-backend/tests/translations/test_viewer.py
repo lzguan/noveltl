@@ -20,7 +20,7 @@ from src.translations.models import (
     TranslationJobChapter,
     TranslationStage,
     TranslationTask,
-    TranslationTaskFailure,
+    TranslationTaskAttempt,
 )
 from src.translations.records import ChapterRecord
 from src.translations.service import TranslationNotFoundError
@@ -260,15 +260,25 @@ async def test_read_translation_task_failures_maps_chapters_and_enforces_scope(
     )
     partial_file_id = await insert_file(async_test_db, partial_upload)
     error_file_id = await insert_file(async_test_db, error_upload)
-    async_test_db.add(
-        TranslationTaskFailure(
-            task_id=task.task_id,
-            attempt_num=1,
-            partial_output_file_id=partial_file_id,
-            error_file_id=error_file_id,
-            provider_batch_id="batch-1",
-            error="Archived attempt 1: salvaged 1 chapter(s), 1 remaining",
-        )
+    async_test_db.add_all(
+        [
+            TranslationTaskAttempt(
+                task_id=task.task_id,
+                attempt_num=1,
+                attempt_output_file_id=partial_file_id,
+                error_file_id=error_file_id,
+                provider_batch_id="batch-1",
+                error="Archived attempt 1: salvaged 1 chapter(s), 1 remaining",
+            ),
+            TranslationTaskAttempt(
+                task_id=task.task_id,
+                attempt_num=2,
+                attempt_output_file_id=partial_file_id,
+                error_file_id=None,
+                provider_batch_id="batch-2",
+                error=None,
+            ),
+        ]
     )
     await async_test_db.commit()
 

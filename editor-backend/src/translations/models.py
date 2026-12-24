@@ -93,15 +93,12 @@ class TranslationTask(Base):
         Enum(
             TranslationTaskStatus,
             native_enum=False,
-            length=10,
+            length=16,
             values_callable=lambda statuses: [status.value for status in statuses],
         ),
         nullable=False,
     )
-    request_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
     output_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
-    provider_batch_id: Mapped[str | None] = mapped_column(Text, nullable=True)
-    provider_output_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Failure preserves the lifecycle step so recovery can select the appropriate worker.
     failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -119,24 +116,25 @@ class TranslationTask(Base):
     )
 
 
-class TranslationTaskFailure(Base):
-    __tablename__ = "translation_task_failures"
+class TranslationTaskAttempt(Base):
+    __tablename__ = "translation_task_attempts"
 
-    failure_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
+    attempt_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=func.gen_random_uuid())
     task_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("translation_tasks.task_id", ondelete="CASCADE"), nullable=False, index=True
     )
     attempt_num: Mapped[int] = mapped_column(Integer, nullable=False)
     request_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
-    partial_output_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
+    attempt_output_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
     error_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.file_id"), nullable=True)
     provider_batch_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     provider_output_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provider_batch_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         UniqueConstraint("task_id", "attempt_num"),
-        CheckConstraint("attempt_num >= 1", name="ck_translation_task_failure_attempt_num"),
+        CheckConstraint("attempt_num >= 1", name="ck_translation_task_attempt_attempt_num"),
     )
 
 

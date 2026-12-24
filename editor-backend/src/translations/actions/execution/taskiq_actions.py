@@ -19,10 +19,11 @@ from src.translations.actions.actions import (
     ActionTask,
     ActionTaskContext,
     FinalStepSpec,
-    PollCallback,
     PollSpec,
     RetryPlan,
     RetryPlanner,
+    StepDecision,
+    StepSoftFail,
     StepSpec,
 )
 from src.translations.actions.execution.runner import ready_next_task, run_claimed_step
@@ -39,10 +40,17 @@ def get_taskiq_session_local() -> async_sessionmaker[AsyncSession]:
 logger = logging.getLogger(__name__)
 
 
-def _to_poll(action_callback: ActionCallback) -> PollCallback:
-    async def run(context: ActionTaskContext) -> bool:
-        await action_callback(context)
-        return True
+def _to_step(action_callback: ActionCallback) -> ActionCallback[StepDecision]:
+    async def run(context: ActionTaskContext) -> StepDecision:
+        result = await action_callback(context)
+        return result if isinstance(result, StepSoftFail) else "advance"
+
+    return run
+
+
+def _to_poll_step(poll_callback: ActionCallback[bool]) -> ActionCallback[StepDecision]:
+    async def run(context: ActionTaskContext) -> StepDecision:
+        return "advance" if await poll_callback(context) else "pending"
 
     return run
 
@@ -67,17 +75,20 @@ class TaskiqActionCallbacks(ActionCallbacks):
             case PollSpec():
                 if spec.interval_seconds <= 0:
                     raise ValueError("interval_seconds must be positive")
-                callback: PollCallback = spec.callback
-                next_step: str | None = spec.next_step
+                callback: ActionCallback[StepDecision] = _to_poll_step(spec.callback)
+                next_step = spec.next_step
                 interval_seconds = spec.interval_seconds
+                soft_fail = None
             case StepSpec():
-                callback = _to_poll(spec.callback)
+                callback = _to_step(spec.callback)
                 next_step = spec.next_step
                 interval_seconds = 60
+                soft_fail = spec.soft_fail
             case FinalStepSpec():
-                callback = _to_poll(spec.callback)
+                callback = _to_step(spec.callback)
                 next_step = None
                 interval_seconds = 60
+                soft_fail = spec.soft_fail
 
         if spec.lease_seconds <= 0:
             raise ValueError("lease_seconds must be positive")
@@ -99,10 +110,20 @@ class TaskiqActionCallbacks(ActionCallbacks):
                 duration=duration,
                 interval_seconds=interval_seconds,
                 step_name=spec.step_name,
+                soft_fail=soft_fail,
             )
             elapsed = time.monotonic() - started_at
             if outcome == "unclaimed":
                 logger.debug("Translation step unclaimed step=%s task_id=%s", spec.step_name, x)
+                return
+            if outcome == "soft_failed":
+                logger.warning(
+                    "Translation step soft-failed step=%s task_id=%s status=%s elapsed=%.1fs",
+                    spec.step_name,
+                    x,
+                    soft_fail.value if soft_fail is not None else "unknown",
+                    elapsed,
+                )
                 return
             if outcome == "pending":
                 logger.debug(

@@ -19,18 +19,12 @@ class TaskSnapshot:
     task_id: uuid.UUID
     stage_id: uuid.UUID
     batch_id: uuid.UUID
-    request_file_id: uuid.UUID | None
     output_file_id: uuid.UUID | None
-    provider_batch_id: str | None
-    provider_output_id: str | None
 
 
 @dataclass(frozen=True)
 class TaskUpdate:
-    request_file_id: uuid.UUID | None | UNSET = UNSET
     output_file_id: uuid.UUID | None | UNSET = UNSET
-    provider_batch_id: str | None | UNSET = UNSET
-    provider_output_id: str | None | UNSET = UNSET
 
 
 @dataclass(frozen=True)
@@ -39,8 +33,13 @@ class ActionTaskContext:
     task: TaskSnapshot
 
 
-type ActionCallback[R = None] = Callable[[ActionTaskContext], Awaitable[R]]
-type PollCallback = Callable[[ActionTaskContext], Awaitable[bool]]
+@dataclass(frozen=True)
+class StepSoftFail:
+    error: str
+
+
+type ActionCallback[R = None | StepSoftFail] = Callable[[ActionTaskContext], Awaitable[R]]
+type StepDecision = Literal["advance", "pending"] | StepSoftFail
 type ActionTask = Callable[[uuid.UUID], Awaitable[None]]
 
 
@@ -59,10 +58,7 @@ class ActionStep:
 @dataclass(frozen=True)
 class RetryPlan:
     status: TranslationTaskStatus
-    clear_request_file: bool = False
     clear_output_file: bool = False
-    clear_provider_batch: bool = False
-    clear_provider_output: bool = False
     clear_next_poll: bool = False
 
 
@@ -77,6 +73,8 @@ type NonCompleteTaskStatus = Literal[
     TranslationTaskStatus.SUBMITTING,
     TranslationTaskStatus.PROCESSING,
     TranslationTaskStatus.PROCESSED,
+    TranslationTaskStatus.COLLECTING,
+    TranslationTaskStatus.COLLECTED,
     TranslationTaskStatus.FINALIZING,
     TranslationTaskStatus.RECOVERING,
 ]
@@ -91,11 +89,12 @@ class StepSpec:
     finish: NonCompleteTaskStatus
     next_step: str
     lease_seconds: int = 300
+    soft_fail: NonCompleteTaskStatus | None = None
 
 
 @dataclass(frozen=True)
 class PollSpec:
-    callback: PollCallback
+    callback: ActionCallback[bool]
     step_name: str
     expect: NonCompleteTaskStatus
     during: NonCompleteTaskStatus
@@ -113,6 +112,7 @@ class FinalStepSpec:
     during: NonCompleteTaskStatus
     lease_seconds: int = 300
     finish: Literal[TranslationTaskStatus.COMPLETE] = TranslationTaskStatus.COMPLETE
+    soft_fail: NonCompleteTaskStatus | None = None
 
 
 type ActionStepSpec = StepSpec | PollSpec | FinalStepSpec
@@ -141,7 +141,13 @@ def register_steps(
         if step.step_name in by_name:
             raise ValueError(f"Duplicate action step name {step.step_name!r}")
         by_name[step.step_name] = step
+    expected_states = {step.expect for step in steps}
     for step in steps:
+        if isinstance(step, (StepSpec, FinalStepSpec)) and step.soft_fail is not None:
+            if step.soft_fail not in expected_states:
+                raise ValueError(
+                    f"Step {step.step_name!r} soft-fails to {step.soft_fail.value!r} but no step expects that status"
+                )
         if isinstance(step, FinalStepSpec):
             continue
         target = by_name.get(step.next_step)

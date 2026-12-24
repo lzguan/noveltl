@@ -87,10 +87,7 @@ async def retry_failed_tasks(
                     claim_token=None,
                     claim_expires_at=None,
                     next_poll_at=None if clear_next_poll else first.next_poll_at,
-                    request_file_id=None if plan.clear_request_file else first.request_file_id,
                     output_file_id=None if plan.clear_output_file else first.output_file_id,
-                    provider_batch_id=None if plan.clear_provider_batch else first.provider_batch_id,
-                    provider_output_id=None if plan.clear_provider_output else first.provider_output_id,
                 )
                 .returning(task_col.task_id, task_col.batch_id, poll_in.label("poll_in"))
                 .execution_options(synchronize_session=False)

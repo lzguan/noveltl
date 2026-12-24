@@ -1,6 +1,6 @@
 # Chapter-translation pipeline
 
-Code checked 2026-12-22. This is the batch chapter-translation subsystem, distinct
+Code checked 2026-12-24. This is the batch chapter-translation subsystem, distinct
 from the memory recording and glossary [term-naming jobs](memory-jobs.md).
 Term translations and conventions can be loaded as artifact streams and consumed
 as optional context by translation prompts.
@@ -13,10 +13,10 @@ as optional context by translation prompts.
 | Typed stage configs, signatures, input sources | [actions/configs.py](../../editor-backend/src/translations/actions/configs.py) (re-exported by [schemas.py](../../editor-backend/src/translations/schemas.py)) |
 | Public job/stage/task envelopes | [schemas.py](../../editor-backend/src/translations/schemas.py) |
 | Provider settings (`QwenSettings`, `OpenRouterSettings`) | [config.py](../../editor-backend/src/translations/config.py) |
-| Reading previous stage, building outputs, staging, storing files, batch recovery | [actions/common/](../../editor-backend/src/translations/actions/common/), [recovery.py](../../editor-backend/src/translations/actions/common/recovery.py) |
+| Reading previous stage, building outputs, staging, storing files, batch attempt lifecycle | [actions/common/](../../editor-backend/src/translations/actions/common/) (`batch_attempts.py`, `batch_collect.py`, `batch_finalize.py`, `batch_recovery.py`) |
 | Action modules (`load_inputs`, `filter_memories`, `prune_memories`, `translate`) | [actions/](../../editor-backend/src/translations/actions/) |
 | Action discovery and form metadata | [metadata.py](../../editor-backend/src/translations/metadata.py) |
-| Job/stage/batch/task, failure archive & staged output/accept models | [models.py](../../editor-backend/src/translations/models.py), [tasks/jobs.py](../../editor-backend/src/translations/tasks/jobs.py) |
+| Job/stage/batch/task, attempt history & staged output/accept models | [models.py](../../editor-backend/src/translations/models.py), [tasks/jobs.py](../../editor-backend/src/translations/tasks/jobs.py) |
 | Controls, retry planning/execution, dispatch reporting, shared read queries, output preview/accept | [service.py](../../editor-backend/src/translations/service.py), [tasks/retry.py](../../editor-backend/src/translations/tasks/retry.py), [queries.py](../../editor-backend/src/translations/queries.py), [viewer.py](../../editor-backend/src/translations/viewer.py), [outputs.py](../../editor-backend/src/translations/outputs.py), [router.py](../../editor-backend/src/translations/router.py) |
 | Worker callback contract, step specs, wrappers, runner | [actions.py](../../editor-backend/src/translations/actions/actions.py), [execution/](../../editor-backend/src/translations/actions/execution/), [runner.py](../../editor-backend/src/translations/actions/execution/runner.py) |
 | Lease ownership | [claims.py](../../editor-backend/src/translations/tasks/claims.py) |
@@ -30,30 +30,34 @@ The API and worker use `AsyncSession` throughout; `create_job` is async and
 commits the caller's session. Controls commit before awaiting dispatch.
 
 Step bodies are async: `ActionTaskContext.db` is an `AsyncSession`, callbacks
-return `Awaitable[None]` (polls `Awaitable[bool]`). Inputs, outputs, validation,
+return `Awaitable[None | StepSoftFail]` (polls `Awaitable[bool]`). Inputs, outputs, validation,
 and memory selection are async-generator pipelines (`src/lib/aiter.py`).
 `iter_batch_memories` streams with `db.stream(...)`; nothing else may query that
 session until the stream closes. Batch clients are async and open their HTTP
 client per operation. OpenRouter streams its upload body; Qwen spools it to a
 temp file first (the SDK reads files synchronously).
 
-Connections and leases: the runner loads the task's 7 scalar columns into a
-frozen `TaskSnapshot` ([actions.py](../../editor-backend/src/translations/actions/actions.py)),
-commits to release the connection, runs the step, then runs `finish_claim` and
-commits. Read helpers commit after reading and before slow I/O (`_stage`,
-`stage_types`, `batch_chapter_ids`, `resolve_inputs`, `get_file` before
-`fetch_file`, `store_lines` before upload). `store_lines`
+Connections and leases: the runner loads the task's 4 scalar columns (`task_id`,
+`stage_id`, `batch_id`, `output_file_id`) into a frozen `TaskSnapshot`
+([actions.py](../../editor-backend/src/translations/actions/actions.py)),
+commits to release the connection, runs the step, then runs `finish_claim` (or
+`soft_fail_claim` when a step returns `StepSoftFail`) and commits. Read helpers
+commit after reading and before slow I/O (`_stage`, `stage_types`,
+`batch_chapter_ids`, `resolve_inputs`, `get_file` before `fetch_file`,
+`load_latest_attempt`, `load_task_attempts_with_outputs`, `store_lines` before
+upload). `store_lines`
 ([files.py](../../editor-backend/src/translations/actions/common/files.py)) commits
-`insert_file` immediately after upload (before `finish_claim`). Steps return
-`TaskUpdate` patches applied via `@apply_task_update` / `write_task_update`
+`insert_file` immediately after upload (before `finish_claim`). Steps write task
+updates (`output_file_id`) via `write_task_update`
 ([task_updates.py](../../editor-backend/src/translations/actions/common/task_updates.py))
-as uncommitted Core `UPDATE`s on `context.db`; `@stage_chapter_outputs`
-([staging.py](../../editor-backend/src/translations/actions/common/staging.py)) sits
-inside `@apply_task_update` on `translate.finalize` so staged output upserts and
-task field updates land atomically behind `finish_claim`'s
-([claims.py](../../editor-backend/src/translations/tasks/claims.py)) lease fence.
-There is no mid-step lease renewal: a step must finish within its 300 s lease or
-it fails at the fence.
+and attempt updates (`TranslationTaskAttempt`) as uncommitted Core `INSERT`/
+`UPDATE`s on `context.db`; `translate.finalize` calls `stage_chapter_records`
+([staging.py](../../editor-backend/src/translations/actions/common/staging.py))
+on `FinalizeBatchResult.records` in that same uncommitted transaction so staged
+output upserts and task/attempt updates land atomically behind `finish_claim`'s
+or `soft_fail_claim`'s ([claims.py](../../editor-backend/src/translations/tasks/claims.py))
+lease fence. There is no mid-step lease renewal: a step must finish within its
+300 s lease or it fails at the fence.
 
 Steps run on taskiq ([broker.py](../../editor-backend/src/translations/broker.py),
 [taskiq_actions.py](../../editor-backend/src/translations/actions/execution/taskiq_actions.py)):
@@ -125,22 +129,21 @@ path.
   in `iter_initial_records` (and matched by `TermsInput` / `filter_memories`).
   When `title` is non-empty, `translate.prepare` instructs the model to emit
   `<title>...</title>` on the first line followed by a blank line and body;
-  `translate.finalize` parses `<title>...</title>` into `ChapterRecord.title`
+  `translate.collect` parses `<title>...</title>` into `ChapterRecord.title`
   (clamped to `MAX_CHAPTER_TITLE_LEN`, falling back to `None` if omitted).
-- `translate.finalize` is decorated with `@stage_chapter_outputs`
+- `translate.finalize` calls `finalize_batch_attempt`
+  ([batch_finalize.py](../../editor-backend/src/translations/actions/common/batch_finalize.py))
+  and passes `result.records` to `stage_chapter_records`
   ([staging.py](../../editor-backend/src/translations/actions/common/staging.py)),
   upserting translated chapter title and text into `TranslationChapterOutput`
   ([models.py](../../editor-backend/src/translations/models.py)) inside the guarded
-  completion transaction (`upsert_staged_chapter_outputs` skips no-op updates via
-  `IS DISTINCT FROM` so unchanged chapters retain their original `updated_at` /
-  `staged_at` across retries).
-- On partial batch failure, `translate.finalize` passes `on_salvaged` into
-  `finalize_batch_attempt` so salvaged `ChapterRecord`s are carried on
-  `ArchiveFailureError(..., on_archive=...)` and upserted into
-  `TranslationChapterOutput` inside `runner.py`'s `fail_claim` transaction
-  (lease-fenced alongside `TranslationTaskFailure`). `translate.recover`'s
-  unarchived fallback path likewise stages salvaged chapters inside
-  `finish_claim`; `already_archived` does not backfill pre-existing rows.
+  completion or soft-fail transaction (`upsert_staged_chapter_outputs` skips no-op
+  updates via `IS DISTINCT FROM` so unchanged chapters retain their original
+  `updated_at` / `staged_at` across retries). On clean completion, `result.records`
+  holds all merged attempts' records (committed alongside `output_file_id` and
+  `finish_claim`); on partial failure, `result.records` holds the latest attempt's
+  salvaged `attempt_output_file` records (committed alongside `soft_fail_claim`
+  into `RECOVERING`).
 - Preview, staged outputs + unstaged batch status (`GET /{jobId}/outputs?stageId=...`,
   requiring `stageId` with `TranslationReviewPanel` defaulting to the last
   `translate` stage; `stages` lists all `translate` stages including 0-count
@@ -172,7 +175,7 @@ is null or `> N`; `start < N` by default via `exclude_current_chapter`, else
 
 [Pruning selections](../../editor-backend/src/translations/actions/common/memory_selections.py)
 are strict integer indices into the previous stage's candidates (re-read in
-`finalize`). Duplicate/out-of-range indices and unmatched records fail; output
+`collect`). Duplicate/out-of-range indices and unmatched records fail; output
 retains original candidate order.
 
 ## Lifecycle, state machine, and partial-batch recovery
@@ -198,31 +201,30 @@ session factory and contain no dispatch.
     `RetryPlanner` (`plan_retry`) on the earliest incomplete stage, clears `failed_at`/`error`
     on any later failed tasks in that batch, and returns `RetryDispatch` items.
 - **Batch action state machine (`translate` and `prune_memories`):**
-  - Normal path: `READY → PREPARING (prepare) → PREPARED → SUBMITTING (submit) → PROCESSING (poll) → PROCESSED → FINALIZING (finalize) → COMPLETE`.
-  - Recovery path: `RECOVERING (recover) → PREPARED → SUBMITTING (submit) → ...`.
-  - `plan_batch_retry` ([recovery.py](../../editor-backend/src/translations/actions/common/recovery.py)):
-    - `WAITING`/`READY`/`PREPARING` → `READY` (clears all file/provider IDs).
-    - `PREPARED`/`SUBMITTING` → `PREPARED` if `request_file_id` exists (clearing provider IDs), else `READY`.
-    - `PROCESSING`/`PROCESSED`/`FINALIZING`: if `error == CANCELLED_ERROR`, resumes in place (`PROCESSING` or `PROCESSED`) preserving provider IDs; for any other failure with provider IDs set, transitions to `RECOVERING`.
+  - Normal path: `READY → PREPARING (prepare) → PREPARED → SUBMITTING (submit) → PROCESSING (poll) → PROCESSED → COLLECTING (collect) → COLLECTED → FINALIZING (finalize) → COMPLETE`.
+  - Soft-fail & recovery path: `FINALIZING (finalize)` returns `StepSoftFail` → `soft_fail_claim` marks `status = RECOVERING` with `failed_at`/`error` (without advancing `next_step` or raising) → user clicks Retry → `RECOVERING (recover) → PREPARED → SUBMITTING (submit) → ...`.
+  - `StepSpec` / `FinalStepSpec` declare an optional `soft_fail: NonCompleteTaskStatus | None` target (validated at `register_steps` to match a registered step's `expect` state). `runner.py:run_claimed_step` joins `TranslationStage` on its initial task load, wraps execution in a `translation.step` span ([logging_config.py](../../editor-backend/src/logging_config.py)), and commits uncommitted DB writes behind `finish_claim` (`"advanced"`) or `soft_fail_claim` (`"soft_failed"`). Plain exceptions fail the claim in place (`fail_claim`) without changing lifecycle status.
+  - `plan_batch_retry` ([batch_recovery.py](../../editor-backend/src/translations/actions/common/batch_recovery.py)): pure `match task.status` with no `CANCELLED_ERROR` branching:
+    - `WAITING`/`READY`/`PREPARING` → `READY` (`clear_output_file=True`).
+    - `PREPARED`/`SUBMITTING` → `PREPARED`.
+    - `PROCESSING` → `PROCESSING`.
+    - `PROCESSED`/`COLLECTING` → `PROCESSED`.
+    - `COLLECTED`/`FINALIZING` → `COLLECTED`.
     - `RECOVERING` → `RECOVERING`.
-  - `TranslationTaskStatus.RECOVERING` (`"recovering"`, 10 chars) fits the existing
-    `VARCHAR(10)` `translation_tasks.status` column without an `ALTER`.
-- **Failure archive and eager-archiving contracts:**
-  - `translation_task_failures` (`TranslationTaskFailure` in
-    [models.py](../../editor-backend/src/translations/models.py)) stores one row per failed
-    attempt (`UNIQUE(task_id, attempt_num)`, `attempt_num >= 1`, `ON DELETE CASCADE` on
-    `task_id`) holding `request_file_id`, `partial_output_file_id`, `error_file_id`,
-    `provider_batch_id`, `provider_output_id`, and `error`.
-  - **Lease-fenced archive writes & step spans:** `runner.py:run_claimed_step` joins `TranslationStage` on its initial task load, wraps step execution in a `translation.step` span ([logging_config.py](../../editor-backend/src/logging_config.py)) carrying job/stage/task/model/file/provider/outcome metadata, catches `ArchiveFailureError(cause, archive, on_archive=...)` to attach archived file IDs to the span, insert `TranslationTaskFailure`, and run `on_archive(session)` inside the same transaction as `fail_claim(...)` (**only if `fail_claim` still owns the claim**), then re-raises `cause`. Plain exceptions fail the claim without archiving.
-  - **Structured provider error decoding & failure inspector:** `BatchLineCodec.decode_errors` ([batch_lines.py](../../editor-backend/src/translations/codecs/batch_lines.py), implemented for OpenAI/Qwen in [openai_chat.py](../../editor-backend/src/translations/codecs/openai_chat.py)) decodes provider error streams into typed `FailureErrorEntry` JSONL rows ([records.py](../../editor-backend/src/translations/records.py)). `poll_batch_attempt` and `finalize_batch_attempt` surface decoded `[code] error` messages in `TranslationTask.error` and skip redundant `"missing"` rows for chapters explained by `provider_error`. `GET /translation-jobs/{jobId}/tasks/{taskId}/failures` ([viewer.py](../../editor-backend/src/translations/viewer.py), [router.py](../../editor-backend/src/translations/router.py)) streams archived `error_file_id` / `partial_output_file_id` after releasing the DB session (mapping `chapter_id → chapter_num` via `TranslationJobChapter`, returning no full prompt/output text), consumed lazily by [TaskFailureInspector.tsx](../../editor-frontend/src/edit/panels/translations/TaskFailureInspector.tsx) and [UnstagedChaptersDialog.tsx](../../editor-frontend/src/edit/panels/translations/UnstagedChaptersDialog.tsx).
-  - **`poll_batch_attempt` (`recovery.py`):** on `BatchJobFailed`, pulls the provider's separate error file via `client.fetch_batch_errors` (best-effort), writes `error_file_id`, and raises `ArchiveFailureError` (`partial_output_file_id=None`).
-  - **`finalize_batch_attempt` (`recovery.py`):** streams `client.fetch_batch_output` via `_parse_provider_output` alongside previously archived partials (`_load_archived_failures` / `_iter_archived_records`).
-    - All expected chapters present with zero errors → chains archived partials + new records through `output_records` and writes `output_file_id`.
-    - Any per-line failure, missing chapter, or `BatchOutputNotFoundError` (HTTP 404; live-verified against Qwen `files.content` raising `openai.NotFoundError`) → stores salvaged partials + combined JSONL audit log (`"output"`, `"provider_error"`, `"missing"`) and raises `ArchiveFailureError`. If `remaining_ids` is empty despite an error (e.g. duplicate line), skips writing `partial_output_file_id` so retries never submit an empty batch or collide with `archived_ids`.
-    - Transient transport/S3 errors propagate uncaught (no archive row written).
-  - **`recover_batch_attempt` (`recovery.py`):** checks `_load_archived_failures` (`_ArchivedFailure` row snapshots).
-    - **Already archived (normal path):** `(provider_batch_id, provider_output_id)` matches an existing row (or both are `None`) → **zero provider API calls**; rebuilds `request_file_id` skipping `archived_ids` and clears `provider_batch_id`/`provider_output_id`.
-    - **Not archived yet (fallback path for legacy stuck tasks or prior transient errors):** parses `old_provider_output_id` (treating `BatchOutputNotFoundError` as 0 salvaged, propagating transient errors), pulls `fetch_batch_errors`, writes partial/error/retry request files, inserts `TranslationTaskFailure` in the `finish_claim` transaction (rolls back on lost claim), and clears provider IDs.
+  - `translation_tasks.status` is `VARCHAR(16)` (widened from `VARCHAR(10)` alongside `translation_task_attempts` in migration `cf605f8418b5` so `"collecting"` fits).
+- **Per-attempt tracking (`translation_task_attempts`) and step ownership:**
+  - `translation_task_attempts` (`TranslationTaskAttempt` in [models.py](../../editor-backend/src/translations/models.py)) owns all per-attempt batch state (`UNIQUE(task_id, attempt_num)`, `attempt_num >= 1`, `ON DELETE CASCADE` on `task_id`): `request_file_id`, `provider_batch_id`, `provider_output_id`, `provider_batch_error`, `attempt_output_file_id`, `error_file_id`, and `error`. `TranslationTask` holds only orchestration state (`status`, `output_file_id`, `failed_at`, `error`, `next_poll_at`, claim fields).
+  - Single-writer progression across steps:
+    - **`prepare` / `recover` (`batch_attempts.py:create_batch_attempt`, `batch_recovery.py`):** inserts attempt `N` with `request_file_id` (single `INSERT ... SELECT coalesce(max(attempt_num), 0) + 1 ... RETURNING`). `recover_batch_attempt` is 100% local (zero provider calls), reading prior attempts' `attempt_output_file`s from object storage to rebuild requests for only missing chapters.
+    - **`submit` (`batch_attempts.py:submit_batch_attempt`):** loads latest attempt's `request_file_id`, calls `client.create_batch_job`, writes `provider_batch_id`.
+    - **`poll` (`batch_attempts.py:poll_batch_attempt`):** status-only check via `client.poll_batch_job`. On `BatchJobComplete`, writes `provider_output_id` and returns `True`; on `BatchJobFailed`, writes `provider_batch_error` and returns `True` (so `PROCESSING → PROCESSED` advances into `collect` for error-file decoding); never downloads files.
+    - **`collect` (`batch_collect.py:collect_batch_attempt`):** sole owner of `client.fetch_batch_output`, `client.fetch_batch_errors`, response/error decoding (`BatchLineCodec.decode_errors`), and `BatchOutputNotFoundError` handling. Writes `attempt_output_file_id`, `error_file_id`, and `error` on the latest attempt:
+      - If `provider_output_id is None` (failed provider batch): pulls `fetch_batch_errors`, writes `error_file_id` + summary `error`, leaves `attempt_output_file_id=None`.
+      - If all expected chapters decode cleanly with zero errors: writes `attempt_output_file_id` and leaves `error_file_id=None`, `error=None`.
+      - If any per-line error, missing chapter, or `BatchOutputNotFoundError` occurs: pulls `fetch_batch_errors`, skips redundant `"missing"` rows for chapters explained by `provider_error`, stores salvaged records (`attempt_output_file_id`, omitted if `remaining_ids` is empty so retries never collide) + combined JSONL `error_file_id` + summary `error`.
+      - Transient transport/S3 errors propagate uncaught so retrying `COLLECTING` re-runs `collect` in place without re-billing.
+    - **`finalize` (`batch_finalize.py:finalize_batch_attempt`):** 100% local (zero provider calls). If `latest.error` or `latest.error_file_id` is set, loads `latest.attempt_output_file` (if any) and returns `FinalizeBatchResult(soft_fail=StepSoftFail(...), records=...)`; otherwise merges all attempts' `attempt_output_file` records through `output_records`, uploads `output_file_id`, writes `TranslationTask.output_file_id`, and returns `FinalizeBatchResult(soft_fail=None, records=produced_records)`.
+  - **Failure inspector API:** `GET /translation-jobs/{jobId}/tasks/{taskId}/failures` ([viewer.py](../../editor-backend/src/translations/viewer.py), [router.py](../../editor-backend/src/translations/router.py)) queries `TranslationTaskAttempt` rows where `error IS NOT NULL OR error_file_id IS NOT NULL` (mapping `attempt_id → failure_id` for API compatibility), streams `error_file_id` / `attempt_output_file_id` after releasing the DB session (mapping `chapter_id → chapter_num` via `TranslationJobChapter`, returning no full prompt/output text), consumed lazily by [TaskFailureInspector.tsx](../../editor-frontend/src/edit/panels/translations/TaskFailureInspector.tsx) and [UnstagedChaptersDialog.tsx](../../editor-frontend/src/edit/panels/translations/UnstagedChaptersDialog.tsx).
 - [async_actions.py](../../editor-backend/src/translations/actions/execution/async_actions.py)
   (unaudited, for local eval use) runs a batch's stages in-process behind a
   shared semaphore, bypassing `control_translation_job`.

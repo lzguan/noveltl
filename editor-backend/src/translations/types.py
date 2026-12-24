@@ -133,6 +133,8 @@ class TranslationTaskStatus(StrEnum):
     SUBMITTING = "submitting"
     PROCESSING = "processing"
     PROCESSED = "processed"
+    COLLECTING = "collecting"
+    COLLECTED = "collected"
     FINALIZING = "finalizing"
     RECOVERING = "recovering"
     COMPLETE = "complete"

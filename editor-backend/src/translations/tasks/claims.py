@@ -94,6 +94,33 @@ async def finish_claim(
         raise TranslationClaimLostError(f"Lost translation task claim: {task_id}")
 
 
+async def soft_fail_claim(
+    db: AsyncSession,
+    task_id: UUID,
+    token: UUID,
+    *,
+    during: TranslationTaskStatus,
+    finish: TranslationTaskStatus,
+    error: str,
+) -> None:
+    """Release the claim, record failure, and transition status in one guarded update."""
+    owned = await db.scalar(
+        update(TranslationTask)
+        .where(_owned(task_id, token, during))
+        .values(
+            status=finish,
+            failed_at=func.clock_timestamp(),
+            error=error,
+            claim_token=None,
+            claim_expires_at=None,
+            next_poll_at=None,
+        )
+        .returning(TranslationTask.task_id)
+    )
+    if owned is None:
+        raise TranslationClaimLostError(f"Lost translation task claim: {task_id}")
+
+
 async def fail_claim(
     db: AsyncSession, task_id: UUID, token: UUID, *, during: TranslationTaskStatus, error: str
 ) -> bool:

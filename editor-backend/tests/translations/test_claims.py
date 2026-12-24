@@ -2,20 +2,27 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from src.languages.models import Language
 from src.novels.constants import NovelType
 from src.novels.models import Novel, SourceWork
-from src.translations.models import TranslationBatch, TranslationJob, TranslationStage, TranslationTask
+from src.translations.models import (
+    TranslationBatch,
+    TranslationJob,
+    TranslationStage,
+    TranslationTask,
+    TranslationTaskAttempt,
+)
 from src.translations.tasks.claims import (
     POLL_GATE_SLACK,
     TranslationClaimLostError,
     claim_task,
     fail_claim,
     finish_claim,
+    soft_fail_claim,
 )
 from src.translations.types import TranslationTaskStatus as State
 
@@ -109,19 +116,17 @@ async def test_stale_callback_writes_roll_back(
             await expire(db, task_id)
             if replace:
                 assert await acquire(db, task_id, replacement)
-        await stale.execute(
-            update(TranslationTask)
-            .where(TranslationTask.task_id == task_id)
-            .values(provider_batch_id="must not commit")
-        )
+        stale.add(TranslationTaskAttempt(task_id=task_id, attempt_num=1, provider_batch_id="must not commit"))
+        await stale.flush()
         with pytest.raises(TranslationClaimLostError):
             await finish_claim(stale, task_id, token, during=State.PREPARING, finish=State.PREPARED)
         await stale.rollback()
     async with testing_async_session_local.begin() as db:
         assert not await fail_claim(db, task_id, token, during=State.PREPARING, error="stale failure")
         task = await db.get(TranslationTask, task_id)
+        attempt = await db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
         assert task is not None
-        assert task.provider_batch_id is None and task.failed_at is None
+        assert attempt is None and task.failed_at is None
         assert task.claim_token == (replacement if replace else token)
 
 
@@ -132,16 +137,66 @@ async def test_complete_claim_commits_callback_fields_and_releases(
     async with testing_async_session_local.begin() as db:
         assert await acquire(db, task_id, token)
     async with testing_async_session_local.begin() as db:
-        await db.execute(
-            update(TranslationTask).where(TranslationTask.task_id == task_id).values(provider_batch_id="provider-job")
-        )
+        db.add(TranslationTaskAttempt(task_id=task_id, attempt_num=1, provider_batch_id="provider-job"))
         await finish_claim(db, task_id, token, during=State.PREPARING, finish=State.PREPARED)
     async with testing_async_session_local.begin() as db:
         task = await db.get(TranslationTask, task_id)
-        assert task is not None
-        assert task.status == State.PREPARED and task.provider_batch_id == "provider-job"
+        attempt = await db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
+        assert task is not None and attempt is not None
+        assert task.status == State.PREPARED and attempt.provider_batch_id == "provider-job"
         assert task.claim_token is None and task.claim_expires_at is None
         assert not await acquire(db, task_id, uuid4())
+
+
+async def test_soft_fail_claim_commits_writes_and_transitions_or_rolls_back_when_lost(
+    task_id: UUID, testing_async_session_local: async_sessionmaker[AsyncSession]
+) -> None:
+    token = uuid4()
+    async with testing_async_session_local.begin() as db:
+        assert await acquire(db, task_id, token)
+    async with testing_async_session_local() as stale:
+        await stale.get(TranslationTask, task_id)
+        async with testing_async_session_local.begin() as db:
+            await expire(db, task_id)
+        stale.add(TranslationTaskAttempt(task_id=task_id, attempt_num=1, provider_batch_id="stale"))
+        await stale.flush()
+        with pytest.raises(TranslationClaimLostError):
+            await soft_fail_claim(
+                stale,
+                task_id,
+                token,
+                during=State.PREPARING,
+                finish=State.RECOVERING,
+                error="stale soft fail",
+            )
+        await stale.rollback()
+
+    async with testing_async_session_local.begin() as db:
+        attempt = await db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
+        assert attempt is None
+
+    fresh_token = uuid4()
+    async with testing_async_session_local.begin() as db:
+        assert await acquire(db, task_id, fresh_token)
+    async with testing_async_session_local.begin() as db:
+        db.add(TranslationTaskAttempt(task_id=task_id, attempt_num=1, provider_batch_id="partial-work"))
+        await soft_fail_claim(
+            db,
+            task_id,
+            fresh_token,
+            during=State.PREPARING,
+            finish=State.RECOVERING,
+            error="1 chapter failed",
+        )
+
+    async with testing_async_session_local.begin() as db:
+        task = await db.get(TranslationTask, task_id)
+        attempt = await db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
+        assert task is not None and attempt is not None
+        assert task.status == State.RECOVERING
+        assert task.failed_at is not None and task.error == "1 chapter failed"
+        assert task.claim_token is None and task.claim_expires_at is None
+        assert attempt.provider_batch_id == "partial-work"
 
 
 @pytest.fixture

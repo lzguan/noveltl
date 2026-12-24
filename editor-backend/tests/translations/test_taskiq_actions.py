@@ -11,11 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from taskiq import InMemoryBroker, ScheduledTask, ScheduleSource
 from taskiq_redis import ListRedisScheduleSource
 
+from src.files.models import StoredFile
 from src.translations.actions.actions import (
     ActionTaskContext,
     FinalStepSpec,
     PollSpec,
     RetryPlan,
+    StepSoftFail,
     StepSpec,
     TaskUpdate,
     register_steps,
@@ -59,6 +61,21 @@ async def broker(
         await broker.shutdown()
 
 
+async def _seed_stored_file(session_local: async_sessionmaker[AsyncSession], key: str) -> UUID:
+    async with session_local.begin() as db:
+        stored = StoredFile(
+            storage_name="test",
+            bucket="test",
+            object_key=key,
+            content_type="application/jsonl",
+            byte_size=1,
+            sha256="0" * 64,
+        )
+        db.add(stored)
+        await db.flush()
+        return stored.file_id
+
+
 async def test_wrapper_commits_before_running_next_step(
     task_id: UUID,  # noqa: F811
     broker: InMemoryBroker,
@@ -66,13 +83,14 @@ async def test_wrapper_commits_before_running_next_step(
 ) -> None:
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     calls = []
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/committed.jsonl")
 
     @apply_task_update
     async def first(context: ActionTaskContext) -> TaskUpdate:
-        return TaskUpdate(provider_batch_id="committed")
+        return TaskUpdate(output_file_id=output_file_id)
 
     async def second(context: ActionTaskContext) -> None:
-        assert context.task.provider_batch_id == "committed"
+        assert context.task.output_file_id == output_file_id
         calls.append(context.task.task_id)
 
     register_steps(
@@ -210,15 +228,32 @@ def test_register_steps_validates_explicit_transitions(broker: InMemoryBroker) -
             retry_planner=_unused_retry,
         )
 
+    with pytest.raises(ValueError, match="soft-fails"):
+        register_steps(
+            TaskiqActionCallbacks(broker, RecordingSource(), {}),
+            (
+                FinalStepSpec(
+                    noop,
+                    step_name="a",
+                    expect=State.READY,
+                    during=State.FINALIZING,
+                    soft_fail=State.RECOVERING,
+                ),
+            ),
+            retry_planner=_unused_retry,
+        )
+
 
 async def test_step_starts_without_a_connection_and_reads_release_theirs(
     task_id: UUID,  # noqa: F811
     broker: InMemoryBroker,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
 ) -> None:
     # Steps await providers and the object store; the session must not hold a
     # connection (or an open transaction) across that I/O.
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     observed: list[bool] = []
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/staged.jsonl")
 
     @apply_task_update
     async def step(context: ActionTaskContext) -> TaskUpdate:
@@ -227,7 +262,7 @@ async def test_step_starts_without_a_connection_and_reads_release_theirs(
         observed.append(context.db.in_transaction())
         await context.db.commit()
         observed.append(context.db.in_transaction())
-        return TaskUpdate(provider_batch_id="staged after the last read")
+        return TaskUpdate(output_file_id=output_file_id)
 
     register_steps(
         callbacks,
@@ -246,10 +281,11 @@ async def test_wrapper_failure_rolls_back_and_blocks_retry(
 ) -> None:
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     calls = []
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/rolled-back.jsonl")
 
     async def failing(context: ActionTaskContext) -> None:
         calls.append(context.task.task_id)
-        await write_task_update(context, TaskUpdate(provider_batch_id="rolled-back"))
+        await write_task_update(context, TaskUpdate(output_file_id=output_file_id))
         raise ValueError("failed preparation")
 
     register_steps(
@@ -265,7 +301,7 @@ async def test_wrapper_failure_rolls_back_and_blocks_retry(
     async with testing_async_session_local() as db:
         task = await db.get(TranslationTask, task_id)
         assert task is not None
-        assert task.provider_batch_id is None and task.status == State.PREPARING
+        assert task.output_file_id is None and task.status == State.PREPARING
         assert task.failed_at is not None and task.error == "failed preparation"
 
 
@@ -411,6 +447,90 @@ async def test_exitpoint_does_not_advance_ineligible_tasks(
             task = await db.get(TranslationTask, next_task_id)
             assert task is not None and task.status == next_status
             assert (task.failed_at is not None) == failed
+
+
+async def test_soft_fail_commits_writes_transitions_status_and_skips_exitpoint(
+    task_id: UUID,  # noqa: F811
+    next_task_id: UUID,  # noqa: F811
+    broker: InMemoryBroker,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+) -> None:
+    callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/soft-fail-write.jsonl")
+
+    async def finalize(context: ActionTaskContext) -> StepSoftFail:
+        await write_task_update(context, TaskUpdate(output_file_id=output_file_id))
+        return StepSoftFail(error="1 chapter failed")
+
+    async def recover(context: ActionTaskContext) -> None:
+        pass
+
+    register_steps(
+        callbacks,
+        (
+            FinalStepSpec(
+                finalize,
+                step_name="test.soft_fail.finalize",
+                expect=State.READY,
+                during=State.FINALIZING,
+                soft_fail=State.RECOVERING,
+            ),
+            StepSpec(
+                recover,
+                step_name="test.soft_fail.recover",
+                expect=State.RECOVERING,
+                during=State.RECOVERING,
+                finish=State.READY,
+                next_step="test.soft_fail.finalize",
+            ),
+        ),
+        retry_planner=_unused_retry,
+    )
+
+    await callbacks.entrypoint(task_id)
+    async with testing_async_session_local() as db:
+        task = await db.get(TranslationTask, task_id)
+        next_task = await db.get(TranslationTask, next_task_id)
+        assert task is not None and next_task is not None
+        assert task.status == State.RECOVERING
+        assert task.failed_at is not None and task.error == "1 chapter failed"
+        assert task.claim_token is None and task.claim_expires_at is None
+        assert task.output_file_id == output_file_id
+        assert next_task.status == State.WAITING
+
+
+async def test_soft_fail_without_configured_status_rolls_back_and_fails_claim(
+    task_id: UUID,  # noqa: F811
+    broker: InMemoryBroker,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+) -> None:
+    callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/unconfigured-soft-fail.jsonl")
+
+    async def misconfigured(context: ActionTaskContext) -> StepSoftFail:
+        await write_task_update(context, TaskUpdate(output_file_id=output_file_id))
+        return StepSoftFail(error="unexpected soft fail")
+
+    register_steps(
+        callbacks,
+        (
+            FinalStepSpec(
+                misconfigured,
+                step_name="test.soft_fail.unconfigured",
+                expect=State.READY,
+                during=State.FINALIZING,
+            ),
+        ),
+        retry_planner=_unused_retry,
+    )
+
+    await callbacks.entrypoint(task_id)
+    async with testing_async_session_local() as db:
+        task = await db.get(TranslationTask, task_id)
+        assert task is not None
+        assert task.status == State.FINALIZING
+        assert task.failed_at is not None and task.error is not None and "soft_fail" in task.error
+        assert task.output_file_id is None
 
 
 @pytest.fixture

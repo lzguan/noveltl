@@ -18,10 +18,11 @@ from src.translations.actions.actions import (
     ActionTask,
     ActionTaskContext,
     FinalStepSpec,
-    PollCallback,
     PollSpec,
     RetryPlan,
     RetryPlanner,
+    StepDecision,
+    StepSoftFail,
     StepSpec,
     register_steps,
 )
@@ -33,7 +34,7 @@ from src.translations.types import ActionName, TranslationTaskStatus
 
 @dataclass(frozen=True)
 class _Step:
-    callback: PollCallback
+    callback: ActionCallback[StepDecision]
     step_name: str
     expect: TranslationTaskStatus
     during: TranslationTaskStatus
@@ -41,12 +42,20 @@ class _Step:
     next_step: str | None
     duration: timedelta
     interval_seconds: int
+    soft_fail: TranslationTaskStatus | None
 
 
-def _to_poll(action_callback: ActionCallback) -> PollCallback:
-    async def run(context: ActionTaskContext) -> bool:
-        await action_callback(context)
-        return True
+def _to_step(action_callback: ActionCallback) -> ActionCallback[StepDecision]:
+    async def run(context: ActionTaskContext) -> StepDecision:
+        result = await action_callback(context)
+        return result if isinstance(result, StepSoftFail) else "advance"
+
+    return run
+
+
+def _to_poll_step(poll_callback: ActionCallback[bool]) -> ActionCallback[StepDecision]:
+    async def run(context: ActionTaskContext) -> StepDecision:
+        return "advance" if await poll_callback(context) else "pending"
 
     return run
 
@@ -71,17 +80,20 @@ class AsyncActionCallbacks(ActionCallbacks):
             case PollSpec():
                 if spec.interval_seconds <= 0:
                     raise ValueError("interval_seconds must be positive")
-                callback: PollCallback = spec.callback
+                callback: ActionCallback[StepDecision] = _to_poll_step(spec.callback)
                 next_step: str | None = spec.next_step
                 interval_seconds = spec.interval_seconds
+                soft_fail: TranslationTaskStatus | None = None
             case StepSpec():
-                callback = _to_poll(spec.callback)
+                callback = _to_step(spec.callback)
                 next_step = spec.next_step
                 interval_seconds = 60
+                soft_fail = spec.soft_fail
             case FinalStepSpec():
-                callback = _to_poll(spec.callback)
+                callback = _to_step(spec.callback)
                 next_step = None
                 interval_seconds = 60
+                soft_fail = spec.soft_fail
 
         if spec.lease_seconds <= 0:
             raise ValueError("lease_seconds must be positive")
@@ -98,6 +110,7 @@ class AsyncActionCallbacks(ActionCallbacks):
             next_step,
             timedelta(seconds=spec.lease_seconds),
             interval_seconds,
+            soft_fail,
         )
         index = len(self._registered)
         self._registered.append(step)
@@ -126,6 +139,7 @@ class AsyncActionCallbacks(ActionCallbacks):
             duration=step.duration,
             interval_seconds=step.interval_seconds,
             step_name=step.step_name,
+            soft_fail=step.soft_fail,
         )
 
     async def _run_from(self, index: int, task_id: uuid.UUID) -> None:
@@ -133,7 +147,7 @@ class AsyncActionCallbacks(ActionCallbacks):
             step = self._registered[index]
             async with self._semaphore:
                 outcome = await self._claim_and_run(step, task_id)
-            if outcome == "unclaimed":
+            if outcome in ("unclaimed", "soft_failed"):
                 return
             if outcome == "pending":
                 await asyncio.sleep(step.interval_seconds)

@@ -17,6 +17,7 @@ from src.translations.actions.actions import (
     FinalStepSpec,
     PollSpec,
     RetryPlan,
+    StepSoftFail,
     StepSpec,
     TaskUpdate,
     register_steps,
@@ -227,6 +228,21 @@ def test_register_steps_validates_explicit_transitions(broker: InMemoryBroker) -
             retry_planner=_unused_retry,
         )
 
+    with pytest.raises(ValueError, match="soft-fails"):
+        register_steps(
+            TaskiqActionCallbacks(broker, RecordingSource(), {}),
+            (
+                FinalStepSpec(
+                    noop,
+                    step_name="a",
+                    expect=State.READY,
+                    during=State.FINALIZING,
+                    soft_fail=State.RECOVERING,
+                ),
+            ),
+            retry_planner=_unused_retry,
+        )
+
 
 async def test_step_starts_without_a_connection_and_reads_release_theirs(
     task_id: UUID,  # noqa: F811
@@ -431,6 +447,90 @@ async def test_exitpoint_does_not_advance_ineligible_tasks(
             task = await db.get(TranslationTask, next_task_id)
             assert task is not None and task.status == next_status
             assert (task.failed_at is not None) == failed
+
+
+async def test_soft_fail_commits_writes_transitions_status_and_skips_exitpoint(
+    task_id: UUID,  # noqa: F811
+    next_task_id: UUID,  # noqa: F811
+    broker: InMemoryBroker,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+) -> None:
+    callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/soft-fail-write.jsonl")
+
+    async def finalize(context: ActionTaskContext) -> StepSoftFail:
+        await write_task_update(context, TaskUpdate(output_file_id=output_file_id))
+        return StepSoftFail(error="1 chapter failed")
+
+    async def recover(context: ActionTaskContext) -> None:
+        pass
+
+    register_steps(
+        callbacks,
+        (
+            FinalStepSpec(
+                finalize,
+                step_name="test.soft_fail.finalize",
+                expect=State.READY,
+                during=State.FINALIZING,
+                soft_fail=State.RECOVERING,
+            ),
+            StepSpec(
+                recover,
+                step_name="test.soft_fail.recover",
+                expect=State.RECOVERING,
+                during=State.RECOVERING,
+                finish=State.READY,
+                next_step="test.soft_fail.finalize",
+            ),
+        ),
+        retry_planner=_unused_retry,
+    )
+
+    await callbacks.entrypoint(task_id)
+    async with testing_async_session_local() as db:
+        task = await db.get(TranslationTask, task_id)
+        next_task = await db.get(TranslationTask, next_task_id)
+        assert task is not None and next_task is not None
+        assert task.status == State.RECOVERING
+        assert task.failed_at is not None and task.error == "1 chapter failed"
+        assert task.claim_token is None and task.claim_expires_at is None
+        assert task.output_file_id == output_file_id
+        assert next_task.status == State.WAITING
+
+
+async def test_soft_fail_without_configured_status_rolls_back_and_fails_claim(
+    task_id: UUID,  # noqa: F811
+    broker: InMemoryBroker,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+) -> None:
+    callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/unconfigured-soft-fail.jsonl")
+
+    async def misconfigured(context: ActionTaskContext) -> StepSoftFail:
+        await write_task_update(context, TaskUpdate(output_file_id=output_file_id))
+        return StepSoftFail(error="unexpected soft fail")
+
+    register_steps(
+        callbacks,
+        (
+            FinalStepSpec(
+                misconfigured,
+                step_name="test.soft_fail.unconfigured",
+                expect=State.READY,
+                during=State.FINALIZING,
+            ),
+        ),
+        retry_planner=_unused_retry,
+    )
+
+    await callbacks.entrypoint(task_id)
+    async with testing_async_session_local() as db:
+        task = await db.get(TranslationTask, task_id)
+        assert task is not None
+        assert task.status == State.FINALIZING
+        assert task.failed_at is not None and task.error is not None and "soft_fail" in task.error
+        assert task.output_file_id is None
 
 
 @pytest.fixture

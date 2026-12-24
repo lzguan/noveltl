@@ -10,12 +10,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
 from src.logging_config import set_span_attributes, span
-from src.translations.actions.actions import ActionTaskContext, PollCallback, TaskSnapshot
+from src.translations.actions.actions import (
+    ActionCallback,
+    ActionTaskContext,
+    StepDecision,
+    StepSoftFail,
+    TaskSnapshot,
+)
 from src.translations.models import TranslationStage, TranslationTask, TranslationTaskAttempt
-from src.translations.tasks.claims import claim_task, fail_claim, finish_claim
+from src.translations.tasks.claims import claim_task, fail_claim, finish_claim, soft_fail_claim
 from src.translations.types import TranslationTaskStatus
 
-type StepOutcome = Literal["unclaimed", "advanced", "pending"]
+type StepOutcome = Literal["unclaimed", "advanced", "pending", "soft_failed"]
 logger = logging.getLogger(__name__)
 
 
@@ -48,7 +54,7 @@ class ArchiveFailureError(Exception):
 async def run_claimed_step(
     session_factory: async_sessionmaker[AsyncSession],
     task_id: uuid.UUID,
-    f: PollCallback,
+    f: ActionCallback[StepDecision],
     *,
     expect: TranslationTaskStatus,
     during: TranslationTaskStatus,
@@ -56,6 +62,7 @@ async def run_claimed_step(
     duration: timedelta,
     interval_seconds: int,
     step_name: str | None = None,
+    soft_fail: TranslationTaskStatus | None = None,
 ) -> StepOutcome:
     token = uuid.uuid4()
     async with session_factory.begin() as session:
@@ -103,16 +110,53 @@ async def run_claimed_step(
     ) as step_span:
         try:
             async with session_factory() as session:
-                done = await f(ActionTaskContext(db=session, task=snapshot))
-                await finish_claim(
-                    session,
-                    task_id,
-                    token,
-                    during=during,
-                    finish=finish if done else expect,
-                    poll_interval=timedelta(seconds=interval_seconds) if not done else None,
-                )
-                await session.commit()
+                decision = await f(ActionTaskContext(db=session, task=snapshot))
+                match decision:
+                    case StepSoftFail(error=soft_error):
+                        if soft_fail is None:
+                            raise RuntimeError(
+                                f"Step {step_name or during.value!r} soft-failed without a soft_fail status"
+                            )
+                        await soft_fail_claim(
+                            session,
+                            task_id,
+                            token,
+                            during=during,
+                            finish=soft_fail,
+                            error=soft_error,
+                        )
+                        await session.commit()
+                        set_span_attributes(step_span, outcome="soft_failed", next_status=soft_fail.value)
+                        logger.warning(
+                            "Translation step soft-failed task_id=%s during=%s next_status=%s error=%s",
+                            task_id,
+                            during.value,
+                            soft_fail.value,
+                            soft_error,
+                        )
+                        return "soft_failed"
+                    case "advance":
+                        await finish_claim(
+                            session,
+                            task_id,
+                            token,
+                            during=during,
+                            finish=finish,
+                            poll_interval=None,
+                        )
+                        await session.commit()
+                        outcome: StepOutcome = "advanced"
+                    case "pending":
+                        await finish_claim(
+                            session,
+                            task_id,
+                            token,
+                            during=during,
+                            finish=expect,
+                            poll_interval=timedelta(seconds=interval_seconds),
+                        )
+                        await session.commit()
+                        outcome = "pending"
         except ArchiveFailureError as archived_error:
             archive = archived_error.archive
             set_span_attributes(
@@ -145,7 +189,6 @@ async def run_claimed_step(
             async with session_factory.begin() as session:
                 await fail_claim(session, task_id, token, during=during, error=str(error))
             raise
-        outcome: StepOutcome = "advanced" if done else "pending"
         set_span_attributes(step_span, outcome=outcome)
         return outcome
 

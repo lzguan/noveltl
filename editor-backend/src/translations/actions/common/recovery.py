@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequ
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import insert, select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.files.access import fetch_file
@@ -13,10 +13,10 @@ from src.files.async_storage import AsyncObjectStore
 from src.files.models import StoredFile
 from src.lib.aiter import achain, as_async_iter
 from src.translations.actions.actions import ActionTaskContext, RetryPlan, TaskUpdate
+from src.translations.actions.common.batch_attempts import create_batch_attempt, load_latest_attempt
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import StageTypes, batch_chapter_ids
 from src.translations.actions.common.outputs import output_records
-from src.translations.actions.common.task_updates import write_task_update
 from src.translations.actions.execution.runner import ArchiveFailureError, TaskFailureArchive
 from src.translations.clients.batch_jobs import (
     BatchJobClient,
@@ -29,7 +29,7 @@ from src.translations.clients.batch_jobs import (
 )
 from src.translations.codecs.batch_lines import BatchItemFailure, BatchItemSuccess, BatchLineCodec, RawBatchError
 from src.translations.jsonl import aiter_jsonl_lines, aiter_translation_records, encode_translation_record
-from src.translations.models import TranslationStage, TranslationTask, TranslationTaskFailure
+from src.translations.models import TranslationStage, TranslationTask, TranslationTaskAttempt
 from src.translations.records import FailureErrorEntry, TranslationRecord
 from src.translations.tasks.retry import CANCELLED_ERROR
 from src.translations.types import TranslationDataKey
@@ -39,10 +39,7 @@ logger = logging.getLogger(__name__)
 
 _REBUILD_FROM_READY = RetryPlan(
     status=State.READY,
-    clear_request_file=True,
     clear_output_file=True,
-    clear_provider_batch=True,
-    clear_provider_output=True,
     clear_next_poll=True,
 )
 
@@ -54,31 +51,18 @@ def plan_batch_retry(task: TranslationTask) -> RetryPlan:
     if status in (State.WAITING, State.READY, State.PREPARING):
         return _REBUILD_FROM_READY
     if status in (State.PREPARED, State.SUBMITTING):
-        if task.request_file_id is None:
-            return _REBUILD_FROM_READY
-        return RetryPlan(
-            status=State.PREPARED,
-            clear_provider_batch=True,
-            clear_provider_output=True,
-            clear_next_poll=True,
-        )
+        return RetryPlan(status=State.PREPARED, clear_next_poll=True)
     if status == State.PROCESSING:
-        if task.provider_batch_id is None:
-            if task.request_file_id is None:
-                return _REBUILD_FROM_READY
-            return RetryPlan(status=State.PREPARED, clear_provider_output=True, clear_next_poll=True)
         if task.error == CANCELLED_ERROR:
             return RetryPlan(status=State.PROCESSING)
         return RetryPlan(status=State.RECOVERING, clear_next_poll=True)
-    if status in (State.PROCESSED, State.FINALIZING):
-        if task.provider_output_id is None:
-            if task.provider_batch_id is not None:
-                if task.error == CANCELLED_ERROR:
-                    return RetryPlan(status=State.PROCESSING)
-                return RetryPlan(status=State.RECOVERING, clear_next_poll=True)
-            if task.request_file_id is not None:
-                return RetryPlan(status=State.PREPARED, clear_next_poll=True)
-            return _REBUILD_FROM_READY
+    if status in (State.PROCESSED, State.COLLECTING):
+        if task.error == CANCELLED_ERROR or status == State.COLLECTING:
+            return RetryPlan(status=State.PROCESSED, clear_next_poll=True)
+        return RetryPlan(status=State.RECOVERING, clear_next_poll=True)
+    if status == State.COLLECTED:
+        return RetryPlan(status=State.COLLECTED, clear_next_poll=True)
+    if status == State.FINALIZING:
         if task.error == CANCELLED_ERROR:
             return RetryPlan(status=State.PROCESSED, clear_next_poll=True)
         return RetryPlan(status=State.RECOVERING, clear_next_poll=True)
@@ -88,44 +72,66 @@ def plan_batch_retry(task: TranslationTask) -> RetryPlan:
 
 
 @dataclass(frozen=True)
-class _ArchivedFailure:
+class _TaskAttempt:
+    attempt_id: UUID
     attempt_num: int
+    request_file_id: UUID | None
     provider_batch_id: str | None
     provider_output_id: str | None
-    partial_output_file: StoredFile | None
+    error_file_id: UUID | None
+    error: str | None
+    attempt_output_file: StoredFile | None
 
 
-def _next_attempt_num(failures: Sequence[_ArchivedFailure]) -> int:
-    return (failures[-1].attempt_num + 1) if failures else 1
-
-
-async def _load_archived_failures(context: ActionTaskContext) -> tuple[_ArchivedFailure, ...]:
+async def _load_task_attempts(context: ActionTaskContext) -> tuple[_TaskAttempt, ...]:
     rows = (
         await context.db.execute(
             select(
-                TranslationTaskFailure.attempt_num,
-                TranslationTaskFailure.provider_batch_id,
-                TranslationTaskFailure.provider_output_id,
+                TranslationTaskAttempt.attempt_id,
+                TranslationTaskAttempt.attempt_num,
+                TranslationTaskAttempt.request_file_id,
+                TranslationTaskAttempt.provider_batch_id,
+                TranslationTaskAttempt.provider_output_id,
+                TranslationTaskAttempt.error_file_id,
+                TranslationTaskAttempt.error,
                 StoredFile,
             )
-            .outerjoin(StoredFile, StoredFile.file_id == TranslationTaskFailure.partial_output_file_id)
-            .where(TranslationTaskFailure.task_id == context.task.task_id)
-            .order_by(TranslationTaskFailure.attempt_num)
+            .outerjoin(StoredFile, StoredFile.file_id == TranslationTaskAttempt.attempt_output_file_id)
+            .where(TranslationTaskAttempt.task_id == context.task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
         )
     ).all()
     await context.db.commit()
     return tuple(
-        _ArchivedFailure(attempt_num, provider_batch_id, provider_output_id, stored_file)
-        for attempt_num, provider_batch_id, provider_output_id, stored_file in rows
+        _TaskAttempt(
+            attempt_id,
+            attempt_num,
+            request_file_id,
+            provider_batch_id,
+            provider_output_id,
+            error_file_id,
+            error,
+            stored_file,
+        )
+        for (
+            attempt_id,
+            attempt_num,
+            request_file_id,
+            provider_batch_id,
+            provider_output_id,
+            error_file_id,
+            error,
+            stored_file,
+        ) in rows
     )
 
 
-async def _iter_archived_records(
-    store: AsyncObjectStore, failures: Sequence[_ArchivedFailure]
+async def _iter_attempt_records(
+    store: AsyncObjectStore, attempts: Sequence[_TaskAttempt]
 ) -> AsyncIterator[TranslationRecord]:
-    for failure in failures:
-        if failure.partial_output_file is not None:
-            async for record in aiter_translation_records(fetch_file(store, failure.partial_output_file)):
+    for attempt in attempts:
+        if attempt.attempt_output_file is not None:
+            async for record in aiter_translation_records(fetch_file(store, attempt.attempt_output_file)):
                 yield record
 
 
@@ -295,9 +301,14 @@ async def poll_batch_attempt(
     client: BatchJobClient,
     codec: BatchLineCodec[TranslationDataKey],
 ) -> bool:
-    provider_batch_id = context.task.provider_batch_id
-    if provider_batch_id is None:
+    attempt = await load_latest_attempt(context.db, context.task.task_id)
+    if attempt is None or attempt.provider_batch_id is None:
         raise ValueError("Polling requires a provider batch ID")
+    attempt_id = attempt.attempt_id
+    request_file_id = attempt.request_file_id
+    provider_batch_id = attempt.provider_batch_id
+    await context.db.commit()
+
     result = await client.poll_batch_job(BatchJobId(provider_batch_id))
     match result:
         case BatchJobPending():
@@ -305,7 +316,11 @@ async def poll_batch_attempt(
         case BatchJobComplete(output_id=output_id):
             if not output_id:
                 raise ValueError("Batch client returned an empty output ID")
-            await write_task_update(context, TaskUpdate(provider_output_id=output_id))
+            await context.db.execute(
+                update(TranslationTaskAttempt)
+                .where(TranslationTaskAttempt.attempt_id == attempt_id)
+                .values(provider_output_id=output_id)
+            )
             logger.info(
                 "Batch ready task_id=%s provider_batch_id=%s provider_output_id=%s",
                 context.task.task_id,
@@ -314,7 +329,6 @@ async def poll_batch_attempt(
             )
             return True
         case BatchJobFailed(error=error):
-            failures = await _load_archived_failures(context)
             error_entries = await _fetch_provider_error_file(
                 client, codec, BatchJobId(provider_batch_id), context.task.task_id
             )
@@ -328,9 +342,9 @@ async def poll_batch_attempt(
             raise ArchiveFailureError(
                 cause,
                 TaskFailureArchive(
-                    attempt_num=_next_attempt_num(failures),
-                    request_file_id=context.task.request_file_id,
-                    partial_output_file_id=None,
+                    attempt_id=attempt_id,
+                    request_file_id=request_file_id,
+                    attempt_output_file_id=None,
                     error_file_id=error_file_id,
                     provider_batch_id=provider_batch_id,
                     provider_output_id=None,
@@ -352,14 +366,16 @@ async def finalize_batch_attempt(
     # TODO(#222): Remove once collect -> finalize handles local staging directly.
     on_salvaged: Callable[[AsyncSession, Sequence[TranslationRecord]], Awaitable[None]] | None = None,
 ) -> TaskUpdate:
-    if context.task.provider_output_id is None:
+    attempts = await _load_task_attempts(context)
+    latest = attempts[-1] if attempts else None
+    if latest is None or latest.provider_output_id is None:
         raise ValueError("Finalization requires a provider output ID")
 
     expected_chapters = set(await batch_chapter_ids(context, stage))
-    failures = await _load_archived_failures(context)
-    has_archived_partials = any(f.partial_output_file is not None for f in failures)
+    prior = attempts[:-1]
+    has_archived_partials = any(a.attempt_output_file is not None for a in prior)
     archived_ids = (
-        {record.chapter_id async for record in _iter_archived_records(store, failures)}
+        {record.chapter_id async for record in _iter_attempt_records(store, prior)}
         if has_archived_partials
         else set()
     )
@@ -368,7 +384,7 @@ async def finalize_batch_attempt(
         outcome = await _parse_provider_output(
             client=client,
             codec=codec,
-            provider_output_id=BatchOutputId(context.task.provider_output_id),
+            provider_output_id=BatchOutputId(latest.provider_output_id),
             stream=stream,
             expected_chapters=expected_chapters,
             archived_ids=archived_ids,
@@ -378,7 +394,7 @@ async def finalize_batch_attempt(
         logger.warning(
             "Provider output unavailable during finalize task_id=%s provider_output_id=%s: %s",
             context.task.task_id,
-            context.task.provider_output_id,
+            latest.provider_output_id,
             exc,
         )
         outcome = _ParsedProviderOutput(
@@ -391,7 +407,7 @@ async def finalize_batch_attempt(
     if not outcome.error_entries and not remaining_ids:
         new_records = as_async_iter(outcome.records.values())
         produced = (
-            achain(_iter_archived_records(store, failures), new_records) if has_archived_partials else new_records
+            achain(_iter_attempt_records(store, prior), new_records) if has_archived_partials else new_records
         )
         output = output_records(context, store, stage, produced, types)
         encoded = (encode_translation_record(record) async for record in output)
@@ -400,9 +416,9 @@ async def finalize_batch_attempt(
 
     error_entries = list(outcome.error_entries)
     provider_error_entries: list[FailureErrorEntry] = []
-    if context.task.provider_batch_id is not None:
+    if latest.provider_batch_id is not None:
         provider_error_entries = await _fetch_provider_error_file(
-            client, codec, BatchJobId(context.task.provider_batch_id), context.task.task_id
+            client, codec, BatchJobId(latest.provider_batch_id), context.task.task_id
         )
         error_entries.extend(provider_error_entries)
     explained_chapters = outcome.error_chapters | _error_entry_chapters(provider_error_entries)
@@ -417,7 +433,7 @@ async def finalize_batch_attempt(
         )
 
     salvaged_to_archive = outcome.records if remaining_ids else {}
-    partial_output_file_id = (
+    attempt_output_file_id = (
         await store_lines(
             context, store, as_async_iter(encode_translation_record(record) for record in salvaged_to_archive.values())
         )
@@ -435,9 +451,8 @@ async def finalize_batch_attempt(
         first_missing = min(remaining_ids)
         message = f"Missing {len(remaining_ids)} output record(s); first: {stream} for chapter {first_missing}"
 
-    attempt_num = _next_attempt_num(failures)
     summary = (
-        f"Archived attempt {attempt_num}: salvaged {len(salvaged_to_archive)} chapter(s), "
+        f"Archived attempt {latest.attempt_num}: salvaged {len(salvaged_to_archive)} chapter(s), "
         f"{len(remaining_ids)} remaining ({message})"
     )
     salvaged_records = tuple(salvaged_to_archive.values())
@@ -449,12 +464,12 @@ async def finalize_batch_attempt(
     raise ArchiveFailureError(
         ValueError(message),
         TaskFailureArchive(
-            attempt_num=attempt_num,
-            request_file_id=context.task.request_file_id,
-            partial_output_file_id=partial_output_file_id,
+            attempt_id=latest.attempt_id,
+            request_file_id=latest.request_file_id,
+            attempt_output_file_id=attempt_output_file_id,
             error_file_id=error_file_id,
-            provider_batch_id=context.task.provider_batch_id,
-            provider_output_id=context.task.provider_output_id,
+            provider_batch_id=latest.provider_batch_id,
+            provider_output_id=latest.provider_output_id,
             error=summary,
         ),
         on_archive=_on_archive if (on_salvaged is not None and salvaged_records) else None,
@@ -473,20 +488,18 @@ async def recover_batch_attempt(
     build_requests: Callable[[Collection[UUID]], AsyncIterator[bytes]],
     # TODO(#222): Remove once collect -> finalize eliminates provider-fetch fallback in recover.
     on_salvaged: Callable[[AsyncSession, Sequence[TranslationRecord]], Awaitable[None]] | None = None,
-) -> TaskUpdate:
+) -> None:
     expected_chapters = set(await batch_chapter_ids(context, stage))
-    failures = await _load_archived_failures(context)
-    archived_ids = {record.chapter_id async for record in _iter_archived_records(store, failures)}
+    attempts = await _load_task_attempts(context)
+    archived_ids = {record.chapter_id async for record in _iter_attempt_records(store, attempts)}
 
-    old_request_file_id = context.task.request_file_id
-    old_provider_batch_id = context.task.provider_batch_id
-    old_provider_output_id = context.task.provider_output_id
-    already_archived = (old_provider_batch_id is None and old_provider_output_id is None) or any(
-        f.provider_batch_id == old_provider_batch_id and f.provider_output_id == old_provider_output_id
-        for f in failures
-    )
-
-    if already_archived:
+    latest = attempts[-1] if attempts else None
+    if (
+        latest is None
+        or latest.error is not None
+        or latest.error_file_id is not None
+        or (latest.provider_batch_id is None and latest.provider_output_id is None)
+    ):
         completed_ids = set(archived_ids)
         remaining_ids = expected_chapters - completed_ids
         if not remaining_ids:
@@ -497,26 +510,23 @@ async def recover_batch_attempt(
             completed_ids = set()
             remaining_ids = set(expected_chapters)
         new_request_file_id = await store_lines(context, store, build_requests(completed_ids))
+        await create_batch_attempt(context.db, context.task.task_id, request_file_id=new_request_file_id)
         logger.info(
             "Batch recovery prepared retry from archived partials task_id=%s remaining=%s",
             context.task.task_id,
             len(remaining_ids),
         )
-        return TaskUpdate(
-            request_file_id=new_request_file_id,
-            provider_batch_id=None,
-            provider_output_id=None,
-        )
+        return
 
     salvaged: dict[UUID, TranslationRecord] = {}
     recorded_error_chapters: set[UUID] = set()
     error_entries: list[FailureErrorEntry] = []
-    if old_provider_output_id is not None:
+    if latest.provider_output_id is not None:
         try:
             outcome = await _parse_provider_output(
                 client=client,
                 codec=codec,
-                provider_output_id=BatchOutputId(old_provider_output_id),
+                provider_output_id=BatchOutputId(latest.provider_output_id),
                 stream=stream,
                 expected_chapters=expected_chapters,
                 archived_ids=archived_ids,
@@ -529,14 +539,14 @@ async def recover_batch_attempt(
             logger.warning(
                 "Provider output unavailable during recovery task_id=%s provider_output_id=%s: %s",
                 context.task.task_id,
-                old_provider_output_id,
+                latest.provider_output_id,
                 exc,
             )
             error_entries = [FailureErrorEntry(source="provider_error", error=f"Provider output unavailable: {exc}")]
 
-    if old_provider_batch_id is not None:
+    if latest.provider_batch_id is not None:
         provider_error_entries = await _fetch_provider_error_file(
-            client, codec, BatchJobId(old_provider_batch_id), context.task.task_id
+            client, codec, BatchJobId(latest.provider_batch_id), context.task.task_id
         )
         error_entries.extend(provider_error_entries)
         recorded_error_chapters |= _error_entry_chapters(provider_error_entries)
@@ -544,8 +554,6 @@ async def recover_batch_attempt(
     completed_ids = archived_ids | salvaged.keys()
     remaining_ids = expected_chapters - completed_ids
     if not remaining_ids:
-        # Provider output actually contained every remaining chapter (e.g. finalize failed on a transient S3 error).
-        # Avoid submitting an empty batch by rebuilding all unarchived chapters without recording a false partial.
         logger.warning(
             "Recovery found all chapters valid task_id=%s; rebuilding %d unarchived chapter(s)",
             context.task.task_id,
@@ -565,7 +573,7 @@ async def recover_batch_attempt(
             )
         )
 
-    partial_output_file_id = (
+    attempt_output_file_id = (
         await store_lines(
             context, store, as_async_iter(encode_translation_record(record) for record in salvaged.values())
         )
@@ -575,33 +583,26 @@ async def recover_batch_attempt(
     error_file_id = await _store_error_entries(context, store, error_entries)
     new_request_file_id = await store_lines(context, store, build_requests(completed_ids))
 
-    attempt_num = _next_attempt_num(failures)
     summary = (
-        f"Archived attempt {attempt_num}: salvaged {len(salvaged)} chapter(s), retrying {len(remaining_ids)} chapter(s)"
+        f"Archived attempt {latest.attempt_num}: salvaged {len(salvaged)} chapter(s), "
+        f"retrying {len(remaining_ids)} chapter(s)"
     )
     await context.db.execute(
-        insert(TranslationTaskFailure).values(
-            task_id=context.task.task_id,
-            attempt_num=attempt_num,
-            request_file_id=old_request_file_id,
-            partial_output_file_id=partial_output_file_id,
+        update(TranslationTaskAttempt)
+        .where(TranslationTaskAttempt.attempt_id == latest.attempt_id)
+        .values(
+            attempt_output_file_id=attempt_output_file_id,
             error_file_id=error_file_id,
-            provider_batch_id=old_provider_batch_id,
-            provider_output_id=old_provider_output_id,
             error=summary,
         )
     )
+    await create_batch_attempt(context.db, context.task.task_id, request_file_id=new_request_file_id)
     if on_salvaged is not None and salvaged:
         await on_salvaged(context.db, tuple(salvaged.values()))
     logger.info(
         "Batch recovery prepared retry task_id=%s attempt=%s salvaged=%s remaining=%s",
         context.task.task_id,
-        attempt_num,
+        latest.attempt_num,
         len(salvaged),
         len(remaining_ids),
-    )
-    return TaskUpdate(
-        request_file_id=new_request_file_id,
-        provider_batch_id=None,
-        provider_output_id=None,
     )

@@ -17,7 +17,7 @@ from src.memory.types import Creator, MemoryType
 from src.translations.clients.batch_jobs import BatchJobComplete, BatchJobId, BatchJobPoll, BatchOutputId
 from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
 from src.translations.jsonl import encode_translation_record, iter_translation_records
-from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskFailure
+from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskAttempt
 from src.translations.records import ChapterRecord, MemoriesRecord, TranslationRecord
 from src.translations.schemas import TranslationJobCreate
 from src.translations.task_names import (
@@ -185,7 +185,10 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
         with pytest.raises(ConnectionError, match="upload interrupted"):
             await prepare(task_id)
         await async_test_db.refresh(task)
-        assert task.request_file_id is None
+        attempt = await async_test_db.scalar(
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id)
+        )
+        assert attempt is None
         assert task.failed_at is not None and task.status == State.PREPARING
         # Only the loader's file exists.
         assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == 1
@@ -193,7 +196,10 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
         return
     await prepare(task_id)
     await async_test_db.refresh(task)
-    assert task.status == State.PREPARED and task.request_file_id is not None
+    attempt = await async_test_db.scalar(
+        select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id)
+    )
+    assert task.status == State.PREPARED and attempt is not None and attempt.request_file_id is not None
     memory.memory_content = "Changed after loading"
     await async_test_db.commit()
     await submit(task_id)
@@ -211,13 +217,14 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
             await finalize(task_id)
         await async_test_db.refresh(task)
         await async_test_db.refresh(following)
+        await async_test_db.refresh(attempt)
         assert task.failed_at is not None and task.status == State.FINALIZING
         assert task.output_file_id is None and following.status == State.WAITING
         failures = list(
-            await async_test_db.scalars(select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task_id))
+            await async_test_db.scalars(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
         )
         assert len(failures) == 1
-        assert failures[0].partial_output_file_id is None and failures[0].error_file_id is not None
+        assert failures[0].attempt_output_file_id is None and failures[0].error_file_id is not None
         assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == count_before + 1
         dispatch.assert_not_called()
         return

@@ -21,7 +21,7 @@ from src.translations.models import (
     TranslationJobChapter,
     TranslationStage,
     TranslationTask,
-    TranslationTaskFailure,
+    TranslationTaskAttempt,
 )
 from src.translations.records import ChapterRecord
 from src.translations.schemas import TranslationJobCreate
@@ -114,7 +114,11 @@ async def _seed_translate_job(
     loaded_file_id = await insert_file(db, uploaded)
     loader.status, loader.output_file_id = State.COMPLETE, loaded_file_id
     translate_tasks[0].status = State.PROCESSED
-    translate_tasks[0].provider_output_id = "provider-output"
+    db.add(
+        TranslationTaskAttempt(
+            task_id=translate_tasks[0].task_id, attempt_num=1, provider_output_id="provider-output"
+        )
+    )
     await db.commit()
     return job_id, translate_tasks, chapter_ids
 
@@ -271,7 +275,11 @@ async def test_stage_chapter_outputs_keeps_separate_rows_per_stage(
     refreshed_second = await async_test_db.get(TranslationTask, second_task.task_id)
     assert refreshed_second is not None
     refreshed_second.status = State.PROCESSED
-    refreshed_second.provider_output_id = "provider-output-stage-2"
+    async_test_db.add(
+        TranslationTaskAttempt(
+            task_id=second_task.task_id, attempt_num=1, provider_output_id="provider-output-stage-2"
+        )
+    )
     await async_test_db.commit()
 
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", _output_client(chapter_ids, "Stage 2"))
@@ -326,10 +334,7 @@ async def test_stage_chapter_outputs_releases_db_transaction_during_storage_fetc
         task_id=task.task_id,
         stage_id=task.stage_id,
         batch_id=task.batch_id,
-        request_file_id=task.request_file_id,
         output_file_id=task.output_file_id,
-        provider_batch_id=task.provider_batch_id,
-        provider_output_id=task.provider_output_id,
     )
     context = ActionTaskContext(db=async_test_db, task=snapshot)
 
@@ -462,7 +467,9 @@ async def test_partial_failure_stages_salvaged_chapters_and_preserves_staged_at_
     refreshed.status = State.PROCESSED
     refreshed.failed_at = None
     refreshed.error = None
-    refreshed.provider_output_id = "provider-output-2"
+    async_test_db.add(
+        TranslationTaskAttempt(task_id=task.task_id, attempt_num=2, provider_output_id="provider-output-2")
+    )
     await async_test_db.commit()
 
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", RetryClient)
@@ -538,11 +545,11 @@ async def test_partial_failure_does_not_stage_when_claim_is_lost(
     staged_count = await async_test_db.scalar(
         select(func.count()).select_from(TranslationChapterOutput).where(TranslationChapterOutput.job_id == job_id)
     )
-    failure_count = await async_test_db.scalar(
-        select(func.count()).select_from(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+    attempt = await async_test_db.scalar(
+        select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
     )
     assert staged_count == 0
-    assert failure_count == 0
+    assert attempt is not None and attempt.error_file_id is None and attempt.attempt_output_file_id is None
 
 
 async def test_recover_unarchived_fallback_stages_salvaged_chapters(
@@ -567,8 +574,12 @@ async def test_recover_unarchived_fallback_stages_salvaged_chapters(
     ok_id = chapter_ids[0]
 
     task.status = State.RECOVERING
-    task.provider_batch_id = "provider-batch-unarchived"
-    task.provider_output_id = "provider-output-unarchived"
+    attempt = await async_test_db.scalar(
+        select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
+    )
+    assert attempt is not None
+    attempt.provider_batch_id = "provider-batch-unarchived"
+    attempt.provider_output_id = "provider-output-unarchived"
     await async_test_db.commit()
 
     partial_payload = (

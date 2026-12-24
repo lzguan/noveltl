@@ -19,18 +19,12 @@ class TaskSnapshot:
     task_id: uuid.UUID
     stage_id: uuid.UUID
     batch_id: uuid.UUID
-    request_file_id: uuid.UUID | None
     output_file_id: uuid.UUID | None
-    provider_batch_id: str | None
-    provider_output_id: str | None
 
 
 @dataclass(frozen=True)
 class TaskUpdate:
-    request_file_id: uuid.UUID | None | UNSET = UNSET
     output_file_id: uuid.UUID | None | UNSET = UNSET
-    provider_batch_id: str | None | UNSET = UNSET
-    provider_output_id: str | None | UNSET = UNSET
 
 
 @dataclass(frozen=True)
@@ -59,10 +53,7 @@ class ActionStep:
 @dataclass(frozen=True)
 class RetryPlan:
     status: TranslationTaskStatus
-    clear_request_file: bool = False
     clear_output_file: bool = False
-    clear_provider_batch: bool = False
-    clear_provider_output: bool = False
     clear_next_poll: bool = False
 
 
@@ -77,6 +68,8 @@ type NonCompleteTaskStatus = Literal[
     TranslationTaskStatus.SUBMITTING,
     TranslationTaskStatus.PROCESSING,
     TranslationTaskStatus.PROCESSED,
+    TranslationTaskStatus.COLLECTING,
+    TranslationTaskStatus.COLLECTED,
     TranslationTaskStatus.FINALIZING,
     TranslationTaskStatus.RECOVERING,
 ]

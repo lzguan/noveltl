@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from taskiq import InMemoryBroker, ScheduledTask, ScheduleSource
 from taskiq_redis import ListRedisScheduleSource
 
+from src.files.models import StoredFile
 from src.translations.actions.actions import (
     ActionTaskContext,
     FinalStepSpec,
@@ -59,6 +60,21 @@ async def broker(
         await broker.shutdown()
 
 
+async def _seed_stored_file(session_local: async_sessionmaker[AsyncSession], key: str) -> UUID:
+    async with session_local.begin() as db:
+        stored = StoredFile(
+            storage_name="test",
+            bucket="test",
+            object_key=key,
+            content_type="application/jsonl",
+            byte_size=1,
+            sha256="0" * 64,
+        )
+        db.add(stored)
+        await db.flush()
+        return stored.file_id
+
+
 async def test_wrapper_commits_before_running_next_step(
     task_id: UUID,  # noqa: F811
     broker: InMemoryBroker,
@@ -66,13 +82,14 @@ async def test_wrapper_commits_before_running_next_step(
 ) -> None:
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     calls = []
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/committed.jsonl")
 
     @apply_task_update
     async def first(context: ActionTaskContext) -> TaskUpdate:
-        return TaskUpdate(provider_batch_id="committed")
+        return TaskUpdate(output_file_id=output_file_id)
 
     async def second(context: ActionTaskContext) -> None:
-        assert context.task.provider_batch_id == "committed"
+        assert context.task.output_file_id == output_file_id
         calls.append(context.task.task_id)
 
     register_steps(
@@ -214,11 +231,13 @@ def test_register_steps_validates_explicit_transitions(broker: InMemoryBroker) -
 async def test_step_starts_without_a_connection_and_reads_release_theirs(
     task_id: UUID,  # noqa: F811
     broker: InMemoryBroker,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
 ) -> None:
     # Steps await providers and the object store; the session must not hold a
     # connection (or an open transaction) across that I/O.
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     observed: list[bool] = []
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/staged.jsonl")
 
     @apply_task_update
     async def step(context: ActionTaskContext) -> TaskUpdate:
@@ -227,7 +246,7 @@ async def test_step_starts_without_a_connection_and_reads_release_theirs(
         observed.append(context.db.in_transaction())
         await context.db.commit()
         observed.append(context.db.in_transaction())
-        return TaskUpdate(provider_batch_id="staged after the last read")
+        return TaskUpdate(output_file_id=output_file_id)
 
     register_steps(
         callbacks,
@@ -246,10 +265,11 @@ async def test_wrapper_failure_rolls_back_and_blocks_retry(
 ) -> None:
     callbacks = TaskiqActionCallbacks(broker, RecordingSource(), {})
     calls = []
+    output_file_id = await _seed_stored_file(testing_async_session_local, "translations/rolled-back.jsonl")
 
     async def failing(context: ActionTaskContext) -> None:
         calls.append(context.task.task_id)
-        await write_task_update(context, TaskUpdate(provider_batch_id="rolled-back"))
+        await write_task_update(context, TaskUpdate(output_file_id=output_file_id))
         raise ValueError("failed preparation")
 
     register_steps(
@@ -265,7 +285,7 @@ async def test_wrapper_failure_rolls_back_and_blocks_retry(
     async with testing_async_session_local() as db:
         task = await db.get(TranslationTask, task_id)
         assert task is not None
-        assert task.provider_batch_id is None and task.status == State.PREPARING
+        assert task.output_file_id is None and task.status == State.PREPARING
         assert task.failed_at is not None and task.error == "failed preparation"
 
 

@@ -8,7 +8,6 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.files.access import fetch_file, get_file
 from src.files.async_storage import AsyncObjectStore
 from src.files.dependencies import get_async_object_store
 from src.translations.actions.actions import (
@@ -20,6 +19,7 @@ from src.translations.actions.actions import (
     TaskUpdate,
     register_steps,
 )
+from src.translations.actions.common.batch_attempts import create_batch_attempt, submit_batch_attempt
 from src.translations.actions.common.files import store_lines
 from src.translations.actions.common.inputs import (
     StageTypes,
@@ -198,38 +198,21 @@ async def _encode_requests(
         yield codec.encode_request(item)
 
 
-@apply_task_update
-async def prepare(context: ActionTaskContext) -> TaskUpdate:
+async def prepare(context: ActionTaskContext) -> None:
     stage, config = await _stage(context)
     store, codec = get_async_object_store(), get_codec(config.model)
     types = await stage_types(context.db, stage)
     request_file_id = await store_lines(context, store, _encode_requests(context, store, stage, config, codec, types))
-    return TaskUpdate(request_file_id=request_file_id)
+    await create_batch_attempt(context.db, context.task.task_id, request_file_id=request_file_id)
 
 
-@apply_task_update
-async def submit(context: ActionTaskContext) -> TaskUpdate:
-    if context.task.provider_batch_id is not None:
-        return TaskUpdate()
-    if context.task.request_file_id is None:
-        raise ValueError("Submission requires a prepared request file")
+async def submit(context: ActionTaskContext) -> None:
     _, config = await _stage(context)
-    client = get_batch_client(config.model)
-    store = get_async_object_store()
-    request_file_id = context.task.request_file_id
-
-    stored_file = await get_file(context.db, request_file_id)
-    await context.db.commit()
-    job_id = await client.create_batch_job(fetch_file(store, stored_file))
-    if not job_id:
-        raise ValueError("Batch client returned an empty job ID")
-    logger.info(
-        "Translation batch submitted task_id=%s model=%s provider_batch_id=%s",
-        context.task.task_id,
-        config.model,
-        job_id,
+    await submit_batch_attempt(
+        context,
+        client=get_batch_client(config.model),
+        store=get_async_object_store(),
     )
-    return TaskUpdate(provider_batch_id=job_id)
 
 
 async def poll(context: ActionTaskContext) -> bool:
@@ -245,8 +228,6 @@ async def poll(context: ActionTaskContext) -> bool:
 @apply_task_update
 @stage_chapter_outputs
 async def finalize(context: ActionTaskContext) -> TaskUpdate:
-    if context.task.provider_output_id is None:
-        raise ValueError("Finalization requires a provider output ID")
     stage, config = await _stage(context)
     codec = get_codec(config.model)
     client = get_batch_client(config.model)
@@ -266,15 +247,14 @@ async def finalize(context: ActionTaskContext) -> TaskUpdate:
     )
 
 
-@apply_task_update
-async def recover(context: ActionTaskContext) -> TaskUpdate:
+async def recover(context: ActionTaskContext) -> None:
     stage, config = await _stage(context)
     store = get_async_object_store()
     codec = get_codec(config.model)
     client = get_batch_client(config.model)
     types = await stage_types(context.db, stage)
     job_id, stage_id = stage.job_id, stage.stage_id
-    return await recover_batch_attempt(
+    await recover_batch_attempt(
         context,
         stage=stage,
         store=store,

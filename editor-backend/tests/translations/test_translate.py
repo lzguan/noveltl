@@ -29,7 +29,7 @@ from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
 from src.translations.codecs.batch_lines import BatchItem, BatchItemResult
 from src.translations.codecs.registry import MODEL_CODECS
 from src.translations.jsonl import encode_translation_record, iter_translation_records
-from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskFailure
+from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskAttempt
 from src.translations.records import (
     ChapterRecord,
     ConventionContent,
@@ -266,9 +266,11 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
 
     async_test_db.expunge_all()
     task = await async_test_db.get(TranslationTask, task_id)
-    assert task is not None and task.status == State.PREPARED and task.request_file_id is not None
+    attempt = await async_test_db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
+    assert task is not None and task.status == State.PREPARED
+    assert attempt is not None and attempt.attempt_num == 1 and attempt.request_file_id is not None
     assert task.output_file_id is None and task.claim_token is None
-    stored = await async_test_db.get(StoredFile, task.request_file_id)
+    stored = await async_test_db.get(StoredFile, attempt.request_file_id)
     assert stored is not None
     assert worker.objects[stored.object_key] == b'{"encoded_by_adapter":true}\n' * len(chapter_ids)
     assert {item.key for item in recording_codec.items} == {
@@ -332,7 +334,8 @@ async def test_prepare_upload_failure_does_not_publish_input(
         await prepare(task_id)
     async_test_db.expunge_all()
     task = await async_test_db.get(TranslationTask, task_id)
-    assert task is not None and task.request_file_id is None and task.failed_at is not None
+    attempt = await async_test_db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
+    assert task is not None and attempt is None and task.failed_at is not None
     assert task.status == State.PREPARING
     # Only the loader's file exists.
     assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == 1
@@ -374,8 +377,9 @@ async def test_submission_and_polling_persist_progress_before_dispatch(
     def observe_poll_dispatch(*args: object, **kwargs: object) -> None:
         with testing_session_local() as db:
             task = db.get(TranslationTask, task_id)
+            attempt = db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
             assert task is not None and task.status == State.PROCESSING
-            assert task.provider_batch_id == "provider-job"
+            assert attempt is not None and attempt.provider_batch_id == "provider-job"
             assert task.claim_token is None and task.claim_expires_at is None
             assert task.failed_at is None
 
@@ -415,9 +419,10 @@ async def test_submission_and_polling_persist_progress_before_dispatch(
         await poll(task_id)
     async_test_db.expunge_all()
     task = await async_test_db.get(TranslationTask, task_id)
-    assert task is not None
+    attempt = await async_test_db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
+    assert task is not None and attempt is not None
     assert task.status == (State.PROCESSING if failed else State.PROCESSED)
-    assert task.provider_output_id == (None if failed else "provider-output")
+    assert attempt.provider_output_id == (None if failed else "provider-output")
     assert (task.failed_at is not None) == failed
     assert task.claim_token is None and task.claim_expires_at is None
     assert task.output_file_id is None
@@ -456,7 +461,7 @@ async def test_finalize_publishes_only_the_complete_state_after_translation(
     task = await async_test_db.get(TranslationTask, task_id)
     assert task is not None
     task.status = State.PROCESSED
-    task.provider_output_id = "provider-output"
+    async_test_db.add(TranslationTaskAttempt(task_id=task_id, attempt_num=1, provider_output_id="provider-output"))
     await async_test_db.commit()
 
     def line(chapter_id: UUID, stream: str = "chapter") -> bytes:
@@ -528,12 +533,12 @@ async def test_finalize_publishes_only_the_complete_state_after_translation(
         assert task.output_file_id is None
         failures = list(
             await async_test_db.scalars(
-                select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task_id)
+                select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id)
             )
         )
         if failure in ("download", "upload"):
             # Transient transport errors must not archive a failure or leave extra stored files.
-            assert failures == []
+            assert len(failures) == 1 and failures[0].error_file_id is None and failures[0].error is None
             assert len(worker.objects) == 1
             assert await async_test_db.scalar(select(func.count()).select_from(StoredFile)) == 1
         else:
@@ -619,9 +624,10 @@ async def test_prepare_and_finalize_translate_chapter_titles(
     # Finalize splits <title> into ChapterRecord.title and stores translated_title in staged outputs.
     async_test_db.expunge_all()
     task = await async_test_db.get(TranslationTask, task_id)
-    assert task is not None
+    attempt = await async_test_db.scalar(select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task_id))
+    assert task is not None and attempt is not None
     task.status = State.PROCESSED
-    task.provider_output_id = "provider-output-titled"
+    attempt.provider_output_id = "provider-output-titled"
     await async_test_db.commit()
 
     from pydantic import TypeAdapter

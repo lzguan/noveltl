@@ -30,7 +30,7 @@ from src.translations.models import (
     TranslationJobChapter,
     TranslationStage,
     TranslationTask,
-    TranslationTaskFailure,
+    TranslationTaskAttempt,
 )
 from src.translations.records import ChapterRecord, MemoriesRecord, TranslationRecord
 from src.translations.schemas import TranslationJobCreate
@@ -308,25 +308,25 @@ async def test_translate_partial_failure_recovers_only_failed_chapter_and_merges
     failed = await async_test_db.get(TranslationTask, task.task_id)
     assert failed is not None
     assert failed.status == State.FINALIZING and failed.failed_at is not None
-    first_request_file_id = failed.request_file_id
 
     # Failure archive is persisted immediately on finalize failure (before Retry is ever clicked).
     failures = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure)
-            .where(TranslationTaskFailure.task_id == task.task_id)
-            .order_by(TranslationTaskFailure.attempt_num)
+            select(TranslationTaskAttempt)
+            .where(TranslationTaskAttempt.task_id == task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
         )
     )
     assert len(failures) == 1
     assert failures[0].attempt_num == 1
-    assert failures[0].request_file_id == first_request_file_id
+    assert failures[0].request_file_id is not None
+    first_request_file_id = failures[0].request_file_id
     assert failures[0].provider_batch_id == "batch-1"
     assert failures[0].provider_output_id == "out-1"
-    assert failures[0].partial_output_file_id is not None
+    assert failures[0].attempt_output_file_id is not None
     assert failures[0].error_file_id is not None
 
-    partial_file = await async_test_db.get(StoredFile, failures[0].partial_output_file_id)
+    partial_file = await async_test_db.get(StoredFile, failures[0].attempt_output_file_id)
     error_file = await async_test_db.get(StoredFile, failures[0].error_file_id)
     assert partial_file is not None and error_file is not None
     salvaged_records = list(iter_translation_records([store.objects[partial_file.object_key]]))
@@ -352,10 +352,18 @@ async def test_translate_partial_failure_recovers_only_failed_chapter_and_merges
 
     async_test_db.expunge_all()
     recovered = await async_test_db.get(TranslationTask, task.task_id)
+    attempts = list(
+        await async_test_db.scalars(
+            select(TranslationTaskAttempt)
+            .where(TranslationTaskAttempt.task_id == task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
+        )
+    )
     assert recovered is not None
     assert recovered.status == State.PREPARED
-    assert recovered.provider_batch_id is None and recovered.provider_output_id is None
-    assert recovered.request_file_id is not None and recovered.request_file_id != first_request_file_id
+    assert [a.attempt_num for a in attempts] == [1, 2]
+    assert attempts[1].provider_batch_id is None and attempts[1].provider_output_id is None
+    assert attempts[1].request_file_id is not None and attempts[1].request_file_id != first_request_file_id
 
     # Attempt 2: submit only ch2 -> poll -> finalize merges ch1 + ch2 and stages both.
     await translate_submit(task.task_id)
@@ -432,13 +440,13 @@ async def test_multi_attempt_recovery_handles_batch_job_failed_between_attempts(
     async_test_db.expunge_all()
     poll_failures = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure)
-            .where(TranslationTaskFailure.task_id == task.task_id)
-            .order_by(TranslationTaskFailure.attempt_num)
+            select(TranslationTaskAttempt)
+            .where(TranslationTaskAttempt.task_id == task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
         )
     )
     assert [f.attempt_num for f in poll_failures] == [1, 2]
-    assert poll_failures[1].partial_output_file_id is None and poll_failures[1].error_file_id is not None
+    assert poll_failures[1].attempt_output_file_id is None and poll_failures[1].error_file_id is not None
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
     output_calls_before = len(client.fetch_output_calls)
@@ -466,15 +474,16 @@ async def test_multi_attempt_recovery_handles_batch_job_failed_between_attempts(
     async_test_db.expunge_all()
     failures = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure)
-            .where(TranslationTaskFailure.task_id == task.task_id)
-            .order_by(TranslationTaskFailure.attempt_num)
+            select(TranslationTaskAttempt)
+            .where(TranslationTaskAttempt.task_id == task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
         )
     )
-    assert [f.attempt_num for f in failures] == [1, 2, 3]
-    assert failures[0].partial_output_file_id is not None
-    assert failures[1].partial_output_file_id is None and failures[1].error_file_id is not None
-    assert failures[2].partial_output_file_id is not None
+    assert [f.attempt_num for f in failures] == [1, 2, 3, 4]
+    assert failures[0].attempt_output_file_id is not None
+    assert failures[1].attempt_output_file_id is None and failures[1].error_file_id is not None
+    assert failures[2].attempt_output_file_id is not None
+    assert failures[3].error is None and failures[3].error_file_id is None
 
     done = await async_test_db.get(TranslationTask, task.task_id)
     assert done is not None and done.status == State.COMPLETE and done.output_file_id is not None
@@ -575,11 +584,11 @@ async def test_prune_memories_partial_failure_recovers_only_failed_chapter(
     async_test_db.expunge_all()
     archived = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
         )
     )
     assert len(archived) == 1
-    assert archived[0].partial_output_file_id is not None and archived[0].error_file_id is not None
+    assert archived[0].attempt_output_file_id is not None and archived[0].error_file_id is not None
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
     output_calls_before = len(client.fetch_output_calls)
@@ -627,23 +636,29 @@ async def test_recover_rolls_back_failure_archive_when_claim_is_lost(
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
     task.status = State.RECOVERING
-    task.provider_batch_id = "batch-1"
-    task.provider_output_id = "out-1"
+    async_test_db.add(
+        TranslationTaskAttempt(
+            task_id=task.task_id, attempt_num=1, provider_batch_id="batch-1", provider_output_id="out-1"
+        )
+    )
     await async_test_db.commit()
 
     with pytest.raises(TranslationClaimLostError):
         await translate_recover(task.task_id)
 
     async_test_db.expunge_all()
-    failures = list(
+    attempts = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+            select(TranslationTaskAttempt)
+            .where(TranslationTaskAttempt.task_id == task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
         )
     )
-    assert failures == []
+    assert len(attempts) == 1
+    assert attempts[0].attempt_output_file_id is None and attempts[0].error_file_id is None
+    assert attempts[0].provider_batch_id == "batch-1" and attempts[0].provider_output_id == "out-1"
     refreshed = await async_test_db.get(TranslationTask, task.task_id)
     assert refreshed is not None and refreshed.status == State.RECOVERING and refreshed.failed_at is not None
-    assert refreshed.provider_batch_id == "batch-1" and refreshed.provider_output_id == "out-1"
 
 
 async def test_recover_falls_back_to_provider_salvage_when_attempt_not_archived(
@@ -667,12 +682,15 @@ async def test_recover_falls_back_to_provider_salvage_when_attempt_not_archived(
     )
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
-    # Simulate a pre-existing stuck task with no TranslationTaskFailure row yet.
+    # Simulate an unarchived attempt row (no error/output archived yet).
     task.status = State.FINALIZING
     task.failed_at = datetime.now(UTC)
     task.error = "legacy failure before eager archiving"
-    task.provider_batch_id = "batch-1"
-    task.provider_output_id = "out-1"
+    async_test_db.add(
+        TranslationTaskAttempt(
+            task_id=task.task_id, attempt_num=1, provider_batch_id="batch-1", provider_output_id="out-1"
+        )
+    )
     await async_test_db.commit()
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
@@ -720,20 +738,24 @@ async def test_finalize_skips_failure_archive_when_claim_is_lost(
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
     task.status = State.PROCESSED
-    task.provider_batch_id = "batch-1"
-    task.provider_output_id = "out-1"
+    async_test_db.add(
+        TranslationTaskAttempt(
+            task_id=task.task_id, attempt_num=1, provider_batch_id="batch-1", provider_output_id="out-1"
+        )
+    )
     await async_test_db.commit()
 
     with pytest.raises(ValueError, match="Missing 1 output record"):
         await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
-    failures = list(
+    attempts = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
         )
     )
-    assert failures == []
+    assert len(attempts) == 1
+    assert attempts[0].attempt_output_file_id is None and attempts[0].error_file_id is None
 
 
 async def test_recover_rebuilds_unarchived_chapters_when_provider_output_is_expired(
@@ -757,12 +779,15 @@ async def test_recover_rebuilds_unarchived_chapters_when_provider_output_is_expi
     )
     monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
 
-    # Simulate an unarchived task whose provider output file expired before recovery ran.
+    # Simulate an unarchived attempt whose provider output file expired before recovery ran.
     task.status = State.FINALIZING
     task.failed_at = datetime.now(UTC)
     task.error = "previous transient failure"
-    task.provider_batch_id = "batch-1"
-    task.provider_output_id = "out-1"
+    async_test_db.add(
+        TranslationTaskAttempt(
+            task_id=task.task_id, attempt_num=1, provider_batch_id="batch-1", provider_output_id="out-1"
+        )
+    )
     await async_test_db.commit()
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
@@ -771,15 +796,17 @@ async def test_recover_rebuilds_unarchived_chapters_when_provider_output_is_expi
     async_test_db.expunge_all()
     recovered = await async_test_db.get(TranslationTask, task.task_id)
     assert recovered is not None and recovered.status == State.PREPARED
-    assert recovered.provider_batch_id is None and recovered.provider_output_id is None
 
-    failures = list(
+    attempts = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+            select(TranslationTaskAttempt)
+            .where(TranslationTaskAttempt.task_id == task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
         )
     )
-    assert len(failures) == 1
-    assert failures[0].partial_output_file_id is None and failures[0].error_file_id is not None
+    assert [a.attempt_num for a in attempts] == [1, 2]
+    assert attempts[0].attempt_output_file_id is None and attempts[0].error_file_id is not None
+    assert attempts[1].provider_batch_id is None and attempts[1].provider_output_id is None
 
     await translate_submit(task.task_id)
     assert [_key_for(cid) for cid in client.submitted_custom_ids[0]] == [ch1, ch2]
@@ -820,11 +847,11 @@ async def test_duplicate_output_with_no_missing_chapters_retries_without_collidi
     async_test_db.expunge_all()
     failures = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
         )
     )
     assert len(failures) == 1
-    assert failures[0].partial_output_file_id is None and failures[0].error_file_id is not None
+    assert failures[0].attempt_output_file_id is None and failures[0].error_file_id is not None
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
     await translate_recover(task.task_id)
@@ -873,14 +900,12 @@ async def test_transient_transport_error_preserves_state_and_fallback_rebuilds_v
         await translate_finalize(task.task_id)
 
     async_test_db.expunge_all()
-    assert (
-        list(
-            await async_test_db.scalars(
-                select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
-            )
+    attempts = list(
+        await async_test_db.scalars(
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
         )
-        == []
     )
+    assert len(attempts) == 1 and attempts[0].error_file_id is None and attempts[0].error is None
 
     # First retry: transient error during recover must propagate and keep provider_output_id intact.
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
@@ -889,16 +914,15 @@ async def test_transient_transport_error_preserves_state_and_fallback_rebuilds_v
 
     async_test_db.expunge_all()
     still_recovering = await async_test_db.get(TranslationTask, task.task_id)
-    assert still_recovering is not None and still_recovering.status == State.RECOVERING
-    assert still_recovering.provider_batch_id == "batch-1" and still_recovering.provider_output_id == "out-1"
-    assert (
-        list(
-            await async_test_db.scalars(
-                select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
-            )
+    attempts = list(
+        await async_test_db.scalars(
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
         )
-        == []
     )
+    assert still_recovering is not None and still_recovering.status == State.RECOVERING
+    assert len(attempts) == 1
+    assert attempts[0].provider_batch_id == "batch-1" and attempts[0].provider_output_id == "out-1"
+    assert attempts[0].error_file_id is None and attempts[0].error is None
 
     # Second retry: provider output now downloads cleanly with ALL chapters valid.
     # Fallback recovery avoids an empty batch by rebuilding all unarchived chapters without archiving a full partial.
@@ -908,12 +932,15 @@ async def test_transient_transport_error_preserves_state_and_fallback_rebuilds_v
     await translate_recover(task.task_id)
 
     async_test_db.expunge_all()
-    failures = list(
+    attempts = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+            select(TranslationTaskAttempt)
+            .where(TranslationTaskAttempt.task_id == task.task_id)
+            .order_by(TranslationTaskAttempt.attempt_num)
         )
     )
-    assert len(failures) == 1 and failures[0].partial_output_file_id is None
+    assert [a.attempt_num for a in attempts] == [1, 2]
+    assert attempts[0].attempt_output_file_id is None and attempts[0].error_file_id is not None
 
     await translate_submit(task.task_id)
     assert [_key_for(cid) for cid in client.submitted_custom_ids[1]] == [ch1, ch2]
@@ -980,7 +1007,7 @@ async def test_finalize_decodes_provider_error_file_and_avoids_redundant_missing
 
     failures = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
         )
     )
     assert len(failures) == 1 and failures[0].error_file_id is not None
@@ -1037,7 +1064,7 @@ async def test_poll_failed_batch_surfaces_decoded_provider_error_file_reason(
 
     failures = list(
         await async_test_db.scalars(
-            select(TranslationTaskFailure).where(TranslationTaskFailure.task_id == task.task_id)
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
         )
     )
     assert len(failures) == 1 and failures[0].error_file_id is not None

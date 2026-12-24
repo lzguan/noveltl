@@ -154,7 +154,6 @@ class TranslationTaskRead(Model):
     failed_at: datetime | None
     error: str | None
     claim_expires_at: datetime | None
-    request_file_id: uuid.UUID | None
     output_file_id: uuid.UUID | None
     staged_chapter_count: int | None = None
 

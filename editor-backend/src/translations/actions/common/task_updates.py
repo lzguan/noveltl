@@ -7,19 +7,12 @@ from src.translations.models import TranslationTask
 
 
 async def write_task_update(context: ActionTaskContext, patch: TaskUpdate) -> None:
-    values: dict[str, object] = {}
-    if patch.request_file_id is not UNSET:
-        values["request_file_id"] = patch.request_file_id
-    if patch.output_file_id is not UNSET:
-        values["output_file_id"] = patch.output_file_id
-    if patch.provider_batch_id is not UNSET:
-        values["provider_batch_id"] = patch.provider_batch_id
-    if patch.provider_output_id is not UNSET:
-        values["provider_output_id"] = patch.provider_output_id
-    if not values:
+    if patch.output_file_id is UNSET:
         return
     await context.db.execute(
-        update(TranslationTask).where(TranslationTask.task_id == context.task.task_id).values(**values)
+        update(TranslationTask)
+        .where(TranslationTask.task_id == context.task.task_id)
+        .values(output_file_id=patch.output_file_id)
     )
 
 

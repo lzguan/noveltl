@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
 from src.logging_config import set_span_attributes, span
 from src.translations.actions.actions import ActionTaskContext, PollCallback, TaskSnapshot
-from src.translations.models import TranslationStage, TranslationTask, TranslationTaskFailure
+from src.translations.models import TranslationStage, TranslationTask, TranslationTaskAttempt
 from src.translations.tasks.claims import claim_task, fail_claim, finish_claim
 from src.translations.types import TranslationTaskStatus
 
@@ -21,9 +21,9 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class TaskFailureArchive:
-    attempt_num: int
+    attempt_id: uuid.UUID
     request_file_id: uuid.UUID | None
-    partial_output_file_id: uuid.UUID | None
+    attempt_output_file_id: uuid.UUID | None
     error_file_id: uuid.UUID | None
     provider_batch_id: str | None
     provider_output_id: str | None
@@ -70,10 +70,7 @@ async def run_claimed_step(
                         TranslationTask.task_id,
                         TranslationTask.stage_id,
                         TranslationTask.batch_id,
-                        TranslationTask.request_file_id,
                         TranslationTask.output_file_id,
-                        TranslationTask.provider_batch_id,
-                        TranslationTask.provider_output_id,
                         TranslationStage.job_id,
                         TranslationStage.stage_num,
                         TranslationStage.action,
@@ -90,8 +87,8 @@ async def run_claimed_step(
             await fail_claim(session, task_id, token, during=during, error=str(error))
         raise
 
-    snapshot = TaskSnapshot(*row[:7])
-    job_id, stage_num, action, stage_config = row[7:]
+    snapshot = TaskSnapshot(*row[:4])
+    job_id, stage_num, action, stage_config = row[4:]
     model = stage_config.get("model") if isinstance(stage_config, dict) else None
 
     with span(
@@ -103,9 +100,6 @@ async def run_claimed_step(
         action=action,
         step_name=step_name or during.value,
         model=model,
-        request_file_id=snapshot.request_file_id,
-        provider_batch_id=snapshot.provider_batch_id,
-        provider_output_id=snapshot.provider_output_id,
     ) as step_span:
         try:
             async with session_factory() as session:
@@ -125,7 +119,7 @@ async def run_claimed_step(
                 step_span,
                 outcome="failed",
                 request_file_id=archive.request_file_id,
-                partial_output_file_id=archive.partial_output_file_id,
+                attempt_output_file_id=archive.attempt_output_file_id,
                 error_file_id=archive.error_file_id,
                 provider_batch_id=archive.provider_batch_id,
                 provider_output_id=archive.provider_output_id,
@@ -134,14 +128,11 @@ async def run_claimed_step(
             async with session_factory.begin() as session:
                 if await fail_claim(session, task_id, token, during=during, error=str(archived_error.cause)):
                     await session.execute(
-                        insert(TranslationTaskFailure).values(
-                            task_id=task_id,
-                            attempt_num=archive.attempt_num,
-                            request_file_id=archive.request_file_id,
-                            partial_output_file_id=archive.partial_output_file_id,
+                        update(TranslationTaskAttempt)
+                        .where(TranslationTaskAttempt.attempt_id == archive.attempt_id)
+                        .values(
+                            attempt_output_file_id=archive.attempt_output_file_id,
                             error_file_id=archive.error_file_id,
-                            provider_batch_id=archive.provider_batch_id,
-                            provider_output_id=archive.provider_output_id,
                             error=archive.error,
                         )
                     )

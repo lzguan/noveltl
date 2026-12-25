@@ -25,8 +25,6 @@ services:
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
 
   reader-backend:
-    image: ghcr.io/lzguan/noveltl-reader-backend-dev:latest
-    pull_policy: missing
     build:
       context: ./reader-backend
       target: reader-backend
@@ -45,8 +43,6 @@ services:
       - "${READER_API_PORT:-8001}:8001"
 
   reader-frontend:
-    image: ghcr.io/lzguan/noveltl-reader-frontend-dev:latest
-    pull_policy: missing
     build:
       context: ./reader-frontend
       target: base

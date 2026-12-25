@@ -8,8 +8,6 @@ include:
 
 services:
   dev:
-    image: ghcr.io/lzguan/noveltl-devcontainer:latest
-    pull_policy: missing
     build:
       context: .
       dockerfile: .devcontainer/Dockerfile

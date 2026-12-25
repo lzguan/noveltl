@@ -32,10 +32,13 @@ commits the caller's session. Controls commit before awaiting dispatch.
 Step bodies are async: `ActionTaskContext.db` is an `AsyncSession`, callbacks
 return `Awaitable[None | StepSoftFail]` (polls `Awaitable[bool]`). Inputs, outputs, validation,
 and memory selection are async-generator pipelines (`src/lib/aiter.py`).
-`iter_batch_memories` streams with `db.stream(...)`; nothing else may query that
-session until the stream closes. Batch clients are async and open their HTTP
-client per operation. OpenRouter streams its upload body; Qwen spools it to a
-temp file first (the SDK reads files synchronously).
+`fetch_batch_memory_rows` ([memory_inputs.py](../../editor-backend/src/translations/actions/common/memory_inputs.py))
+fetches distinct memories active anywhere in the batch's chapter range once (no
+`batch_size × memories` SQL join or `db.stream(...)` cursor), and
+`iter_initial_records` commits after each DB read before yielding or matching
+terms in Python. Batch clients are async and open their HTTP client per
+operation. OpenRouter streams its upload body; Qwen spools it to a temp file
+first (the SDK reads files synchronously).
 
 Connections and leases: the runner loads the task's 4 scalar columns (`task_id`,
 `stage_id`, `batch_id`, `output_file_id`) into a frozen `TaskSnapshot`
@@ -63,7 +66,7 @@ Steps run on taskiq ([broker.py](../../editor-backend/src/translations/broker.py
 [taskiq_actions.py](../../editor-backend/src/translations/actions/execution/taskiq_actions.py)):
 queue `translations` on `EDITOR_TRANSLATIONS_DATABASE`, messages carry the task
 ID as a string, one worker process with `--max-async-tasks 16` on a pooled
-engine of 16+16 connections. Pending polls go through `schedule_by_time` into a
+engine of 16+8 connections. Pending polls go through `schedule_by_time` into a
 `ListRedisScheduleSource` (prefix `translations-schedules`), delivered by
 `translations-scheduler` (`taskiq scheduler --update-interval 5`, run exactly
 one; every reload rereads past minute buckets). Never send a poll early: the
@@ -228,12 +231,20 @@ session factory and contain no dispatch.
 - [async_actions.py](../../editor-backend/src/translations/actions/execution/async_actions.py)
   (unaudited, for local eval use) runs a batch's stages in-process behind a
   shared semaphore, bypassing `control_translation_job`.
+- `QwenClient` ([qwen_client.py](../../editor-backend/src/translations/clients/qwen_client.py))
+  gates `create_batch_job` behind an owned `asyncio.Semaphore`
+  (`QWEN_SUBMIT_MAX_CONCURRENCY`, default `4`) and retries transient upload /
+  batch-creation errors (`APIConnectionError`, `408`/`409`/`429`/`5xx`, up to
+  `QWEN_SUBMIT_MAX_RETRIES`, default `4`, rewinding the temporary spool file
+  before each `files.create` retry and honoring `Retry-After` / `Retry-After-Ms`
+  capped at `30s`) while failing immediately on permanent `4xx` errors.
 - Model `qwen-flash-sync` uses
   [sync_client.py](../../editor-backend/src/translations/clients/sync_client.py) behind
-  `BatchJobClient`: sends up to 4 concurrent `AsyncOpenAI` chat-completions
-  calls inside `submit` (must fit the 300 s lease; use small batches) and writes
-  results to `translations/sync-batches/<uuid>.jsonl` (no `StoredFile` row, not
-  cleaned up) so the first poll completes immediately.
+  `BatchJobClient`: shares an owned `asyncio.Semaphore` across worker tasks
+  (`QWEN_SYNC_MAX_CONCURRENCY`, default `16`) for concurrent `AsyncOpenAI`
+  chat-completions calls inside `submit` (must fit the 300 s lease; use small
+  batches) and writes results to `translations/sync-batches/<uuid>.jsonl` (no
+  `StoredFile` row, not cleaned up) so the first poll completes immediately.
 - Wrappers own status, failure, claim fields, and the final commit. Failure sets
   `failed_at`/`error` while keeping the lifecycle status so restart dispatch
   resumes the right step. Cancellation revokes claims and marks all unfinished
@@ -244,7 +255,6 @@ session factory and contain no dispatch.
 ### Deferred pipeline & recovery follow-ups (unimplemented proposals)
 
 - **Cascading partial stage handoffs (Step 2 follow-up):** Partial failures on `translate` now immediately stage salvaged chapters into `TranslationChapterOutput` for preview/accept, while `output_file_id` and inter-stage handoffs (`ready_next_task`, `resolve_inputs`, `validate_output_records`) remain strictly all-or-nothing until the whole batch succeeds. Allowing partial `output_file_id` to advance downstream stages (`prune_memories → translate` or chained `translate → translate`) is deferred to a follow-up.
-- **Submit rate-limit / semaphore retries:** `submit` currently fails the task on provider rate limits rather than backing off or gating concurrency with a semaphore/retry policy.
 
 ### Source typo resilience in term and memory matching
 

@@ -50,8 +50,6 @@ services:
       - "3903:3903"
 
   jobs-worker:
-    image: ghcr.io/lzguan/noveltl-jobs-worker:latest
-    pull_policy: missing
     build:
       context: ./editor-backend
       target: jobs-worker
@@ -68,8 +66,6 @@ services:
 
   # Sends periodic maintenance tasks to the jobs queue when due. Run exactly one.
   jobs-scheduler:
-    image: ghcr.io/lzguan/noveltl-jobs-worker:latest
-    pull_policy: missing
     build:
       context: ./editor-backend
       target: jobs-worker
@@ -85,8 +81,6 @@ services:
       - /home/newuser/editor-backend/.venv
 
   memory-agent-worker:
-    image: ghcr.io/lzguan/noveltl-memory-agent-worker:latest
-    pull_policy: missing
     build:
       context: ./editor-backend
       target: memory-agent-worker
@@ -102,8 +96,6 @@ services:
       - /home/newuser/editor-backend/.venv
 
   translations-worker:
-    image: ghcr.io/lzguan/noveltl-translations-worker:latest
-    pull_policy: missing
     build:
       context: ./editor-backend
       target: translations-worker
@@ -120,8 +112,6 @@ services:
       - /home/newuser/editor-backend/.venv
 
   translations-scheduler:
-    image: ghcr.io/lzguan/noveltl-translations-worker:latest
-    pull_policy: missing
     build:
       context: ./editor-backend
       target: translations-worker
@@ -137,8 +127,6 @@ services:
       - /home/newuser/editor-backend/.venv
 
   editor-backend:
-    image: ghcr.io/lzguan/noveltl-editor-backend-dev:latest
-    pull_policy: missing
     build:
       context: ./editor-backend
       target: editor-backend
@@ -163,8 +151,6 @@ services:
       - "${EDITOR_BACKEND_PORT:-8000}:8000"
 
   editor-frontend:
-    image: ghcr.io/lzguan/noveltl-editor-frontend-dev:latest
-    pull_policy: missing
     build:
       context: ./editor-frontend
       target: base

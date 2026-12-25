@@ -12,7 +12,12 @@ def _qwen_client_factory() -> BatchJobClient:
     from src.translations.clients.qwen_client import QwenClient
     from src.translations.config import qwen_settings
 
-    return QwenClient(api_key=qwen_settings.QWEN_API_KEY, base_url=qwen_settings.QWEN_API_URL)
+    return QwenClient(
+        api_key=qwen_settings.QWEN_API_KEY,
+        base_url=qwen_settings.QWEN_API_URL,
+        max_concurrency=qwen_settings.QWEN_SUBMIT_MAX_CONCURRENCY,
+        max_retries=qwen_settings.QWEN_SUBMIT_MAX_RETRIES,
+    )
 
 
 @lru_cache
@@ -27,6 +32,7 @@ def _qwen_sync_client_factory() -> BatchJobClient:
         lambda: AsyncOpenAI(api_key=qwen_settings.QWEN_API_KEY, base_url=qwen_settings.QWEN_API_URL),
         get_async_object_store(),
         provider_models={"qwen-flash-sync": "qwen-flash"},
+        max_concurrency=qwen_settings.QWEN_SYNC_MAX_CONCURRENCY,
     )
 
 

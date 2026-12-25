@@ -126,9 +126,7 @@ async def _seed_translate_job(
     loader.status, loader.output_file_id = State.COMPLETE, loaded_file_id
     translate_tasks[0].status = State.PROCESSED
     db.add(
-        TranslationTaskAttempt(
-            task_id=translate_tasks[0].task_id, attempt_num=1, provider_output_id="provider-output"
-        )
+        TranslationTaskAttempt(task_id=translate_tasks[0].task_id, attempt_num=1, provider_output_id="provider-output")
     )
     await db.commit()
     return job_id, translate_tasks, chapter_ids
@@ -296,9 +294,7 @@ async def test_stage_chapter_outputs_keeps_separate_rows_per_stage(
     assert refreshed_second is not None
     refreshed_second.status = State.PROCESSED
     async_test_db.add(
-        TranslationTaskAttempt(
-            task_id=second_task.task_id, attempt_num=1, provider_output_id="provider-output-stage-2"
-        )
+        TranslationTaskAttempt(task_id=second_task.task_id, attempt_num=1, provider_output_id="provider-output-stage-2")
     )
     await async_test_db.commit()
 

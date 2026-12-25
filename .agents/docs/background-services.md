@@ -41,8 +41,8 @@ persistence and worker logs for progress and failures.
   [compose.editor.yaml](../../compose.editor.yaml) (`.env.editor`),
   [compose.reader.yaml](../../compose.reader.yaml) (`.env.reader`), and
   [compose.ner.yaml](../../compose.ner.yaml) (`.env.ner`, where `ner-worker`
-  lives). Test DB/Redis services stay under the `test` profile. App services use
-  `pull_policy: missing` with `build:` targets.
+  lives). Local dev services build from their local Dockerfiles (production
+  stacks under `deploy/` pull prebuilt GHCR images).
 - **Observability (Logfire):** All `logfire` SDK imports are isolated in
   [logging_config.py](../../editor-backend/src/logging_config.py) (`logfire` in base
   dependencies for all 4 editor containers; `logfire[fastapi]` only in the `backend`

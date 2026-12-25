@@ -1,3 +1,4 @@
+import asyncio
 import json
 from uuid import UUID
 
@@ -110,3 +111,39 @@ async def test_rate_limited_requests_are_retried_by_the_sdk() -> None:
     (line,) = b"".join(await alist(client.fetch_batch_output(BatchOutputId(job_id)))).splitlines()
     result = CODEC.decode_result(line)
     assert calls == 2 and isinstance(result, BatchItemSuccess) and result.text == "ok"
+
+
+async def test_shared_semaphore_bounds_concurrency_across_concurrent_batches() -> None:
+    store = MemoryObjectStore()
+    in_flight = 0
+    peak_in_flight = 0
+    started = 0
+    reached_cap = asyncio.Event()
+
+    async def handle(request: httpx2.Request) -> httpx2.Response:
+        nonlocal in_flight, peak_in_flight, started
+        in_flight += 1
+        peak_in_flight = max(peak_in_flight, in_flight)
+        started += 1
+        if started == 2:
+            reached_cap.set()
+        await reached_cap.wait()
+        await asyncio.sleep(0)
+        in_flight -= 1
+        body = json.loads(request.content)
+        return httpx2.Response(200, json=_completion(body["messages"][0]["content"].upper()))
+
+    client = _client(handle, store, max_retries=0)
+    batches = [b"".join(_line(batch * 10 + i, f"b{batch}-c{i}") for i in range(1, 3)) for batch in range(1, 4)]
+
+    job_ids = await asyncio.gather(*(client.create_batch_job(as_async_iter([batch])) for batch in batches))
+
+    assert len(job_ids) == 3
+    assert peak_in_flight == 2
+    all_texts: set[str] = set()
+    for job_id in job_ids:
+        for line in b"".join(await alist(client.fetch_batch_output(BatchOutputId(job_id)))).splitlines():
+            result = CODEC.decode_result(line)
+            assert isinstance(result, BatchItemSuccess)
+            all_texts.add(result.text)
+    assert all_texts == {"B1-C1", "B1-C2", "B2-C1", "B2-C2", "B3-C1", "B3-C2"}

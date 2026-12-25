@@ -179,5 +179,8 @@ def downgrade():
         ),
     )
     op.create_index(
-        op.f("ix_group_assignments_grouping_value"), "group_assignments", ["grouping_id", "function_value"], unique=False
+        op.f("ix_group_assignments_grouping_value"),
+        "group_assignments",
+        ["grouping_id", "function_value"],
+        unique=False,
     )

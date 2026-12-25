@@ -253,8 +253,7 @@ def test_router_controls_and_permissions(
     client: TestClient, sample_scenario: DatabaseScenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     headers = {
-        "Authorization": "Bearer "
-        + create_user_access_token(sample_scenario.users["admin"], timedelta(minutes=5))
+        "Authorization": "Bearer " + create_user_access_token(sample_scenario.users["admin"], timedelta(minutes=5))
     }
     body = {
         "novelId": str(sample_scenario.novels["novel_1"].novel_id),
@@ -287,8 +286,7 @@ def test_router_controls_and_permissions(
         assert noop.status_code == 200 and noop.json()["dispatchedTaskIds"] == []
     assert client.post(f"/translation-jobs/{job_id}/batches/{uuid4()}/cancel", headers=headers).status_code == 404
     viewer_headers = {
-        "Authorization": "Bearer "
-        + create_user_access_token(sample_scenario.users["user"], timedelta(minutes=5))
+        "Authorization": "Bearer " + create_user_access_token(sample_scenario.users["user"], timedelta(minutes=5))
     }
     assert client.post(f"/translation-jobs/{job_id}/cancel-all", headers=viewer_headers).status_code == 404
 

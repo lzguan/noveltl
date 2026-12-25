@@ -12,7 +12,7 @@ from src.memory.plugins.conventions.access import read_conventions
 from src.memory.types import ReviewStatus
 from src.novels.models import Chapter, ChapterContent
 from src.translations.actions.actions import ActionTaskContext
-from src.translations.actions.common.memory_inputs import iter_batch_memories
+from src.translations.actions.common.memory_inputs import build_batch_memory_records, fetch_batch_memory_rows
 from src.translations.actions.common.term_inputs import read_term_translation_map
 from src.translations.actions.configs import ConventionsInput, MemoriesInput, TermsInput, TranslationInput, stage_config
 from src.translations.jsonl import aiter_translation_records
@@ -47,15 +47,25 @@ async def iter_initial_records(
 ) -> AsyncIterator[TranslationRecord]:
     db, batch_id = context.db, context.task.batch_id
     chapters = list(
-        await db.execute(
-            select(TranslationJobChapter.chapter_id, Chapter.chapter_title, ChapterContent.chapter_content_text)
-            .join(ChapterContent, ChapterContent.chapter_content_id == TranslationJobChapter.source_chapter_content_id)
-            .join(Chapter, Chapter.chapter_id == TranslationJobChapter.chapter_id)
-            .where(TranslationJobChapter.job_id == stage.job_id, TranslationJobChapter.batch_id == batch_id)
-            .order_by(Chapter.chapter_num, Chapter.chapter_id)
-        )
+        (
+            await db.execute(
+                select(
+                    TranslationJobChapter.chapter_id,
+                    Chapter.chapter_num,
+                    Chapter.chapter_title,
+                    ChapterContent.chapter_content_text,
+                )
+                .join(
+                    ChapterContent, ChapterContent.chapter_content_id == TranslationJobChapter.source_chapter_content_id
+                )
+                .join(Chapter, Chapter.chapter_id == TranslationJobChapter.chapter_id)
+                .where(TranslationJobChapter.job_id == stage.job_id, TranslationJobChapter.batch_id == batch_id)
+                .order_by(Chapter.chapter_num, Chapter.chapter_id)
+            )
+        ).all()
     )
-    for chapter_id, title, content in chapters:
+    await db.commit()
+    for chapter_id, _, title, content in chapters:
         trimmed_title = title.strip() if title else ""
         yield ChapterRecord(
             chapter_id=chapter_id,
@@ -63,6 +73,7 @@ async def iter_initial_records(
             payload=content,
             title=trimmed_title or None,
         )
+    chapter_nums = [(chapter_id, chapter_num) for chapter_id, chapter_num, _, _ in chapters]
     for name, source in inputs.items():
         group = await db.scalar(
             select(MemoryGroup.memory_group_id)
@@ -73,21 +84,32 @@ async def iter_initial_records(
             raise ValueError("Memory group does not belong to the translation job's novel")
         match source:
             case MemoriesInput():
-                memories = iter_batch_memories(
-                    db,
-                    job_id=stage.job_id,
-                    batch_id=batch_id,
-                    memory_group_id=source.memory_group_id,
-                    plugin_names=source.plugin_names,
-                    memory_types=source.memory_types,
+                memory_rows = (
+                    await fetch_batch_memory_rows(
+                        db,
+                        job_id=stage.job_id,
+                        min_chapter_num=chapter_nums[0][1],
+                        max_chapter_num=chapter_nums[-1][1],
+                        memory_group_id=source.memory_group_id,
+                        plugin_names=source.plugin_names,
+                        memory_types=source.memory_types,
+                        exclude_current_chapter=source.exclude_current_chapter,
+                    )
+                    if chapter_nums
+                    else []
+                )
+                await db.commit()
+                for record in build_batch_memory_records(
+                    chapter_nums,
+                    memory_rows,
                     exclude_current_chapter=source.exclude_current_chapter,
                     stream=name,
-                )
-                async for record in memories:
+                ):
                     yield record
             case TermsInput():
                 translations = await read_term_translation_map(db, source.memory_group_id)
-                for chapter_id, title, content in chapters:
+                await db.commit()
+                for chapter_id, _, title, content in chapters:
                     yield TermsRecord(
                         chapter_id=chapter_id,
                         stream=name,
@@ -98,6 +120,10 @@ async def iter_initial_records(
                         },
                     )
             case ConventionsInput():
+                raw_conventions = await read_conventions(
+                    db, source.memory_group_id, review_statuses=[ReviewStatus.PENDING, ReviewStatus.APPROVED]
+                )
+                await db.commit()
                 conventions = [
                     ConventionContent(
                         category=convention.category,
@@ -105,11 +131,9 @@ async def iter_initial_records(
                         rule=convention.rule,
                         rationale=convention.rationale,
                     )
-                    for convention in await read_conventions(
-                        db, source.memory_group_id, review_statuses=[ReviewStatus.PENDING, ReviewStatus.APPROVED]
-                    )
+                    for convention in raw_conventions
                 ]
-                for chapter_id, _, _ in chapters:
+                for chapter_id, _, _, _ in chapters:
                     yield ConventionsRecord(chapter_id=chapter_id, stream=name, payload=conventions)
 
 

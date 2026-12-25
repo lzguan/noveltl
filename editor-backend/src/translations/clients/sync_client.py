@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import AsyncIterable, AsyncIterator, Callable, Mapping
 from typing import Any
@@ -28,11 +29,13 @@ class SyncChatClient(BatchJobClient):
         store: AsyncObjectStore,
         *,
         provider_models: Mapping[str, str],
-        max_concurrency: int = 4,
+        max_concurrency: int,
         max_retries: int = 5,
     ) -> None:
         if max_concurrency <= 0:
             raise ValueError("max_concurrency must be positive")
+        if max_retries < 0:
+            raise ValueError("max_retries must be non-negative")
         # A factory, not a client: open a fresh AsyncOpenAI per create_batch_job call so
         # callers on different event loops (e.g. tests) never share a loop-bound client.
         self.client_factory = client_factory
@@ -40,6 +43,7 @@ class SyncChatClient(BatchJobClient):
         self.provider_models = dict(provider_models)
         self.max_concurrency = max_concurrency
         self.max_retries = max_retries
+        self._semaphore = asyncio.Semaphore(max_concurrency)
 
     async def create_batch_job(self, content: AsyncIterable[bytes]) -> BatchJobId:
         key = f"translations/sync-batches/{uuid4().hex}.jsonl"
@@ -67,7 +71,8 @@ class SyncChatClient(BatchJobClient):
         body["model"] = self.provider_models.get(body["model"], body["model"])
         result: dict[str, object]
         try:
-            completion = await client.chat.completions.create(**body)
+            async with self._semaphore:
+                completion = await client.chat.completions.create(**body)
             result = {
                 "custom_id": custom_id,
                 "response": {"status_code": 200, "body": completion.model_dump(mode="json")},

@@ -198,9 +198,7 @@ async def collect_batch_attempt(
         if latest.provider_batch_error is None:
             raise ValueError("Collection requires a provider output ID or provider batch error")
         error_entries = (
-            await _fetch_provider_error_file(
-                client, codec, BatchJobId(latest.provider_batch_id), context.task.task_id
-            )
+            await _fetch_provider_error_file(client, codec, BatchJobId(latest.provider_batch_id), context.task.task_id)
             if latest.provider_batch_id is not None
             else []
         )
@@ -316,8 +314,7 @@ async def collect_batch_attempt(
         message = f"Missing {len(remaining_ids)} output record(s); first: {stream} for chapter {first_missing}"
 
     summary = (
-        f"Attempt {latest.attempt_num}: salvaged {len(salvaged)} chapter(s), "
-        f"{len(remaining_ids)} remaining ({message})"
+        f"Attempt {latest.attempt_num}: salvaged {len(salvaged)} chapter(s), {len(remaining_ids)} remaining ({message})"
     )
     await context.db.execute(
         update(TranslationTaskAttempt)

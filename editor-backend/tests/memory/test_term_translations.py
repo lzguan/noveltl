@@ -183,7 +183,9 @@ async def test_naming_context_includes_usable_naming_conventions_only_when_enabl
         "Alpha appears.", 1, "English", disabled, chapter_title="雪夜初遇"
     )
     assert "Source chapter 1 (雪夜初遇):" in titled_term_prompt
-    untitled_term_prompt = term_translation_request_prompt("Alpha appears.", 1, "English", disabled, chapter_title="   ")
+    untitled_term_prompt = term_translation_request_prompt(
+        "Alpha appears.", 1, "English", disabled, chapter_title="   "
+    )
     assert "Source chapter 1:\n" in untitled_term_prompt
 
     from src.memory.agent.prompts.recording import recording_request_prompt

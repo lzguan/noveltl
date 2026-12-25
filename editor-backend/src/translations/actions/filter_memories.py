@@ -160,30 +160,36 @@ def filter_chapter_memories(
 
 
 async def _load_chapter_nums(context: ActionTaskContext, stage: TranslationStage) -> dict[UUID, int]:
-    rows = await context.db.execute(
-        select(TranslationJobChapter.chapter_id, TranslationJobChapter.chapter_num).where(
-            TranslationJobChapter.job_id == stage.job_id,
-            TranslationJobChapter.batch_id == context.task.batch_id,
+    rows = (
+        await context.db.execute(
+            select(TranslationJobChapter.chapter_id, TranslationJobChapter.chapter_num).where(
+                TranslationJobChapter.job_id == stage.job_id,
+                TranslationJobChapter.batch_id == context.task.batch_id,
+            )
         )
-    )
+    ).all()
+    await context.db.commit()
     return {chapter_id: chapter_num for chapter_id, chapter_num in rows}
 
 
 async def _load_glossary_term_links(
     context: ActionTaskContext, stage: TranslationStage
 ) -> tuple[dict[UUID, str], dict[UUID, frozenset[UUID]]]:
-    rows = await context.db.execute(
-        select(
-            GlossaryAssociation.memory_id,
-            GlossaryTerm.term_id,
-            GlossaryTerm.term,
-            GlossaryTerm.review_status,
+    rows = (
+        await context.db.execute(
+            select(
+                GlossaryAssociation.memory_id,
+                GlossaryTerm.term_id,
+                GlossaryTerm.term,
+                GlossaryTerm.review_status,
+            )
+            .join(GlossaryTerm, GlossaryTerm.term_id == GlossaryAssociation.term_id)
+            .join(MemoryGroup, MemoryGroup.memory_group_id == GlossaryTerm.memory_group_id)
+            .join(TranslationJob, TranslationJob.novel_id == MemoryGroup.novel_id)
+            .where(TranslationJob.job_id == stage.job_id)
         )
-        .join(GlossaryTerm, GlossaryTerm.term_id == GlossaryAssociation.term_id)
-        .join(MemoryGroup, MemoryGroup.memory_group_id == GlossaryTerm.memory_group_id)
-        .join(TranslationJob, TranslationJob.novel_id == MemoryGroup.novel_id)
-        .where(TranslationJob.job_id == stage.job_id)
-    )
+    ).all()
+    await context.db.commit()
     term_names_by_id: dict[UUID, str] = {}
     mutable_links: dict[UUID, set[UUID]] = {}
     for memory_id, term_id, term, review_status in rows:

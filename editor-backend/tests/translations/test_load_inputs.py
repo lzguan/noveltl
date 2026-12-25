@@ -15,6 +15,9 @@ from src.memory.plugins.glossary.models import GlossaryTerm
 from src.memory.plugins.translations.models import TermTranslation
 from src.memory.types import Creator, MemoryType, ReviewStatus
 from src.novels.models import Chapter, ChapterContent
+from src.translations.actions.actions import ActionTaskContext, TaskSnapshot
+from src.translations.actions.common.inputs import iter_initial_records
+from src.translations.actions.configs import LoadInputsConfig
 from src.translations.jsonl import iter_translation_records
 from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask
 from src.translations.records import ChapterRecord, ConventionsRecord, MemoriesRecord, TermsRecord, TranslationRecord
@@ -330,3 +333,37 @@ async def test_loader_emits_empty_records_for_an_independently_enabled_stream(
         (chapter, name) for chapter in chapter_ids for name in ("chapter", "conventions")
     }
     assert all(not record.payload for record in records if record.stream == "conventions")
+
+
+async def test_iter_initial_records_releases_db_transaction_before_yielding(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+) -> None:
+    group = await _group(async_test_db, sample_scenario)
+    inputs = {
+        stream: {"type": stream, "memory_group_id": str(group.memory_group_id)}
+        for stream in ("memories", "terms", "conventions")
+    }
+    request = _request(sample_scenario, {"action": "translate", "config": {"model": "qwen-plus"}}, inputs)
+    job_id = await create_job(async_test_db, request)
+    stage, task = (
+        await async_test_db.execute(
+            select(TranslationStage, TranslationTask)
+            .join(TranslationTask, TranslationTask.stage_id == TranslationStage.stage_id)
+            .where(TranslationStage.job_id == job_id, TranslationStage.stage_num == 0)
+        )
+    ).one()
+
+    seen_streams: set[str] = set()
+    async with testing_async_session_local() as worker_db:
+        context = ActionTaskContext(
+            db=worker_db,
+            task=TaskSnapshot(task.task_id, task.stage_id, task.batch_id, task.output_file_id),
+        )
+        config = LoadInputsConfig.model_validate(stage.config)
+        async for record in iter_initial_records(context, stage, config.inputs):
+            assert not worker_db.in_transaction(), f"DB transaction still open while yielding {record.stream}"
+            seen_streams.add(record.stream)
+
+    assert seen_streams == {"chapter", "memories", "terms", "conventions"}

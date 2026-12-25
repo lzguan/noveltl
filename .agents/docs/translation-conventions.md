@@ -21,7 +21,7 @@ and by the conventions agent. Conventions are global rules, not per-term data or
 - Stored in `translation_conventions`, not `memories`: conventions are not
   chapter-gated, so they avoid `write_memory`'s start-chapter coupling,
   `end_num` supersede rules, and leaking into chapter translation via
-  `iter_batch_memories`.
+  `fetch_batch_memory_rows`.
 - Fields: `category` (`naming` | `style`), `title`, `rule`, nullable
   `rationale`, `review_status`, `creator_type`. No chapter range, slug, or term
   membership. Examples belong in the rule text for now. A separate examples

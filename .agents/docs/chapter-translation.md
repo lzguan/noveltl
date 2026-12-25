@@ -32,10 +32,13 @@ commits the caller's session. Controls commit before awaiting dispatch.
 Step bodies are async: `ActionTaskContext.db` is an `AsyncSession`, callbacks
 return `Awaitable[None | StepSoftFail]` (polls `Awaitable[bool]`). Inputs, outputs, validation,
 and memory selection are async-generator pipelines (`src/lib/aiter.py`).
-`iter_batch_memories` streams with `db.stream(...)`; nothing else may query that
-session until the stream closes. Batch clients are async and open their HTTP
-client per operation. OpenRouter streams its upload body; Qwen spools it to a
-temp file first (the SDK reads files synchronously).
+`fetch_batch_memory_rows` ([memory_inputs.py](../../editor-backend/src/translations/actions/common/memory_inputs.py))
+fetches distinct memories active anywhere in the batch's chapter range once (no
+`batch_size × memories` SQL join or `db.stream(...)` cursor), and
+`iter_initial_records` commits after each DB read before yielding or matching
+terms in Python. Batch clients are async and open their HTTP client per
+operation. OpenRouter streams its upload body; Qwen spools it to a temp file
+first (the SDK reads files synchronously).
 
 Connections and leases: the runner loads the task's 4 scalar columns (`task_id`,
 `stage_id`, `batch_id`, `output_file_id`) into a frozen `TaskSnapshot`
@@ -63,7 +66,7 @@ Steps run on taskiq ([broker.py](../../editor-backend/src/translations/broker.py
 [taskiq_actions.py](../../editor-backend/src/translations/actions/execution/taskiq_actions.py)):
 queue `translations` on `EDITOR_TRANSLATIONS_DATABASE`, messages carry the task
 ID as a string, one worker process with `--max-async-tasks 16` on a pooled
-engine of 16+16 connections. Pending polls go through `schedule_by_time` into a
+engine of 16+8 connections. Pending polls go through `schedule_by_time` into a
 `ListRedisScheduleSource` (prefix `translations-schedules`), delivered by
 `translations-scheduler` (`taskiq scheduler --update-interval 5`, run exactly
 one; every reload rereads past minute buckets). Never send a poll early: the

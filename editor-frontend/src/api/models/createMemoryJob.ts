@@ -4,11 +4,11 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
-import type { JobParams } from './jobParams';
+import type { MemoryJobUIConfig } from './memoryJobUIConfig';
 
 export interface CreateMemoryJob {
+  config: MemoryJobUIConfig;
   endChapterNum?: number | null;
   memoryGroupId: string;
-  params: JobParams;
   startChapterNum?: number | null;
 }

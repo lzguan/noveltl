@@ -6677,17 +6677,17 @@
         }
       }
     },
-    "/memory-agent/config": {
+    "/memory-agent/jobs/form-spec": {
       "get": {
-        "summary": "Read Memory Agent Config",
-        "operationId": "read_memory_agent_config_memory_agent_config_get",
+        "summary": "Read Memory Job Form Spec",
+        "operationId": "read_memory_job_form_spec_memory_agent_jobs_form_spec_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemoryAgentConfig"
+                  "$ref": "#/components/schemas/FormSpec"
                 }
               }
             }
@@ -10451,6 +10451,83 @@
         "title": "ChapterTermMatches",
         "description": "Pydantic schema for how often a searched term occurs in one chapter.\n\nAttributes:\n    chapter_id: The UUID of the chapter containing the term.\n    chapter_num: The chapter's number in the novel.\n    chapter_content_id: The UUID of the content version that was counted; search it for offsets and previews.\n    match_count: The number of non-overlapping occurrences in that content."
       },
+      "ChecklistNode": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "checklist",
+            "title": "Kind",
+            "default": "checklist"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistOption"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "options"
+        ],
+        "title": "ChecklistNode"
+      },
+      "ChecklistOption": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/FormNode"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "ChecklistOption"
+      },
       "ConventionCategory": {
         "type": "string",
         "enum": [
@@ -10940,14 +11017,14 @@
             ],
             "title": "Endchapternum"
           },
-          "params": {
-            "$ref": "#/components/schemas/JobParams"
+          "config": {
+            "$ref": "#/components/schemas/MemoryJobUIConfig"
           }
         },
         "type": "object",
         "required": [
           "memoryGroupId",
-          "params"
+          "config"
         ],
         "title": "CreateMemoryJob"
       },
@@ -11293,6 +11370,151 @@
         ],
         "title": "ExpireMemory"
       },
+      "FieldCondition": {
+        "properties": {
+          "fieldId": {
+            "type": "string",
+            "title": "Fieldid"
+          },
+          "equals": {
+            "$ref": "#/components/schemas/FormScalar"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fieldId",
+          "equals"
+        ],
+        "title": "FieldCondition"
+      },
+      "FormNode": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PresetsNode"
+          },
+          {
+            "$ref": "#/components/schemas/SectionNode"
+          },
+          {
+            "$ref": "#/components/schemas/ToggleNode"
+          },
+          {
+            "$ref": "#/components/schemas/ChecklistNode"
+          },
+          {
+            "$ref": "#/components/schemas/SelectNode"
+          },
+          {
+            "$ref": "#/components/schemas/NumberNode"
+          },
+          {
+            "$ref": "#/components/schemas/TextNode"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "checklist": "#/components/schemas/ChecklistNode",
+            "number": "#/components/schemas/NumberNode",
+            "presets": "#/components/schemas/PresetsNode",
+            "section": "#/components/schemas/SectionNode",
+            "select": "#/components/schemas/SelectNode",
+            "text": "#/components/schemas/TextNode",
+            "toggle": "#/components/schemas/ToggleNode"
+          }
+        }
+      },
+      "FormPreset": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FormValue"
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "Values"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "description",
+          "values"
+        ],
+        "title": "FormPreset"
+      },
+      "FormScalar": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "FormSpec": {
+        "properties": {
+          "defaults": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FormValue"
+            },
+            "type": "object",
+            "title": "Defaults"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/FormNode"
+            },
+            "type": "array",
+            "title": "Nodes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "defaults",
+          "nodes"
+        ],
+        "title": "FormSpec"
+      },
+      "FormValue": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/FormScalar"
+          },
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        ]
+      },
       "GlossaryMemory": {
         "properties": {
           "memory": {
@@ -11520,98 +11742,6 @@
           "createdAt"
         ],
         "title": "InviteCodeSummary"
-      },
-      "JobParams": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/JobParamsV1"
-          },
-          {
-            "$ref": "#/components/schemas/JobParamsV2"
-          },
-          {
-            "$ref": "#/components/schemas/JobParamsV3"
-          }
-        ],
-        "discriminator": {
-          "propertyName": "version",
-          "mapping": {
-            "1": "#/components/schemas/JobParamsV1",
-            "2": "#/components/schemas/JobParamsV2",
-            "3": "#/components/schemas/JobParamsV3"
-          }
-        }
-      },
-      "JobParamsV1": {
-        "properties": {
-          "modelName": {
-            "$ref": "#/components/schemas/ModelName"
-          },
-          "toolsets": {
-            "additionalProperties": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "object",
-            "title": "Toolsets"
-          },
-          "version": {
-            "type": "integer",
-            "const": 1,
-            "title": "Version",
-            "default": 1
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "modelName",
-          "toolsets"
-        ],
-        "title": "JobParamsV1"
-      },
-      "JobParamsV2": {
-        "properties": {
-          "version": {
-            "type": "integer",
-            "const": 2,
-            "title": "Version",
-            "default": 2
-          },
-          "recordMemories": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordMemoriesConfig"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "summarizeConventions": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SummarizeConventionsConfig"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "translateTerms": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TranslateTermsConfig"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "JobParamsV2"
       },
       "JobParamsV3": {
         "properties": {
@@ -12139,106 +12269,6 @@
         "title": "Memory",
         "description": "Memory schema"
       },
-      "MemoryAgentConfig": {
-        "properties": {
-          "models": {
-            "items": {
-              "$ref": "#/components/schemas/MemoryAgentModelOption"
-            },
-            "type": "array",
-            "title": "Models"
-          },
-          "toolsets": {
-            "items": {
-              "$ref": "#/components/schemas/MemoryAgentToolsetOption"
-            },
-            "type": "array",
-            "title": "Toolsets"
-          }
-        },
-        "type": "object",
-        "required": [
-          "models",
-          "toolsets"
-        ],
-        "title": "MemoryAgentConfig"
-      },
-      "MemoryAgentModelOption": {
-        "properties": {
-          "name": {
-            "$ref": "#/components/schemas/ModelName"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "label",
-          "description"
-        ],
-        "title": "MemoryAgentModelOption"
-      },
-      "MemoryAgentToolsetOption": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ToolsetKind"
-          },
-          "defaultEnabled": {
-            "type": "boolean",
-            "title": "Defaultenabled"
-          },
-          "configSchema": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Configschema"
-          },
-          "requires": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Requires"
-          },
-          "excludes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Excludes"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "label",
-          "description",
-          "kind",
-          "defaultEnabled",
-          "configSchema",
-          "requires",
-          "excludes"
-        ],
-        "title": "MemoryAgentToolsetOption"
-      },
       "MemoryChapterTask": {
         "properties": {
           "memoryJobId": {
@@ -12467,6 +12497,129 @@
         ],
         "title": "MemoryJobSummarySnapshot"
       },
+      "MemoryJobUIConfig": {
+        "properties": {
+          "recordMemories": {
+            "type": "boolean",
+            "title": "Recordmemories",
+            "default": true
+          },
+          "recordModel": {
+            "$ref": "#/components/schemas/ModelName",
+            "default": "deepseek:deepseek-v4-flash-low"
+          },
+          "trackSummaries": {
+            "type": "boolean",
+            "title": "Tracksummaries",
+            "default": true
+          },
+          "trackTerms": {
+            "type": "boolean",
+            "title": "Trackterms",
+            "default": true
+          },
+          "trackDefinitions": {
+            "type": "boolean",
+            "title": "Trackdefinitions",
+            "default": true
+          },
+          "trackArtifacts": {
+            "type": "boolean",
+            "title": "Trackartifacts",
+            "default": false
+          },
+          "trackRelations": {
+            "type": "boolean",
+            "title": "Trackrelations",
+            "default": true
+          },
+          "trackAliases": {
+            "type": "boolean",
+            "title": "Trackaliases",
+            "default": true
+          },
+          "trackEvents": {
+            "type": "boolean",
+            "title": "Trackevents",
+            "default": true
+          },
+          "trackGender": {
+            "type": "boolean",
+            "title": "Trackgender",
+            "default": true
+          },
+          "trackGenderPerceptions": {
+            "type": "boolean",
+            "title": "Trackgenderperceptions",
+            "default": false
+          },
+          "trackGenderTransformations": {
+            "type": "boolean",
+            "title": "Trackgendertransformations",
+            "default": false
+          },
+          "genderEventsKeepFirst": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Gendereventskeepfirst",
+            "default": 1
+          },
+          "genderEventsKeepRolling": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Gendereventskeeprolling",
+            "default": 3
+          },
+          "trackCharacterAttributes": {
+            "type": "boolean",
+            "title": "Trackcharacterattributes",
+            "default": true
+          },
+          "trackAppearance": {
+            "type": "boolean",
+            "title": "Trackappearance",
+            "default": false
+          },
+          "trackCultivation": {
+            "type": "boolean",
+            "title": "Trackcultivation",
+            "default": false
+          },
+          "trackImpersonation": {
+            "type": "boolean",
+            "title": "Trackimpersonation",
+            "default": false
+          },
+          "summarizeConventions": {
+            "type": "boolean",
+            "title": "Summarizeconventions",
+            "default": true
+          },
+          "conventionsModel": {
+            "$ref": "#/components/schemas/ModelName",
+            "default": "deepseek:deepseek-v4-flash-low"
+          },
+          "translateTerms": {
+            "type": "boolean",
+            "title": "Translateterms",
+            "default": true
+          },
+          "translationModel": {
+            "$ref": "#/components/schemas/ModelName",
+            "default": "deepseek:deepseek-v4-flash-low"
+          },
+          "includeConventions": {
+            "type": "boolean",
+            "title": "Includeconventions",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MemoryJobUIConfig"
+      },
       "MemoryType": {
         "type": "string",
         "enum": [
@@ -12482,8 +12635,8 @@
       "ModelName": {
         "type": "string",
         "enum": [
-          "deepseek:deepseek-v4-flash-none",
           "deepseek:deepseek-v4-flash-low",
+          "deepseek:deepseek-v4-flash-none",
           "inception:mercury-2.5-low"
         ]
       },
@@ -12824,6 +12977,85 @@
         ],
         "title": "NovelType"
       },
+      "NumberNode": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "number",
+            "title": "Kind",
+            "default": "number"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          },
+          "integer": {
+            "type": "boolean",
+            "title": "Integer",
+            "default": false
+          },
+          "nullable": {
+            "type": "boolean",
+            "title": "Nullable",
+            "default": false
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "NumberNode"
+      },
       "OpResult": {
         "type": "string",
         "format": "uuid"
@@ -12990,6 +13222,35 @@
           "glossary",
           "continuity"
         ]
+      },
+      "PresetsNode": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "presets",
+            "title": "Kind",
+            "default": "presets"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": "Preset"
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/FormPreset"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Presets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "presets"
+        ],
+        "title": "PresetsNode"
       },
       "PublishJobRead": {
         "properties": {
@@ -13295,28 +13556,6 @@
         ],
         "title": "PublishingTargetTestResult"
       },
-      "RecordMemoriesConfig": {
-        "properties": {
-          "modelName": {
-            "$ref": "#/components/schemas/ModelName"
-          },
-          "toolsets": {
-            "additionalProperties": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "object",
-            "title": "Toolsets"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "modelName",
-          "toolsets"
-        ],
-        "title": "RecordMemoriesConfig"
-      },
       "RecordMemoriesStageConfig": {
         "properties": {
           "modelName": {
@@ -13499,6 +13738,96 @@
         "title": "Scope",
         "description": "The scope of a memory (i.e. how long it should be retained).\n\nLOCAL: Memory is only relevant to the current chapter.\nRECENT: Memory is relevant to the current chapter and a few subsequent chapters.\nPERSIST: Memory is relevant to all chapters and should be retained indefinitely until explicitly superseded or expired."
       },
+      "SectionNode": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "section",
+            "title": "Kind",
+            "default": "section"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "collapsible": {
+            "type": "boolean",
+            "title": "Collapsible",
+            "default": false
+          },
+          "defaultOpen": {
+            "type": "boolean",
+            "title": "Defaultopen",
+            "default": true
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/FormNode"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "SectionNode"
+      },
+      "SelectNode": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "select",
+            "title": "Kind",
+            "default": "select"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/SelectOption"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "options"
+        ],
+        "title": "SelectNode"
+      },
+      "SelectOption": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "SelectOption"
+      },
       "SourceWork": {
         "properties": {
           "sourceWorkId": {
@@ -13627,32 +13956,6 @@
           "terms",
           "conventions"
         ]
-      },
-      "SummarizeConventionsConfig": {
-        "properties": {
-          "modelName": {
-            "$ref": "#/components/schemas/ModelName"
-          },
-          "sinceChapterNum": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sincechapternum"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "modelName"
-        ],
-        "title": "SummarizeConventionsConfig",
-        "description": "Propose translation conventions once per job, anchored on the range's last chapter."
       },
       "SummarizeConventionsStageConfig": {
         "properties": {
@@ -13791,6 +14094,36 @@
         ],
         "title": "TermsInput"
       },
+      "TextNode": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "text",
+            "title": "Kind",
+            "default": "text"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "multiline": {
+            "type": "boolean",
+            "title": "Multiline",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "TextNode"
+      },
       "TextOp": {
         "properties": {
           "op": {
@@ -13819,6 +14152,59 @@
         "title": "TextOp",
         "description": "Pydantic schema to update text content of a chapter.\n\nAttributes:\n    op: The text operation, either \"insert\" or \"delete\".\n    start: The starting index in the text content where the operation should be applied.\n    text: The text to insert (for insert operations) or the text to delete (for delete operations)."
       },
+      "ToggleNode": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "toggle",
+            "title": "Kind",
+            "default": "toggle"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "disabledWhen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/FormNode"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ToggleNode"
+      },
       "Token": {
         "properties": {
           "access_token": {
@@ -13837,31 +14223,6 @@
         ],
         "title": "Token",
         "description": "Pydantic schema for a JWT\n\nAttributes:\n    access_token: Payload.\n    token_type: Type of token."
-      },
-      "ToolsetKind": {
-        "type": "string",
-        "enum": [
-          "memory",
-          "guidance"
-        ]
-      },
-      "TranslateTermsConfig": {
-        "properties": {
-          "modelName": {
-            "$ref": "#/components/schemas/ModelName"
-          },
-          "includeConventions": {
-            "type": "boolean",
-            "title": "Includeconventions",
-            "default": false
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "modelName"
-        ],
-        "title": "TranslateTermsConfig"
       },
       "TranslateTermsStageConfig": {
         "properties": {
@@ -14073,17 +14434,15 @@
             "type": "string",
             "title": "Label"
           },
-          "configSchema": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Configschema"
+          "formSpec": {
+            "$ref": "#/components/schemas/FormSpec"
           }
         },
         "type": "object",
         "required": [
           "name",
           "label",
-          "configSchema"
+          "formSpec"
         ],
         "title": "TranslationActionMetadata"
       },

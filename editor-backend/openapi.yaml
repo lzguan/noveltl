@@ -439,6 +439,57 @@ components:
       - matchCount
       title: ChapterTermMatches
       type: object
+    ChecklistNode:
+      additionalProperties: false
+      properties:
+        id:
+          title: Id
+          type: string
+        kind:
+          const: checklist
+          default: checklist
+          title: Kind
+          type: string
+        label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Label
+        options:
+          items:
+            $ref: '#/components/schemas/ChecklistOption'
+          minItems: 1
+          title: Options
+          type: array
+      required:
+      - id
+      - options
+      title: ChecklistNode
+      type: object
+    ChecklistOption:
+      additionalProperties: false
+      properties:
+        children:
+          items:
+            $ref: '#/components/schemas/FormNode'
+          title: Children
+          type: array
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        label:
+          title: Label
+          type: string
+        value:
+          title: Value
+          type: string
+      required:
+      - value
+      - label
+      title: ChecklistOption
+      type: object
     ConventionCategory:
       description: Which translation step a convention guides.
       enum:
@@ -760,6 +811,8 @@ components:
       type: object
     CreateMemoryJob:
       properties:
+        config:
+          $ref: '#/components/schemas/MemoryJobUIConfig'
         endChapterNum:
           anyOf:
           - minimum: 0.0
@@ -770,8 +823,6 @@ components:
           format: uuid
           title: Memorygroupid
           type: string
-        params:
-          $ref: '#/components/schemas/JobParams'
         startChapterNum:
           anyOf:
           - minimum: 0.0
@@ -780,7 +831,7 @@ components:
           title: Startchapternum
       required:
       - memoryGroupId
-      - params
+      - config
       title: CreateMemoryJob
       type: object
     CreateNovel:
@@ -1023,6 +1074,94 @@ components:
       - chapterId
       title: ExpireMemory
       type: object
+    FieldCondition:
+      additionalProperties: false
+      properties:
+        equals:
+          $ref: '#/components/schemas/FormScalar'
+        fieldId:
+          title: Fieldid
+          type: string
+      required:
+      - fieldId
+      - equals
+      title: FieldCondition
+      type: object
+    FormNode:
+      discriminator:
+        mapping:
+          checklist: '#/components/schemas/ChecklistNode'
+          number: '#/components/schemas/NumberNode'
+          presets: '#/components/schemas/PresetsNode'
+          section: '#/components/schemas/SectionNode'
+          select: '#/components/schemas/SelectNode'
+          text: '#/components/schemas/TextNode'
+          toggle: '#/components/schemas/ToggleNode'
+        propertyName: kind
+      oneOf:
+      - $ref: '#/components/schemas/PresetsNode'
+      - $ref: '#/components/schemas/SectionNode'
+      - $ref: '#/components/schemas/ToggleNode'
+      - $ref: '#/components/schemas/ChecklistNode'
+      - $ref: '#/components/schemas/SelectNode'
+      - $ref: '#/components/schemas/NumberNode'
+      - $ref: '#/components/schemas/TextNode'
+    FormPreset:
+      additionalProperties: false
+      properties:
+        description:
+          title: Description
+          type: string
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        values:
+          additionalProperties:
+            $ref: '#/components/schemas/FormValue'
+          minProperties: 1
+          title: Values
+          type: object
+      required:
+      - id
+      - label
+      - description
+      - values
+      title: FormPreset
+      type: object
+    FormScalar:
+      anyOf:
+      - type: string
+      - type: integer
+      - type: number
+      - type: boolean
+      - type: 'null'
+    FormSpec:
+      additionalProperties: false
+      properties:
+        defaults:
+          additionalProperties:
+            $ref: '#/components/schemas/FormValue'
+          title: Defaults
+          type: object
+        nodes:
+          items:
+            $ref: '#/components/schemas/FormNode'
+          title: Nodes
+          type: array
+      required:
+      - defaults
+      - nodes
+      title: FormSpec
+      type: object
+    FormValue:
+      anyOf:
+      - $ref: '#/components/schemas/FormScalar'
+      - items:
+          type: string
+        type: array
     GlossaryMemory:
       description: A memory together with the glossary terms it describes.
       properties:
@@ -1172,60 +1311,6 @@ components:
       - usesCount
       - createdAt
       title: InviteCodeSummary
-      type: object
-    JobParams:
-      discriminator:
-        mapping:
-          '1': '#/components/schemas/JobParamsV1'
-          '2': '#/components/schemas/JobParamsV2'
-          '3': '#/components/schemas/JobParamsV3'
-        propertyName: version
-      oneOf:
-      - $ref: '#/components/schemas/JobParamsV1'
-      - $ref: '#/components/schemas/JobParamsV2'
-      - $ref: '#/components/schemas/JobParamsV3'
-    JobParamsV1:
-      additionalProperties: false
-      properties:
-        modelName:
-          $ref: '#/components/schemas/ModelName'
-        toolsets:
-          additionalProperties:
-            additionalProperties: true
-            type: object
-          title: Toolsets
-          type: object
-        version:
-          const: 1
-          default: 1
-          title: Version
-          type: integer
-      required:
-      - modelName
-      - toolsets
-      title: JobParamsV1
-      type: object
-    JobParamsV2:
-      additionalProperties: false
-      properties:
-        recordMemories:
-          anyOf:
-          - $ref: '#/components/schemas/RecordMemoriesConfig'
-          - type: 'null'
-        summarizeConventions:
-          anyOf:
-          - $ref: '#/components/schemas/SummarizeConventionsConfig'
-          - type: 'null'
-        translateTerms:
-          anyOf:
-          - $ref: '#/components/schemas/TranslateTermsConfig'
-          - type: 'null'
-        version:
-          const: 2
-          default: 2
-          title: Version
-          type: integer
-      title: JobParamsV2
       type: object
     JobParamsV3:
       additionalProperties: false
@@ -1631,80 +1716,6 @@ components:
       - pluginName
       title: Memory
       type: object
-    MemoryAgentConfig:
-      properties:
-        models:
-          items:
-            $ref: '#/components/schemas/MemoryAgentModelOption'
-          title: Models
-          type: array
-        toolsets:
-          items:
-            $ref: '#/components/schemas/MemoryAgentToolsetOption'
-          title: Toolsets
-          type: array
-      required:
-      - models
-      - toolsets
-      title: MemoryAgentConfig
-      type: object
-    MemoryAgentModelOption:
-      properties:
-        description:
-          title: Description
-          type: string
-        label:
-          title: Label
-          type: string
-        name:
-          $ref: '#/components/schemas/ModelName'
-      required:
-      - name
-      - label
-      - description
-      title: MemoryAgentModelOption
-      type: object
-    MemoryAgentToolsetOption:
-      properties:
-        configSchema:
-          additionalProperties: true
-          title: Configschema
-          type: object
-        defaultEnabled:
-          title: Defaultenabled
-          type: boolean
-        description:
-          title: Description
-          type: string
-        excludes:
-          items:
-            type: string
-          title: Excludes
-          type: array
-        kind:
-          $ref: '#/components/schemas/ToolsetKind'
-        label:
-          title: Label
-          type: string
-        name:
-          title: Name
-          type: string
-        requires:
-          items:
-            type: string
-          title: Requires
-          type: array
-      required:
-      - name
-      - label
-      - description
-      - kind
-      - defaultEnabled
-      - configSchema
-      - requires
-      - excludes
-      title: MemoryAgentToolsetOption
-      type: object
     MemoryChapterTask:
       properties:
         attemptCount:
@@ -1877,6 +1888,104 @@ components:
       - summary
       title: MemoryJobSummarySnapshot
       type: object
+    MemoryJobUIConfig:
+      additionalProperties: false
+      properties:
+        conventionsModel:
+          $ref: '#/components/schemas/ModelName'
+          default: deepseek:deepseek-v4-flash-low
+        genderEventsKeepFirst:
+          default: 1
+          maximum: 20.0
+          minimum: 0.0
+          title: Gendereventskeepfirst
+          type: integer
+        genderEventsKeepRolling:
+          default: 3
+          maximum: 20.0
+          minimum: 0.0
+          title: Gendereventskeeprolling
+          type: integer
+        includeConventions:
+          default: true
+          title: Includeconventions
+          type: boolean
+        recordMemories:
+          default: true
+          title: Recordmemories
+          type: boolean
+        recordModel:
+          $ref: '#/components/schemas/ModelName'
+          default: deepseek:deepseek-v4-flash-low
+        summarizeConventions:
+          default: true
+          title: Summarizeconventions
+          type: boolean
+        trackAliases:
+          default: true
+          title: Trackaliases
+          type: boolean
+        trackAppearance:
+          default: false
+          title: Trackappearance
+          type: boolean
+        trackArtifacts:
+          default: false
+          title: Trackartifacts
+          type: boolean
+        trackCharacterAttributes:
+          default: true
+          title: Trackcharacterattributes
+          type: boolean
+        trackCultivation:
+          default: false
+          title: Trackcultivation
+          type: boolean
+        trackDefinitions:
+          default: true
+          title: Trackdefinitions
+          type: boolean
+        trackEvents:
+          default: true
+          title: Trackevents
+          type: boolean
+        trackGender:
+          default: true
+          title: Trackgender
+          type: boolean
+        trackGenderPerceptions:
+          default: false
+          title: Trackgenderperceptions
+          type: boolean
+        trackGenderTransformations:
+          default: false
+          title: Trackgendertransformations
+          type: boolean
+        trackImpersonation:
+          default: false
+          title: Trackimpersonation
+          type: boolean
+        trackRelations:
+          default: true
+          title: Trackrelations
+          type: boolean
+        trackSummaries:
+          default: true
+          title: Tracksummaries
+          type: boolean
+        trackTerms:
+          default: true
+          title: Trackterms
+          type: boolean
+        translateTerms:
+          default: true
+          title: Translateterms
+          type: boolean
+        translationModel:
+          $ref: '#/components/schemas/ModelName'
+          default: deepseek:deepseek-v4-flash-low
+      title: MemoryJobUIConfig
+      type: object
     MemoryType:
       description: 'The type of a memory.
 
@@ -1898,8 +2007,8 @@ components:
       type: string
     ModelName:
       enum:
-      - deepseek:deepseek-v4-flash-none
       - deepseek:deepseek-v4-flash-low
+      - deepseek:deepseek-v4-flash-none
       - inception:mercury-2.5-low
       type: string
     ModifyChapterContentResponse:
@@ -2149,6 +2258,53 @@ components:
       - other
       title: NovelType
       type: string
+    NumberNode:
+      additionalProperties: false
+      properties:
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        id:
+          title: Id
+          type: string
+        integer:
+          default: false
+          title: Integer
+          type: boolean
+        kind:
+          const: number
+          default: number
+          title: Kind
+          type: string
+        label:
+          title: Label
+          type: string
+        max:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Max
+        min:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Min
+        nullable:
+          default: false
+          title: Nullable
+          type: boolean
+        placeholder:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Placeholder
+      required:
+      - id
+      - label
+      title: NumberNode
+      type: object
     OpResult:
       format: uuid
       type: string
@@ -2271,6 +2427,28 @@ components:
       - glossary
       - continuity
       type: string
+    PresetsNode:
+      additionalProperties: false
+      properties:
+        kind:
+          const: presets
+          default: presets
+          title: Kind
+          type: string
+        label:
+          default: Preset
+          title: Label
+          type: string
+        presets:
+          items:
+            $ref: '#/components/schemas/FormPreset'
+          minItems: 1
+          title: Presets
+          type: array
+      required:
+      - presets
+      title: PresetsNode
+      type: object
     PublishJobRead:
       properties:
         completedAt:
@@ -2474,22 +2652,6 @@ components:
       - publicBaseUrl
       title: PublishingTargetTestResult
       type: object
-    RecordMemoriesConfig:
-      additionalProperties: false
-      properties:
-        modelName:
-          $ref: '#/components/schemas/ModelName'
-        toolsets:
-          additionalProperties:
-            additionalProperties: true
-            type: object
-          title: Toolsets
-          type: object
-      required:
-      - modelName
-      - toolsets
-      title: RecordMemoriesConfig
-      type: object
     RecordMemoriesStageConfig:
       additionalProperties: false
       properties:
@@ -2634,6 +2796,74 @@ components:
       - persist
       title: Scope
       type: string
+    SectionNode:
+      additionalProperties: false
+      properties:
+        children:
+          items:
+            $ref: '#/components/schemas/FormNode'
+          title: Children
+          type: array
+        collapsible:
+          default: false
+          title: Collapsible
+          type: boolean
+        defaultOpen:
+          default: true
+          title: Defaultopen
+          type: boolean
+        kind:
+          const: section
+          default: section
+          title: Kind
+          type: string
+        title:
+          title: Title
+          type: string
+      required:
+      - title
+      title: SectionNode
+      type: object
+    SelectNode:
+      additionalProperties: false
+      properties:
+        id:
+          title: Id
+          type: string
+        kind:
+          const: select
+          default: select
+          title: Kind
+          type: string
+        label:
+          title: Label
+          type: string
+        options:
+          items:
+            $ref: '#/components/schemas/SelectOption'
+          minItems: 1
+          title: Options
+          type: array
+      required:
+      - id
+      - label
+      - options
+      title: SelectNode
+      type: object
+    SelectOption:
+      additionalProperties: false
+      properties:
+        label:
+          title: Label
+          type: string
+        value:
+          title: Value
+          type: string
+      required:
+      - value
+      - label
+      title: SelectOption
+      type: object
     SourceWork:
       description: "Pydantic schema for a source work.\n\nAttributes:\n    source_work_id:\
         \ UUID id of source work in db.\n    source_work_title: Title of the source\
@@ -2720,23 +2950,6 @@ components:
       - terms
       - conventions
       type: string
-    SummarizeConventionsConfig:
-      additionalProperties: false
-      description: Propose translation conventions once per job, anchored on the range's
-        last chapter.
-      properties:
-        modelName:
-          $ref: '#/components/schemas/ModelName'
-        sinceChapterNum:
-          anyOf:
-          - minimum: 0.0
-            type: integer
-          - type: 'null'
-          title: Sincechapternum
-      required:
-      - modelName
-      title: SummarizeConventionsConfig
-      type: object
     SummarizeConventionsStageConfig:
       additionalProperties: false
       properties:
@@ -2843,6 +3056,29 @@ components:
       - memoryGroupId
       title: TermsInput
       type: object
+    TextNode:
+      additionalProperties: false
+      properties:
+        id:
+          title: Id
+          type: string
+        kind:
+          const: text
+          default: text
+          title: Kind
+          type: string
+        label:
+          title: Label
+          type: string
+        multiline:
+          default: false
+          title: Multiline
+          type: boolean
+      required:
+      - id
+      - label
+      title: TextNode
+      type: object
     TextOp:
       description: "Pydantic schema to update text content of a chapter.\n\nAttributes:\n\
         \    op: The text operation, either \"insert\" or \"delete\".\n    start:\
@@ -2868,6 +3104,39 @@ components:
       - text
       title: TextOp
       type: object
+    ToggleNode:
+      additionalProperties: false
+      properties:
+        children:
+          items:
+            $ref: '#/components/schemas/FormNode'
+          title: Children
+          type: array
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        disabledWhen:
+          anyOf:
+          - $ref: '#/components/schemas/FieldCondition'
+          - type: 'null'
+        id:
+          title: Id
+          type: string
+        kind:
+          const: toggle
+          default: toggle
+          title: Kind
+          type: string
+        label:
+          title: Label
+          type: string
+      required:
+      - id
+      - label
+      title: ToggleNode
+      type: object
     Token:
       description: "Pydantic schema for a JWT\n\nAttributes:\n    access_token: Payload.\n\
         \    token_type: Type of token."
@@ -2882,24 +3151,6 @@ components:
       - access_token
       - token_type
       title: Token
-      type: object
-    ToolsetKind:
-      enum:
-      - memory
-      - guidance
-      type: string
-    TranslateTermsConfig:
-      additionalProperties: false
-      properties:
-        includeConventions:
-          default: false
-          title: Includeconventions
-          type: boolean
-        modelName:
-          $ref: '#/components/schemas/ModelName'
-      required:
-      - modelName
-      title: TranslateTermsConfig
       type: object
     TranslateTermsStageConfig:
       additionalProperties: false
@@ -3045,10 +3296,8 @@ components:
       type: object
     TranslationActionMetadata:
       properties:
-        configSchema:
-          additionalProperties: true
-          title: Configschema
-          type: object
+        formSpec:
+          $ref: '#/components/schemas/FormSpec'
         label:
           title: Label
           type: string
@@ -3058,7 +3307,7 @@ components:
       required:
       - name
       - label
-      - configSchema
+      - formSpec
       title: TranslationActionMetadata
       type: object
     TranslationActionsRead:
@@ -6230,26 +6479,6 @@ paths:
       - OAuth2PasswordBearer: []
       - APIKeyCookie: []
       summary: Edit Memory Review Status
-  /memory-agent/config:
-    get:
-      operationId: read_memory_agent_config_memory_agent_config_get
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MemoryAgentConfig'
-          description: Successful Response
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DetailHTTPErrorResponse'
-          description: Unauthorized
-      security:
-      - OAuth2PasswordBearer: []
-      - APIKeyCookie: []
-      summary: Read Memory Agent Config
   /memory-agent/job-summaries:
     get:
       operationId: read_memory_job_summaries_memory_agent_job_summaries_get
@@ -6410,6 +6639,26 @@ paths:
       - OAuth2PasswordBearer: []
       - APIKeyCookie: []
       summary: Add Memory Job
+  /memory-agent/jobs/form-spec:
+    get:
+      operationId: read_memory_job_form_spec_memory_agent_jobs_form_spec_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormSpec'
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailHTTPErrorResponse'
+          description: Unauthorized
+      security:
+      - OAuth2PasswordBearer: []
+      - APIKeyCookie: []
+      summary: Read Memory Job Form Spec
   /memory-agent/jobs/{memoryJobId}:
     delete:
       operationId: remove_memory_job_memory_agent_jobs__memoryJobId__delete

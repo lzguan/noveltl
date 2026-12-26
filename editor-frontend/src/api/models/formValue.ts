@@ -4,5 +4,6 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
+import type { FormScalar } from './formScalar';
 
-export type MemoryAgentToolsetOptionConfigSchema = { [key: string]: unknown };
+export type FormValue = FormScalar | null | string[];

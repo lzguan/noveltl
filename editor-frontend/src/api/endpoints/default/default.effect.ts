@@ -1964,31 +1964,6 @@ export const EditMemoryReviewStatusMemoriesMemoryIdReviewStatusPatch422Response 
 })
 
 /**
- * @summary Read Memory Agent Config
- */
-export const ReadMemoryAgentConfigMemoryAgentConfigGet200Response = S.Struct({
-  "models": S.Array(S.Struct({
-  "description": S.String,
-  "label": S.String,
-  "name": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low'])
-})),
-  "toolsets": S.Array(S.Struct({
-  "configSchema": S.Record(S.String, S.Unknown),
-  "defaultEnabled": S.Boolean,
-  "description": S.String,
-  "excludes": S.Array(S.String),
-  "kind": S.Literals(['memory', 'guidance']),
-  "label": S.String,
-  "name": S.String,
-  "requires": S.Array(S.String)
-}))
-})
-
-export const ReadMemoryAgentConfigMemoryAgentConfigGet401Response = S.Struct({
-  "detail": S.String
-}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
-
-/**
  * @summary Read Memory Job Summaries
  */
 export const ReadMemoryJobSummariesMemoryAgentJobSummariesGetQueryParams = S.Struct({
@@ -2023,19 +1998,19 @@ export const ReadMemoryJobSummariesMemoryAgentJobSummariesGet200Response = S.Str
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "jobParams": S.Struct({
   "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemOneStageNameDefault))),
   "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
 }), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
   "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemTwoStageNameDefault)))
 }), S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesItemThreeStageNameDefault)))
 })])).check(S.isMinLength(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsVersionDefault)))
+  "version": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummariesMemoryAgentJobSummariesGet200ResponseSummariesItemJobJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -2105,19 +2080,19 @@ export const ReadMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200Respons
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "jobParams": S.Struct({
   "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemOneStageNameDefault))),
   "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
 }), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
   "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemTwoStageNameDefault)))
 }), S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesItemThreeStageNameDefault)))
 })])).check(S.isMinLength(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsVersionDefault)))
+  "version": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobSummaryMemoryAgentJobSummariesMemoryJobIdGet200ResponseSummaryJobJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -2174,19 +2149,19 @@ export const ReadMemoryJobsMemoryAgentJobsGet200ResponseItem = S.Struct({
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "jobParams": S.Struct({
   "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemOneStageNameDefault))),
   "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
 }), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
   "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemTwoStageNameDefault)))
 }), S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesItemThreeStageNameDefault)))
 })])).check(S.isMinLength(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsVersionDefault)))
+  "version": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobsMemoryAgentJobsGet200ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -2217,63 +2192,69 @@ export const ReadMemoryJobsMemoryAgentJobsGet422Response = S.Struct({
 /**
  * @summary Add Memory Job
  */
+export const addMemoryJobMemoryAgentJobsPostBodyConfigConventionsModelDefault = 'deepseek:deepseek-v4-flash-low';
+export const addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepFirstDefault = 1;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepFirstMin = 0;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepFirstMax = 20;
+
+export const addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepRollingDefault = 3;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepRollingMin = 0;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepRollingMax = 20;
+
+export const addMemoryJobMemoryAgentJobsPostBodyConfigIncludeConventionsDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigRecordMemoriesDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigRecordModelDefault = 'deepseek:deepseek-v4-flash-low';
+export const addMemoryJobMemoryAgentJobsPostBodyConfigSummarizeConventionsDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackAliasesDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackAppearanceDefault = false;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackArtifactsDefault = false;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackCharacterAttributesDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackCultivationDefault = false;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackDefinitionsDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackEventsDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderPerceptionsDefault = false;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderTransformationsDefault = false;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackImpersonationDefault = false;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackRelationsDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackSummariesDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackTermsDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTranslateTermsDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTranslationModelDefault = 'deepseek:deepseek-v4-flash-low';
 export const addMemoryJobMemoryAgentJobsPostBodyEndChapterNumOneMin = 0;
 
-export const addMemoryJobMemoryAgentJobsPostBodyParamsOneVersionDefault = 1;
-export const addMemoryJobMemoryAgentJobsPostBodyParamsTwoSummarizeConventionsOneSinceChapterNumOneMin = 0;
-
-export const addMemoryJobMemoryAgentJobsPostBodyParamsTwoTranslateTermsOneIncludeConventionsDefault = false;
-export const addMemoryJobMemoryAgentJobsPostBodyParamsTwoVersionDefault = 2;
-export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesMin = 1;
-
-export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemOneStageNameDefault = 'record_memories';
-export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemTwoSinceChapterNumOneMin = 0;
-
-export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemTwoStageNameDefault = 'summarize_conventions';
-export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemThreeIncludeConventionsDefault = false;
-export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemThreeStageNameDefault = 'translate_terms';
-export const addMemoryJobMemoryAgentJobsPostBodyParamsThreeVersionDefault = 3;
 export const addMemoryJobMemoryAgentJobsPostBodyStartChapterNumOneMin = 0;
 
 
 
 export const AddMemoryJobMemoryAgentJobsPostBody = S.Struct({
+  "config": S.Struct({
+  "conventionsModel": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigConventionsModelDefault))),
+  "genderEventsKeepFirst": S.Number.check(S.isGreaterThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepFirstMin), S.isLessThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepFirstMax)).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepFirstDefault))),
+  "genderEventsKeepRolling": S.Number.check(S.isGreaterThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepRollingMin), S.isLessThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepRollingMax)).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigGenderEventsKeepRollingDefault))),
+  "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigIncludeConventionsDefault))),
+  "recordMemories": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigRecordMemoriesDefault))),
+  "recordModel": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigRecordModelDefault))),
+  "summarizeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigSummarizeConventionsDefault))),
+  "trackAliases": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackAliasesDefault))),
+  "trackAppearance": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackAppearanceDefault))),
+  "trackArtifacts": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackArtifactsDefault))),
+  "trackCharacterAttributes": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackCharacterAttributesDefault))),
+  "trackCultivation": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackCultivationDefault))),
+  "trackDefinitions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackDefinitionsDefault))),
+  "trackEvents": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackEventsDefault))),
+  "trackGender": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderDefault))),
+  "trackGenderPerceptions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderPerceptionsDefault))),
+  "trackGenderTransformations": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderTransformationsDefault))),
+  "trackImpersonation": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackImpersonationDefault))),
+  "trackRelations": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackRelationsDefault))),
+  "trackSummaries": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackSummariesDefault))),
+  "trackTerms": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackTermsDefault))),
+  "translateTerms": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTranslateTermsDefault))),
+  "translationModel": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTranslationModelDefault)))
+}),
   "endChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyEndChapterNumOneMin)), S.Null])),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
-  "params": S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
-  "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown)),
-  "version": S.Literal(1).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsOneVersionDefault)))
-}), S.Struct({
-  "recordMemories": S.optional(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
-  "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
-}), S.Null])),
-  "summarizeConventions": S.optional(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
-  "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyParamsTwoSummarizeConventionsOneSinceChapterNumOneMin)), S.Null]))
-}).annotate({ description: 'Propose translation conventions once per job, anchored on the range\'s last chapter.' }), S.Null])),
-  "translateTerms": S.optional(S.Union([S.Struct({
-  "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsTwoTranslateTermsOneIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low'])
-}), S.Null])),
-  "version": S.Literal(2).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsTwoVersionDefault)))
-}), S.Struct({
-  "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
-  "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemOneStageNameDefault))),
-  "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
-}), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
-  "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemTwoSinceChapterNumOneMin)), S.Null])),
-  "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemTwoStageNameDefault)))
-}), S.Struct({
-  "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
-  "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesItemThreeStageNameDefault)))
-})])).check(S.isMinLength(addMemoryJobMemoryAgentJobsPostBodyParamsThreeStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyParamsThreeVersionDefault)))
-})]),
   "startChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(addMemoryJobMemoryAgentJobsPostBodyStartChapterNumOneMin)), S.Null]))
 })
 
@@ -2292,19 +2273,19 @@ export const AddMemoryJobMemoryAgentJobsPost201Response = S.Struct({
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "jobParams": S.Struct({
   "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemOneStageNameDefault))),
   "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
 }), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
   "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemTwoStageNameDefault)))
 }), S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesItemThreeStageNameDefault)))
 })])).check(S.isMinLength(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsVersionDefault)))
+  "version": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPost201ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -2330,6 +2311,96 @@ export const AddMemoryJobMemoryAgentJobsPost422Response = S.Struct({
   "type": S.String
 })))
 })
+
+/**
+ * @summary Read Memory Job Form Spec
+ */
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemOneKindDefault = 'presets';
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemOneLabelDefault = 'Preset';
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemOnePresetsMin = 1;
+
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemTwoCollapsibleDefault = false;
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemTwoDefaultOpenDefault = true;
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemTwoKindDefault = 'section';
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemThreeKindDefault = 'toggle';
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemFourKindDefault = 'checklist';
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemFourOptionsMin = 1;
+
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemFiveKindDefault = 'select';
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemFiveOptionsMin = 1;
+
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSixIntegerDefault = false;
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSixKindDefault = 'number';
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSixNullableDefault = false;
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSevenKindDefault = 'text';
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSevenMultilineDefault = false;
+
+export const ReadMemoryJobFormSpecMemoryAgentJobsFormSpecGet200Response = S.Struct({
+  "defaults": S.Record(S.String, S.Union([S.Union([S.String, S.Number, S.Number, S.Boolean, S.Null]), S.Array(S.String)])),
+  "nodes": S.Array(S.Union([S.Struct({
+  "kind": S.Literals(['presets']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemOneKindDefault))),
+  "label": S.String.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemOneLabelDefault))),
+  "presets": S.Array(S.Struct({
+  "description": S.String,
+  "id": S.String,
+  "label": S.String,
+  "values": S.Record(S.String, S.Union([S.Union([S.String, S.Number, S.Number, S.Boolean, S.Null]), S.Array(S.String)]))
+})).check(S.isMinLength(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemOnePresetsMin))
+}), S.Struct({
+  "children": S.optional(S.Array(S.Unknown)),
+  "collapsible": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemTwoCollapsibleDefault))),
+  "defaultOpen": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemTwoDefaultOpenDefault))),
+  "kind": S.Literals(['section']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemTwoKindDefault))),
+  "title": S.String
+}), S.Struct({
+  "children": S.optional(S.Array(S.Unknown)),
+  "description": S.optional(S.Union([S.String, S.Null])),
+  "disabledWhen": S.optional(S.Union([S.Struct({
+  "equals": S.Union([S.String, S.Number, S.Number, S.Boolean, S.Null]),
+  "fieldId": S.String
+}), S.Null])),
+  "id": S.String,
+  "kind": S.Literals(['toggle']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemThreeKindDefault))),
+  "label": S.String
+}), S.Struct({
+  "id": S.String,
+  "kind": S.Literals(['checklist']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemFourKindDefault))),
+  "label": S.optional(S.Union([S.String, S.Null])),
+  "options": S.Array(S.Struct({
+  "children": S.optional(S.Array(S.Unknown)),
+  "description": S.optional(S.Union([S.String, S.Null])),
+  "label": S.String,
+  "value": S.String
+})).check(S.isMinLength(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemFourOptionsMin))
+}), S.Struct({
+  "id": S.String,
+  "kind": S.Literals(['select']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemFiveKindDefault))),
+  "label": S.String,
+  "options": S.Array(S.Struct({
+  "label": S.String,
+  "value": S.String
+})).check(S.isMinLength(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemFiveOptionsMin))
+}), S.Struct({
+  "description": S.optional(S.Union([S.String, S.Null])),
+  "id": S.String,
+  "integer": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSixIntegerDefault))),
+  "kind": S.Literals(['number']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSixKindDefault))),
+  "label": S.String,
+  "max": S.optional(S.Union([S.Number, S.Null])),
+  "min": S.optional(S.Union([S.Number, S.Null])),
+  "nullable": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSixNullableDefault))),
+  "placeholder": S.optional(S.Union([S.String, S.Null]))
+}), S.Struct({
+  "id": S.String,
+  "kind": S.Literals(['text']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSevenKindDefault))),
+  "label": S.String,
+  "multiline": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet200ResponseNodesItemSevenMultilineDefault)))
+})]))
+})
+
+export const ReadMemoryJobFormSpecMemoryAgentJobsFormSpecGet401Response = S.Struct({
+  "detail": S.String
+}).annotate({ description: 'Generic error payload for HTTPException responses that only return a detail string.\n\nAttributes:\n    detail: Human-readable description of the error.' })
 
 /**
  * @summary Remove Memory Job
@@ -2384,19 +2455,19 @@ export const ReadMemoryJobMemoryAgentJobsMemoryJobIdGet200Response = S.Struct({
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "jobParams": S.Struct({
   "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemOneStageNameDefault))),
   "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
 }), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
   "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemTwoStageNameDefault)))
 }), S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesItemThreeStageNameDefault)))
 })])).check(S.isMinLength(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsVersionDefault)))
+  "version": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(readMemoryJobMemoryAgentJobsMemoryJobIdGet200ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -2445,19 +2516,19 @@ export const AbortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200Response = S.St
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "jobParams": S.Struct({
   "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemOneStageNameDefault))),
   "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
 }), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
   "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemTwoStageNameDefault)))
 }), S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesItemThreeStageNameDefault)))
 })])).check(S.isMinLength(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsVersionDefault)))
+  "version": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(abortMemoryJobMemoryAgentJobsMemoryJobIdAbortPost200ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -2506,19 +2577,19 @@ export const RetryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202R
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "jobParams": S.Struct({
   "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemOneStageNameDefault))),
   "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
 }), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
   "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemTwoStageNameDefault)))
 }), S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesItemThreeStageNameDefault)))
 })])).check(S.isMinLength(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsVersionDefault)))
+  "version": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(retryFailedMemoryTasksMemoryAgentJobsMemoryJobIdRetryFailedPost202ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
@@ -2575,19 +2646,19 @@ export const StartMemoryJobMemoryAgentJobsMemoryJobIdStartPost202Response = S.St
   "createdAt": S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/)),
   "jobParams": S.Struct({
   "stages": S.Array(S.Union([S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['record_memories']).pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemOneStageNameDefault))),
   "toolsets": S.Record(S.String, S.Record(S.String, S.Unknown))
 }), S.Struct({
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "sinceChapterNum": S.optional(S.Union([S.Number.check(S.isGreaterThanOrEqualTo(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemTwoSinceChapterNumOneMin)), S.Null])),
   "stageName": S.Literals(['summarize_conventions']).pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemTwoStageNameDefault)))
 }), S.Struct({
   "includeConventions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemThreeIncludeConventionsDefault))),
-  "modelName": S.Literals(['deepseek:deepseek-v4-flash-none', 'deepseek:deepseek-v4-flash-low', 'inception:mercury-2.5-low']),
+  "modelName": S.Literals(['deepseek:deepseek-v4-flash-low', 'deepseek:deepseek-v4-flash-none', 'inception:mercury-2.5-low']),
   "stageName": S.Literals(['translate_terms']).pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesItemThreeStageNameDefault)))
 })])).check(S.isMinLength(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsStagesMin)),
-  "version": S.Literal(3).pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsVersionDefault)))
+  "version": S.Number.pipe(S.withDecodingDefaultType(Effect.succeed(startMemoryJobMemoryAgentJobsMemoryJobIdStartPost202ResponseJobParamsVersionDefault)))
 }),
   "memoryGroupId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
   "memoryJobId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),

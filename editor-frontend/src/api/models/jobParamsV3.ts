@@ -4,11 +4,10 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
-import type { JobParamsV3Version } from './jobParamsV3Version';
 import type { StageConfig } from './stageConfig';
 
 export interface JobParamsV3 {
   /** @minItems 1 */
   stages: StageConfig[];
-  version: JobParamsV3Version;
+  version?: 3;
 }

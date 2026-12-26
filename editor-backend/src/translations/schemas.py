@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import ConfigDict, Field, model_validator
 
+from src.config_forms.spec import FormSpec
 from src.novels.constants import NovelType
 from src.schemas import Model
 from src.translations.actions.configs import (
@@ -65,7 +66,7 @@ MAX_STAGES = 5
 class TranslationActionMetadata(Model):
     name: str
     label: str
-    config_schema: dict[str, Any]
+    form_spec: FormSpec
 
 
 class TranslationActionsRead(Model):

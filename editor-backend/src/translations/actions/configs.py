@@ -8,7 +8,8 @@ from pydantic import ConfigDict, Field, TypeAdapter, model_validator
 from src.memory.types import MemoryType, PluginName, ReviewStatus
 from src.schemas import Model
 from src.translations.types import ActionName, ActionSignature, ModelName, StreamType
-from src.translations.ui import UIHints
+
+DEFAULT_TRANSLATION_MODEL: ModelName = "qwen-flash"
 
 
 class MemoryFilterCategory(StrEnum):
@@ -35,52 +36,14 @@ DEFAULT_MEMORY_FILTER_CATEGORIES: tuple[MemoryFilterCategory, ...] = (
 class FilterMemoriesConfig(Model):
     model_config = ConfigDict(extra="forbid")
 
-    max_summaries: int | None = Field(
-        default=1,
-        ge=0,
-        title="Max summaries",
-        description="Keep only the most recent chapter summaries. Set to 0 to exclude summaries, or leave blank for no limit.",
-        json_schema_extra=UIHints(control="number", placeholder="No limit").schema_extra(),
-    )
+    max_summaries: int | None = Field(default=1, ge=0)
     categories: list[MemoryFilterCategory] | None = Field(
-        default=list(DEFAULT_MEMORY_FILTER_CATEGORIES),
-        title="Categories",
-        description="Non-summary memory categories to keep. Check 'All categories' to include every category.",
-        json_schema_extra=UIHints(
-            control="filter-checklist",
-            null_label="All categories",
-            empty_label="Selecting none excludes non-summary memories.",
-        ).schema_extra(),
+        default_factory=lambda: list(DEFAULT_MEMORY_FILTER_CATEGORIES)
     )
-    only_mentioned_terms: bool = Field(
-        default=True,
-        title="Only mentioned glossary terms",
-        description="Keep glossary memories only when an associated term appears in the chapter text.",
-        json_schema_extra=UIHints(control="checkbox").schema_extra(),
-    )
-    expand_aliases: bool = Field(
-        default=True,
-        title="Expand aliases",
-        description="When filtering by mentioned terms, also keep memories for terms linked by active alias memories.",
-        json_schema_extra=UIHints(control="checkbox").schema_extra(),
-    )
-    review_statuses: list[ReviewStatus] | None = Field(
-        default=None,
-        title="Review statuses",
-        description="All review statuses are included unless a selection is specified.",
-        json_schema_extra=UIHints(
-            control="filter-checklist",
-            null_label="All review statuses",
-            empty_label="Selecting none excludes all memories.",
-        ).schema_extra(),
-    )
-    event_lookback_chapters: int | None = Field(
-        default=3,
-        ge=1,
-        title="Event lookback chapters",
-        description="Limit non-summary event memories to this many chapters before the current chapter. Leave blank for no limit.",
-        json_schema_extra=UIHints(control="number", placeholder="No limit").schema_extra(),
-    )
+    only_mentioned_terms: bool = True
+    expand_aliases: bool = True
+    review_statuses: list[ReviewStatus] | None = None
+    event_lookback_chapters: int | None = Field(default=3, ge=1)
 
     SIGNATURE: ClassVar[ActionSignature] = ActionSignature(
         inputs={"chapter": "chapter", "memories": "memories"},
@@ -99,27 +62,10 @@ class FilterMemoriesStageCreate(Model):
 class PruneMemoriesConfig(Model):
     model_config = ConfigDict(extra="forbid")
 
-    model: ModelName = Field(title="Model", json_schema_extra=UIHints(control="select").schema_extra())
-    instructions: str = Field(
-        default="",
-        title="Instructions",
-        json_schema_extra=UIHints(control="textarea", show_after="model").schema_extra(),
-    )
-    temperature: float | None = Field(
-        default=None,
-        ge=0,
-        allow_inf_nan=False,
-        title="Temperature",
-        description="Leave blank to use the provider default.",
-        json_schema_extra=UIHints(control="number", show_after="model", placeholder="Provider default").schema_extra(),
-    )
-    max_output_tokens: int | None = Field(
-        default=None,
-        gt=0,
-        title="Max output tokens",
-        description="Leave blank to use the provider default.",
-        json_schema_extra=UIHints(control="number", show_after="model", placeholder="Provider default").schema_extra(),
-    )
+    model: ModelName = DEFAULT_TRANSLATION_MODEL
+    instructions: str = ""
+    temperature: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    max_output_tokens: int | None = Field(default=None, gt=0)
 
     SIGNATURE: ClassVar[ActionSignature] = ActionSignature(
         inputs={"chapter": "chapter", "memories": "memories"},
@@ -138,33 +84,11 @@ class PruneMemoriesStageCreate(Model):
 class TranslateConfig(Model):
     model_config = ConfigDict(extra="forbid")
 
-    model: ModelName = Field(title="Model", json_schema_extra=UIHints(control="select").schema_extra())
-    target_language: str = Field(
-        default="English",
-        min_length=1,
-        title="Target language",
-        json_schema_extra=UIHints(control="text", show_after="model").schema_extra(),
-    )
-    instructions: str = Field(
-        default="",
-        title="Instructions",
-        json_schema_extra=UIHints(control="textarea", show_after="model").schema_extra(),
-    )
-    temperature: float | None = Field(
-        default=None,
-        ge=0,
-        allow_inf_nan=False,
-        title="Temperature",
-        description="Leave blank to use the provider default.",
-        json_schema_extra=UIHints(control="number", show_after="model", placeholder="Provider default").schema_extra(),
-    )
-    max_output_tokens: int | None = Field(
-        default=None,
-        gt=0,
-        title="Max output tokens",
-        description="Leave blank to use the provider default.",
-        json_schema_extra=UIHints(control="number", show_after="model", placeholder="Provider default").schema_extra(),
-    )
+    model: ModelName = DEFAULT_TRANSLATION_MODEL
+    target_language: str = Field(default="English", min_length=1)
+    instructions: str = ""
+    temperature: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    max_output_tokens: int | None = Field(default=None, gt=0)
 
     SIGNATURE: ClassVar[ActionSignature] = ActionSignature(
         inputs={"chapter": "chapter"},

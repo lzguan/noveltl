@@ -80,7 +80,7 @@ def test_compiler_ignores_child_toggles_when_parent_is_disabled() -> None:
         track_artifacts=True,
         track_gender=False,
         track_gender_perceptions=True,
-        track_gender_transformations=True,
+        track_gender_events=True,
         summarize_conventions=False,
         translate_terms=False,
     )
@@ -95,11 +95,11 @@ def test_compiler_ignores_child_toggles_when_parent_is_disabled() -> None:
     assert "glossary_gender_transformation" not in record.toolsets
 
 
-def test_gender_transformation_retention_settings_compile_into_events_write_toolset() -> None:
+def test_gender_events_compile_independently_of_gender_perceptions() -> None:
     config = MemoryJobUIConfig(
         track_gender=True,
-        track_gender_perceptions=True,
-        track_gender_transformations=True,
+        track_gender_perceptions=False,
+        track_gender_events=True,
         gender_events_keep_first=2,
         gender_events_keep_rolling=5,
         summarize_conventions=False,
@@ -112,6 +112,9 @@ def test_gender_transformation_retention_settings_compile_into_events_write_tool
         "keepFirst": 2,
         "keepRolling": 5,
     }
+    assert "glossary_gender_advanced_events_read" in record.toolsets
+    assert "glossary_gender_advanced_relations_write" not in record.toolsets
+    assert "glossary_gender_transformation" not in record.toolsets
 
 
 def test_requires_at_least_one_stage() -> None:

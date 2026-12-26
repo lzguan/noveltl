@@ -2213,8 +2213,8 @@ export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackCultivationDefault = 
 export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackDefinitionsDefault = true;
 export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackEventsDefault = true;
 export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderDefault = true;
+export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderEventsDefault = false;
 export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderPerceptionsDefault = false;
-export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderTransformationsDefault = false;
 export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackImpersonationDefault = false;
 export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackRelationsDefault = true;
 export const addMemoryJobMemoryAgentJobsPostBodyConfigTrackSummariesDefault = true;
@@ -2244,8 +2244,8 @@ export const AddMemoryJobMemoryAgentJobsPostBody = S.Struct({
   "trackDefinitions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackDefinitionsDefault))),
   "trackEvents": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackEventsDefault))),
   "trackGender": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderDefault))),
+  "trackGenderEvents": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderEventsDefault))),
   "trackGenderPerceptions": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderPerceptionsDefault))),
-  "trackGenderTransformations": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackGenderTransformationsDefault))),
   "trackImpersonation": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackImpersonationDefault))),
   "trackRelations": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackRelationsDefault))),
   "trackSummaries": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(addMemoryJobMemoryAgentJobsPostBodyConfigTrackSummariesDefault))),

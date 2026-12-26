@@ -51,7 +51,7 @@ def _create_job(client: TestClient, user: User, memory_group_id: UUID):
                 "trackEvents": False,
                 "trackGender": False,
                 "trackGenderPerceptions": False,
-                "trackGenderTransformations": False,
+                "trackGenderEvents": False,
                 "trackCharacterAttributes": False,
                 "trackAppearance": False,
                 "trackCultivation": False,

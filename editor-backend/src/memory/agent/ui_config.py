@@ -41,7 +41,7 @@ class MemoryJobUIConfig(Model):
     track_events: bool = True
     track_gender: bool = True
     track_gender_perceptions: bool = False
-    track_gender_transformations: bool = False
+    track_gender_events: bool = False
     gender_events_keep_first: int = Field(default=1, ge=0, le=20)
     gender_events_keep_rolling: int = Field(default=3, ge=0, le=20)
     track_character_attributes: bool = True
@@ -73,7 +73,7 @@ _STANDARD_TRACKING: dict[str, FormValue] = {
     "trackEvents": True,
     "trackGender": True,
     "trackGenderPerceptions": False,
-    "trackGenderTransformations": False,
+    "trackGenderEvents": False,
     "trackCharacterAttributes": True,
     "trackAppearance": False,
     "trackCultivation": False,
@@ -109,17 +109,17 @@ def compile_memory_job_ui_config(config: MemoryJobUIConfig) -> JobParamsV3:
             toolsets["glossary_gender_advanced_facts_write"] = {}
             if config.track_gender_perceptions:
                 toolsets["glossary_gender_advanced_relations_write"] = {}
-                if config.track_gender_transformations:
-                    retention = OccurrenceRetentionConfig(
-                        keep_first=config.gender_events_keep_first,
-                        keep_rolling=config.gender_events_keep_rolling,
-                    )
-                    toolsets["glossary_gender_advanced_events_read"] = {}
-                    toolsets["glossary_gender_advanced_events_write"] = retention.model_dump(
-                        mode="json",
-                        by_alias=True,
-                    )
-                    toolsets["glossary_gender_transformation"] = {}
+                toolsets["glossary_gender_transformation"] = {}
+            if config.track_gender_events:
+                retention = OccurrenceRetentionConfig(
+                    keep_first=config.gender_events_keep_first,
+                    keep_rolling=config.gender_events_keep_rolling,
+                )
+                toolsets["glossary_gender_advanced_events_read"] = {}
+                toolsets["glossary_gender_advanced_events_write"] = retention.model_dump(
+                    mode="json",
+                    by_alias=True,
+                )
 
         if config.track_character_attributes:
             toolsets["glossary_character_write"] = {}
@@ -198,14 +198,11 @@ def build_memory_job_form_spec() -> FormSpec:
                             FormPreset(
                                 id="gender-bend",
                                 label="Gender-bend",
-                                description=(
-                                    "Standard plus gender perceptions, gender transformations/events, "
-                                    "and impersonation."
-                                ),
+                                description=("Standard plus gender perceptions, gender events, and impersonation."),
                                 values={
                                     **_STANDARD_TRACKING,
                                     "trackGenderPerceptions": True,
-                                    "trackGenderTransformations": True,
+                                    "trackGenderEvents": True,
                                     "trackImpersonation": True,
                                 },
                             ),
@@ -217,7 +214,7 @@ def build_memory_job_form_spec() -> FormSpec:
                                     **_STANDARD_TRACKING,
                                     "trackArtifacts": True,
                                     "trackGenderPerceptions": True,
-                                    "trackGenderTransformations": True,
+                                    "trackGenderEvents": True,
                                     "trackAppearance": True,
                                     "trackCultivation": True,
                                     "trackImpersonation": True,
@@ -276,38 +273,36 @@ def build_memory_job_form_spec() -> FormSpec:
                                         id="trackGenderPerceptions",
                                         label="Gender perceptions",
                                         description="Track how characters perceive other characters' genders.",
+                                    ),
+                                    ToggleNode(
+                                        id="trackGenderEvents",
+                                        label="Gender events",
+                                        description="Track gender-change and transformation events.",
                                         children=[
-                                            ToggleNode(
-                                                id="trackGenderTransformations",
-                                                label="Gender transformations & events",
-                                                description="Track gender-swap events and transformation guidance.",
-                                                children=[
-                                                    NumberNode(
-                                                        id="genderEventsKeepFirst",
-                                                        label="Keep first",
-                                                        description=(
-                                                            "Number of earliest occurrences to keep active "
-                                                            "per exact subject."
-                                                        ),
-                                                        integer=True,
-                                                        min=0,
-                                                        max=20,
-                                                    ),
-                                                    NumberNode(
-                                                        id="genderEventsKeepRolling",
-                                                        label="Keep rolling",
-                                                        description=(
-                                                            "Size of the newest-occurrence FIFO window "
-                                                            "per exact subject."
-                                                        ),
-                                                        integer=True,
-                                                        min=0,
-                                                        max=20,
-                                                    ),
-                                                ],
-                                            )
+                                            NumberNode(
+                                                id="genderEventsKeepFirst",
+                                                label="Keep first",
+                                                description=(
+                                                    "How many of a character's earliest gender-change "
+                                                    "events to always remember."
+                                                ),
+                                                integer=True,
+                                                min=0,
+                                                max=20,
+                                            ),
+                                            NumberNode(
+                                                id="genderEventsKeepRolling",
+                                                label="Keep recent",
+                                                description=(
+                                                    "How many of a character's most recent gender-change "
+                                                    "events to remember."
+                                                ),
+                                                integer=True,
+                                                min=0,
+                                                max=20,
+                                            ),
                                         ],
-                                    )
+                                    ),
                                 ],
                             ),
                             ToggleNode(

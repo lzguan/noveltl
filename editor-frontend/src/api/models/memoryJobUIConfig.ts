@@ -30,8 +30,8 @@ export interface MemoryJobUIConfig {
   trackDefinitions?: boolean;
   trackEvents?: boolean;
   trackGender?: boolean;
+  trackGenderEvents?: boolean;
   trackGenderPerceptions?: boolean;
-  trackGenderTransformations?: boolean;
   trackImpersonation?: boolean;
   trackRelations?: boolean;
   trackSummaries?: boolean;

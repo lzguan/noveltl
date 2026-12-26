@@ -2,14 +2,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import {
 	addMemoryJobMemoryAgentJobsPost,
-	readMemoryAgentConfigMemoryAgentConfigGet,
+	readMemoryJobFormSpecMemoryAgentJobsFormSpecGet,
 } from "@/api/endpoints/default/default";
-import type { MemoryAgentConfig, MemoryAgentToolsetOption } from "@/api/models";
+import type { FormSpec } from "@/api/models";
 import { CreateMemoryJobForm } from "./CreateMemoryJobForm";
 
 vi.mock("@/api/endpoints/default/default", () => ({
 	addMemoryJobMemoryAgentJobsPost: vi.fn(),
-	readMemoryAgentConfigMemoryAgentConfigGet: vi.fn(),
+	readMemoryJobFormSpecMemoryAgentJobsFormSpecGet: vi.fn(),
 }));
 
 class ResizeObserverMock implements ResizeObserver {
@@ -22,60 +22,155 @@ beforeAll(() => {
 	globalThis.ResizeObserver = ResizeObserverMock;
 });
 
-function toolset(
-	name: string,
-	options: Partial<MemoryAgentToolsetOption> = {},
-): MemoryAgentToolsetOption {
-	return {
-		configSchema: {
-			additionalProperties: false,
-			properties: {},
-			type: "object",
-		},
-		defaultEnabled: false,
-		description: `${name} description`,
-		excludes: [],
-		kind: "memory",
-		label: name,
-		name,
-		requires: [],
-		...options,
-	};
-}
+const modelOptions = [
+	{ value: "deepseek:deepseek-v4-flash-low", label: "DeepSeek V4 Flash (Low thinking)" },
+	{ value: "deepseek:deepseek-v4-flash-none", label: "DeepSeek V4 Flash (No thinking)" },
+];
 
-const config: MemoryAgentConfig = {
-	models: [
+const standardTracking = {
+	trackSummaries: true,
+	trackTerms: true,
+	trackDefinitions: true,
+	trackArtifacts: false,
+	trackRelations: true,
+	trackAliases: true,
+	trackEvents: true,
+	trackGender: true,
+	trackGenderPerceptions: false,
+	trackGenderEvents: false,
+	trackCharacterAttributes: true,
+	trackAppearance: false,
+	trackCultivation: false,
+	trackImpersonation: false,
+};
+
+const sampleSpec: FormSpec = {
+	defaults: {
+		recordMemories: true,
+		recordModel: "deepseek:deepseek-v4-flash-low",
+		...standardTracking,
+		genderEventsKeepFirst: 1,
+		genderEventsKeepRolling: 3,
+		summarizeConventions: true,
+		conventionsModel: "deepseek:deepseek-v4-flash-low",
+		translateTerms: true,
+		translationModel: "deepseek:deepseek-v4-flash-low",
+		includeConventions: true,
+	},
+	nodes: [
 		{
-			description: "No thinking",
-			label: "Test model",
-			name: "deepseek:deepseek-v4-flash-none",
-		},
-	],
-	toolsets: [
-		toolset("legacy", { defaultEnabled: true, excludes: ["reader"] }),
-		toolset("reader", { excludes: ["legacy"] }),
-		toolset("writer", {
-			configSchema: {
-				additionalProperties: false,
-				properties: {
-					retention: {
-						minimum: 1,
-						title: "Retention",
-						type: "integer",
-					},
+			kind: "toggle",
+			id: "recordMemories",
+			label: "Record memories",
+			children: [
+				{ kind: "select", id: "recordModel", label: "Model", options: modelOptions },
+				{
+					kind: "presets",
+					label: "Tracking preset",
+					presets: [
+						{
+							id: "standard",
+							label: "Standard",
+							description: "Core tracking.",
+							values: standardTracking,
+						},
+						{
+							id: "gender-bend",
+							label: "Gender-bend",
+							description: "Gender perceptions and events.",
+							values: {
+								...standardTracking,
+								trackGenderPerceptions: true,
+								trackGenderEvents: true,
+								trackImpersonation: true,
+							},
+						},
+					],
 				},
-				required: ["retention"],
-				type: "object",
-			},
-			requires: ["reader"],
-		}),
+				{
+					kind: "section",
+					title: "Customize categories",
+					collapsible: true,
+					defaultOpen: false,
+					children: [
+						{ kind: "toggle", id: "trackSummaries", label: "Continuity summaries" },
+						{
+							kind: "toggle",
+							id: "trackGender",
+							label: "Gender",
+							children: [
+								{
+									kind: "toggle",
+									id: "trackGenderPerceptions",
+									label: "Gender perceptions",
+								},
+								{
+									kind: "toggle",
+									id: "trackGenderEvents",
+									label: "Gender events",
+									children: [
+										{
+											kind: "number",
+											id: "genderEventsKeepFirst",
+											label: "Keep first",
+											integer: true,
+											min: 0,
+											max: 20,
+										},
+										{
+											kind: "number",
+											id: "genderEventsKeepRolling",
+											label: "Keep recent",
+											integer: true,
+											min: 0,
+											max: 20,
+										},
+									],
+								},
+							],
+						},
+					],
+				},
+			],
+		},
+		{
+			kind: "toggle",
+			id: "summarizeConventions",
+			label: "Summarize naming conventions",
+			children: [
+				{
+					kind: "select",
+					id: "conventionsModel",
+					label: "Conventions model",
+					options: modelOptions,
+				},
+			],
+		},
+		{
+			kind: "toggle",
+			id: "translateTerms",
+			label: "Translate glossary terms",
+			children: [
+				{
+					kind: "select",
+					id: "translationModel",
+					label: "Term translation model",
+					options: modelOptions,
+				},
+				{
+					kind: "toggle",
+					id: "includeConventions",
+					label: "Follow naming conventions",
+				},
+			],
+		},
 	],
 };
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	vi.mocked(readMemoryAgentConfigMemoryAgentConfigGet).mockResolvedValue({
-		data: config,
+	vi.mocked(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet).mockResolvedValue({
+		data: sampleSpec,
 		headers: new Headers(),
 		status: 200,
 	});
@@ -88,8 +183,8 @@ beforeEach(() => {
 				stages: [
 					{
 						stageName: "record_memories",
-						modelName: "deepseek:deepseek-v4-flash-none",
-						toolsets: { reader: {}, writer: { retention: 4 } },
+						modelName: "deepseek:deepseek-v4-flash-low",
+						toolsets: {},
 					},
 				],
 			},
@@ -102,8 +197,8 @@ beforeEach(() => {
 	});
 });
 
-it("shows catalog request failures instead of reading them as configuration", async () => {
-	vi.mocked(readMemoryAgentConfigMemoryAgentConfigGet).mockResolvedValueOnce({
+it("shows form-spec request failures instead of rendering the form", async () => {
+	vi.mocked(readMemoryJobFormSpecMemoryAgentJobsFormSpecGet).mockResolvedValueOnce({
 		data: { detail: "Could not validate credentials" },
 		headers: new Headers(),
 		status: 401,
@@ -117,90 +212,42 @@ it("shows catalog request failures instead of reading them as configuration", as
 	expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 });
 
-it("uses catalog defaults and submits dependencies with schema-driven configuration", async () => {
+it("applies presets, edits nested retention inputs, and submits MemoryJobUIConfig", async () => {
 	const onCreated = vi.fn().mockResolvedValue(undefined);
 	render(
 		<CreateMemoryJobForm memoryGroupId="group-1" onCreated={onCreated} closeDialog={vi.fn()} />,
 	);
 
-	fireEvent.click(await screen.findByRole("button", { name: "Toolsets (1 selected)" }));
-	expect(screen.getByRole("checkbox", { name: "legacy" })).toBeChecked();
-	const writer = screen.getByRole("checkbox", { name: "writer" });
-	fireEvent.click(writer);
-
-	expect(writer).toBeChecked();
-	expect(screen.getByRole("checkbox", { name: "reader" })).toBeChecked();
-	expect(screen.getByRole("checkbox", { name: "legacy" })).not.toBeChecked();
-
-	fireEvent.click(screen.getByRole("button", { name: "Configure writer" }));
-	const retention = await screen.findByRole("spinbutton");
-	fireEvent.change(retention, { target: { value: "4" } });
-	await waitFor(() =>
-		expect(screen.getByRole("button", { name: "Save configuration" })).toBeEnabled(),
-	);
-	fireEvent.click(screen.getByRole("button", { name: "Save configuration" }));
+	fireEvent.click(await screen.findByRole("radio", { name: "Gender-bend" }));
+	fireEvent.click(screen.getByRole("button", { name: /Customize categories/ }));
+	fireEvent.change(screen.getByRole("spinbutton", { name: "Keep first" }), {
+		target: { value: "4" },
+	});
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 
 	await waitFor(() =>
 		expect(addMemoryJobMemoryAgentJobsPost).toHaveBeenCalledWith({
 			endChapterNum: null,
 			memoryGroupId: "group-1",
-			params: {
-				version: 3,
-				stages: [
-					{
-						stageName: "record_memories",
-						modelName: "deepseek:deepseek-v4-flash-none",
-						toolsets: { reader: {}, writer: { retention: 4 } },
-					},
-					{
-						stageName: "translate_terms",
-						modelName: "deepseek:deepseek-v4-flash-none",
-						includeConventions: false,
-					},
-				],
-			},
 			startChapterNum: null,
+			config: {
+				...sampleSpec.defaults,
+				trackGenderPerceptions: true,
+				trackGenderEvents: true,
+				trackImpersonation: true,
+				genderEventsKeepFirst: 4,
+			},
 		}),
 	);
 	expect(onCreated).toHaveBeenCalledWith("job-1");
 });
 
-it("can create a naming-only job that follows conventions without recording configuration", async () => {
-	render(
-		<CreateMemoryJobForm memoryGroupId="group-1" onCreated={vi.fn()} closeDialog={vi.fn()} />,
-	);
-	fireEvent.click(await screen.findByRole("checkbox", { name: "Record memories" }));
-	fireEvent.click(screen.getByRole("checkbox", { name: "Follow naming conventions" }));
-	expect(screen.queryByRole("checkbox", { name: "legacy" })).not.toBeInTheDocument();
-	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
-	await waitFor(() =>
-		expect(addMemoryJobMemoryAgentJobsPost).toHaveBeenCalledWith({
-			memoryGroupId: "group-1",
-			startChapterNum: null,
-			endChapterNum: null,
-			params: {
-				version: 3,
-				stages: [
-					{
-						stageName: "translate_terms",
-						modelName: "deepseek:deepseek-v4-flash-none",
-						includeConventions: true,
-					},
-				],
-			},
-		}),
-	);
-});
-
-it("can create a conventions-only job with its own model", async () => {
+it("can create a conventions-only job", async () => {
 	render(
 		<CreateMemoryJobForm memoryGroupId="group-1" onCreated={vi.fn()} closeDialog={vi.fn()} />,
 	);
 	fireEvent.click(await screen.findByRole("checkbox", { name: "Record memories" }));
 	fireEvent.click(screen.getByRole("checkbox", { name: "Translate glossary terms" }));
-	expect(screen.queryByLabelText("Conventions model")).not.toBeInTheDocument();
-	fireEvent.click(screen.getByRole("checkbox", { name: "Summarize naming conventions" }));
 	expect(screen.getByLabelText("Conventions model")).toBeVisible();
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 	await waitFor(() =>
@@ -208,14 +255,10 @@ it("can create a conventions-only job with its own model", async () => {
 			memoryGroupId: "group-1",
 			startChapterNum: null,
 			endChapterNum: null,
-			params: {
-				version: 3,
-				stages: [
-					{
-						stageName: "summarize_conventions",
-						modelName: "deepseek:deepseek-v4-flash-none",
-					},
-				],
+			config: {
+				...sampleSpec.defaults,
+				recordMemories: false,
+				translateTerms: false,
 			},
 		}),
 	);
@@ -226,6 +269,7 @@ it("requires at least one stage", async () => {
 		<CreateMemoryJobForm memoryGroupId="group-1" onCreated={vi.fn()} closeDialog={vi.fn()} />,
 	);
 	fireEvent.click(await screen.findByRole("checkbox", { name: "Record memories" }));
+	fireEvent.click(screen.getByRole("checkbox", { name: "Summarize naming conventions" }));
 	fireEvent.click(screen.getByRole("checkbox", { name: "Translate glossary terms" }));
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 	expect(await screen.findByText("Select at least one stage.")).toBeVisible();

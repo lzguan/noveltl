@@ -1953,13 +1953,13 @@ components:
           default: true
           title: Trackgender
           type: boolean
+        trackGenderEvents:
+          default: false
+          title: Trackgenderevents
+          type: boolean
         trackGenderPerceptions:
           default: false
           title: Trackgenderperceptions
-          type: boolean
-        trackGenderTransformations:
-          default: false
-          title: Trackgendertransformations
           type: boolean
         trackImpersonation:
           default: false

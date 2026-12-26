@@ -12553,9 +12553,9 @@
             "title": "Trackgenderperceptions",
             "default": false
           },
-          "trackGenderTransformations": {
+          "trackGenderEvents": {
             "type": "boolean",
-            "title": "Trackgendertransformations",
+            "title": "Trackgenderevents",
             "default": false
           },
           "genderEventsKeepFirst": {

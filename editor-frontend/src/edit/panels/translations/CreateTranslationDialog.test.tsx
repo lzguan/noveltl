@@ -225,6 +225,7 @@ it.each([true, false])(
 		const checks: unknown[] = [];
 		const payloads = setup({ checks });
 		await screen.findAllByRole("option", { name: "Real glossary" });
+		fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
 		fireEvent.change(screen.getByLabelText("Term translations group"), {
 			target: { value: "group-1" },
 		});
@@ -237,11 +238,13 @@ it.each([true, false])(
 				conventions: { type: "conventions", memoryGroupId: "group-2" },
 			}),
 		);
+		fireEvent.click(screen.getByRole("button", { name: "Next" }));
 		expect(screen.queryByRole("img")).not.toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: /Visualize pipeline/ }));
 		expect(screen.getByRole("img")).toHaveTextContent("terms");
 		expect(screen.getByRole("img")).toHaveTextContent("conventions");
 		if (!keepTerms) {
+			fireEvent.click(screen.getByRole("button", { name: "Back" }));
 			fireEvent.change(screen.getByLabelText("Term translations group"), {
 				target: { value: "" },
 			});
@@ -250,6 +253,7 @@ it.each([true, false])(
 					conventions: { type: "conventions", memoryGroupId: "group-2" },
 				}),
 			);
+			fireEvent.click(screen.getByRole("button", { name: "Next" }));
 		}
 		fireEvent.change(screen.getByLabelText("Add stage"), { target: { value: "plain" } });
 		fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
@@ -269,6 +273,7 @@ it.each([true, false])(
 async function configure() {
 	await screen.findAllByRole("option", { name: "Real glossary" });
 	fireEvent.change(screen.getByLabelText("Memory group"), { target: { value: "group-1" } });
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
 	// The action becomes selectable once the backend check reports that memories are loaded.
 	await waitFor(() =>
 		expect(screen.getByRole("option", { name: "Translate with memories" })).toBeEnabled(),
@@ -288,9 +293,13 @@ async function configure() {
 }
 it("submits runtime action names, inclusive bounds, and the selected memory group", async () => {
 	const payloads = setup();
-	await configure();
+	await screen.findAllByRole("option", { name: "Real glossary" });
 	expect(screen.getByLabelText("From chapter")).toHaveValue(3);
 	expect(screen.getByLabelText("To chapter (inclusive)")).toHaveValue(8);
+	await configure();
+	expect(
+		screen.getByText(/Ch\. 3–8 · Batch 100 · Memory group: Real glossary/),
+	).toBeInTheDocument();
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 	await screen.findByRole("dialog", { name: /Job created-.*Batches/ });
 	expect(payloads).toEqual([
@@ -304,6 +313,14 @@ it("submits runtime action names, inclusive bounds, and the selected memory grou
 					excludeCurrentChapter: true,
 					pluginNames: null,
 					memoryTypes: null,
+				},
+				terms: {
+					type: "terms",
+					memoryGroupId: "group-1",
+				},
+				conventions: {
+					type: "conventions",
+					memoryGroupId: "group-1",
 				},
 			},
 			stages: [
@@ -353,8 +370,9 @@ it("retries metadata loading and retains a created job ID when detail loading fa
 it("warns about a stage whose input is no longer loaded without blocking creation", async () => {
 	setup();
 	await configure();
-	await screen.findByText(/Uses chapter \+ memories/);
+	fireEvent.click(screen.getByRole("button", { name: "Back" }));
 	fireEvent.change(screen.getByLabelText("Memory group"), { target: { value: "" } });
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
 	await screen.findByText("This stage cannot run: requires memories.");
 	// The stage stays, and only creating the job can reject it.
 	expect(screen.getByText("qwen-plus · French · Custom instructions")).toBeInTheDocument();
@@ -368,9 +386,7 @@ it("warns about a stage whose input is no longer loaded without blocking creatio
 it("sends the advanced memory options with the job inputs", async () => {
 	const payloads = setup();
 	await screen.findAllByRole("option", { name: "Real glossary" });
-	// The options belong to the memories input, so they need a memory group.
-	expect(screen.getByRole("button", { name: "Advanced" })).toBeDisabled();
-	await configure();
+	fireEvent.change(screen.getByLabelText("Memory group"), { target: { value: "group-1" } });
 	expect(screen.queryByLabelText("All plugin names")).not.toBeInTheDocument();
 	fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
 	fireEvent.click(screen.getByLabelText(/Exclude memories recorded from the chapter/));
@@ -378,6 +394,15 @@ it("sends the advanced memory options with the job inputs", async () => {
 	fireEvent.click(screen.getByLabelText("glossary"));
 	// Explicit [] is intentionally distinct from unrestricted null.
 	fireEvent.click(screen.getByLabelText("All memory types"));
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
+	await waitFor(() =>
+		expect(screen.getByRole("option", { name: "Translate with memories" })).toBeEnabled(),
+	);
+	fireEvent.change(screen.getByLabelText("Add stage"), {
+		target: { value: "dynamic-translation" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
+	fireEvent.submit(screen.getByRole("button", { name: "Save configuration" }).closest("form")!);
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 	await screen.findByRole("dialog", { name: /Job created-.*Batches/ });
 	expect(payloads[0]).toMatchObject({
@@ -439,6 +464,7 @@ it("preserves checklist and select edits across stage re-opens", async () => {
 	const payloads = setup();
 	await screen.findAllByRole("option", { name: "Real glossary" });
 	fireEvent.change(screen.getByLabelText("Memory group"), { target: { value: "group-1" } });
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
 	await waitFor(() =>
 		expect(screen.getByRole("option", { name: "Translate with memories" })).toBeEnabled(),
 	);

@@ -89,6 +89,7 @@ class TranslateConfig(Model):
     instructions: str = ""
     temperature: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     max_output_tokens: int | None = Field(default=None, gt=0)
+    presence_penalty: float | None = Field(default=None, ge=-2.0, le=2.0, allow_inf_nan=False)
 
     SIGNATURE: ClassVar[ActionSignature] = ActionSignature(
         inputs={"chapter": "chapter"},

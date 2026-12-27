@@ -65,6 +65,28 @@ _COLLECT_LEASE_SECONDS = 300
 _FINALIZE_LEASE_SECONDS = 300
 _RECOVER_LEASE_SECONDS = 300
 _TITLE_LINE_RE = re.compile(r"^\s*<title>(.*?)</title>\s*(?:\r?\n|$)", re.IGNORECASE)
+_MIN_AUTO_OUTPUT_TOKENS = 2048
+_MAX_AUTO_OUTPUT_TOKENS = 16384
+_AUTO_OUTPUT_TOKENS_PER_CHAR = 2.5
+_AUTO_OUTPUT_TOKENS_OVERHEAD = 512
+_QWEN_DEFAULT_PRESENCE_PENALTY = 0.2
+_QWEN_MODELS = frozenset({"qwen-plus", "qwen-flash", "qwen-flash-sync"})
+
+
+def _resolve_max_output_tokens(configured: int | None, source_title: str, source_body: str) -> int:
+    if configured is not None:
+        return configured
+    source_chars = len(source_title) + len(source_body)
+    scaled = int(source_chars * _AUTO_OUTPUT_TOKENS_PER_CHAR) + _AUTO_OUTPUT_TOKENS_OVERHEAD
+    return min(_MAX_AUTO_OUTPUT_TOKENS, max(_MIN_AUTO_OUTPUT_TOKENS, scaled))
+
+
+def _resolve_presence_penalty(model: str, configured: float | None) -> float | None:
+    if configured is not None:
+        return configured
+    if model in _QWEN_MODELS:
+        return _QWEN_DEFAULT_PRESENCE_PENALTY
+    return None
 
 
 def _build_chapter_record(result: BatchItemSuccess[TranslationDataKey]) -> ChapterRecord:
@@ -167,7 +189,8 @@ async def _encode_requests(
                     InferenceMessage(role="user", content=prompt),
                 ),
                 temperature=config.temperature,
-                max_output_tokens=config.max_output_tokens,
+                max_output_tokens=_resolve_max_output_tokens(config.max_output_tokens, source_title, chapter.payload),
+                presence_penalty=_resolve_presence_penalty(config.model, config.presence_penalty),
             ),
         )
         yield codec.encode_request(item)

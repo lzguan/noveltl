@@ -71,6 +71,11 @@ def test_action_metadata_supports_pipeline_builder() -> None:
     translate_spec = actions["translate"]["formSpec"]
     assert translate_spec["defaults"]["model"] == "qwen-flash"
     assert translate_spec["defaults"]["targetLanguage"] == "English"
+    assert translate_spec["defaults"]["presencePenalty"] is None
+    model_settings = translate_spec["nodes"][3]["children"]
+    assert model_settings[1]["placeholder"] == "Auto (scaled to chapter)"
+    assert model_settings[2]["id"] == "presencePenalty"
+    assert model_settings[2]["placeholder"] == "Auto"
     model_node = translate_spec["nodes"][0]
     for option in model_node["options"]:
         request = TranslationJobCreate.model_validate(

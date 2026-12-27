@@ -61,11 +61,20 @@ def build_translate_form_spec() -> FormSpec:
                     NumberNode(
                         id="maxOutputTokens",
                         label="Max output tokens",
-                        description="Leave blank to use the provider default.",
-                        placeholder="Provider default",
+                        description="Leave blank to scale automatically to source chapter length.",
+                        placeholder="Auto (scaled to chapter)",
                         integer=True,
                         nullable=True,
                         min=1,
+                    ),
+                    NumberNode(
+                        id="presencePenalty",
+                        label="Presence penalty",
+                        description="Penalize repeated tokens (-2.0 to 2.0). Leave blank for automatic defaults.",
+                        placeholder="Auto",
+                        nullable=True,
+                        min=-2.0,
+                        max=2.0,
                     ),
                 ],
             ),
@@ -261,7 +270,7 @@ def build_filter_memories_form_spec() -> FormSpec:
                             ChecklistOption(
                                 value=MemoryFilterCategory.DEFINITIONS.value,
                                 label="Definitions",
-                                description="Term definitions (often verbose; off by default).",
+                                description="Descriptions and explanations of terms.",
                             ),
                             ChecklistOption(
                                 value=MemoryFilterCategory.APPEARANCE.value,

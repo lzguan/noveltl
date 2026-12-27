@@ -4,6 +4,7 @@ from typing import get_args
 from src.config_forms.spec import (
     ChecklistNode,
     ChecklistOption,
+    FieldCondition,
     FormPreset,
     FormSpec,
     NumberNode,
@@ -124,12 +125,16 @@ def build_filter_memories_form_spec() -> FormSpec:
                     FormPreset(
                         id="balanced",
                         label="Balanced",
-                        description="1 summary, 3 chapters of events, and core categories for mentioned terms.",
+                        description=(
+                            "1 summary, 3 chapters of events, core categories for mentioned terms, "
+                            "and relations only when all terms appear."
+                        ),
                         values={
                             "maxSummaries": 1,
                             "eventLookbackChapters": 3,
                             "onlyMentionedTerms": True,
                             "expandAliases": True,
+                            "requireAllRelationTerms": True,
                             "categories": list(_DEFAULT_FILTER_CATEGORIES),
                             "reviewStatuses": list(_DEFAULT_REVIEW_STATUSES),
                         },
@@ -137,12 +142,16 @@ def build_filter_memories_form_spec() -> FormSpec:
                     FormPreset(
                         id="lean",
                         label="Lean",
-                        description="1 summary, 1 chapter of events, and only gender, aliases, and relations.",
+                        description=(
+                            "1 summary, 1 chapter of events, and only gender, aliases, "
+                            "and relations between mentioned terms."
+                        ),
                         values={
                             "maxSummaries": 1,
                             "eventLookbackChapters": 1,
                             "onlyMentionedTerms": True,
                             "expandAliases": True,
+                            "requireAllRelationTerms": True,
                             "categories": [
                                 MemoryFilterCategory.GENDER.value,
                                 MemoryFilterCategory.ALIASES.value,
@@ -154,12 +163,15 @@ def build_filter_memories_form_spec() -> FormSpec:
                     FormPreset(
                         id="full",
                         label="Full",
-                        description="3 summaries, 5 chapters of events, and all categories.",
+                        description=(
+                            "3 summaries, 5 chapters of events, all categories, and all relations for mentioned terms."
+                        ),
                         values={
                             "maxSummaries": 3,
                             "eventLookbackChapters": 5,
                             "onlyMentionedTerms": True,
                             "expandAliases": True,
+                            "requireAllRelationTerms": False,
                             "categories": list(_ALL_FILTER_CATEGORIES),
                             "reviewStatuses": list(_DEFAULT_REVIEW_STATUSES),
                         },
@@ -224,6 +236,17 @@ def build_filter_memories_form_spec() -> FormSpec:
                                 value=MemoryFilterCategory.RELATIONS.value,
                                 label="Relations",
                                 description="Kinship, mentorship, rivalry, and faction ties.",
+                                children=[
+                                    ToggleNode(
+                                        id="requireAllRelationTerms",
+                                        label="Only when all involved terms appear",
+                                        description=(
+                                            "Skip a relation unless every character or term in it "
+                                            "appears in the chapter."
+                                        ),
+                                        disabled_when=FieldCondition(field_id="onlyMentionedTerms", equals=False),
+                                    )
+                                ],
                             ),
                             ChecklistOption(
                                 value=MemoryFilterCategory.CULTIVATION.value,
@@ -238,7 +261,7 @@ def build_filter_memories_form_spec() -> FormSpec:
                             ChecklistOption(
                                 value=MemoryFilterCategory.DEFINITIONS.value,
                                 label="Definitions",
-                                description="Term definitions.",
+                                description="Term definitions (often verbose; off by default).",
                             ),
                             ChecklistOption(
                                 value=MemoryFilterCategory.APPEARANCE.value,

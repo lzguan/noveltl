@@ -36,3 +36,13 @@ def format_memories(
         ensure_ascii=False,
         separators=(",", ":"),
     )
+
+
+def format_memories_for_translation(memories: list[Memory]) -> str:
+    if not memories:
+        return "(none)"
+    lines: list[str] = []
+    for memory in memories:
+        tag = f"{memory.memory_type}/{memory.mark}" if memory.mark else str(memory.memory_type)
+        lines.append(f"- [{tag}] {memory.memory_content}")
+    return "\n".join(lines)

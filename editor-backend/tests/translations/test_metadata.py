@@ -47,6 +47,7 @@ def test_action_metadata_supports_pipeline_builder() -> None:
     assert filter_defaults["categories"] == [category.value for category in DEFAULT_MEMORY_FILTER_CATEGORIES]
     assert filter_defaults["onlyMentionedTerms"] is True
     assert filter_defaults["expandAliases"] is True
+    assert filter_defaults["requireAllRelationTerms"] is True
     assert filter_defaults["reviewStatuses"] == ["pending", "approved"]
     assert filter_defaults["eventLookbackChapters"] == 3
     presets = filter_spec["nodes"][0]["presets"]

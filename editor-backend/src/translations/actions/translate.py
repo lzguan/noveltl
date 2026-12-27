@@ -32,7 +32,7 @@ from src.translations.actions.common.inputs import (
     select_streams,
     stage_types,
 )
-from src.translations.actions.common.prompts import format_memories
+from src.translations.actions.common.prompts import format_memories_for_translation
 from src.translations.actions.common.staging import normalize_translated_title, stage_chapter_records
 from src.translations.actions.configs import TranslateConfig
 from src.translations.actions.execution.taskiq_actions import TaskiqActionCallbacks
@@ -136,7 +136,7 @@ async def _encode_requests(
             if not isinstance(memories, MemoriesRecord):
                 raise ValueError("Translation requires memories records in the memories stream")
             system += memory_instructions
-            sections.append(f"Context memories:\n{format_memories(memories.payload)}")
+            sections.append(f"Context memories:\n{format_memories_for_translation(memories.payload)}")
         if terms is not None:
             if not isinstance(terms, TermsRecord):
                 raise ValueError("Translation requires terms records in the terms stream")

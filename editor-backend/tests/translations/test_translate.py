@@ -291,7 +291,7 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
         assert ("context memories" in system.content) == with_memories
         if with_memories:
             assert user.content.endswith(LOADED_TEXT)
-            assert "Use the name Alice." in user.content and '"index":0' in user.content
+            assert "- [fact] Use the name Alice." in user.content and '"index":0' not in user.content
         elif not with_terms and not with_conventions:
             assert user.content == LOADED_TEXT
         assert ("Canonical term translations:" in user.content) == with_terms
@@ -326,7 +326,7 @@ async def test_prepare_accepts_empty_enabled_context_streams(
     for item in recording_codec.items:
         assert (
             item.request.messages[1].content
-            == f"Context memories:\n[]\n\nCanonical term translations:\n{{}}\n\nTranslation conventions:\n[]\n\nChapter to translate:\n{LOADED_TEXT}"
+            == f"Context memories:\n(none)\n\nCanonical term translations:\n{{}}\n\nTranslation conventions:\n[]\n\nChapter to translate:\n{LOADED_TEXT}"
         )
 
 

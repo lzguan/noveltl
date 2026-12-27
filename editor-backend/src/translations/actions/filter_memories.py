@@ -151,7 +151,16 @@ def filter_chapter_memories(
 
         if config.only_mentioned_terms and memory.plugin_name == GLOSSARY_PLUGIN_NAME:
             linked = term_ids_by_memory_id.get(memory.memory_id, frozenset())
-            if linked and not (linked & active_term_ids):
+            if not linked:
+                continue
+            if (
+                config.require_all_relation_terms
+                and memory.memory_type == MemoryType.RELATION
+                and memory.mark not in _ALIAS_AND_IMPERSONATION_MARKS
+            ):
+                if not (linked <= active_term_ids):
+                    continue
+            elif not (linked & active_term_ids):
                 continue
 
         kept.append(memory)

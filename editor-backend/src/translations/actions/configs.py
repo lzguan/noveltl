@@ -27,7 +27,6 @@ DEFAULT_MEMORY_FILTER_CATEGORIES: tuple[MemoryFilterCategory, ...] = (
     MemoryFilterCategory.GENDER,
     MemoryFilterCategory.ALIASES,
     MemoryFilterCategory.RELATIONS,
-    MemoryFilterCategory.DEFINITIONS,
     MemoryFilterCategory.CULTIVATION,
     MemoryFilterCategory.UNMARKED,
 )
@@ -42,6 +41,7 @@ class FilterMemoriesConfig(Model):
     )
     only_mentioned_terms: bool = True
     expand_aliases: bool = True
+    require_all_relation_terms: bool = True
     review_statuses: list[ReviewStatus] | None = None
     event_lookback_chapters: int | None = Field(default=3, ge=1)
 

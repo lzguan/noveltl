@@ -3,7 +3,6 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/open-sans";
-@source "../node_modules/@rjsf/shadcn";
 
 @custom-variant dark (&:is(.dark *));
 

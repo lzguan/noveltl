@@ -188,117 +188,125 @@ def build_filter_memories_form_spec() -> FormSpec:
                 ]
             ),
             SectionNode(
-                title="Continuity",
-                children=[
-                    NumberNode(
-                        id="maxSummaries",
-                        label="Max summaries",
-                        description="Keep latest N chapter summaries (0 = off, blank = all).",
-                        placeholder="No limit",
-                        integer=True,
-                        nullable=True,
-                        min=0,
-                    ),
-                    NumberNode(
-                        id="eventLookbackChapters",
-                        label="Event lookback chapters",
-                        description="Include story events from the last N chapters (blank = all).",
-                        placeholder="No limit",
-                        integer=True,
-                        nullable=True,
-                        min=1,
-                    ),
-                ],
-            ),
-            SectionNode(
-                title="Glossary",
-                children=[
-                    ToggleNode(
-                        id="onlyMentionedTerms",
-                        label="Only include glossary terms mentioned in the chapter",
-                        children=[
-                            ToggleNode(
-                                id="expandAliases",
-                                label="Include aliased terms",
-                                description=(
-                                    "If a nickname or alias appears in the chapter, also include "
-                                    "memories for its main term."
-                                ),
-                            )
-                        ],
-                    ),
-                    ChecklistNode(
-                        id="categories",
-                        label="Categories",
-                        options=[
-                            ChecklistOption(
-                                value=MemoryFilterCategory.GENDER.value,
-                                label="Gender",
-                                description="Pronouns, gender facts, and presentation.",
-                            ),
-                            ChecklistOption(
-                                value=MemoryFilterCategory.ALIASES.value,
-                                label="Aliases & impersonation",
-                                description="Alternate names, titles, and disguises.",
-                            ),
-                            ChecklistOption(
-                                value=MemoryFilterCategory.RELATIONS.value,
-                                label="Relations",
-                                description="Kinship, mentorship, rivalry, and faction ties.",
-                                children=[
-                                    ToggleNode(
-                                        id="requireAllRelationTerms",
-                                        label="Only when all involved terms appear",
-                                        description=(
-                                            "Skip a relation unless every character or term in it "
-                                            "appears in the chapter."
-                                        ),
-                                        disabled_when=FieldCondition(field_id="onlyMentionedTerms", equals=False),
-                                    )
-                                ],
-                            ),
-                            ChecklistOption(
-                                value=MemoryFilterCategory.CULTIVATION.value,
-                                label="Cultivation",
-                                description="Power realms and ranks.",
-                            ),
-                            ChecklistOption(
-                                value=MemoryFilterCategory.UNMARKED.value,
-                                label="Unmarked",
-                                description="General notes without a specific category.",
-                            ),
-                            ChecklistOption(
-                                value=MemoryFilterCategory.DEFINITIONS.value,
-                                label="Definitions",
-                                description="Descriptions and explanations of terms.",
-                            ),
-                            ChecklistOption(
-                                value=MemoryFilterCategory.APPEARANCE.value,
-                                label="Appearance",
-                                description="Hair, eyes, attire, and physical build.",
-                            ),
-                            ChecklistOption(
-                                value=MemoryFilterCategory.CHARACTER_FACTS.value,
-                                label="Character facts",
-                                description="Age, species, abilities, and limitations.",
-                            ),
-                        ],
-                    ),
-                ],
-            ),
-            SectionNode(
-                title="Review status",
+                title="Customize",
                 collapsible=True,
                 default_open=False,
                 children=[
-                    ChecklistNode(
-                        id="reviewStatuses",
-                        options=[
-                            ChecklistOption(value=ReviewStatus.PENDING.value, label="Pending"),
-                            ChecklistOption(value=ReviewStatus.APPROVED.value, label="Approved"),
-                            ChecklistOption(value=ReviewStatus.REJECTED.value, label="Rejected"),
+                    SectionNode(
+                        title="Continuity",
+                        children=[
+                            NumberNode(
+                                id="maxSummaries",
+                                label="Max summaries",
+                                description="Keep latest N chapter summaries (0 = off, blank = all).",
+                                placeholder="No limit",
+                                integer=True,
+                                nullable=True,
+                                min=0,
+                            ),
+                            NumberNode(
+                                id="eventLookbackChapters",
+                                label="Event lookback chapters",
+                                description="Include story events from the last N chapters (blank = all).",
+                                placeholder="No limit",
+                                integer=True,
+                                nullable=True,
+                                min=1,
+                            ),
                         ],
-                    )
+                    ),
+                    SectionNode(
+                        title="Glossary",
+                        children=[
+                            ToggleNode(
+                                id="onlyMentionedTerms",
+                                label="Only include glossary terms mentioned in the chapter",
+                                children=[
+                                    ToggleNode(
+                                        id="expandAliases",
+                                        label="Include aliased terms",
+                                        description=(
+                                            "If a nickname or alias appears in the chapter, also include "
+                                            "memories for its main term."
+                                        ),
+                                    )
+                                ],
+                            ),
+                            ChecklistNode(
+                                id="categories",
+                                label="Categories",
+                                options=[
+                                    ChecklistOption(
+                                        value=MemoryFilterCategory.GENDER.value,
+                                        label="Gender",
+                                        description="Pronouns, gender facts, and presentation.",
+                                    ),
+                                    ChecklistOption(
+                                        value=MemoryFilterCategory.ALIASES.value,
+                                        label="Aliases & impersonation",
+                                        description="Alternate names, titles, and disguises.",
+                                    ),
+                                    ChecklistOption(
+                                        value=MemoryFilterCategory.RELATIONS.value,
+                                        label="Relations",
+                                        description="Kinship, mentorship, rivalry, and faction ties.",
+                                        children=[
+                                            ToggleNode(
+                                                id="requireAllRelationTerms",
+                                                label="Only when all involved terms appear",
+                                                description=(
+                                                    "Skip a relation unless every character or term in it "
+                                                    "appears in the chapter."
+                                                ),
+                                                disabled_when=FieldCondition(
+                                                    field_id="onlyMentionedTerms",
+                                                    equals=False,
+                                                ),
+                                            )
+                                        ],
+                                    ),
+                                    ChecklistOption(
+                                        value=MemoryFilterCategory.CULTIVATION.value,
+                                        label="Cultivation",
+                                        description="Power realms and ranks.",
+                                    ),
+                                    ChecklistOption(
+                                        value=MemoryFilterCategory.UNMARKED.value,
+                                        label="Unmarked",
+                                        description="General notes without a specific category.",
+                                    ),
+                                    ChecklistOption(
+                                        value=MemoryFilterCategory.DEFINITIONS.value,
+                                        label="Definitions",
+                                        description="Descriptions and explanations of terms.",
+                                    ),
+                                    ChecklistOption(
+                                        value=MemoryFilterCategory.APPEARANCE.value,
+                                        label="Appearance",
+                                        description="Hair, eyes, attire, and physical build.",
+                                    ),
+                                    ChecklistOption(
+                                        value=MemoryFilterCategory.CHARACTER_FACTS.value,
+                                        label="Character facts",
+                                        description="Age, species, abilities, and limitations.",
+                                    ),
+                                ],
+                            ),
+                        ],
+                    ),
+                    SectionNode(
+                        title="Review status",
+                        children=[
+                            ChecklistNode(
+                                id="reviewStatuses",
+                                options=[
+                                    ChecklistOption(value=ReviewStatus.PENDING.value, label="Pending"),
+                                    ChecklistOption(value=ReviewStatus.APPROVED.value, label="Approved"),
+                                    ChecklistOption(value=ReviewStatus.REJECTED.value, label="Rejected"),
+                                ],
+                            )
+                        ],
+                    ),
                 ],
             ),
         ],

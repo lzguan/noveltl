@@ -52,6 +52,10 @@ def test_action_metadata_supports_pipeline_builder() -> None:
     assert filter_defaults["eventLookbackChapters"] == 3
     presets = filter_spec["nodes"][0]["presets"]
     assert [preset["id"] for preset in presets] == ["balanced", "lean", "full"]
+    customize = filter_spec["nodes"][1]
+    assert customize["title"] == "Customize"
+    assert customize["collapsible"] is True
+    assert customize["defaultOpen"] is False
     for preset in presets:
         FilterMemoriesConfig.model_validate({**filter_defaults, **preset["values"]})
 

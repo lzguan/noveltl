@@ -4,10 +4,11 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
-import type { ModelName } from './modelName';
+import type { FormPresetValues } from './formPresetValues';
 
-export interface MemoryAgentModelOption {
+export interface FormPreset {
   description: string;
+  id: string;
   label: string;
-  name: ModelName;
+  values: FormPresetValues;
 }

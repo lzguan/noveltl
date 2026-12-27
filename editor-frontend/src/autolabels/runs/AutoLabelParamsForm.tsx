@@ -1,15 +1,31 @@
-import { useEffect, useMemo, useState } from "react";
-import type { IChangeEvent } from "@rjsf/core";
-import type { RJSFSchema, UiSchema } from "@rjsf/utils";
-import { Form } from "@rjsf/shadcn";
-import validator from "@rjsf/validator-ajv8";
+import { useEffect, useId, useState } from "react";
 import type { CreateAutoLabelsParams, NerModelCatalogEntry } from "@/api/models";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { autoLabelCustomParamFields } from "./autoLabelParamFields";
 
 export type AutoLabelParams = CreateAutoLabelsParams;
 
-function readModelSchema(model: NerModelCatalogEntry): RJSFSchema {
-	return model.paramsSchema;
+type PrimitiveSchemaField = {
+	name: string;
+	title: string;
+	description?: string;
+	type: "integer" | "number" | "boolean" | "string";
+	required: boolean;
+	minimum?: number;
+	exclusiveMinimum?: number;
+	maximum?: number;
+	exclusiveMaximum?: number;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readNum(obj: Record<string, unknown>, key: string): number | undefined {
+	const value = obj[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 function titleFromPropertyName(name: string) {
@@ -17,61 +33,86 @@ function titleFromPropertyName(name: string) {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function makeStandardSchema(schema: RJSFSchema): RJSFSchema {
-	const { description: _description, ...rest } = schema;
-	const properties = Object.fromEntries(
-		Object.entries(schema.properties ?? {}).filter(
-			([name]) => !autoLabelCustomParamFields[name],
-		),
+function extractPrimitiveFields(schema: Record<string, unknown>): PrimitiveSchemaField[] {
+	const properties = schema.properties;
+	if (!isRecord(properties)) return [];
+	const required = new Set(
+		Array.isArray(schema.required)
+			? schema.required.filter((item): item is string => typeof item === "string")
+			: [],
 	);
-	return {
-		...rest,
-		properties,
-		required: schema.required?.filter((name) => name in properties),
-	};
-}
-
-function makeUiSchema(schema: RJSFSchema): UiSchema {
-	const fields = Object.fromEntries(
-		Object.keys(schema.properties ?? {}).map((name) => [
+	const fields: PrimitiveSchemaField[] = [];
+	for (const [name, raw] of Object.entries(properties)) {
+		if (autoLabelCustomParamFields[name] || !isRecord(raw)) continue;
+		const type = raw.type;
+		if (type !== "integer" && type !== "number" && type !== "boolean" && type !== "string") {
+			continue;
+		}
+		fields.push({
 			name,
-			{ "ui:title": titleFromPropertyName(name) },
-		]),
-	);
-	return {
-		...fields,
-		"ui:submitButtonOptions": {
-			norender: true,
-		},
-	};
+			title: titleFromPropertyName(name),
+			description: typeof raw.description === "string" ? raw.description : undefined,
+			type,
+			required: required.has(name),
+			minimum: readNum(raw, "minimum"),
+			exclusiveMinimum: readNum(raw, "exclusiveMinimum"),
+			maximum: readNum(raw, "maximum"),
+			exclusiveMaximum: readNum(raw, "exclusiveMaximum"),
+		});
+	}
+	return fields;
 }
 
-function makeStandardFormData(value: AutoLabelParams): Record<string, unknown> {
-	return Object.fromEntries(
-		Object.entries(value).filter(([name]) => !autoLabelCustomParamFields[name]),
-	);
+function validatePrimitiveField(field: PrimitiveSchemaField, value: unknown): string | null {
+	if (value === undefined || value === null) {
+		return field.required ? "This field is required." : null;
+	}
+	if (field.type === "boolean") {
+		return typeof value === "boolean" ? null : "Must be true or false.";
+	}
+	if (field.type === "string") {
+		return typeof value === "string" ? null : "Must be text.";
+	}
+	if (typeof value !== "number" || !Number.isFinite(value)) {
+		return "Must be a valid number.";
+	}
+	if (field.type === "integer" && !Number.isInteger(value)) {
+		return "Must be a whole number.";
+	}
+	if (field.minimum !== undefined && value < field.minimum) {
+		return `Must be >= ${field.minimum}.`;
+	}
+	if (field.exclusiveMinimum !== undefined && value <= field.exclusiveMinimum) {
+		return `Must be > ${field.exclusiveMinimum}.`;
+	}
+	if (field.maximum !== undefined && value > field.maximum) {
+		return `Must be <= ${field.maximum}.`;
+	}
+	if (field.exclusiveMaximum !== undefined && value >= field.exclusiveMaximum) {
+		return `Must be < ${field.exclusiveMaximum}.`;
+	}
+	return null;
 }
 
 export function createDefaultAutoLabelParams(model: NerModelCatalogEntry): AutoLabelParams {
-	const schema = readModelSchema(model);
+	const properties = model.paramsSchema.properties;
+	if (!isRecord(properties)) return {};
 	const defaults: AutoLabelParams = {};
-	for (const [name, property] of Object.entries(schema.properties ?? {})) {
-		if (typeof property === "object" && property !== null && "default" in property) {
+	for (const [name, property] of Object.entries(properties)) {
+		if (isRecord(property) && "default" in property && property.default !== undefined) {
 			const defaultValue = property.default;
-			if (defaultValue !== undefined) {
-				defaults[name] =
-					typeof defaultValue === "object" && defaultValue !== null
-						? structuredClone(defaultValue)
-						: defaultValue;
-			}
+			defaults[name] =
+				typeof defaultValue === "object" && defaultValue !== null
+					? structuredClone(defaultValue)
+					: defaultValue;
 		}
 	}
 	return defaults;
 }
 
 export function modelHasAdvancedSettings(model: NerModelCatalogEntry): boolean {
-	const schema = readModelSchema(model);
-	return Object.keys(schema.properties ?? {}).length > 0;
+	const properties = model.paramsSchema.properties;
+	return isRecord(properties) && Object.keys(properties).length > 0;
 }
 
 export function AutoLabelParamsForm({
@@ -87,52 +128,124 @@ export function AutoLabelParamsForm({
 	onValidityChange: (valid: boolean) => void;
 	disabled?: boolean;
 }) {
-	const schema = readModelSchema(model);
-	const standardSchema = useMemo(() => makeStandardSchema(schema), [schema]);
-	const uiSchema = useMemo(() => makeUiSchema(standardSchema), [standardSchema]);
-	const [schemaValid, setSchemaValid] = useState(true);
+	const idPrefix = useId();
+	const properties = isRecord(model.paramsSchema.properties) ? model.paramsSchema.properties : {};
+	const standardFields = extractPrimitiveFields(model.paramsSchema);
 	const [customValidity, setCustomValidity] = useState<Record<string, boolean>>({});
-	const customFields = Object.keys(schema.properties ?? {}).flatMap((name) => {
+	const customFields = Object.keys(properties).flatMap((name) => {
 		const FieldComponent = autoLabelCustomParamFields[name];
 		return FieldComponent ? [{ name, FieldComponent }] : [];
 	});
-	const paramsValid = schemaValid && Object.values(customValidity).every(Boolean);
+	const fieldErrors = Object.fromEntries(
+		standardFields.flatMap((field) => {
+			const err = validatePrimitiveField(field, value[field.name]);
+			return err ? [[field.name, err]] : [];
+		}),
+	);
+	const paramsValid =
+		Object.keys(fieldErrors).length === 0 && Object.values(customValidity).every(Boolean);
 
 	useEffect(() => {
 		onValidityChange(paramsValid);
 	}, [onValidityChange, paramsValid]);
 
-	const updateParams = (updates: Record<string, unknown>) => {
+	function updateParam(name: string, nextValue: unknown) {
 		const next: AutoLabelParams = { ...value };
-		for (const [key, nextValue] of Object.entries(updates)) {
-			if (nextValue === undefined) {
-				delete next[key];
-			} else {
-				next[key] = nextValue;
-			}
+		if (nextValue === undefined) {
+			delete next[name];
+		} else {
+			next[name] = nextValue;
 		}
 		onChange(next);
-	};
+	}
 
 	return (
 		<div className="flex flex-col gap-3 rounded-md border border-border p-2">
-			{Object.keys(standardSchema.properties ?? {}).length > 0 && (
-				<Form
-					schema={standardSchema}
-					uiSchema={uiSchema}
-					validator={validator}
-					formData={makeStandardFormData(value)}
-					disabled={disabled}
-					liveValidate
-					noHtml5Validate
-					showErrorList={false}
-					tagName="div"
-					onChange={({ formData, errors }: IChangeEvent<Record<string, unknown>>) => {
-						setSchemaValid(errors.length === 0);
-						if (formData) updateParams(formData);
-					}}
-				/>
-			)}
+			{standardFields.map((field) => {
+				const inputId = `${idPrefix}-${field.name}`;
+				const error = fieldErrors[field.name];
+				const fieldValue = value[field.name];
+
+				if (field.type === "boolean") {
+					return (
+						<Field key={field.name} data-invalid={Boolean(error)}>
+							<div className="flex items-start gap-2">
+								<Checkbox
+									id={inputId}
+									checked={fieldValue === true}
+									disabled={disabled}
+									className="mt-0.5"
+									onCheckedChange={(checked) =>
+										updateParam(field.name, checked === true)
+									}
+								/>
+								<div className="space-y-0.5">
+									<FieldLabel htmlFor={inputId} className="cursor-pointer">
+										{field.title}
+									</FieldLabel>
+									{field.description && (
+										<p className="text-xs text-muted-foreground">
+											{field.description}
+										</p>
+									)}
+								</div>
+							</div>
+							{error && <FieldError errors={[{ message: error }]} />}
+						</Field>
+					);
+				}
+
+				if (field.type === "integer" || field.type === "number") {
+					const textValue =
+						typeof fieldValue === "number" && Number.isFinite(fieldValue)
+							? String(fieldValue)
+							: "";
+					return (
+						<Field key={field.name} data-invalid={Boolean(error)}>
+							<FieldLabel htmlFor={inputId}>{field.title}</FieldLabel>
+							<Input
+								id={inputId}
+								type="number"
+								step={field.type === "integer" ? 1 : "any"}
+								min={field.minimum}
+								max={field.maximum}
+								disabled={disabled}
+								value={textValue}
+								onChange={(event) => {
+									const raw = event.target.value;
+									if (raw === "") {
+										updateParam(field.name, undefined);
+										return;
+									}
+									const parsed = Number(raw);
+									updateParam(field.name, Number.isFinite(parsed) ? parsed : raw);
+								}}
+							/>
+							{field.description && (
+								<p className="text-xs text-muted-foreground">{field.description}</p>
+							)}
+							{error && <FieldError errors={[{ message: error }]} />}
+						</Field>
+					);
+				}
+
+				return (
+					<Field key={field.name} data-invalid={Boolean(error)}>
+						<FieldLabel htmlFor={inputId}>{field.title}</FieldLabel>
+						<Input
+							id={inputId}
+							type="text"
+							disabled={disabled}
+							value={typeof fieldValue === "string" ? fieldValue : ""}
+							onChange={(event) => updateParam(field.name, event.target.value)}
+						/>
+						{field.description && (
+							<p className="text-xs text-muted-foreground">{field.description}</p>
+						)}
+						{error && <FieldError errors={[{ message: error }]} />}
+					</Field>
+				);
+			})}
 			{customFields.map(({ name, FieldComponent }) => (
 				<FieldComponent
 					key={name}
@@ -141,7 +254,7 @@ export function AutoLabelParamsForm({
 					onValidityChange={(valid) =>
 						setCustomValidity((current) => ({ ...current, [name]: valid }))
 					}
-					onChange={(nextValue) => updateParams({ [name]: nextValue })}
+					onChange={(nextValue) => updateParam(name, nextValue)}
 				/>
 			))}
 		</div>

@@ -212,6 +212,49 @@ def test_filter_chapter_memories_filters_categories_terms_aliases_and_event_look
     assert [m.memory_id for m in stripped_match] == [primary_gender.memory_id]
 
 
+def test_filter_chapter_memories_drops_unlinked_glossary_and_enforces_relation_terms() -> None:
+    alice_id, bob_id, charlie_id = uuid4(), uuid4(), uuid4()
+    term_names = {alice_id: "Alice", bob_id: "Bob", charlie_id: "Charlie"}
+
+    unlinked_glossary = _memory(mark="gender", content="Orphaned glossary fact")
+    alice_bob_rel = _memory(memory_type=MemoryType.RELATION, mark="kinship", content="Alice and Bob are siblings")
+    alice_charlie_rel = _memory(memory_type=MemoryType.RELATION, mark="rivalry", content="Alice rivals Charlie")
+    alice_alias = _memory(memory_type=MemoryType.RELATION, mark="alias", content="Alice is also known as Charlie")
+    alice_def = _memory(memory_type=MemoryType.DEFINITION, mark=None, content="Verbose definition of Alice")
+
+    term_links: dict[UUID, frozenset[UUID]] = {
+        alice_bob_rel.memory_id: frozenset({alice_id, bob_id}),
+        alice_charlie_rel.memory_id: frozenset({alice_id, charlie_id}),
+        alice_alias.memory_id: frozenset({alice_id, charlie_id}),
+        alice_def.memory_id: frozenset({alice_id}),
+    }
+    candidates = [unlinked_glossary, alice_bob_rel, alice_charlie_rel, alice_alias, alice_def]
+
+    kept_strict = filter_chapter_memories(
+        candidates,
+        chapter_text="Alice met Bob at the gate.",
+        chapter_num=5,
+        config=FilterMemoriesConfig(expand_aliases=False),
+        term_names_by_id=term_names,
+        term_ids_by_memory_id=term_links,
+    )
+    assert [m.memory_id for m in kept_strict] == [alice_bob_rel.memory_id, alice_alias.memory_id]
+
+    kept_any = filter_chapter_memories(
+        candidates,
+        chapter_text="Alice met Bob at the gate.",
+        chapter_num=5,
+        config=FilterMemoriesConfig(expand_aliases=False, require_all_relation_terms=False),
+        term_names_by_id=term_names,
+        term_ids_by_memory_id=term_links,
+    )
+    assert [m.memory_id for m in kept_any] == [
+        alice_bob_rel.memory_id,
+        alice_charlie_rel.memory_id,
+        alice_alias.memory_id,
+    ]
+
+
 async def test_filter_memories_stage_reads_db_associations_caps_summaries_and_preserves_streams(
     async_test_db: AsyncSession,
     sample_scenario: DatabaseScenario,

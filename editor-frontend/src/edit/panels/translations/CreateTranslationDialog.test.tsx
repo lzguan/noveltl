@@ -3,79 +3,70 @@ import { vi } from "vitest";
 import { MemoryGroupsProvider } from "@/memory/context/MemoryGroupsContext";
 import { TranslationsPanel } from "./TranslationsPanel";
 
-// Keep forms, schema validation, context, and generated clients real. Replace HTTP:
+import type { FormSpec } from "@/api/models";
+
+// Keep forms, context, and generated clients real. Replace HTTP:
 // creation must preserve dynamic config and drafts without touching a real database.
-const schema = {
-	type: "object",
-	additionalProperties: false,
-	required: ["model"],
-	$defs: {
-		ModelName: { type: "string", enum: ["qwen-plus", "qwen-flash"] },
-		PluginName: { type: "string", enum: ["glossary", "continuity"] },
-		MemoryType: { type: "string", enum: ["fact", "event"] },
+const formSpec: FormSpec = {
+	defaults: {
+		model: "qwen-plus",
+		targetLanguage: "English",
+		instructions: "",
+		temperature: null,
+		maxOutputTokens: null,
+		categories: ["gender", "relations"],
 	},
-	properties: {
-		model: { $ref: "#/$defs/ModelName", title: "Model", "x-ui": { control: "select" } },
-		targetLanguage: {
-			type: "string",
-			default: "English",
-			title: "Target language",
-			"x-ui": { control: "text", showAfter: "model" },
-			minLength: 1,
+	nodes: [
+		{
+			kind: "select",
+			id: "model",
+			label: "Model",
+			options: [
+				{ value: "qwen-plus", label: "qwen-plus" },
+				{ value: "qwen-flash", label: "qwen-flash" },
+			],
 		},
-		instructions: {
-			type: "string",
-			default: "",
-			title: "Instructions",
-			"x-ui": { control: "textarea", showAfter: "model" },
+		{ kind: "text", id: "targetLanguage", label: "Target language" },
+		{ kind: "text", id: "instructions", label: "Instructions", multiline: true },
+		{
+			kind: "number",
+			id: "temperature",
+			label: "Temperature",
+			nullable: true,
+			min: 0,
+			placeholder: "Provider default",
 		},
-		temperature: {
-			title: "Temperature",
-			"x-ui": { control: "number", showAfter: "model", placeholder: "Provider default" },
-			anyOf: [{ type: "number", minimum: 0 }, { type: "null" }],
-			default: null,
+		{
+			kind: "number",
+			id: "maxOutputTokens",
+			label: "Max output tokens",
+			integer: true,
+			nullable: true,
+			min: 1,
+			placeholder: "Provider default",
 		},
-		maxOutputTokens: {
-			title: "Max output tokens",
-			"x-ui": { control: "number", showAfter: "model", placeholder: "Provider default" },
-			anyOf: [{ type: "integer", exclusiveMinimum: 0 }, { type: "null" }],
-			default: null,
+		{
+			kind: "checklist",
+			id: "categories",
+			label: "Categories",
+			options: [
+				{ value: "gender", label: "Gender" },
+				{ value: "relations", label: "Relations" },
+			],
 		},
-		pluginNames: {
-			title: "Plugin names",
-			"x-ui": {
-				control: "filter-checklist",
-				showAfter: "model",
-				nullLabel: "All plugin names",
-				emptyLabel: "Selecting none excludes all memories.",
-			},
-			anyOf: [{ type: "array", items: { $ref: "#/$defs/PluginName" } }, { type: "null" }],
-			default: null,
-		},
-		memoryTypes: {
-			title: "Memory types",
-			"x-ui": {
-				control: "filter-checklist",
-				showAfter: "model",
-				nullLabel: "All memory types",
-				emptyLabel: "Selecting none excludes all memories.",
-			},
-			anyOf: [{ type: "array", items: { $ref: "#/$defs/MemoryType" } }, { type: "null" }],
-			default: null,
-		},
-	},
+	],
 };
 const catalog = {
 	actions: [
 		{
 			name: "dynamic-translation",
 			label: "Translate with memories",
-			configSchema: schema,
+			formSpec,
 		},
 		{
 			name: "plain",
 			label: "Translate",
-			configSchema: schema,
+			formSpec,
 		},
 	],
 };
@@ -234,6 +225,7 @@ it.each([true, false])(
 		const checks: unknown[] = [];
 		const payloads = setup({ checks });
 		await screen.findAllByRole("option", { name: "Real glossary" });
+		fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
 		fireEvent.change(screen.getByLabelText("Term translations group"), {
 			target: { value: "group-1" },
 		});
@@ -246,9 +238,13 @@ it.each([true, false])(
 				conventions: { type: "conventions", memoryGroupId: "group-2" },
 			}),
 		);
+		fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		expect(screen.queryByRole("img")).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: /Visualize pipeline/ }));
 		expect(screen.getByRole("img")).toHaveTextContent("terms");
 		expect(screen.getByRole("img")).toHaveTextContent("conventions");
 		if (!keepTerms) {
+			fireEvent.click(screen.getByRole("button", { name: "Back" }));
 			fireEvent.change(screen.getByLabelText("Term translations group"), {
 				target: { value: "" },
 			});
@@ -257,11 +253,12 @@ it.each([true, false])(
 					conventions: { type: "conventions", memoryGroupId: "group-2" },
 				}),
 			);
+			fireEvent.click(screen.getByRole("button", { name: "Next" }));
 		}
 		fireEvent.change(screen.getByLabelText("Add stage"), { target: { value: "plain" } });
 		fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
 		fireEvent.change(screen.getByRole("combobox", { name: /Model/ }), {
-			target: { value: "0" },
+			target: { value: "qwen-plus" },
 		});
 		fireEvent.submit(
 			screen.getByRole("button", { name: "Save configuration" }).closest("form")!,
@@ -276,6 +273,7 @@ it.each([true, false])(
 async function configure() {
 	await screen.findAllByRole("option", { name: "Real glossary" });
 	fireEvent.change(screen.getByLabelText("Memory group"), { target: { value: "group-1" } });
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
 	// The action becomes selectable once the backend check reports that memories are loaded.
 	await waitFor(() =>
 		expect(screen.getByRole("option", { name: "Translate with memories" })).toBeEnabled(),
@@ -284,7 +282,9 @@ async function configure() {
 		target: { value: "dynamic-translation" },
 	});
 	fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
-	fireEvent.change(screen.getByRole("combobox", { name: /Model/ }), { target: { value: "0" } });
+	fireEvent.change(screen.getByRole("combobox", { name: /Model/ }), {
+		target: { value: "qwen-plus" },
+	});
 	fireEvent.change(screen.getByLabelText(/Target language/), { target: { value: "French" } });
 	fireEvent.change(screen.getByLabelText("Instructions"), {
 		target: { value: "Keep names consistent" },
@@ -293,9 +293,13 @@ async function configure() {
 }
 it("submits runtime action names, inclusive bounds, and the selected memory group", async () => {
 	const payloads = setup();
-	await configure();
+	await screen.findAllByRole("option", { name: "Real glossary" });
 	expect(screen.getByLabelText("From chapter")).toHaveValue(3);
 	expect(screen.getByLabelText("To chapter (inclusive)")).toHaveValue(8);
+	await configure();
+	expect(
+		screen.getByText(/Ch\. 3–8 · Batch 100 · Memory group: Real glossary/),
+	).toBeInTheDocument();
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 	await screen.findByRole("dialog", { name: /Job created-.*Batches/ });
 	expect(payloads).toEqual([
@@ -310,6 +314,14 @@ it("submits runtime action names, inclusive bounds, and the selected memory grou
 					pluginNames: null,
 					memoryTypes: null,
 				},
+				terms: {
+					type: "terms",
+					memoryGroupId: "group-1",
+				},
+				conventions: {
+					type: "conventions",
+					memoryGroupId: "group-1",
+				},
 			},
 			stages: [
 				{
@@ -320,8 +332,7 @@ it("submits runtime action names, inclusive bounds, and the selected memory grou
 						instructions: "Keep names consistent",
 						temperature: null,
 						maxOutputTokens: null,
-						pluginNames: null,
-						memoryTypes: null,
+						categories: ["gender", "relations"],
 					},
 				},
 			],
@@ -359,8 +370,9 @@ it("retries metadata loading and retains a created job ID when detail loading fa
 it("warns about a stage whose input is no longer loaded without blocking creation", async () => {
 	setup();
 	await configure();
-	await screen.findByText(/Uses chapter \+ memories/);
+	fireEvent.click(screen.getByRole("button", { name: "Back" }));
 	fireEvent.change(screen.getByLabelText("Memory group"), { target: { value: "" } });
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
 	await screen.findByText("This stage cannot run: requires memories.");
 	// The stage stays, and only creating the job can reject it.
 	expect(screen.getByText("qwen-plus · French · Custom instructions")).toBeInTheDocument();
@@ -374,9 +386,7 @@ it("warns about a stage whose input is no longer loaded without blocking creatio
 it("sends the advanced memory options with the job inputs", async () => {
 	const payloads = setup();
 	await screen.findAllByRole("option", { name: "Real glossary" });
-	// The options belong to the memories input, so they need a memory group.
-	expect(screen.getByRole("button", { name: "Advanced" })).toBeDisabled();
-	await configure();
+	fireEvent.change(screen.getByLabelText("Memory group"), { target: { value: "group-1" } });
 	expect(screen.queryByLabelText("All plugin names")).not.toBeInTheDocument();
 	fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
 	fireEvent.click(screen.getByLabelText(/Exclude memories recorded from the chapter/));
@@ -384,6 +394,15 @@ it("sends the advanced memory options with the job inputs", async () => {
 	fireEvent.click(screen.getByLabelText("glossary"));
 	// Explicit [] is intentionally distinct from unrestricted null.
 	fireEvent.click(screen.getByLabelText("All memory types"));
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
+	await waitFor(() =>
+		expect(screen.getByRole("option", { name: "Translate with memories" })).toBeEnabled(),
+	);
+	fireEvent.change(screen.getByLabelText("Add stage"), {
+		target: { value: "dynamic-translation" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
+	fireEvent.submit(screen.getByRole("button", { name: "Save configuration" }).closest("form")!);
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 	await screen.findByRole("dialog", { name: /Job created-.*Batches/ });
 	expect(payloads[0]).toMatchObject({
@@ -441,10 +460,11 @@ it("renders nullable numbers as labeled inputs and preserves numeric values and 
 	expect(JSON.stringify(payloads[0])).not.toContain('"maxOutputTokens":2048');
 });
 
-it("waits for a model and renders nullable filters with explicit all and selected semantics", async () => {
+it("preserves checklist and select edits across stage re-opens", async () => {
 	const payloads = setup();
 	await screen.findAllByRole("option", { name: "Real glossary" });
 	fireEvent.change(screen.getByLabelText("Memory group"), { target: { value: "group-1" } });
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
 	await waitFor(() =>
 		expect(screen.getByRole("option", { name: "Translate with memories" })).toBeEnabled(),
 	);
@@ -452,32 +472,18 @@ it("waits for a model and renders nullable filters with explicit all and selecte
 		target: { value: "dynamic-translation" },
 	});
 	fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
-	expect(screen.getByRole("combobox", { name: /Model/ })).toBeInTheDocument();
-	expect(screen.queryByLabelText("Instructions")).not.toBeInTheDocument();
-	expect(screen.queryByRole("spinbutton", { name: "Temperature" })).not.toBeInTheDocument();
-	expect(screen.queryByLabelText("All plugin names")).not.toBeInTheDocument();
-	expect(screen.getByRole("button", { name: "Save configuration" })).toBeDisabled();
-	fireEvent.change(screen.getByRole("combobox", { name: /Model/ }), { target: { value: "0" } });
-	expect(screen.getByLabelText("Instructions")).toBeInTheDocument();
-	expect(screen.getByLabelText("All plugin names")).toBeChecked();
-	expect(screen.getByLabelText("All memory types")).toBeChecked();
-	expect(screen.queryByText(/option [12]/i)).not.toBeInTheDocument();
-	fireEvent.click(screen.getByLabelText("All plugin names"));
-	fireEvent.click(screen.getByLabelText("glossary"));
-	fireEvent.click(screen.getByLabelText("All memory types"));
-	// Explicit [] is intentionally distinct from unrestricted null.
+	fireEvent.change(screen.getByRole("combobox", { name: /Model/ }), {
+		target: { value: "qwen-flash" },
+	});
+	fireEvent.click(screen.getByRole("checkbox", { name: "Relations" }));
 	fireEvent.submit(screen.getByRole("button", { name: "Save configuration" }).closest("form")!);
 	fireEvent.click(screen.getByRole("button", { name: "Configure" }));
-	expect(screen.getByLabelText("glossary")).toBeChecked();
-	expect(screen.getByLabelText("All memory types")).not.toBeChecked();
-	fireEvent.change(screen.getByRole("combobox", { name: /Model/ }), { target: { value: "-1" } });
-	expect(screen.queryByLabelText("Instructions")).not.toBeInTheDocument();
-	fireEvent.change(screen.getByRole("combobox", { name: /Model/ }), { target: { value: "1" } });
-	expect(screen.getByLabelText("glossary")).toBeChecked();
+	expect(screen.getByRole("checkbox", { name: "Gender" })).toBeChecked();
+	expect(screen.getByRole("checkbox", { name: "Relations" })).not.toBeChecked();
 	fireEvent.submit(screen.getByRole("button", { name: "Save configuration" }).closest("form")!);
 	fireEvent.click(screen.getByRole("button", { name: "Create job" }));
 	await screen.findByRole("dialog", { name: /Job created-.*Batches/ });
 	expect(payloads[0]).toMatchObject({
-		stages: [{ config: { model: "qwen-flash", pluginNames: ["glossary"], memoryTypes: [] } }],
+		stages: [{ config: { model: "qwen-flash", categories: ["gender"] } }],
 	});
-}, 20000);
+});

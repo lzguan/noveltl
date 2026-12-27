@@ -4,10 +4,10 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
-import type { TranslationActionMetadataConfigSchema } from './translationActionMetadataConfigSchema';
+import type { FormSpec } from './formSpec';
 
 export interface TranslationActionMetadata {
-  configSchema: TranslationActionMetadataConfigSchema;
+  formSpec: FormSpec;
   label: string;
   name: string;
 }

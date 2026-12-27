@@ -39,6 +39,7 @@ import type {
   EagerEntry,
   EditChapterData,
   ExpireMemory,
+  FormSpec,
   GlossaryMemory,
   GlossaryTerm,
   HTTPValidationError,
@@ -50,7 +51,6 @@ import type {
   LabelPromotionJob,
   Language,
   Memory,
-  MemoryAgentConfig,
   MemoryChapterTask,
   MemoryGroup,
   MemoryJob,
@@ -2611,48 +2611,6 @@ export const editMemoryReviewStatusMemoriesMemoryIdReviewStatusPatch = async (me
 );}
 
 
-export type readMemoryAgentConfigMemoryAgentConfigGetResponse200 = {
-  data: MemoryAgentConfig
-  status: 200
-}
-
-export type readMemoryAgentConfigMemoryAgentConfigGetResponse401 = {
-  data: DetailHTTPErrorResponse
-  status: 401
-}
-
-export type readMemoryAgentConfigMemoryAgentConfigGetResponseSuccess = (readMemoryAgentConfigMemoryAgentConfigGetResponse200) & {
-  headers: Headers;
-};
-export type readMemoryAgentConfigMemoryAgentConfigGetResponseError = (readMemoryAgentConfigMemoryAgentConfigGetResponse401) & {
-  headers: Headers;
-};
-
-export type readMemoryAgentConfigMemoryAgentConfigGetResponse = (readMemoryAgentConfigMemoryAgentConfigGetResponseSuccess | readMemoryAgentConfigMemoryAgentConfigGetResponseError)
-
-export const getReadMemoryAgentConfigMemoryAgentConfigGetUrl = () => {
-
-
-
-
-  return `/api/memory-agent/config`
-}
-
-/**
- * @summary Read Memory Agent Config
- */
-export const readMemoryAgentConfigMemoryAgentConfigGet = async ( options?: Parameters<typeof customFetch>[1]): Promise<readMemoryAgentConfigMemoryAgentConfigGetResponse> => {
-
-  return customFetch<readMemoryAgentConfigMemoryAgentConfigGetResponse>(getReadMemoryAgentConfigMemoryAgentConfigGetUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
 export type readMemoryJobSummariesMemoryAgentJobSummariesGetResponse200 = {
   data: MemoryJobSummaryList
   status: 200
@@ -2869,6 +2827,48 @@ export const addMemoryJobMemoryAgentJobsPost = async (createMemoryJob: CreateMem
   {
     ...options,
     ...jsonRequestOptions('POST', createMemoryJob, options?.headers)
+  }
+);}
+
+
+export type readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponse200 = {
+  data: FormSpec
+  status: 200
+}
+
+export type readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponse401 = {
+  data: DetailHTTPErrorResponse
+  status: 401
+}
+
+export type readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponseSuccess = (readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponse200) & {
+  headers: Headers;
+};
+export type readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponseError = (readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponse401) & {
+  headers: Headers;
+};
+
+export type readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponse = (readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponseSuccess | readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponseError)
+
+export const getReadMemoryJobFormSpecMemoryAgentJobsFormSpecGetUrl = () => {
+
+
+
+
+  return `/api/memory-agent/jobs/form-spec`
+}
+
+/**
+ * @summary Read Memory Job Form Spec
+ */
+export const readMemoryJobFormSpecMemoryAgentJobsFormSpecGet = async ( options?: Parameters<typeof customFetch>[1]): Promise<readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponse> => {
+
+  return customFetch<readMemoryJobFormSpecMemoryAgentJobsFormSpecGetResponse>(getReadMemoryJobFormSpecMemoryAgentJobsFormSpecGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

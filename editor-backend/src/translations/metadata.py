@@ -1,7 +1,8 @@
 """Action metadata and advisory type checks for the translation pipeline builder."""
 
-from pydantic import TypeAdapter
+from collections.abc import Callable
 
+from src.config_forms.spec import FormSpec
 from src.translations.actions.configs import (
     FilterMemoriesConfig,
     LoadInputsConfig,
@@ -23,11 +24,23 @@ from src.translations.schemas import (
     TranslationJobDraft,
 )
 from src.translations.types import trace_pipeline, trace_stage
+from src.translations.ui_config import (
+    build_filter_memories_form_spec,
+    build_prune_memories_form_spec,
+    build_translate_form_spec,
+)
 
-_ACTIONS: dict[str, tuple[str, type[FilterMemoriesConfig] | type[PruneMemoriesConfig] | type[TranslateConfig]]] = {
-    "translate": ("Translate", TranslateConfig),
-    "filter_memories": ("Filter memories", FilterMemoriesConfig),
-    "prune_memories": ("Prune memories", PruneMemoriesConfig),
+_ACTIONS: dict[
+    str,
+    tuple[
+        str,
+        type[FilterMemoriesConfig] | type[PruneMemoriesConfig] | type[TranslateConfig],
+        Callable[[], FormSpec],
+    ],
+] = {
+    "translate": ("Translate", TranslateConfig, build_translate_form_spec),
+    "filter_memories": ("Filter memories", FilterMemoriesConfig, build_filter_memories_form_spec),
+    "prune_memories": ("Prune memories", PruneMemoriesConfig, build_prune_memories_form_spec),
 }
 
 
@@ -37,9 +50,9 @@ def read_action_metadata() -> TranslationActionsRead:
             TranslationActionMetadata(
                 name=name,
                 label=label,
-                config_schema=TypeAdapter(config).json_schema(by_alias=True, mode="validation"),
+                form_spec=build_spec(),
             )
-            for name, (label, config) in _ACTIONS.items()
+            for name, (label, _, build_spec) in _ACTIONS.items()
         ]
     )
 
@@ -74,6 +87,6 @@ def check_pipeline(draft: TranslationJobDraft) -> TranslationPipelineCheck:
             TranslationActionCheck(
                 action=action, warning=full or trace_stage(producers, config.SIGNATURE, len(stages)).warning
             )
-            for action, (_, config) in _ACTIONS.items()
+            for action, (_, config, _) in _ACTIONS.items()
         ],
     )

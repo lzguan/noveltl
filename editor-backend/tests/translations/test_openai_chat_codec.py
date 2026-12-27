@@ -28,6 +28,7 @@ def test_request_mapping_and_key_recovery_in_fresh_codec() -> None:
             messages=(InferenceMessage(role="user", content='第一章\n"Hello"'),),
             temperature=0.0,
             max_output_tokens=100,
+            presence_penalty=0.2,
         ),
     )
     line = codec.encode_request(request)
@@ -39,6 +40,7 @@ def test_request_mapping_and_key_recovery_in_fresh_codec() -> None:
         "messages": [{"role": "user", "content": '第一章\n"Hello"'}],
         "temperature": 0.0,
         "max_completion_tokens": 100,
+        "presence_penalty": 0.2,
     }
     output = json.dumps(
         {
@@ -70,7 +72,12 @@ def test_compatible_token_field_and_omitted_options() -> None:
     body = json.loads(codec.encode_request(BatchItem(key="a", request=InferenceRequest(model="m", messages=messages))))[
         "body"
     ]
-    assert "temperature" not in body and "max_tokens" not in body and "max_completion_tokens" not in body
+    assert (
+        "temperature" not in body
+        and "max_tokens" not in body
+        and "max_completion_tokens" not in body
+        and "presence_penalty" not in body
+    )
     body = json.loads(
         codec.encode_request(
             BatchItem(key="a", request=InferenceRequest(model="m", messages=messages, max_output_tokens=12))

@@ -149,9 +149,90 @@ export const CreateTranslationJobsPost422Response = S.Struct({
  * Return action compatibility and standalone configuration JSON Schemas.
  * @summary List Actions
  */
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemOneKindDefault = 'presets';
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemOneLabelDefault = 'Preset';
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemOnePresetsMin = 1;
+
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemTwoCollapsibleDefault = false;
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemTwoDefaultOpenDefault = true;
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemTwoKindDefault = 'section';
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemThreeKindDefault = 'toggle';
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemFourKindDefault = 'checklist';
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemFourOptionsMin = 1;
+
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemFiveKindDefault = 'select';
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemFiveOptionsMin = 1;
+
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSixIntegerDefault = false;
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSixKindDefault = 'number';
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSixNullableDefault = false;
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSevenKindDefault = 'text';
+export const listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSevenMultilineDefault = false;
+
 export const ListActionsTranslationJobsActionsGet200Response = S.Struct({
   "actions": S.Array(S.Struct({
-  "configSchema": S.Record(S.String, S.Unknown),
+  "formSpec": S.Struct({
+  "defaults": S.Record(S.String, S.Union([S.Union([S.String, S.Number, S.Number, S.Boolean, S.Null]), S.Array(S.String)])),
+  "nodes": S.Array(S.Union([S.Struct({
+  "kind": S.Literals(['presets']).pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemOneKindDefault))),
+  "label": S.String.pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemOneLabelDefault))),
+  "presets": S.Array(S.Struct({
+  "description": S.String,
+  "id": S.String,
+  "label": S.String,
+  "values": S.Record(S.String, S.Union([S.Union([S.String, S.Number, S.Number, S.Boolean, S.Null]), S.Array(S.String)]))
+})).check(S.isMinLength(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemOnePresetsMin))
+}), S.Struct({
+  "children": S.optional(S.Array(S.Unknown)),
+  "collapsible": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemTwoCollapsibleDefault))),
+  "defaultOpen": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemTwoDefaultOpenDefault))),
+  "kind": S.Literals(['section']).pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemTwoKindDefault))),
+  "title": S.String
+}), S.Struct({
+  "children": S.optional(S.Array(S.Unknown)),
+  "description": S.optional(S.Union([S.String, S.Null])),
+  "disabledWhen": S.optional(S.Union([S.Struct({
+  "equals": S.Union([S.String, S.Number, S.Number, S.Boolean, S.Null]),
+  "fieldId": S.String
+}), S.Null])),
+  "id": S.String,
+  "kind": S.Literals(['toggle']).pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemThreeKindDefault))),
+  "label": S.String
+}), S.Struct({
+  "id": S.String,
+  "kind": S.Literals(['checklist']).pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemFourKindDefault))),
+  "label": S.optional(S.Union([S.String, S.Null])),
+  "options": S.Array(S.Struct({
+  "children": S.optional(S.Array(S.Unknown)),
+  "description": S.optional(S.Union([S.String, S.Null])),
+  "label": S.String,
+  "value": S.String
+})).check(S.isMinLength(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemFourOptionsMin))
+}), S.Struct({
+  "id": S.String,
+  "kind": S.Literals(['select']).pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemFiveKindDefault))),
+  "label": S.String,
+  "options": S.Array(S.Struct({
+  "label": S.String,
+  "value": S.String
+})).check(S.isMinLength(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemFiveOptionsMin))
+}), S.Struct({
+  "description": S.optional(S.Union([S.String, S.Null])),
+  "id": S.String,
+  "integer": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSixIntegerDefault))),
+  "kind": S.Literals(['number']).pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSixKindDefault))),
+  "label": S.String,
+  "max": S.optional(S.Union([S.Number, S.Null])),
+  "min": S.optional(S.Union([S.Number, S.Null])),
+  "nullable": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSixNullableDefault))),
+  "placeholder": S.optional(S.Union([S.String, S.Null]))
+}), S.Struct({
+  "id": S.String,
+  "kind": S.Literals(['text']).pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSevenKindDefault))),
+  "label": S.String,
+  "multiline": S.Boolean.pipe(S.withDecodingDefaultType(Effect.succeed(listActionsTranslationJobsActionsGet200ResponseActionsItemFormSpecNodesItemSevenMultilineDefault)))
+})]))
+}),
   "label": S.String,
   "name": S.String
 }))

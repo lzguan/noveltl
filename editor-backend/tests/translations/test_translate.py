@@ -291,7 +291,7 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
         assert ("context memories" in system.content) == with_memories
         if with_memories:
             assert user.content.endswith(LOADED_TEXT)
-            assert "Use the name Alice." in user.content and '"index":0' in user.content
+            assert "- [fact] Use the name Alice." in user.content and '"index":0' not in user.content
         elif not with_terms and not with_conventions:
             assert user.content == LOADED_TEXT
         assert ("Canonical term translations:" in user.content) == with_terms
@@ -302,7 +302,11 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
             assert '"白玫": "White Rose"' in user.content
         if with_conventions:
             assert "Keep a restrained narrative voice." in user.content and '"category": "style"' in user.content
-        assert item.request.temperature == 0.4 and item.request.max_output_tokens == 2048
+        assert (
+            item.request.temperature == 0.4
+            and item.request.max_output_tokens == 2048
+            and item.request.presence_penalty == 0.2
+        )
     assert worker.fetched_keys
 
 
@@ -326,8 +330,24 @@ async def test_prepare_accepts_empty_enabled_context_streams(
     for item in recording_codec.items:
         assert (
             item.request.messages[1].content
-            == f"Context memories:\n[]\n\nCanonical term translations:\n{{}}\n\nTranslation conventions:\n[]\n\nChapter to translate:\n{LOADED_TEXT}"
+            == f"Context memories:\n(none)\n\nCanonical term translations:\n{{}}\n\nTranslation conventions:\n[]\n\nChapter to translate:\n{LOADED_TEXT}"
         )
+
+
+def test_auto_output_tokens_and_presence_penalty_resolution() -> None:
+    from src.translations.actions.translate import _resolve_max_output_tokens, _resolve_presence_penalty
+
+    assert _resolve_max_output_tokens(4096, "Title", "a" * 5000) == 4096
+    assert _resolve_max_output_tokens(None, "Short", "tiny") == 2048
+    assert _resolve_max_output_tokens(None, "Title", "a" * 2000) == int(2005 * 2.5) + 512
+    assert _resolve_max_output_tokens(None, "Huge", "a" * 20000) == 16384
+
+    assert _resolve_presence_penalty("qwen-flash", None) == 0.2
+    assert _resolve_presence_penalty("qwen-plus", None) == 0.2
+    assert _resolve_presence_penalty("qwen-flash-sync", None) == 0.2
+    assert _resolve_presence_penalty("qwen-flash", 0.0) == 0.0
+    assert _resolve_presence_penalty("deepseek/deepseek-v4.1-flash", None) is None
+    assert _resolve_presence_penalty("deepseek/deepseek-v4.1-flash", 0.5) == 0.5
 
 
 async def test_prepare_upload_failure_does_not_publish_input(

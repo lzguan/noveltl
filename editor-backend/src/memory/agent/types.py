@@ -6,7 +6,7 @@ from pydantic import ConfigDict, Field, model_validator
 from src.schemas import Model
 
 type ModelName = Literal[
-    "deepseek:deepseek-v4-flash-none", "deepseek:deepseek-v4-flash-low", "inception:mercury-2.5-low"
+    "deepseek:deepseek-v4-flash-low", "deepseek:deepseek-v4-flash-none", "inception:mercury-2.5-low"
 ]
 MODEL_NAMES: tuple[ModelName, ...] = get_args(ModelName.__value__)
 type ToolsetName = Literal[
@@ -44,14 +44,14 @@ class ModelMetadata:
 
 MODEL_METADATA: tuple[ModelMetadata, ...] = (
     ModelMetadata(
-        "deepseek:deepseek-v4-flash-none",
-        "DeepSeek V4 Flash (No thinking)",
-        "DeepSeek V4 Flash with thinking disabled.",
-    ),
-    ModelMetadata(
         "deepseek:deepseek-v4-flash-low",
         "DeepSeek V4 Flash (Low thinking)",
         "DeepSeek V4 Flash with low thinking effort.",
+    ),
+    ModelMetadata(
+        "deepseek:deepseek-v4-flash-none",
+        "DeepSeek V4 Flash (No thinking)",
+        "DeepSeek V4 Flash with thinking disabled.",
     ),
     ModelMetadata(
         "inception:mercury-2.5-low",

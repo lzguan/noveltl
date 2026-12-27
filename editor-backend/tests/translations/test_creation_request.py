@@ -44,13 +44,14 @@ def test_generic_request_validates_and_applies_defaults(creation_client):
         json={
             "novelId": str(uuid4()),
             "config": {"batchSize": 100},
-            "stages": [{"action": "translate", "config": {"model": "qwen-plus"}}],
+            "stages": [{"action": "translate", "config": {}}],
         },
     )
     assert response.status_code == 201
     assert response.json() == {"jobId": str(job_id)}
     stage = received[0].stages[0]
     assert isinstance(stage, TranslateStageCreate)
+    assert stage.config.model == "qwen-flash"
     assert stage.config.target_language == "English"
 
 
@@ -58,7 +59,6 @@ def test_generic_request_validates_and_applies_defaults(creation_client):
     "stages",
     [
         [{"action": "unknown", "config": {}}],
-        [{"action": "translate", "config": {}}],
         [{"action": "translate", "config": {"model": "unknown"}}],
         [{"action": "translate", "config": {"model": "qwen-plus", "maxOutputTokens": 0}}],
         [{"action": "translate", "config": {"model": "qwen-plus", "unexpected": True}}],

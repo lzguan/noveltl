@@ -5,4 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type TranslationActionMetadataConfigSchema = { [key: string]: unknown };
+export interface SelectOption {
+  label: string;
+  value: string;
+}

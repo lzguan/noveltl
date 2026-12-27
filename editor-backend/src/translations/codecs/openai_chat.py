@@ -89,6 +89,8 @@ class OpenAIChatBatchCodec[KeyT]:
             body["temperature"] = request.temperature
         if request.max_output_tokens is not None:
             body[self._max_tokens_field] = request.max_output_tokens
+        if request.presence_penalty is not None:
+            body["presence_penalty"] = request.presence_penalty
         if self._custom_id_format == "string":
             custom_id = self._key_adapter.dump_python(item.key, mode="json", by_alias=False, warnings="error")
             if not isinstance(custom_id, str):

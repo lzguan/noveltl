@@ -1,13 +1,19 @@
 import type { TranslationPipelineCheck } from "@/api/models";
 import { layout } from "./layout";
 
-export function PipelineDiagram({ check }: { check: TranslationPipelineCheck }) {
+export function PipelineDiagram({
+	check,
+	className = "rounded-lg border p-2",
+}: {
+	check: TranslationPipelineCheck;
+	className?: string;
+}) {
 	const drawing = layout(check);
 	const summary = drawing.rows
 		.map((row) => `${row.label}${row.hasWarning ? ` (warning: ${row.warning})` : ""}`)
 		.join(" → ");
 	return (
-		<div className="min-w-0 overflow-x-auto rounded-lg border p-2">
+		<div className={`min-w-0 overflow-x-auto ${className}`}>
 			<svg
 				role="img"
 				aria-label={`Translation pipeline: ${summary}`}

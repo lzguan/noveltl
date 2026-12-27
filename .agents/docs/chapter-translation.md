@@ -1,6 +1,6 @@
 # Chapter-translation pipeline
 
-Code checked 2026-12-24. This is the batch chapter-translation subsystem, distinct
+Code checked 2026-12-27. This is the batch chapter-translation subsystem, distinct
 from the memory recording and glossary [term-naming jobs](memory-jobs.md).
 Term translations and conventions can be loaded as artifact streams and consumed
 as optional context by translation prompts.
@@ -15,7 +15,7 @@ as optional context by translation prompts.
 | Provider settings (`QwenSettings`, `OpenRouterSettings`) | [config.py](../../editor-backend/src/translations/config.py) |
 | Reading previous stage, building outputs, staging, storing files, batch attempt lifecycle | [actions/common/](../../editor-backend/src/translations/actions/common/) (`batch_attempts.py`, `batch_collect.py`, `batch_finalize.py`, `batch_recovery.py`) |
 | Action modules (`load_inputs`, `filter_memories`, `prune_memories`, `translate`) | [actions/](../../editor-backend/src/translations/actions/) |
-| Action discovery and form metadata | [metadata.py](../../editor-backend/src/translations/metadata.py) |
+| Action discovery, `FormSpec` builders, and pipeline check | [metadata.py](../../editor-backend/src/translations/metadata.py), [ui_config.py](../../editor-backend/src/translations/ui_config.py), [config_forms/spec.py](../../editor-backend/src/config_forms/spec.py) |
 | Job/stage/batch/task, attempt history & staged output/accept models | [models.py](../../editor-backend/src/translations/models.py), [tasks/jobs.py](../../editor-backend/src/translations/tasks/jobs.py) |
 | Controls, retry planning/execution, dispatch reporting, shared read queries, output preview/accept | [service.py](../../editor-backend/src/translations/service.py), [tasks/retry.py](../../editor-backend/src/translations/tasks/retry.py), [queries.py](../../editor-backend/src/translations/queries.py), [viewer.py](../../editor-backend/src/translations/viewer.py), [outputs.py](../../editor-backend/src/translations/outputs.py), [router.py](../../editor-backend/src/translations/router.py) |
 | Worker callback contract, step specs, wrappers, runner | [actions.py](../../editor-backend/src/translations/actions/actions.py), [execution/](../../editor-backend/src/translations/actions/execution/), [runner.py](../../editor-backend/src/translations/actions/execution/runner.py) |
@@ -92,9 +92,9 @@ into its typed config. Untouched streams pass through unchanged.
 | Action | Inputs | Outputs | Notes |
 | --- | --- | --- | --- |
 | `load_inputs` | none | `chapter` + declared streams | Snapshots pinned chapters, memories, terms, conventions from Postgres |
-| `filter_memories` | `chapter`, `memories` | `memories` | Deterministic single-step filter (`READY → FINALIZING → COMPLETE`) using [marks.py](../../editor-backend/src/memory/plugins/glossary/marks.py); queries `TranslationJobChapter` / `GlossaryAssociation` / `GlossaryTerm` when `event_lookback_chapters` or `only_mentioned_terms` is enabled |
-| `prune_memories` | `chapter`, `memories` | `memories` | LLM batch index-selection pruner |
-| `translate` | `chapter`; optional `memories`, `terms`, `conventions` | `chapter` | LLM batch translator; `finalize` stages outputs into `TranslationChapterOutput` |
+| `filter_memories` | `chapter`, `memories` | `memories` | Deterministic single-step filter (`READY → FINALIZING → COMPLETE`) using [marks.py](../../editor-backend/src/memory/plugins/glossary/marks.py); drops unlinked glossary memories and enforces `require_all_relation_terms` on non-alias relations when `only_mentioned_terms=True` (`definitions` excluded from default categories); queries `TranslationJobChapter` / `GlossaryAssociation` / `GlossaryTerm` when `event_lookback_chapters` or `only_mentioned_terms` is enabled |
+| `prune_memories` | `chapter`, `memories` | `memories` | LLM batch index-selection pruner (uses JSON + `index` via `format_memories`) |
+| `translate` | `chapter`; optional `memories`, `terms`, `conventions` | `chapter` | LLM batch translator (compact bullet memories via `format_memories_for_translation`, chapter-scaled auto `max_output_tokens` in `2048..16384`, auto `presence_penalty=0.2` for Qwen models when unset); `finalize` stages outputs into `TranslationChapterOutput` |
 
 `trace_pipeline` in [types.py](../../editor-backend/src/translations/types.py) is the
 single statement of the type rules (`linked`, `broken`, `incompatible`,

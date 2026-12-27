@@ -1,12 +1,13 @@
 # Memory-job implementation
 
-Code checked 2026-12-22.
+Code checked 2026-12-27.
 
 ## Source map
 
 | Responsibility | Source |
 | --- | --- |
 | Stored parameter versions and internal stage configs | [config.py](../../editor-backend/src/memory/agent/config.py) |
+| UI `FormSpec` (`GET /memory-agent/jobs/form-spec`) & `MemoryJobUIConfig` → `JobParamsV3` adapter | [ui_config.py](../../editor-backend/src/memory/agent/ui_config.py), [config_forms/spec.py](../../editor-backend/src/config_forms/spec.py) |
 | Agent provider settings (`InceptionSettings`) | [settings.py](../../editor-backend/src/memory/agent/settings.py) |
 | Job/task rows & typed workspace/shadow schema | [models.py](../../editor-backend/src/memory/models.py), [shadow_models.py](../../editor-backend/src/memory/shadow_models.py) |
 | Publication, cleanup, read overlay, staging | [workspaces.py](../../editor-backend/src/memory/workspaces.py), [overlay.py](../../editor-backend/src/memory/overlay.py), [staging.py](../../editor-backend/src/memory/staging.py) |
@@ -20,11 +21,20 @@ Code checked 2026-12-22.
 
 ## Configuration and task identity
 
-`MemoryJob.job_params` stores versioned JSON as written: creation accepts V1
+`MemoryJob.job_params` stores versioned JSON as written: DB rows may hold V1
 (recording only), V2 (optional per-stage fields, resolved as recording →
 conventions → naming), or V3 (ordered `stages` list of `StageConfig` tagged by
 `stage_name`). `resolve_stages` / `parse_job_params` upgrade any stored version
 to V3 for execution and API responses.
+
+Public HTTP creation (`POST /memory-agent/jobs`) accepts a flat `MemoryJobUIConfig`
+matching the `FormSpec` served by `GET /memory-agent/jobs/form-spec`
+([ui_config.py](../../editor-backend/src/memory/agent/ui_config.py)); the router
+compiles it into `JobParamsV3` via `compile_memory_job_ui_config` (auto-adding
+required `*_read` toolsets and ignoring disabled parent toggles) before calling
+`create_job`. Internal `create_job` still accepts raw `JobParams`. Frontend form
+rendering uses [useConfigForm.ts](../../editor-frontend/src/components/config-form/useConfigForm.ts)
+and [ConfigFormRenderer.tsx](../../editor-frontend/src/components/config-form/ConfigFormRenderer.tsx).
 
 Creation inserts every stage's tasks in one `INSERT .. FROM SELECT` over a
 `UNION ALL`. `stage_task_chapters` in
@@ -186,9 +196,10 @@ Paths under `editor-backend/src/memory/agent/` unless noted:
    `stages/<x>.py`.
 5. `_run_single_task` branch and `CompletedMemoryTask.result` union in
    `tasks/tasks.py`.
-6. Regenerate OpenAPI & frontend client ([verification](verification.md)).
-7. Update [stages.ts](../../editor-frontend/src/memory/agent/stages.ts) and
-   [CreateMemoryJobForm.tsx](../../editor-frontend/src/memory/agent/components/CreateMemoryJobForm.tsx).
+6. Expose stage fields in [ui_config.py](../../editor-backend/src/memory/agent/ui_config.py) (`MemoryJobUIConfig`, `build_memory_job_form_spec`, `compile_memory_job_ui_config`).
+7. Regenerate OpenAPI & frontend client ([verification](verification.md)).
+8. Update [stages.ts](../../editor-frontend/src/memory/agent/stages.ts) and
+   `toMemoryJobUIConfig` in [CreateMemoryJobForm.tsx](../../editor-frontend/src/memory/agent/components/CreateMemoryJobForm.tsx).
 
 When stubbing inference in tests, monkeypatch `model_configuration` on the
 `agents/<x>` module that imported it, not on `registry`.

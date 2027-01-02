@@ -21,7 +21,7 @@ import { useLanguages } from "@/languages/LanguagesContext";
 import { AlertCircleIcon } from "lucide-react";
 import { NovelMetadataFields } from "./NovelMetadataFields";
 import { SourceWorkSearchField } from "./SourceWorkSearchField";
-import { ChapterUploadFileField, useChapterUploadFile } from "./UploadChaptersDialog";
+import { ChapterUploadFileField, useChapterUploadFile } from "./ChapterUploadFileField";
 import { getChapterUploadErrorMessage } from "./chapterUploadFile";
 import { createNovelDefaultValues, type CreateNovelFormValues } from "./createNovelForm";
 
@@ -37,8 +37,19 @@ function CreateNovelDialog({ open, onOpenChange, onCreated }: CreateNovelDialogP
 	const [isUploading, setIsUploading] = useState(false);
 	const [submitError, setSubmitError] = useState(false);
 	const [uploadError, setUploadError] = useState<string | null>(null);
-	const { clearFile, file, fileError, fileInputKey, handleFileChange, isParsing, summary } =
-		useChapterUploadFile();
+	const {
+		clearFile,
+		customHeadingPattern,
+		file,
+		fileError,
+		fileInputKey,
+		getUploadPayloadFile,
+		handleFileChange,
+		isParsing,
+		setCustomHeadingPattern,
+		summary,
+		txtPreview,
+	} = useChapterUploadFile();
 
 	const {
 		control,
@@ -136,13 +147,14 @@ function CreateNovelDialog({ open, onOpenChange, onCreated }: CreateNovelDialogP
 		}
 
 		onCreated(novel);
-		if (file === null) {
+		const payloadFile = getUploadPayloadFile();
+		if (payloadFile === null) {
 			clearDialog();
 			onOpenChange(false);
 			return;
 		}
 
-		const uploaded = await uploadChapters(novel, file);
+		const uploaded = await uploadChapters(novel, payloadFile);
 		if (!uploaded) {
 			setCreatedNovel(novel);
 		}
@@ -150,16 +162,17 @@ function CreateNovelDialog({ open, onOpenChange, onCreated }: CreateNovelDialogP
 
 	async function retryUpload(event: React.SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
+		const payloadFile = getUploadPayloadFile();
 		if (
 			createdNovel === null ||
-			file === null ||
+			payloadFile === null ||
 			summary === null ||
 			isParsing ||
 			isUploading
 		) {
 			return;
 		}
-		await uploadChapters(createdNovel, file);
+		await uploadChapters(createdNovel, payloadFile);
 	}
 
 	return (
@@ -189,13 +202,16 @@ function CreateNovelDialog({ open, onOpenChange, onCreated }: CreateNovelDialogP
 
 						<FieldGroup>
 							<ChapterUploadFileField
+								customHeadingPattern={customHeadingPattern}
 								disabled={isUploading}
 								file={file}
 								fileError={fileError}
 								fileInputKey={fileInputKey}
 								id="create-novel-chapter-file"
+								onCustomHeadingPatternChange={setCustomHeadingPattern}
 								onFileChange={onFileChange}
 								summary={summary}
+								txtPreview={txtPreview}
 							/>
 						</FieldGroup>
 
@@ -252,7 +268,8 @@ function CreateNovelDialog({ open, onOpenChange, onCreated }: CreateNovelDialogP
 						<FieldGroup>
 							<ChapterUploadFileField
 								allowClear
-								description="Optionally choose a V1 JSON document containing between 1 and 10,000 chapters."
+								customHeadingPattern={customHeadingPattern}
+								description="Optionally choose a V1 JSON or raw .txt file containing between 1 and 10,000 chapters."
 								disabled={isBusy}
 								file={file}
 								fileError={fileError}
@@ -260,8 +277,10 @@ function CreateNovelDialog({ open, onOpenChange, onCreated }: CreateNovelDialogP
 								id="create-novel-chapter-file"
 								label="Chapter file (optional)"
 								onClear={onClearFile}
+								onCustomHeadingPatternChange={setCustomHeadingPattern}
 								onFileChange={onFileChange}
 								summary={summary}
+								txtPreview={txtPreview}
 							/>
 						</FieldGroup>
 

@@ -25,7 +25,7 @@ from src.novels.exceptions import (
     NovelNotFoundException,
     SourceWorkNotFoundException,
 )
-from src.novels.imports import BulkChapterUploadV1, upload_v1
+from src.novels.imports import BulkChapterUploadV1, ChapterUploadConflictMode, upload_v1
 from src.novels.schemas import (
     Chapter,
     ChapterContent,
@@ -687,9 +687,10 @@ async def create_chapters_by_upload(
     file: Annotated[UploadFile, File()],
     db: Annotated[AsyncSession, Depends(get_async_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    onConflict: Annotated[ChapterUploadConflictMode, Form()] = "error",
 ):
     """
-    Create one or more chapters and their initial content versions atomically.
+    Create or update chapters and their content versions atomically.
 
     Raises:
         400: The upload request cannot be processed.
@@ -702,7 +703,7 @@ async def create_chapters_by_upload(
             body = await file.read()
             # Parsing a whole novel takes tens of milliseconds; keep it off the event loop.
             request = await asyncio.to_thread(BulkChapterUploadV1.model_validate_json, body)
-            return await upload_v1(db, current_user, novelId, request)
+            return await upload_v1(db, current_user, novelId, request, on_conflict=onConflict)
         else:
             assert_never(version)
     except NovelNotFoundException as e:

@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session
 
 from src.auth.models import User
 from src.auth.utils import create_user_access_token
+from src.labels.models import Label, LabelData, LabelGroup
 from src.main import app
 from src.novels.constants import Role
 from src.novels.models import Chapter, ChapterContent, Novel
+from src.translations.models import TranslationBatch, TranslationJob, TranslationJobChapter
 from test_support.test_data.scenarios import DatabaseScenario
 
 STARFALL_UPLOAD_ARTIFACT = (
@@ -54,11 +56,16 @@ def _post_chapter_upload(
     user: User,
     novel_id: uuid.UUID,
     document: dict[str, Any] | bytes,
+    *,
+    on_conflict: str | None = None,
 ) -> Response:
     content = document if isinstance(document, bytes) else json.dumps(document).encode()
+    data = {"novelId": str(novel_id), "version": "v1"}
+    if on_conflict is not None:
+        data["onConflict"] = on_conflict
     return client.post(
         "/chapters/upload",
-        data={"novelId": str(novel_id), "version": "v1"},
+        data=data,
         files={"file": ("chapters.json", content, "application/json")},
         headers=_auth_headers(user),
     )
@@ -158,7 +165,7 @@ class TestCreateChaptersByUpload:
         assert {content.chapter_content_text for content in contents} == expected_texts
         assert {content.chapter_content_version for content in contents} == {1}
 
-    def test_duplicate_chapter_numbers_return_conflict_without_partial_insert(
+    def test_duplicate_chapter_numbers_in_payload_return_validation_error_across_conflict_modes(
         self, client: TestClient, test_db: Session, novel_access_scenario: DatabaseScenario
     ) -> None:
         novel = novel_access_scenario.novels["prt"]
@@ -169,13 +176,222 @@ class TestCreateChaptersByUpload:
             ],
         )
 
-        response = _post_chapter_upload(client, novel_access_scenario.users["owner"], novel.novel_id, request)
+        for mode in (None, "error", "skip", "replace"):
+            response = _post_chapter_upload(
+                client, novel_access_scenario.users["owner"], novel.novel_id, request, on_conflict=mode
+            )
+            assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
-        assert response.status_code == status.HTTP_409_CONFLICT
         assert (
             test_db.scalars(select(Chapter).where(Chapter.novel_id == novel.novel_id, Chapter.chapter_num == 201)).all()
             == []
         )
+
+    def test_skip_mode_inserts_only_missing_chapters_and_handles_all_existing(
+        self, client: TestClient, test_db: Session, novel_access_scenario: DatabaseScenario
+    ) -> None:
+        novel = novel_access_scenario.novels["prt"]
+        owner = novel_access_scenario.users["owner"]
+
+        initial = _post_chapter_upload(
+            client,
+            owner,
+            novel.novel_id,
+            _chapter_upload(
+                [
+                    {"chapterNum": 1, "chapterTitle": "Original 1", "chapterContentText": "Text 1"},
+                    {"chapterNum": 2, "chapterTitle": "Original 2", "chapterContentText": "Text 2"},
+                ]
+            ),
+        )
+        assert initial.status_code == status.HTTP_200_OK
+        initial_ids = {row["chapterNum"]: uuid.UUID(row["chapterId"]) for row in initial.json()}
+
+        partial_skip = _post_chapter_upload(
+            client,
+            owner,
+            novel.novel_id,
+            _chapter_upload(
+                [
+                    {"chapterNum": 1, "chapterTitle": "Ignored 1", "chapterContentText": "New text 1"},
+                    {"chapterNum": 2, "chapterTitle": "Ignored 2", "chapterContentText": "New text 2"},
+                    {"chapterNum": 3, "chapterTitle": "New 3", "chapterContentText": "Text 3"},
+                    {"chapterNum": 4, "chapterContentText": "Text 4"},
+                ]
+            ),
+            on_conflict="skip",
+        )
+        assert partial_skip.status_code == status.HTTP_200_OK
+        assert [row["chapterNum"] for row in partial_skip.json()] == [3, 4]
+
+        chapters = test_db.scalars(
+            select(Chapter).where(Chapter.novel_id == novel.novel_id).order_by(Chapter.chapter_num)
+        ).all()
+        assert [(c.chapter_num, c.chapter_title) for c in chapters] == [
+            (1, "Original 1"),
+            (2, "Original 2"),
+            (3, "New 3"),
+            (4, "Chapter 4"),
+        ]
+        assert chapters[0].chapter_id == initial_ids[1]
+        assert chapters[1].chapter_id == initial_ids[2]
+
+        ch1_contents = test_db.scalars(select(ChapterContent).where(ChapterContent.chapter_id == initial_ids[1])).all()
+        assert [(c.chapter_content_version, c.chapter_content_text) for c in ch1_contents] == [(1, "Text 1")]
+
+        all_existing = _post_chapter_upload(
+            client,
+            owner,
+            novel.novel_id,
+            _chapter_upload(
+                [
+                    {"chapterNum": 1, "chapterContentText": "Still ignored"},
+                    {"chapterNum": 3, "chapterContentText": "Still ignored"},
+                ]
+            ),
+            on_conflict="skip",
+        )
+        assert all_existing.status_code == status.HTTP_200_OK
+        assert all_existing.json() == []
+
+    def test_replace_mode_preserves_identity_versions_labels_titles_and_pinned_job_chapters(
+        self, client: TestClient, test_db: Session, novel_access_scenario: DatabaseScenario
+    ) -> None:
+        novel = novel_access_scenario.novels["prt"]
+        owner = novel_access_scenario.users["owner"]
+
+        initial = _post_chapter_upload(
+            client,
+            owner,
+            novel.novel_id,
+            _chapter_upload(
+                [
+                    {"chapterNum": 1, "chapterTitle": "Original 1", "chapterContentText": "Hello world"},
+                    {"chapterNum": 2, "chapterTitle": "Original 2", "chapterContentText": "Keep title"},
+                ]
+            ),
+        )
+        assert initial.status_code == status.HTTP_200_OK
+
+        ch1 = test_db.scalar(select(Chapter).where(Chapter.novel_id == novel.novel_id, Chapter.chapter_num == 1))
+        ch2 = test_db.scalar(select(Chapter).where(Chapter.novel_id == novel.novel_id, Chapter.chapter_num == 2))
+        assert ch1 is not None and ch2 is not None
+        ch1_v1 = test_db.scalar(select(ChapterContent).where(ChapterContent.chapter_id == ch1.chapter_id))
+        assert ch1_v1 is not None
+        ch1_id = ch1.chapter_id
+        ch2_id = ch2.chapter_id
+        ch1_v1_id = ch1_v1.chapter_content_id
+        ch1_original_updated_at = ch1.updated_at
+
+        label_group = LabelGroup(label_group_name="ner", novel_id=novel.novel_id)
+        test_db.add(label_group)
+        test_db.flush()
+        label_data = LabelData(label_group_id=label_group.label_group_id, chapter_content_id=ch1_v1_id)
+        test_db.add(label_data)
+        test_db.flush()
+        label = Label(
+            label_data_id=label_data.label_data_id,
+            label_word="Hello",
+            label_start=0,
+            label_end=5,
+        )
+        test_db.add(label)
+
+        job = TranslationJob(novel_id=novel.novel_id, config={})
+        test_db.add(job)
+        test_db.flush()
+        batch = TranslationBatch(job_id=job.job_id, batch_num=0)
+        test_db.add(batch)
+        test_db.flush()
+        pinned = TranslationJobChapter(
+            job_id=job.job_id,
+            chapter_id=ch1_id,
+            source_chapter_content_id=ch1_v1_id,
+            batch_id=batch.batch_id,
+            chapter_num=1,
+        )
+        test_db.add(pinned)
+        test_db.commit()
+
+        replaced = _post_chapter_upload(
+            client,
+            owner,
+            novel.novel_id,
+            _chapter_upload(
+                [
+                    {"chapterNum": 3, "chapterTitle": "Brand New 3", "chapterContentText": "Text 3"},
+                    {"chapterNum": 2, "chapterContentText": "Replaced text 2"},
+                    {"chapterNum": 1, "chapterTitle": "Updated 1", "chapterContentText": "Replaced text 1"},
+                ]
+            ),
+            on_conflict="replace",
+        )
+        assert replaced.status_code == status.HTTP_200_OK
+        payload = replaced.json()
+        assert [(row["chapterNum"], row["chapterTitle"]) for row in payload] == [
+            (1, "Updated 1"),
+            (2, "Original 2"),
+            (3, "Brand New 3"),
+        ]
+        assert uuid.UUID(payload[0]["chapterId"]) == ch1_id
+        assert uuid.UUID(payload[1]["chapterId"]) == ch2_id
+
+        test_db.expire_all()
+        ch1_after = test_db.scalar(select(Chapter).where(Chapter.chapter_id == ch1_id))
+        ch2_after = test_db.scalar(select(Chapter).where(Chapter.chapter_id == ch2_id))
+        assert ch1_after is not None and ch2_after is not None
+        assert ch1_after.chapter_title == "Updated 1"
+        assert ch1_after.updated_at >= ch1_original_updated_at
+        assert ch2_after.chapter_title == "Original 2"
+
+        ch1_contents = test_db.scalars(
+            select(ChapterContent)
+            .where(ChapterContent.chapter_id == ch1_id)
+            .order_by(ChapterContent.chapter_content_version)
+        ).all()
+        assert [(c.chapter_content_version, c.chapter_content_text) for c in ch1_contents] == [
+            (1, "Hello world"),
+            (2, "Replaced text 1"),
+        ]
+
+        # Old revision labels remain intact; replaced revision starts without ported offset labels.
+        v1_labels = test_db.scalars(
+            select(Label)
+            .join(LabelData, LabelData.label_data_id == Label.label_data_id)
+            .where(LabelData.chapter_content_id == ch1_v1_id)
+        ).all()
+        assert [row.label_word for row in v1_labels] == ["Hello"]
+        v2_label_datas = test_db.scalars(
+            select(LabelData).where(LabelData.chapter_content_id == ch1_contents[1].chapter_content_id)
+        ).all()
+        assert v2_label_datas == []
+
+        # Pinned TranslationJobChapter row survives untouched.
+        pinned_after = test_db.scalar(
+            select(TranslationJobChapter).where(
+                TranslationJobChapter.job_id == job.job_id,
+                TranslationJobChapter.chapter_id == ch1_id,
+            )
+        )
+        assert pinned_after is not None
+        assert pinned_after.source_chapter_content_id == ch1_v1_id
+
+        # Second replace increments chapter_content_version to 3.
+        second_replace = _post_chapter_upload(
+            client,
+            owner,
+            novel.novel_id,
+            _chapter_upload([{"chapterNum": 1, "chapterContentText": "Third revision"}]),
+            on_conflict="replace",
+        )
+        assert second_replace.status_code == status.HTTP_200_OK
+        test_db.expire_all()
+        ch1_versions = test_db.scalars(
+            select(ChapterContent.chapter_content_version)
+            .where(ChapterContent.chapter_id == ch1_id)
+            .order_by(ChapterContent.chapter_content_version)
+        ).all()
+        assert ch1_versions == [1, 2, 3]
 
     def test_viewer_cannot_upload_chapters(
         self, client: TestClient, test_db: Session, novel_access_scenario: DatabaseScenario
@@ -291,3 +507,5 @@ class TestCreateChaptersByUpload:
         multipart_schema = openapi["components"]["schemas"][schema_name]
         assert set(multipart_schema["required"]) == {"novelId", "version", "file"}
         assert multipart_schema["properties"]["version"]["const"] == "v1"
+        assert multipart_schema["properties"]["onConflict"]["enum"] == ["error", "skip", "replace"]
+        assert multipart_schema["properties"]["onConflict"]["default"] == "error"

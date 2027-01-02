@@ -888,7 +888,7 @@ export const getCreateChaptersByUploadChaptersUploadPostUrl = () => {
 }
 
 /**
- * Create one or more chapters and their initial content versions atomically.
+ * Create or update chapters and their content versions atomically.
  *
  * Raises:
  *     400: The upload request cannot be processed.
@@ -901,6 +901,9 @@ export const createChaptersByUploadChaptersUploadPost = async (bodyCreateChapter
     const formData = new FormData();
 formData.append(`file`, bodyCreateChaptersByUploadChaptersUploadPost.file);
 formData.append(`novelId`, bodyCreateChaptersByUploadChaptersUploadPost.novelId);
+if(bodyCreateChaptersByUploadChaptersUploadPost.onConflict !== undefined) {
+ formData.append(`onConflict`, bodyCreateChaptersByUploadChaptersUploadPost.onConflict);
+ }
 formData.append(`version`, bodyCreateChaptersByUploadChaptersUploadPost.version);
 
   return customFetch<createChaptersByUploadChaptersUploadPostResponse>(getCreateChaptersByUploadChaptersUploadPostUrl(),

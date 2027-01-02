@@ -15,6 +15,7 @@ export * from './autoLabelRun';
 export * from './autoLabelRunModelParams';
 export * from './autoLabelRunStatus';
 export * from './bodyCreateChaptersByUploadChaptersUploadPost';
+export * from './bodyCreateChaptersByUploadChaptersUploadPostOnConflict';
 export * from './bodyLoginForAccessTokenTokenPost';
 export * from './cacheEntry';
 export * from './cacheEntryResponse';

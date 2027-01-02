@@ -1962,7 +1962,7 @@
     "/chapters/upload": {
       "post": {
         "summary": "Create Chapters By Upload",
-        "description": "Create one or more chapters and their initial content versions atomically.\n\nRaises:\n    400: The upload request cannot be processed.\n    401: Authentication failed or the user cannot add chapters to this novel.\n    404: The authenticated user or requested novel was not found.\n    409: One or more chapter numbers already exist in this novel.",
+        "description": "Create or update chapters and their content versions atomically.\n\nRaises:\n    400: The upload request cannot be processed.\n    401: Authentication failed or the user cannot add chapters to this novel.\n    404: The authenticated user or requested novel was not found.\n    409: One or more chapter numbers already exist in this novel.",
         "operationId": "create_chapters_by_upload_chapters_upload_post",
         "requestBody": {
           "content": {
@@ -10164,6 +10164,16 @@
             "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "onConflict": {
+            "type": "string",
+            "enum": [
+              "error",
+              "skip",
+              "replace"
+            ],
+            "title": "Onconflict",
+            "default": "error"
           }
         },
         "type": "object",

@@ -38,12 +38,11 @@ async def query_edit_chapter_data(
     q = (
         select(lm.LabelGroup, lm.LabelData)
         .select_from(lm.LabelGroup)
-        .join(
-            nm.Chapter,
-            and_(
-                nm.Chapter.novel_id == lm.LabelGroup.novel_id,
+        .where(
+            exists().where(
                 nm.Chapter.chapter_id == chapter_id,
-            ),
+                nm.Chapter.novel_id == lm.LabelGroup.novel_id,
+            )
         )
         .join(
             lm.LabelData,
@@ -169,12 +168,11 @@ async def query_edit_chapter_data_only_label_data(
     q = (
         select(lm.LabelGroup, lm.LabelData, lm.Label)
         .select_from(lm.LabelGroup)
-        .where(lm.LabelGroup.label_group_id.in_(label_group_ids))
-        .join(
-            nm.Chapter,
-            and_(
-                nm.Chapter.novel_id == lm.LabelGroup.novel_id,
+        .where(
+            lm.LabelGroup.label_group_id.in_(label_group_ids),
+            exists().where(
                 nm.Chapter.chapter_id == chapter_id,
+                nm.Chapter.novel_id == lm.LabelGroup.novel_id,
             ),
         )
         .join(

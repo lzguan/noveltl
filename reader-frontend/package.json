@@ -18,6 +18,8 @@
 		"test:ci": "vitest run"
 	},
 	"dependencies": {
+		"@fontsource-variable/literata": "^6.0.3",
+		"@fontsource-variable/open-sans": "^6.0.2",
 		"@react-router/express": "^7.18.7",
 		"@react-router/node": "^7.18.7",
 		"compression": "^1.8.2",

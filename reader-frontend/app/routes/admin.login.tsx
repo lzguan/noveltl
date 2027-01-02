@@ -56,7 +56,9 @@ export async function action({ request }: Route.ActionArgs) {
 	}
 
 	try {
-		const result = await adminLogin(username, password);
+		const result = await adminLogin(username, password, {
+			forwardedFor: request.headers.get("x-forwarded-for"),
+		});
 		const expiresMs = Date.parse(result.expiresAt);
 		const maxAgeSeconds = Number.isNaN(expiresMs)
 			? undefined

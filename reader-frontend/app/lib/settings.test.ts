@@ -14,16 +14,28 @@ describe("parseSettings", () => {
 	});
 
 	it("round-trips serialized settings", () => {
-		const settings = { fontSize: 22, lineHeight: 2, theme: "dark" } as const;
+		const settings = {
+			fontSize: 22,
+			lineHeight: 2,
+			theme: "dark",
+			fontFamily: "sans",
+		} as const;
 		const cookie = serializeSettings(settings).split(";")[0] ?? "";
 		expect(parseSettings(`a=b; ${cookie}; c=d`)).toEqual(settings);
 	});
 
-	it("falls back per field on invalid values", () => {
+	it("falls back per field on invalid or omitted legacy values", () => {
 		const raw = encodeURIComponent("fontSize=999&lineHeight=abc&theme=dark");
 		expect(parseSettings(`reader_settings=${raw}`)).toEqual({
 			...DEFAULT_SETTINGS,
 			theme: "dark",
+		});
+		const badFont = encodeURIComponent(
+			"fontSize=20&lineHeight=1.8&theme=light&fontFamily=mono",
+		);
+		expect(parseSettings(`reader_settings=${badFont}`)).toEqual({
+			...DEFAULT_SETTINGS,
+			fontSize: 20,
 		});
 		expect(parseSettings("reader_settings=%E0%A4%A")).toEqual(DEFAULT_SETTINGS);
 	});
@@ -38,6 +50,12 @@ describe("applySettingsOp", () => {
 
 	it("sets theme", () => {
 		expect(applySettingsOp(DEFAULT_SETTINGS, "theme-dark").theme).toBe("dark");
+	});
+
+	it("switches reading font family", () => {
+		const sans = applySettingsOp(DEFAULT_SETTINGS, "font-sans");
+		expect(sans.fontFamily).toBe("sans");
+		expect(applySettingsOp(sans, "font-serif").fontFamily).toBe("serif");
 	});
 });
 

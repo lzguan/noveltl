@@ -16,6 +16,7 @@ from src.auth import generate_api_key
 from src.database import get_async_db
 from src.main import app
 from src.models import Base, ReaderAdmin, ReaderPartner, ReaderPartnerKey
+from src.ratelimit import feedback_rate_limiter, login_rate_limiter
 
 READER_BACKEND_ROOT = Path(__file__).resolve().parent.parent
 FALLBACK_TEST_DB_NAME = "reader_test"
@@ -109,10 +110,14 @@ def client(
         async with async_session_factory() as db:
             yield db
 
+    feedback_rate_limiter.reset()
+    login_rate_limiter.reset()
     app.dependency_overrides[get_async_db] = override_get_async_db
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    feedback_rate_limiter.reset()
+    login_rate_limiter.reset()
 
 
 @pytest.fixture

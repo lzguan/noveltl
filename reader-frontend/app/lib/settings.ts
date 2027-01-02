@@ -3,19 +3,23 @@ export const SETTINGS_COOKIE = "reader_settings";
 export const FONT_SIZES = [15, 16, 17, 18, 20, 22, 24, 27, 30] as const;
 export const LINE_HEIGHTS = [1.5, 1.65, 1.8, 2, 2.2] as const;
 export const THEMES = ["light", "dark"] as const;
+export const FONT_FAMILIES = ["serif", "sans"] as const;
 
 export type Theme = (typeof THEMES)[number];
+export type FontFamily = (typeof FONT_FAMILIES)[number];
 
 export type ReaderSettings = {
 	fontSize: number;
 	lineHeight: number;
 	theme: Theme;
+	fontFamily: FontFamily;
 };
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
 	fontSize: 18,
 	lineHeight: 1.8,
 	theme: "light",
+	fontFamily: "serif",
 };
 
 export const SETTINGS_OPS = [
@@ -25,12 +29,18 @@ export const SETTINGS_OPS = [
 	"spacing-looser",
 	"theme-light",
 	"theme-dark",
+	"font-serif",
+	"font-sans",
 ] as const;
 
 export type SettingsOp = (typeof SETTINGS_OPS)[number];
 
 function isTheme(value: string | null): value is Theme {
 	return THEMES.some((theme) => theme === value);
+}
+
+function isFontFamily(value: string | null): value is FontFamily {
+	return FONT_FAMILIES.some((fontFamily) => fontFamily === value);
 }
 
 export function isSettingsOp(value: unknown): value is SettingsOp {
@@ -63,10 +73,12 @@ export function parseSettings(cookieHeader: string | null): ReaderSettings {
 	if (!raw) return DEFAULT_SETTINGS;
 	const params = new URLSearchParams(raw);
 	const theme = params.get("theme");
+	const fontFamily = params.get("fontFamily");
 	return {
 		fontSize: pick(FONT_SIZES, params.get("fontSize"), DEFAULT_SETTINGS.fontSize),
 		lineHeight: pick(LINE_HEIGHTS, params.get("lineHeight"), DEFAULT_SETTINGS.lineHeight),
 		theme: isTheme(theme) ? theme : DEFAULT_SETTINGS.theme,
+		fontFamily: isFontFamily(fontFamily) ? fontFamily : DEFAULT_SETTINGS.fontFamily,
 	};
 }
 
@@ -75,6 +87,7 @@ export function serializeSettings(settings: ReaderSettings): string {
 		fontSize: String(settings.fontSize),
 		lineHeight: String(settings.lineHeight),
 		theme: settings.theme,
+		fontFamily: settings.fontFamily,
 	}).toString();
 	const oneYear = 60 * 60 * 24 * 365;
 	return `${SETTINGS_COOKIE}=${encodeURIComponent(value)}; Path=/; Max-Age=${oneYear}; SameSite=Lax`;
@@ -101,6 +114,10 @@ export function applySettingsOp(settings: ReaderSettings, op: SettingsOp): Reade
 			return { ...settings, theme: "light" };
 		case "theme-dark":
 			return { ...settings, theme: "dark" };
+		case "font-serif":
+			return { ...settings, fontFamily: "serif" };
+		case "font-sans":
+			return { ...settings, fontFamily: "sans" };
 	}
 }
 

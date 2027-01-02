@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useState } from "react";
+import { type MouseEvent, type TouchEvent, useEffect, useRef, useState } from "react";
 import {
 	data,
 	Link,
@@ -31,8 +31,11 @@ import {
 import {
 	extractWordAnchor,
 	type FeedbackAnchor,
+	isDoubleTap,
 	resolveCaretOffsetInElement,
 	resolvePointToCaret,
+	TAP_MAX_MOVE_DISTANCE_PX,
+	type TapPoint,
 } from "../lib/feedbackAnchor";
 import { loadExternalMascot, type MascotConfig } from "../lib/mascot";
 import { DEFAULT_SITE_NAME } from "../lib/site";
@@ -284,6 +287,9 @@ export default function ChapterPage({ loaderData }: Route.ComponentProps) {
 		chapterKey: string;
 		anchor: FeedbackAnchor;
 	} | null>(null);
+	const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+	const lastTapRef = useRef<TapPoint | null>(null);
+	const lastTouchDoubleTapAtRef = useRef<number>(0);
 
 	const activeAnchor =
 		selectedAnchor && selectedAnchor.chapterKey === chapterKey ? selectedAnchor.anchor : null;
@@ -299,29 +305,105 @@ export default function ChapterPage({ loaderData }: Route.ComponentProps) {
 		});
 	}
 
-	function handleArticleClick(event: MouseEvent<HTMLElement>) {
-		if (!feedbackMode) return;
-		const target = event.target;
-		if (!(target instanceof Element)) return;
+	function resolveArticleAnchor(
+		target: EventTarget | null,
+		clientX: number,
+		clientY: number,
+	): FeedbackAnchor | null {
+		if (!(target instanceof Element)) return null;
 		const paragraphEl = target.closest("p[data-paragraph-index]");
-		if (!paragraphEl) return;
+		if (!paragraphEl) return null;
 
 		const rawIndex = paragraphEl.getAttribute("data-paragraph-index");
-		if (rawIndex === null) return;
+		if (rawIndex === null) return null;
 		const paragraphIndex = Number(rawIndex);
-		if (!Number.isInteger(paragraphIndex) || paragraphIndex < 0) return;
+		if (!Number.isInteger(paragraphIndex) || paragraphIndex < 0) return null;
 
 		const paragraphText = paragraphs[paragraphIndex];
-		if (!paragraphText) return;
+		if (!paragraphText) return null;
 
-		const caret = resolvePointToCaret(event.clientX, event.clientY);
+		const caret = resolvePointToCaret(clientX, clientY);
 		const offset = caret
 			? resolveCaretOffsetInElement(paragraphEl, caret.node, caret.offset)
 			: null;
-		const anchor = extractWordAnchor(paragraphText, paragraphIndex, offset ?? 0);
-		if (anchor) {
-			setSelectedAnchor({ chapterKey, anchor });
+		return extractWordAnchor(paragraphText, paragraphIndex, offset ?? 0);
+	}
+
+	function openAnchoredSheet(anchor: FeedbackAnchor, clearSelection: boolean) {
+		if (clearSelection && typeof window !== "undefined") {
+			window.getSelection()?.removeAllRanges();
 		}
+		setSelectedAnchor({ chapterKey, anchor });
+	}
+
+	function handleArticleClick(event: MouseEvent<HTMLElement>) {
+		if (!feedbackMode) return;
+		const anchor = resolveArticleAnchor(event.target, event.clientX, event.clientY);
+		if (anchor) {
+			openAnchoredSheet(anchor, false);
+		}
+	}
+
+	function handleArticleDoubleClick(event: MouseEvent<HTMLElement>) {
+		if (Date.now() - lastTouchDoubleTapAtRef.current < 400) {
+			return;
+		}
+		const anchor = resolveArticleAnchor(event.target, event.clientX, event.clientY);
+		if (anchor) {
+			openAnchoredSheet(anchor, true);
+		}
+	}
+
+	function handleArticleTouchStart(event: TouchEvent<HTMLElement>) {
+		if (feedbackMode || event.touches.length !== 1) {
+			touchStartRef.current = null;
+			return;
+		}
+		const touch = event.touches[0];
+		if (!touch) {
+			touchStartRef.current = null;
+			return;
+		}
+		touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+	}
+
+	function handleArticleTouchEnd(event: TouchEvent<HTMLElement>) {
+		const start = touchStartRef.current;
+		touchStartRef.current = null;
+		if (
+			feedbackMode ||
+			!start ||
+			event.touches.length > 0 ||
+			event.changedTouches.length !== 1
+		) {
+			return;
+		}
+		const touch = event.changedTouches[0];
+		if (!touch) return;
+		if (
+			Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > TAP_MAX_MOVE_DISTANCE_PX
+		) {
+			lastTapRef.current = null;
+			return;
+		}
+
+		const now = Date.now();
+		const currentTap: TapPoint = { time: now, x: touch.clientX, y: touch.clientY };
+		if (isDoubleTap(lastTapRef.current, currentTap)) {
+			lastTapRef.current = null;
+			const anchor = resolveArticleAnchor(event.target, touch.clientX, touch.clientY);
+			if (anchor) {
+				lastTouchDoubleTapAtRef.current = now;
+				event.preventDefault();
+				openAnchoredSheet(anchor, true);
+			}
+			return;
+		}
+		lastTapRef.current = currentTap;
+	}
+
+	function handleArticleTouchCancel() {
+		touchStartRef.current = null;
 	}
 
 	const feedbackModeToggle = (
@@ -361,6 +443,10 @@ export default function ChapterPage({ loaderData }: Route.ComponentProps) {
 						feedbackMode ? "chapter-text chapter-text--feedback-mode" : "chapter-text"
 					}
 					onClick={feedbackMode ? handleArticleClick : undefined}
+					onDoubleClick={handleArticleDoubleClick}
+					onTouchStart={handleArticleTouchStart}
+					onTouchEnd={handleArticleTouchEnd}
+					onTouchCancel={handleArticleTouchCancel}
 				>
 					{paragraphs.length === 0 ? (
 						<p className="text-muted">No text available.</p>

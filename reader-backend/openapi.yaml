@@ -893,13 +893,19 @@ components:
           - typo
           - mistranslation
           - name_consistency
+          - pronoun_pov
+          - awkward_phrasing
+          - duplication
+          - cutoff_missing
+          - garbled_untranslated
           - formatting
           - other
           title: Category
         message:
-          type: string
-          maxLength: 2000
-          minLength: 1
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
           title: Message
         anchor:
           anyOf:
@@ -915,7 +921,6 @@ components:
       required:
       - kind
       - category
-      - message
       title: FeedbackIssueCreateRequest
     FeedbackReactionCreateRequest:
       properties:

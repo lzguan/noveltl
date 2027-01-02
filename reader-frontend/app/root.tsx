@@ -42,6 +42,7 @@ export function Layout({ children }: { children: ReactNode }) {
 		<html
 			lang="en"
 			data-theme={settings.theme}
+			data-font={settings.fontFamily}
 			style={{
 				colorScheme: settings.theme,
 				"--reader-font-size": `${settings.fontSize}px`,

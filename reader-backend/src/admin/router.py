@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from src.auth import generate_api_key
 from src.config import novel_public_url, reader_settings
 from src.database import get_async_db
 from src.models import ReaderAdmin, ReaderChapter, ReaderFeedback, ReaderNovel, ReaderPartner, ReaderPartnerKey
+from src.ratelimit import SlidingWindowRateLimiter, extract_client_ip, get_login_rate_limiter
 from src.schemas import (
     AdminFeedbackItem,
     AdminFeedbackListResponse,
@@ -41,12 +42,22 @@ ChapterNumPath = Annotated[int, Path(alias="chapterNum", ge=0)]
 @router.post("/login", response_model=AdminLoginResponse, operation_id="admin_login")
 async def admin_login(
     payload: AdminLoginRequest,
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_async_db)],
+    limiter: Annotated[SlidingWindowRateLimiter, Depends(get_login_rate_limiter)],
 ) -> AdminLoginResponse:
     if not reader_settings.is_admin_configured:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Reader admin is not configured",
+        )
+    client_ip = extract_client_ip(request) or "unknown"
+    retry_after = limiter.check_and_record(client_ip, reader_settings.READER_LOGIN_RATE_LIMIT_PER_MINUTE)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many login attempts. Please try again later.",
+            headers={"Retry-After": str(retry_after)},
         )
     admin = await authenticate_admin(db, payload.username, payload.password)
     if admin is None:
@@ -401,7 +412,11 @@ async def admin_export_feedback(
     async def _ndjson_stream() -> AsyncIterator[str]:
         last_cursor: tuple[datetime, uuid.UUID] | None = None
         while True:
-            stmt = select(ReaderFeedback).where(ReaderFeedback.created_at <= effective_until)
+            stmt = (
+                select(ReaderFeedback, ReaderNovel.external_id)
+                .join(ReaderNovel, ReaderFeedback.novel_id == ReaderNovel.novel_id)
+                .where(ReaderFeedback.created_at <= effective_until)
+            )
             if effective_since is not None:
                 stmt = stmt.where(ReaderFeedback.created_at > effective_since)
             if last_cursor is not None:
@@ -409,14 +424,15 @@ async def admin_export_feedback(
             stmt = stmt.order_by(ReaderFeedback.created_at.asc(), ReaderFeedback.feedback_id.asc()).limit(
                 EXPORT_BATCH_SIZE
             )
-            batch = (await db.execute(stmt)).scalars().all()
+            batch = (await db.execute(stmt)).all()
             if not batch:
                 break
-            for row in batch:
+            for row, external_id in batch:
                 line = json.dumps(
                     {
                         "feedbackId": str(row.feedback_id),
                         "novelId": str(row.novel_id),
+                        "externalId": external_id,
                         "chapterId": str(row.chapter_id),
                         "chapterNum": row.chapter_num,
                         "contentHash": row.content_hash,
@@ -431,7 +447,7 @@ async def admin_export_feedback(
                 yield f"{line}\n"
             if len(batch) < EXPORT_BATCH_SIZE:
                 break
-            last_row = batch[-1]
+            last_row = batch[-1][0]
             last_cursor = (last_row.created_at, last_row.feedback_id)
 
     return StreamingResponse(

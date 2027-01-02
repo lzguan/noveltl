@@ -46,17 +46,17 @@ function useQuickReactions(contentHash: string, director: ReturnType<typeof useM
 type QuickReactionBarProps = {
 	contentHash: string;
 	reactions: ReturnType<typeof useQuickReactions>;
-	showNote: boolean;
-	noteButtonLabel: string;
-	onToggleNote: () => void;
+	showNote?: boolean;
+	noteButtonLabel?: string;
+	onToggleNote?: () => void;
 	showThanksFallback?: boolean;
 };
 
 function QuickReactionBar({
 	contentHash,
 	reactions,
-	showNote,
-	noteButtonLabel,
+	showNote = false,
+	noteButtonLabel = "More feedback",
 	onToggleNote,
 	showThanksFallback = false,
 }: QuickReactionBarProps) {
@@ -91,21 +91,23 @@ function QuickReactionBar({
 				);
 			})}
 
-			<button
-				type="button"
-				title={noteButtonLabel}
-				aria-label={noteButtonLabel}
-				aria-expanded={showNote}
-				onClick={onToggleNote}
-				style={{
-					animationDelay: `${FEEDBACK_EMOJI_OPTIONS.length * 30}ms`,
-				}}
-				className={`feedback-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs transition hover:bg-hover ${
-					showNote ? "border-ink bg-ink text-page" : "border-line bg-page text-ink"
-				}`}
-			>
-				<span aria-hidden="true">✎</span>
-			</button>
+			{onToggleNote ? (
+				<button
+					type="button"
+					title={noteButtonLabel}
+					aria-label={noteButtonLabel}
+					aria-expanded={showNote}
+					onClick={onToggleNote}
+					style={{
+						animationDelay: `${FEEDBACK_EMOJI_OPTIONS.length * 30}ms`,
+					}}
+					className={`feedback-option-circle inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs transition hover:bg-hover ${
+						showNote ? "border-ink bg-ink text-page" : "border-line bg-page text-ink"
+					}`}
+				>
+					<span aria-hidden="true">✎</span>
+				</button>
+			) : null}
 
 			{reactions.succeeded || showThanksFallback ? (
 				<span role="status" className="ml-1 text-xs text-muted">
@@ -131,6 +133,7 @@ export function ChapterFeedbackWidget({
 	const detailedFormRef = useRef<HTMLFormElement>(null);
 	const [open, setOpen] = useState(feedbackStatus !== null);
 	const [showNote, setShowNote] = useState(false);
+	const [detailedCategory, setDetailedCategory] = useState("comment");
 	const director = useMascotDirector(mascot, feedbackStatus !== null ? "clicked" : "idle");
 	const reactions = useQuickReactions(contentHash, director);
 
@@ -209,6 +212,7 @@ export function ChapterFeedbackWidget({
 					ref={detailedFormRef}
 					method="post"
 					onSubmit={handleDetailedSubmit}
+					onReset={() => setDetailedCategory("comment")}
 					className="mt-3 max-w-md space-y-2 rounded-lg border border-line bg-page p-3"
 				>
 					<input type="hidden" name="kind" value="detailed" />
@@ -218,6 +222,7 @@ export function ChapterFeedbackWidget({
 						name="category"
 						aria-label="Category"
 						defaultValue="comment"
+						onChange={(event) => setDetailedCategory(event.target.value)}
 						className="block w-full rounded border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
 					>
 						<option value="comment">Comment</option>
@@ -231,10 +236,14 @@ export function ChapterFeedbackWidget({
 					<textarea
 						name="message"
 						aria-label="Feedback details"
-						required
+						required={detailedCategory === "comment"}
 						rows={2}
 						maxLength={2000}
-						placeholder="Write a note..."
+						placeholder={
+							detailedCategory === "comment"
+								? "Write a note..."
+								: "Optional details..."
+						}
 						className="block w-full rounded border border-line bg-page px-2.5 py-2 text-sm text-ink"
 					/>
 
@@ -303,8 +312,7 @@ export function AnchoredFeedbackSheet({
 	mascot = null,
 }: AnchoredFeedbackSheetProps) {
 	const sheetFetcher = useFetcher<FeedbackActionData>();
-	const [showNote, setShowNote] = useState(false);
-	const [category, setCategory] = useState<FeedbackIssueCategory>("typo");
+	const [category, setCategory] = useState<FeedbackIssueCategory | null>(null);
 	const [message, setMessage] = useState("");
 	const director = useMascotDirector(mascot, "clicked");
 	const reactions = useQuickReactions(contentHash, director);
@@ -324,6 +332,7 @@ export function AnchoredFeedbackSheet({
 
 	function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (!category) return;
 		const formData = new FormData(event.currentTarget);
 		formData.set("js", "1");
 		director.triggerNoteSent();
@@ -337,109 +346,8 @@ export function AnchoredFeedbackSheet({
 			aria-label="Chapter feedback"
 			className="feedback-pop-up fixed bottom-4 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2"
 		>
-			{showNote ? (
-				<div className="mb-2 rounded-xl border border-line bg-page/95 p-3 shadow-lg backdrop-blur">
-					{submitted ? (
-						<div className="flex items-center justify-between gap-3">
-							<p role="status" className="text-xs text-muted">
-								Thanks!
-							</p>
-							<button
-								type="button"
-								onClick={onClose}
-								className="cursor-pointer rounded border border-ink bg-ink px-3 py-1 text-xs font-medium text-page hover:opacity-90"
-							>
-								Done
-							</button>
-						</div>
-					) : (
-						<form method="post" onSubmit={handleSubmit} className="space-y-2.5">
-							<input type="hidden" name="kind" value="issue" />
-							<input type="hidden" name="category" value={category} />
-							<input type="hidden" name="contentHash" value={contentHash} />
-							<input
-								type="hidden"
-								name="anchorParagraphIndex"
-								value={String(anchor.paragraphIndex)}
-							/>
-							<input
-								type="hidden"
-								name="anchorStartOffset"
-								value={String(anchor.startOffset)}
-							/>
-							<input
-								type="hidden"
-								name="anchorEndOffset"
-								value={String(anchor.endOffset)}
-							/>
-							<input type="hidden" name="anchorQuote" value={anchor.quote} />
-
-							<div
-								className="flex flex-wrap gap-1.5"
-								role="group"
-								aria-label="Issue type"
-							>
-								{FEEDBACK_ISSUE_CATEGORY_OPTIONS.map((option) => {
-									const active = category === option.value;
-									return (
-										<button
-											key={option.value}
-											type="button"
-											aria-pressed={active}
-											onClick={() => setCategory(option.value)}
-											className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs transition ${
-												active
-													? "border-ink bg-ink font-medium text-page"
-													: "border-line text-ink hover:bg-hover"
-											}`}
-										>
-											{option.label}
-										</button>
-									);
-								})}
-							</div>
-
-							<textarea
-								name="message"
-								aria-label="Feedback details"
-								required
-								rows={2}
-								maxLength={2000}
-								value={message}
-								onChange={(event) => setMessage(event.target.value)}
-								placeholder="Details..."
-								className="block w-full rounded border border-line bg-page px-2.5 py-2 text-sm text-ink"
-							/>
-
-							{error ? (
-								<p role="alert" className="text-xs text-ink">
-									{error}
-								</p>
-							) : null}
-
-							<div className="flex items-center justify-end gap-2">
-								<button
-									type="button"
-									onClick={() => setShowNote(false)}
-									className="cursor-pointer rounded border border-line px-3 py-1 text-xs text-muted hover:bg-hover hover:text-ink"
-								>
-									Cancel
-								</button>
-								<button
-									type="submit"
-									disabled={sheetFetcher.state !== "idle"}
-									className="cursor-pointer rounded border border-ink bg-ink px-3.5 py-1 text-xs font-medium text-page hover:opacity-90 disabled:opacity-50"
-								>
-									{sheetFetcher.state !== "idle" ? "Sending..." : "Send"}
-								</button>
-							</div>
-						</form>
-					)}
-				</div>
-			) : null}
-
-			<div className="rounded-2xl border border-line bg-page/95 px-3 py-2 shadow-lg backdrop-blur">
-				<div className="mb-1.5 flex items-center justify-between gap-2">
+			<div className="max-h-[80dvh] overflow-y-auto rounded-2xl border border-line bg-page/95 p-3 shadow-lg backdrop-blur">
+				<div className="mb-2 flex items-center justify-between gap-2">
 					<span className="truncate text-xs text-muted">
 						&ldquo;{anchor.quote}&rdquo;
 					</span>
@@ -453,22 +361,107 @@ export function AnchoredFeedbackSheet({
 					</button>
 				</div>
 
-				<div className="flex flex-wrap items-center gap-2">
-					<FeedbackMascot frame={director.frame} size="md" config={mascot} />
-					<QuickReactionBar
-						contentHash={contentHash}
-						reactions={reactions}
-						showNote={showNote}
-						noteButtonLabel="Write a note"
-						onToggleNote={() => setShowNote((current) => !current)}
-					/>
-				</div>
+				{submitted ? (
+					<div className="flex items-center justify-between gap-3 py-1">
+						<p role="status" className="text-xs text-muted">
+							Thanks!
+						</p>
+						<button
+							type="button"
+							onClick={onClose}
+							className="cursor-pointer rounded border border-ink bg-ink px-3 py-1 text-xs font-medium text-page hover:opacity-90"
+						>
+							Done
+						</button>
+					</div>
+				) : (
+					<form method="post" onSubmit={handleSubmit} className="space-y-2.5">
+						<input type="hidden" name="kind" value="issue" />
+						<input type="hidden" name="category" value={category ?? ""} />
+						<input type="hidden" name="contentHash" value={contentHash} />
+						<input
+							type="hidden"
+							name="anchorParagraphIndex"
+							value={String(anchor.paragraphIndex)}
+						/>
+						<input
+							type="hidden"
+							name="anchorStartOffset"
+							value={String(anchor.startOffset)}
+						/>
+						<input
+							type="hidden"
+							name="anchorEndOffset"
+							value={String(anchor.endOffset)}
+						/>
+						<input type="hidden" name="anchorQuote" value={anchor.quote} />
 
-				{reactions.error ? (
-					<p role="alert" className="mt-1.5 text-xs text-ink">
-						{reactions.error}
-					</p>
-				) : null}
+						<div
+							className="flex flex-wrap gap-1.5"
+							role="group"
+							aria-label="Issue type"
+						>
+							{FEEDBACK_ISSUE_CATEGORY_OPTIONS.map((option) => {
+								const active = category === option.value;
+								return (
+									<button
+										key={option.value}
+										type="button"
+										aria-pressed={active}
+										onClick={() => setCategory(option.value)}
+										className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs transition ${
+											active
+												? "border-ink bg-ink font-medium text-page"
+												: "border-line text-ink hover:bg-hover"
+										}`}
+									>
+										{option.label}
+									</button>
+								);
+							})}
+						</div>
+
+						<textarea
+							name="message"
+							aria-label="Feedback details"
+							rows={2}
+							maxLength={2000}
+							value={message}
+							onChange={(event) => setMessage(event.target.value)}
+							placeholder="Optional details..."
+							className="block w-full rounded border border-line bg-page px-2.5 py-2 text-sm text-ink"
+						/>
+
+						{error ? (
+							<p role="alert" className="text-xs text-ink">
+								{error}
+							</p>
+						) : null}
+
+						<div className="flex items-center justify-end gap-2">
+							<button
+								type="submit"
+								disabled={sheetFetcher.state !== "idle" || category === null}
+								className="cursor-pointer rounded border border-ink bg-ink px-3.5 py-1 text-xs font-medium text-page hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+							>
+								{sheetFetcher.state !== "idle" ? "Sending..." : "Send"}
+							</button>
+						</div>
+					</form>
+				)}
+
+				<div className="mt-2.5 border-t border-line pt-2">
+					<div className="flex flex-wrap items-center gap-2">
+						<FeedbackMascot frame={director.frame} size="md" config={mascot} />
+						<QuickReactionBar contentHash={contentHash} reactions={reactions} />
+					</div>
+
+					{reactions.error ? (
+						<p role="alert" className="mt-1.5 text-xs text-ink">
+							{reactions.error}
+						</p>
+					) : null}
+				</div>
 			</div>
 		</section>
 	);

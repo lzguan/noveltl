@@ -166,6 +166,12 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/literata':
+        specifier: ^6.0.3
+        version: 6.0.3
+      '@fontsource-variable/open-sans':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@react-router/express':
         specifier: ^7.18.7
         version: 7.18.7(express@4.22.3)(react-router@7.18.7(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)
@@ -522,6 +528,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/literata@6.0.3':
+    resolution: {integrity: sha512-WEN+d/U9qlnGgQKlkqvzsGt8/g597AjN5rz2zWXiFykJFkqBV3yndy9kJjsE/o7BgU6mqcikxcv9/wrtIuZJ9A==}
+
+  '@fontsource-variable/open-sans@6.0.2':
+    resolution: {integrity: sha512-RIFfs2pNp6IEMdZPE+IGYaLseOPw2quN1HqcTc70Z5H1GBSykE3QahsikrPMKJUYx3lZrbztGWEPAZz5PZHM4Q==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -3005,6 +3017,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/literata@6.0.3': {}
+
+  '@fontsource-variable/open-sans@6.0.2': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

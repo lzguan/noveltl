@@ -12,6 +12,7 @@ from src.labels.permissions import (
     label_data_mod_access_select,
     label_group_mod_access_select,
 )
+from src.novels import models as nm
 from src.novels.exceptions import ChapterContentNotFoundException
 from src.novels.service import query_chapter_content_by_most_recent, query_chapter_content_ids_by_chapter_id
 
@@ -37,6 +38,12 @@ async def query_edit_chapter_data(
     q = (
         select(lm.LabelGroup, lm.LabelData)
         .select_from(lm.LabelGroup)
+        .where(
+            exists().where(
+                nm.Chapter.chapter_id == chapter_id,
+                nm.Chapter.novel_id == lm.LabelGroup.novel_id,
+            )
+        )
         .join(
             lm.LabelData,
             and_(
@@ -139,10 +146,15 @@ async def query_edit_chapter_data_only_label_data(
         )
         sub = label_data_mod_access_insert(sub, current_user, label_group_id)
         sub = sub.where(
+            exists().where(
+                lm.LabelGroup.label_group_id == label_group_id,
+                nm.Chapter.chapter_id == chapter_id,
+                lm.LabelGroup.novel_id == nm.Chapter.novel_id,
+            ),
             ~exists().where(
                 lm.LabelData.label_group_id == label_group_id,
                 lm.LabelData.chapter_content_id == chapter_content.chapter_content_id,
-            )
+            ),
         )
         parts.append(sub)
 
@@ -156,7 +168,13 @@ async def query_edit_chapter_data_only_label_data(
     q = (
         select(lm.LabelGroup, lm.LabelData, lm.Label)
         .select_from(lm.LabelGroup)
-        .where(lm.LabelGroup.label_group_id.in_(label_group_ids))
+        .where(
+            lm.LabelGroup.label_group_id.in_(label_group_ids),
+            exists().where(
+                nm.Chapter.chapter_id == chapter_id,
+                nm.Chapter.novel_id == lm.LabelGroup.novel_id,
+            ),
+        )
         .join(
             lm.LabelData,
             and_(

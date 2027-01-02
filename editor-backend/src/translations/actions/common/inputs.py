@@ -5,13 +5,14 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.files.access import fetch_file, get_file
+from src.files.access import get_file
 from src.files.async_storage import AsyncObjectStore
 from src.memory.models import MemoryGroup
 from src.memory.plugins.conventions.access import read_conventions
 from src.memory.types import ReviewStatus
 from src.novels.models import Chapter, ChapterContent
 from src.translations.actions.actions import ActionTaskContext
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.actions.common.memory_inputs import build_batch_memory_records, fetch_batch_memory_rows
 from src.translations.actions.common.term_inputs import read_term_translation_map
 from src.translations.actions.configs import ConventionsInput, MemoriesInput, TermsInput, TranslationInput, stage_config
@@ -187,7 +188,7 @@ async def resolve_inputs(
     stored_file = await get_file(context.db, previous.output_file_id)
     await context.db.commit()
     records = validate_output_records(
-        aiter_translation_records(fetch_file(store, stored_file)),
+        aiter_translation_records(fetch_stored_file(store, stored_file)),
         chapter_ids=await batch_chapter_ids(context, stage),
         output_type=available,
     )

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Effect } from "effect";
 import type { NovelGetters, TriggerEvent } from "../controller/types/controllerTypes";
 import type { CCProvId, CProvId } from "../controller/types/idTypes";
@@ -27,6 +27,22 @@ export function useSaveStatus() {
 			return next;
 		});
 	}, []);
+
+	const hasUnsavedChanges = useMemo(() => {
+		for (const status of statusByChapterId.values()) {
+			if (status === "saving" || status === "error") return true;
+		}
+		return false;
+	}, [statusByChapterId]);
+
+	useEffect(() => {
+		if (!hasUnsavedChanges) return;
+		const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+			event.preventDefault();
+		};
+		window.addEventListener("beforeunload", handleBeforeUnload);
+		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+	}, [hasUnsavedChanges]);
 
 	return {
 		statusByChapterId,

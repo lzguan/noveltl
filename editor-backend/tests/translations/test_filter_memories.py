@@ -11,9 +11,10 @@ from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType, PluginName, ReviewStatus
 from src.novels.models import Chapter, ChapterContent
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.actions.configs import FilterMemoriesConfig, MemoryFilterCategory
 from src.translations.actions.filter_memories import classify_memory_category, filter_chapter_memories
-from src.translations.jsonl import iter_translation_records
+from src.translations.jsonl import aiter_translation_records
 from src.translations.models import TranslationStage, TranslationTask
 from src.translations.records import ChapterRecord, MemoriesRecord
 from src.translations.schemas import TranslationJobCreate
@@ -419,7 +420,7 @@ async def test_filter_memories_stage_reads_db_associations_caps_summaries_and_pr
         assert translate_task is not None
         assert translate_task.status == State.READY
 
-    records = list(iter_translation_records(store.objects[stored.object_key].splitlines(keepends=True)))
+    records = [record async for record in aiter_translation_records(fetch_stored_file(store, stored))]
     chapter_records = [record for record in records if isinstance(record, ChapterRecord)]
     memory_records = [record for record in records if isinstance(record, MemoriesRecord)]
     assert len(chapter_records) == 1

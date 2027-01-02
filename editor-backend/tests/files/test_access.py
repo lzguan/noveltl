@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.files.access import fetch_file, get_file, insert_file, upload_file
 from src.files.async_storage import AsyncObjectWriter, UploadResult
 from src.files.models import StoredFile
+from src.lib.aiter import as_async_iter
 from test_support.aiter import alist
 
 
@@ -67,7 +68,7 @@ async def test_failed_upload_raises_without_recording_an_object() -> None:
     with pytest.raises(RuntimeError, match="object store unavailable"):
         await upload_file(
             store,
-            BytesIO(b"batch input"),
+            as_async_iter([b"batch input"]),
             storage_name="default",
             bucket="noveltl",
             namespace="translations",
@@ -93,7 +94,7 @@ async def test_fetch_file_reads_the_recorded_object_key(async_test_db: AsyncSess
     await async_test_db.flush()
     store.objects[stored_file.object_key] = content
 
-    assert b"".join(await alist(fetch_file(store, stored_file, chunk_size=3))) == content
+    assert b"".join(await alist(fetch_file(store, stored_file))) == content
     assert store.fetched_keys == [stored_file.object_key]
 
 
@@ -103,7 +104,7 @@ async def test_upload_file_and_insert_file_separates_storage_from_db_insert(asyn
 
     uploaded = await upload_file(
         store,
-        BytesIO(content),
+        as_async_iter([content]),
         storage_name="default",
         bucket="noveltl",
         namespace="translations",

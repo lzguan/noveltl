@@ -73,6 +73,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={{ status: "unavailable", reason: "unreachable" }}
 				onReloadModels={onReloadModels}
 				onCreateRun={vi.fn(() => null)}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -87,6 +88,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={{ status: "unavailable", reason: "not_configured" }}
 				onReloadModels={vi.fn()}
 				onCreateRun={vi.fn(() => null)}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -100,6 +102,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={vi.fn(() => null)}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -114,6 +117,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={onCreateRun}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -145,6 +149,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={vi.fn(() => null)}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -164,6 +169,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={onCreateRun}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -190,6 +196,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={onCreateRun}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -204,5 +211,29 @@ describe("CreateAutoLabelPanel", () => {
 		);
 		expect(screen.getByRole("textbox", { name: "Start chapter" })).toHaveValue("3");
 		expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("Do Nothing");
+	});
+
+	it("resets inputs and invokes onCancel when Cancel is clicked", async () => {
+		const onCancel = vi.fn();
+		render(
+			<CreateAutoLabelPanel
+				modelsState={READY_STATE}
+				onReloadModels={vi.fn()}
+				onCreateRun={vi.fn(() => null)}
+				onCancel={onCancel}
+			/>,
+		);
+
+		await selectModel("Do Nothing");
+		fireEvent.change(screen.getByRole("textbox", { name: "Start chapter" }), {
+			target: { value: "5" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		expect(onCancel).toHaveBeenCalledOnce();
+		expect(screen.getByRole("textbox", { name: "Start chapter" })).toHaveValue("");
+		expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent(
+			"Select a model...",
+		);
 	});
 });

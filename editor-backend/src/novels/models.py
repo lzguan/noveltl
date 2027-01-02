@@ -7,6 +7,7 @@ import uuid
 from sqlalchemy import (
     Enum,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -124,7 +125,10 @@ class Chapter(Base):
 
     novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id", ondelete="CASCADE"), nullable=False)
 
-    __table_args__ = (UniqueConstraint("chapter_num", "novel_id"),)
+    __table_args__ = (
+        UniqueConstraint("chapter_num", "novel_id"),
+        Index("ix_chapters_novel_id_chapter_num", "novel_id", "chapter_num"),
+    )
 
 
 class ChapterContent(Base):

@@ -484,6 +484,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const displayNovel = editedNovel ?? novel?.novel ?? null;
 	const canEdit = novel !== null && novel.role !== Role.viewer;
 	const openEditNovel = useCallback(() => setShowEditNovel(true), []);
+	const { setChapter } = chapterState;
 	const handleRenameChapter = useCallback(
 		async (chapterId: CProvId, nextTitle: string): Promise<string | null> => {
 			if (!managers) return "Editor is not ready.";
@@ -498,13 +499,13 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 				if (response.status !== 200) {
 					return apiErrorMessage(response.data, "Could not rename chapter.");
 				}
-				chapterState.setChapter(chapterId, makeProvChapter(response.data, chapterId));
+				setChapter(chapterId, makeProvChapter(response.data, chapterId));
 				return null;
 			} catch (err: unknown) {
 				return requestErrorMessage(err);
 			}
 		},
-		[managers, chapterState],
+		[managers, setChapter],
 	);
 
 	if (error) {
@@ -586,7 +587,6 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 					<EditorPanel
 						data={editorState.data}
 						mode={editorState.mode}
-						onSetCaret={editorState.setCaret}
 						onTextOp={managers.editorMgr.textOp}
 						labeling={labeling}
 						preview={autoLabelPreview.preview}

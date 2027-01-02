@@ -10,7 +10,7 @@ import type {
 import type { LGProvId } from "../controller/types/idTypes";
 import type { CProvId } from "../controller/types/idTypes";
 import { ChapterLoadingException } from "../controller/types/errors";
-import type { EditorData, LoadingPayload } from "../hooks/useEditorState";
+import type { EditorData } from "../hooks/useEditorState";
 import { gatherLabelData } from "./readers";
 import type { LabelGroupView } from "../hooks/useTrackedLabelGroups";
 import type { ULabelOp } from "../controller/types/dataTypes";
@@ -42,7 +42,7 @@ export function createEditorManager({
 	dataRef: { current: EditorData };
 	modeRef: { current: EditorMode };
 	activeGroupIdRef: { current: LGProvId | null };
-	setLoading: (val: LoadingPayload) => void;
+	setLoading: (val: EditorData) => void;
 	labelGroupsRef: { current: Map<LGProvId, LabelGroupView> };
 	activeChapterIdRef: { current: CProvId | null };
 }) {

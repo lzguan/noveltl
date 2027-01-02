@@ -73,6 +73,7 @@ class Memory(MemoryFields, Base):
         ForeignKeyConstraint(["supersedes_memory_id"], ["memories.memory_id"], ondelete="SET NULL"),
         CheckConstraint("memory_start_num < memory_end_num", name="ck_memories_start_end_num"),
         Index("ix_memories_memory_group_id_start_num", "memory_group_id", "memory_start_num"),
+        Index("ix_memories_group_plugin_type_mark", "memory_group_id", "plugin_name", "memory_type", "mark"),
         Index("ix_memories_memory_observed_in", "memory_observed_in"),
         Index("ix_memories_supersedes_memory_id", "supersedes_memory_id"),
         Index(
@@ -131,3 +132,12 @@ class MemoryChapterTask(Base):
         server_default="pending",
     )
     attempt_count: Mapped[int] = mapped_column(types.Integer, nullable=False, server_default="0")
+
+    __table_args__ = (
+        Index(
+            "ix_memory_chapter_tasks_unfinished",
+            "memory_job_id",
+            "stage_num",
+            postgresql_where=text("task_status != 'completed'"),
+        ),
+    )

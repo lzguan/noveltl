@@ -72,6 +72,7 @@ async def _parse_provider_output(
     build_record: Callable[[BatchItemSuccess[TranslationDataKey]], TranslationRecord],
 ) -> _ParsedProviderOutput:
     salvaged: dict[UUID, TranslationRecord] = {}
+    seen_chapters: set[UUID] = set()
     error_entries: list[FailureErrorEntry] = []
 
     async for line in aiter_jsonl_lines(client.fetch_batch_output(provider_output_id)):
@@ -116,7 +117,8 @@ async def _parse_provider_output(
                 )
             )
             continue
-        if chapter_id in prior_ids or chapter_id in salvaged:
+        if chapter_id in prior_ids or chapter_id in seen_chapters:
+            salvaged.pop(chapter_id, None)
             error_entries.append(
                 FailureErrorEntry(
                     source="output",
@@ -126,6 +128,7 @@ async def _parse_provider_output(
                 )
             )
             continue
+        seen_chapters.add(chapter_id)
 
         try:
             record = build_record(result)

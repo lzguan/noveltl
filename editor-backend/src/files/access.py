@@ -1,9 +1,8 @@
 import hashlib
 import re
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
-from typing import BinaryIO
 
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +30,7 @@ class UploadedFile:
 
 async def upload_file(
     store: AsyncObjectStore,
-    content: BinaryIO,
+    content: AsyncIterable[bytes],
     *,
     storage_name: str,
     bucket: str,
@@ -52,7 +51,9 @@ async def upload_file(
         content_type=content_type,
         content_encoding=content_encoding,
     ) as writer:
-        while chunk := content.read(_COPY_CHUNK_SIZE):
+        async for chunk in content:
+            if not chunk:
+                continue
             digest.update(chunk)
             byte_size += len(chunk)
             await writer.write(chunk)
@@ -100,9 +101,7 @@ async def get_file(db: AsyncSession, file_id: uuid.UUID) -> StoredFile:
 async def fetch_file(
     store: AsyncObjectStore,
     stored_file: StoredFile,
-    *,
-    chunk_size: int = _COPY_CHUNK_SIZE,
 ) -> AsyncIterator[bytes]:
     """Fetch a recorded file's content from object storage."""
-    async for chunk in store.fetch(stored_file.object_key, chunk_size=chunk_size):
+    async for chunk in store.fetch(stored_file.object_key, chunk_size=_COPY_CHUNK_SIZE):
         yield chunk

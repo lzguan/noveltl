@@ -183,6 +183,7 @@ export function AutoLabelPanel({
 					<CreateAutoLabelPanel
 						modelsState={models.state}
 						onReloadModels={() => void models.load()}
+						onCancel={() => setCreateOpen(false)}
 						submitting={runs.creating}
 						onCreateRun={async (modelName, params, filter) => {
 							const result = await runs.createRun(modelName, params, filter);

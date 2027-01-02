@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -70,7 +71,10 @@ class LabelData(Base):
         nullable=False,
     )
 
-    __table_args__ = (UniqueConstraint("label_group_id", "chapter_content_id"),)
+    __table_args__ = (
+        UniqueConstraint("label_group_id", "chapter_content_id"),
+        Index("ix_label_datas_chapter_content_id", "chapter_content_id"),
+    )
 
 
 class Label(Base):

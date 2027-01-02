@@ -1,4 +1,6 @@
+import asyncio
 from datetime import timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
 import pytest
@@ -9,6 +11,8 @@ from sqlalchemy.orm import Session
 from src.languages.models import Language
 from src.novels.constants import NovelType
 from src.novels.models import Novel, SourceWork
+from src.translations.actions.actions import ActionTaskContext
+from src.translations.actions.execution.runner import run_claimed_step
 from src.translations.models import (
     TranslationBatch,
     TranslationJob,
@@ -22,6 +26,7 @@ from src.translations.tasks.claims import (
     claim_task,
     fail_claim,
     finish_claim,
+    renew_claim,
     soft_fail_claim,
 )
 from src.translations.types import TranslationTaskStatus as State
@@ -197,6 +202,87 @@ async def test_soft_fail_claim_commits_writes_and_transitions_or_rolls_back_when
         assert task.failed_at is not None and task.error == "1 chapter failed"
         assert task.claim_token is None and task.claim_expires_at is None
         assert attempt.provider_batch_id == "partial-work"
+
+
+async def test_renew_claim_extends_live_lease_and_rejects_lost_or_expired_claims(
+    task_id: UUID, testing_async_session_local: async_sessionmaker[AsyncSession]
+) -> None:
+    token = uuid4()
+    async with testing_async_session_local.begin() as db:
+        assert await claim_task(
+            db, task_id, token, expect=State.READY, during=State.PREPARING, duration=timedelta(seconds=30)
+        )
+        initial = await db.get(TranslationTask, task_id)
+        assert initial is not None and initial.claim_expires_at is not None
+        initial_expiry = initial.claim_expires_at
+
+    async with testing_async_session_local.begin() as db:
+        assert not await renew_claim(db, task_id, uuid4(), during=State.PREPARING, duration=DURATION)
+        assert await renew_claim(db, task_id, token, during=State.PREPARING, duration=DURATION)
+        renewed = await db.get(TranslationTask, task_id)
+        assert renewed is not None and renewed.claim_expires_at is not None
+        assert renewed.claim_expires_at > initial_expiry
+
+    async with testing_async_session_local.begin() as db:
+        await expire(db, task_id)
+        assert not await renew_claim(db, task_id, token, during=State.PREPARING, duration=DURATION)
+
+
+async def test_run_claimed_step_renews_lease_and_cancels_when_claim_lost(
+    task_id: UUID, testing_async_session_local: async_sessionmaker[AsyncSession]
+) -> None:
+    # Step outlives the initial lease thanks to heartbeat renewal.
+    async def slow_step(_context: ActionTaskContext) -> Literal["advance"]:
+        await asyncio.sleep(0.35)
+        return "advance"
+
+    outcome = await run_claimed_step(
+        testing_async_session_local,
+        task_id,
+        slow_step,
+        expect=State.READY,
+        during=State.PREPARING,
+        finish=State.PREPARED,
+        duration=timedelta(milliseconds=200),
+        interval_seconds=60,
+    )
+    assert outcome == "advanced"
+
+    # Losing the claim mid-step cancels the in-flight callback immediately.
+    cancelled = asyncio.Event()
+    started = asyncio.Event()
+
+    async def cancelled_step(_context: ActionTaskContext) -> Literal["advance"]:
+        started.set()
+        try:
+            await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return "advance"
+
+    run_task = asyncio.create_task(
+        run_claimed_step(
+            testing_async_session_local,
+            task_id,
+            cancelled_step,
+            expect=State.PREPARED,
+            during=State.SUBMITTING,
+            finish=State.PROCESSING,
+            duration=timedelta(milliseconds=300),
+            interval_seconds=60,
+        )
+    )
+    await started.wait()
+    async with testing_async_session_local.begin() as db:
+        await db.execute(
+            update(TranslationTask)
+            .where(TranslationTask.task_id == task_id)
+            .values(claim_token=None, claim_expires_at=None, failed_at=func.clock_timestamp(), error="cancelled")
+        )
+    with pytest.raises(TranslationClaimLostError):
+        await run_task
+    assert cancelled.is_set()
 
 
 @pytest.fixture

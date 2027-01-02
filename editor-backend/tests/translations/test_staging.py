@@ -1,6 +1,5 @@
 import json
 from collections.abc import AsyncIterator
-from io import BytesIO
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
@@ -9,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.files.access import insert_file, upload_file
+from src.lib.aiter import as_async_iter
 from src.novels.constants import MAX_CHAPTER_TITLE_LEN
 from src.novels.models import Chapter, ChapterContent
 from src.translations.actions.actions import ActionTaskContext, TaskSnapshot
@@ -111,11 +111,13 @@ async def _seed_translate_job(
     )
     uploaded = await upload_file(
         store,
-        BytesIO(
-            b"".join(
-                encode_translation_record(ChapterRecord(chapter_id=chapter_id, stream="chapter", payload="Source"))
-                for chapter_id in chapter_ids
-            )
+        as_async_iter(
+            [
+                b"".join(
+                    encode_translation_record(ChapterRecord(chapter_id=chapter_id, stream="chapter", payload="Source"))
+                    for chapter_id in chapter_ids
+                )
+            ]
         ),
         storage_name="test",
         bucket="test",

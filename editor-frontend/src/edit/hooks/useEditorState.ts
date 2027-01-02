@@ -5,12 +5,6 @@ import type { LabelStyle, EditorMode } from "../managers/editorManager";
 import type { CCProvId, CProvId, LProvId } from "../controller/types/idTypes";
 import { useSyncState } from "../utils/useSyncState";
 
-export type Caret = {
-	anchor: number;
-	focus: number;
-	visible: boolean;
-};
-
 type SM = SegmentManager<LabelStyle, StyledLabel<LabelStyle>, LProvId>;
 
 export type InitialSelection = {
@@ -27,19 +21,6 @@ export type EditorData =
 			chapterId: CProvId;
 			chapterContentId: CCProvId;
 			initialSelection?: InitialSelection;
-			caret: Caret | null;
-			empty: false;
-	  };
-
-export type LoadingPayload =
-	| { empty: true }
-	| { loading: true; empty: false }
-	| {
-			loading: false;
-			segmentManager: SM;
-			chapterId: CProvId;
-			chapterContentId: CCProvId;
-			initialSelection?: InitialSelection;
 			empty: false;
 	  };
 
@@ -48,32 +29,8 @@ export function useEditorState() {
 	const [modeState, modeRef, commitModeState] = useSyncState<EditorMode>("view");
 
 	const setLoading = useCallback(
-		(val: LoadingPayload) => {
-			const next: EditorData = val.empty
-				? { empty: true }
-				: val.loading
-					? { loading: true, empty: false }
-					: {
-							loading: false,
-							segmentManager: val.segmentManager,
-							chapterId: val.chapterId,
-							chapterContentId: val.chapterContentId,
-							initialSelection: val.initialSelection,
-							caret: null,
-							empty: false,
-						};
-			dataRef.current = next;
-			commitData();
-		},
-		[dataRef, commitData],
-	);
-
-	const setCaret = useCallback(
-		(c: Caret | null) => {
-			if (dataRef.current.empty) return;
-			if (dataRef.current.loading) return;
-			const next: EditorData = { ...dataRef.current, caret: c };
-			dataRef.current = next;
+		(val: EditorData) => {
+			dataRef.current = val;
 			commitData();
 		},
 		[dataRef, commitData],
@@ -87,5 +44,5 @@ export function useEditorState() {
 		[modeRef, commitModeState],
 	);
 
-	return { data, mode: modeState, dataRef, modeRef, setLoading, setCaret, setMode };
+	return { data, mode: modeState, dataRef, modeRef, setLoading, setMode };
 }

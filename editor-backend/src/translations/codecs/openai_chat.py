@@ -1,7 +1,7 @@
 """OpenAI-compatible Chat Completions batch JSONL, without transport or SDK state."""
 
 import json
-from collections.abc import AsyncIterable, AsyncIterator
+from collections.abc import AsyncIterable, AsyncIterator, Mapping
 from typing import Literal
 
 from pydantic import ConfigDict, Field, TypeAdapter
@@ -74,14 +74,17 @@ class OpenAIChatBatchCodec[KeyT]:
         *,
         max_tokens_field: Literal["max_completion_tokens", "max_tokens"] = "max_completion_tokens",
         custom_id_format: Literal["json", "string"] = "json",
+        extra_body: Mapping[str, object] | None = None,
     ) -> None:
         self._key_adapter = key_adapter
         self._max_tokens_field = max_tokens_field
         self._custom_id_format = custom_id_format
+        self._extra_body = dict(extra_body) if extra_body is not None else {}
 
     def encode_request(self, item: BatchItem[KeyT]) -> bytes:
         request = item.request
         body: dict[str, object] = {
+            **self._extra_body,
             "model": request.model,
             "messages": [{"role": message.role, "content": message.content} for message in request.messages],
         }

@@ -400,3 +400,44 @@ class TestPermissions:
                 chapter_content.chapter_content_id,
                 [TextOp(op="insert", start=0, text="Admin ")],
             )
+
+    async def test_concurrent_version_conflict_raises_outdated_exception(
+        self,
+        async_test_db: AsyncSession,
+        testing_async_session_local,
+        editing_scenario: DatabaseScenario,
+    ):
+        actor = _text_ops_user(editing_scenario, "owner")
+        chapter = _text_ops_chapter(editing_scenario)
+        chapter_content = _text_ops_chapter_content(editing_scenario)
+
+        original_execute = async_test_db.execute
+        raced = False
+
+        async def racing_execute(statement, *args, **kwargs):
+            nonlocal raced
+            if not raced and getattr(statement, "is_insert", False):
+                raced = True
+                async with testing_async_session_local() as other_db:
+                    other_db.add(
+                        ChapterContent(
+                            chapter_id=chapter.chapter_id,
+                            chapter_content_text="Winning concurrent edit",
+                            chapter_content_version=chapter_content.chapter_content_version + 1,
+                        )
+                    )
+                    await other_db.commit()
+            return await original_execute(statement, *args, **kwargs)
+
+        async_test_db.execute = racing_execute  # type: ignore[method-assign]
+        try:
+            with pytest.raises(ChapterContentOutdatedException):
+                await modify_chapter_content(
+                    async_test_db,
+                    actor,
+                    chapter.chapter_id,
+                    chapter_content.chapter_content_id,
+                    [TextOp(op="insert", start=0, text="Losing edit ")],
+                )
+        finally:
+            async_test_db.execute = original_execute  # type: ignore[method-assign]

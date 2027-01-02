@@ -1,6 +1,6 @@
 # Chapter-translation pipeline
 
-Code checked 2026-12-27. This is the batch chapter-translation subsystem, distinct
+Code checked 2027-01-02. This is the batch chapter-translation subsystem, distinct
 from the memory recording and glossary [term-naming jobs](memory-jobs.md).
 Term translations and conventions can be loaded as artifact streams and consumed
 as optional context by translation prompts.
@@ -59,8 +59,10 @@ and attempt updates (`TranslationTaskAttempt`) as uncommitted Core `INSERT`/
 on `FinalizeBatchResult.records` in that same uncommitted transaction so staged
 output upserts and task/attempt updates land atomically behind `finish_claim`'s
 or `soft_fail_claim`'s ([claims.py](../../editor-backend/src/translations/tasks/claims.py))
-lease fence. There is no mid-step lease renewal: a step must finish within its
-300 s lease or it fails at the fence.
+lease fence. `runner.py:run_claimed_step` wraps each step callback in
+`run_with_heartbeat` ([heartbeat.py](../../editor-backend/src/jobs/heartbeat.py))
+to renew `claim_expires_at` every `duration / 3` (`renew_claim`), cancelling the
+in-flight step with `TranslationClaimLostError` if the claim is lost or revoked.
 
 Steps run on taskiq ([broker.py](../../editor-backend/src/translations/broker.py),
 [taskiq_actions.py](../../editor-backend/src/translations/actions/execution/taskiq_actions.py)):
@@ -112,8 +114,11 @@ the previous stage's file (`resolve_inputs`), filters to declared inputs
 (`select_streams`, `group_by_chapter`), and writes untouched streams plus its
 own (`output_records`), validated by `validate_output_records` (logical key
 `(chapter_id, stream)`). **Exhaust the iterator before publishing**;
-completeness is checked at the end. `store_lines` is the single spool-and-upload
-path.
+completeness is checked at the end. [files.py](../../editor-backend/src/translations/actions/common/files.py)
+owns both sides of artifact compression: `store_lines` streams JSONL through
+gzip directly into `upload_file(..., content_encoding="gzip")` (no temp file),
+and `fetch_stored_file` transparently decompresses `"gzip"` while passing
+legacy uncompressed (`content_encoding=None`) artifacts through unchanged.
 
 - `TermsRecord` holds an exact source-form → translation map; `ConventionsRecord`
   holds category/title/rule/rationale entries. `TermsInput` and
@@ -175,6 +180,10 @@ re-reads the database.
 runs in the loader and uses active pending/approved memories at chapter N (`end`
 is null or `> N`; `start < N` by default via `exclude_current_chapter`, else
 `<= N`). Optional filters distinguish `None` (unfiltered) from `[]` (none).
+`MemoryType.SUMMARY` rows are capped at `MAX_LOADED_SUMMARIES_PER_CHAPTER = 10`
+both for prior-batch SQL retrieval (single `UNION ALL` query preserving
+`(memory_start_num DESC, memory_id ASC)`) and per chapter in
+`build_batch_memory_records`, without mutating `memories.memory_end_num`.
 
 [Pruning selections](../../editor-backend/src/translations/actions/common/memory_selections.py)
 are strict integer indices into the previous stage's candidates (re-read in
@@ -224,7 +233,7 @@ session factory and contain no dispatch.
     - **`collect` (`batch_collect.py:collect_batch_attempt`):** sole owner of `client.fetch_batch_output`, `client.fetch_batch_errors`, response/error decoding (`BatchLineCodec.decode_errors`), and `BatchOutputNotFoundError` handling. Writes `attempt_output_file_id`, `error_file_id`, and `error` on the latest attempt:
       - If `provider_output_id is None` (failed provider batch): pulls `fetch_batch_errors`, writes `error_file_id` + summary `error`, leaves `attempt_output_file_id=None`.
       - If all expected chapters decode cleanly with zero errors: writes `attempt_output_file_id` and leaves `error_file_id=None`, `error=None`.
-      - If any per-line error, missing chapter, or `BatchOutputNotFoundError` occurs: pulls `fetch_batch_errors`, skips redundant `"missing"` rows for chapters explained by `provider_error`, stores salvaged records (`attempt_output_file_id`, omitted if `remaining_ids` is empty so retries never collide) + combined JSONL `error_file_id` + summary `error`.
+      - If any per-line error, missing chapter, or `BatchOutputNotFoundError` occurs: pulls `fetch_batch_errors`, skips redundant `"missing"` rows for chapters explained by `provider_error`, invalidates only the duplicated chapter on same-attempt duplicate lines (salvaging the other clean chapters), stores salvaged records (`attempt_output_file_id`, omitted if `remaining_ids` is empty so retries never collide) + combined JSONL `error_file_id` + summary `error`.
       - Transient transport/S3 errors propagate uncaught so retrying `COLLECTING` re-runs `collect` in place without re-billing.
     - **`finalize` (`batch_finalize.py:finalize_batch_attempt`):** 100% local (zero provider calls). If `latest.error` or `latest.error_file_id` is set, loads `latest.attempt_output_file` (if any) and returns `FinalizeBatchResult(soft_fail=StepSoftFail(...), records=...)`; otherwise merges all attempts' `attempt_output_file` records through `output_records`, uploads `output_file_id`, writes `TranslationTask.output_file_id`, and returns `FinalizeBatchResult(soft_fail=None, records=produced_records)`.
   - **Failure inspector API:** `GET /translation-jobs/{jobId}/tasks/{taskId}/failures` ([viewer.py](../../editor-backend/src/translations/viewer.py), [router.py](../../editor-backend/src/translations/router.py)) queries `TranslationTaskAttempt` rows where `error IS NOT NULL OR error_file_id IS NOT NULL` (mapping `attempt_id → failure_id` for API compatibility), streams `error_file_id` / `attempt_output_file_id` after releasing the DB session (mapping `chapter_id → chapter_num` via `TranslationJobChapter`, returning no full prompt/output text), consumed lazily by [TaskFailureInspector.tsx](../../editor-frontend/src/edit/panels/translations/TaskFailureInspector.tsx) and [UnstagedChaptersDialog.tsx](../../editor-frontend/src/edit/panels/translations/UnstagedChaptersDialog.tsx).
@@ -238,13 +247,14 @@ session factory and contain no dispatch.
   `QWEN_SUBMIT_MAX_RETRIES`, default `4`, rewinding the temporary spool file
   before each `files.create` retry and honoring `Retry-After` / `Retry-After-Ms`
   capped at `30s`) while failing immediately on permanent `4xx` errors.
-- Model `qwen-flash-sync` uses
+- Models `qwen3.5-plus` (`enable_thinking=False`) and `qwen-flash-sync` use
   [sync_client.py](../../editor-backend/src/translations/clients/sync_client.py) behind
   `BatchJobClient`: shares an owned `asyncio.Semaphore` across worker tasks
   (`QWEN_SYNC_MAX_CONCURRENCY`, default `16`) for concurrent `AsyncOpenAI`
-  chat-completions calls inside `submit` (must fit the 300 s lease; use small
-  batches) and writes results to `translations/sync-batches/<uuid>.jsonl` (no
-  `StoredFile` row, not cleaned up) so the first poll completes immediately.
+  chat-completions calls inside `submit` (forwarding non-standard codec body
+  fields via `extra_body`; lease renewed mid-step by `run_with_heartbeat`) and
+  writes results to `translations/sync-batches/<uuid>.jsonl` (no `StoredFile`
+  row, not cleaned up) so the first poll completes immediately.
 - Wrappers own status, failure, claim fields, and the final commit. Failure sets
   `failed_at`/`error` while keeping the lifecycle status so restart dispatch
   resumes the right step. Cancellation revokes claims and marks all unfinished

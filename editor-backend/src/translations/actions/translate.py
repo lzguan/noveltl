@@ -57,7 +57,7 @@ from src.translations.task_names import (
     TRANSLATE_RECOVER,
     TRANSLATE_SUBMIT,
 )
-from src.translations.types import TranslationDataKey, TranslationTaskStatus
+from src.translations.types import ModelName, TranslationDataKey, TranslationTaskStatus
 
 _PREPARE_LEASE_SECONDS = 300
 _SUBMIT_LEASE_SECONDS = 300
@@ -69,8 +69,12 @@ _MIN_AUTO_OUTPUT_TOKENS = 2048
 _MAX_AUTO_OUTPUT_TOKENS = 16384
 _AUTO_OUTPUT_TOKENS_PER_CHAR = 2.5
 _AUTO_OUTPUT_TOKENS_OVERHEAD = 512
-_QWEN_DEFAULT_PRESENCE_PENALTY = 0.2
-_QWEN_MODELS = frozenset({"qwen-plus", "qwen-flash", "qwen-flash-sync"})
+_DEFAULT_PRESENCE_PENALTIES: dict[ModelName, float] = {
+    "qwen3.5-plus": 0.2,
+    "qwen-plus": 0.2,
+    "qwen-flash": 0.2,
+    "qwen-flash-sync": 0.2,
+}
 
 
 def _resolve_max_output_tokens(configured: int | None, source_title: str, source_body: str) -> int:
@@ -81,12 +85,10 @@ def _resolve_max_output_tokens(configured: int | None, source_title: str, source
     return min(_MAX_AUTO_OUTPUT_TOKENS, max(_MIN_AUTO_OUTPUT_TOKENS, scaled))
 
 
-def _resolve_presence_penalty(model: str, configured: float | None) -> float | None:
+def _resolve_presence_penalty(model: ModelName, configured: float | None) -> float | None:
     if configured is not None:
         return configured
-    if model in _QWEN_MODELS:
-        return _QWEN_DEFAULT_PRESENCE_PENALTY
-    return None
+    return _DEFAULT_PRESENCE_PENALTIES.get(model)
 
 
 def _build_chapter_record(result: BatchItemSuccess[TranslationDataKey]) -> ChapterRecord:

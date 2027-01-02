@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 from src.auth.models import User
 from src.auth.utils import create_user_access_token
 from src.labels.models import Label, LabelData, LabelGroup
-from src.novels.constants import Role
-from src.novels.models import NovelContributor
+from src.novels.constants import NovelType, Role
+from src.novels.models import Novel, NovelContributor
 from test_support.test_data.scenarios import DatabaseScenario
 
 
@@ -160,6 +160,52 @@ class TestReadEditChapterData:
         assert eager_names == {"Group 1", "Group 3"}
         for entry in payload["eagerLabelData"]:
             assert len(entry["labels"]) > 0
+
+    def test_excludes_label_groups_from_other_novels(
+        self,
+        client: TestClient,
+        test_db: Session,
+        editing_scenario: DatabaseScenario,
+    ) -> None:
+        actor = _editing_user(editing_scenario, "owner")
+        chapter = editing_scenario.chapters["chapter"]
+        source_work = editing_scenario.novels["novel"].source_work_id
+        language_code = editing_scenario.novels["novel"].language_code
+
+        other_novel = Novel(
+            novel_title="Other Novel",
+            novel_type=NovelType.ORIGINAL,
+            language_code=language_code,
+            source_work_id=source_work,
+        )
+        test_db.add(other_novel)
+        test_db.flush()
+        test_db.add(
+            NovelContributor(
+                novel_id=other_novel.novel_id,
+                user_id=actor.user_id,
+                contributor_role=Role.OWNER,
+            )
+        )
+        other_group = LabelGroup(label_group_name="Foreign Group", novel_id=other_novel.novel_id)
+        test_db.add(other_group)
+        test_db.commit()
+
+        response = client.post(
+            _editing_url(chapter.chapter_id),
+            json=[str(other_group.label_group_id)],
+            headers=_auth_headers(actor),
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        payload = response.json()
+        returned_names = (
+            {g["labelGroupName"] for g in payload["noLabelData"]}
+            | {e["labelGroup"]["labelGroupName"] for e in payload["lazyLabelData"]}
+            | {e["labelGroup"]["labelGroupName"] for e in payload["eagerLabelData"]}
+        )
+        assert "Foreign Group" not in returned_names
+        assert returned_names == {"Group 1", "Group 2"}
 
 
 def _reload_url(chapter_id: uuid.UUID) -> str:
@@ -359,3 +405,51 @@ class TestReadEditChapterLabelData:
         assert response1.status_code == status.HTTP_200_OK
         assert response2.status_code == status.HTTP_200_OK
         assert response1.json() == response2.json()
+
+    def test_reload_excludes_and_does_not_create_label_data_for_other_novel_group(
+        self,
+        client: TestClient,
+        test_db: Session,
+        editing_scenario: DatabaseScenario,
+    ) -> None:
+        actor = _editing_user(editing_scenario, "owner")
+        chapter = editing_scenario.chapters["chapter"]
+        content = editing_scenario.contents["content_v1"]
+        novel = editing_scenario.novels["novel"]
+
+        other_novel = Novel(
+            novel_title="Other Novel Reload",
+            novel_type=NovelType.ORIGINAL,
+            language_code=novel.language_code,
+            source_work_id=novel.source_work_id,
+        )
+        test_db.add(other_novel)
+        test_db.flush()
+        test_db.add(
+            NovelContributor(
+                novel_id=other_novel.novel_id,
+                user_id=actor.user_id,
+                contributor_role=Role.OWNER,
+            )
+        )
+        foreign_group = LabelGroup(label_group_name="Foreign Reload Group", novel_id=other_novel.novel_id)
+        test_db.add(foreign_group)
+        test_db.commit()
+
+        response = client.post(
+            _reload_url(chapter.chapter_id),
+            json=_reload_params(foreign_group.label_group_id),
+            headers=_auth_headers(actor),
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == []
+        assert (
+            test_db.query(LabelData)
+            .filter(
+                LabelData.label_group_id == foreign_group.label_group_id,
+                LabelData.chapter_content_id == content.chapter_content_id,
+            )
+            .first()
+            is None
+        )

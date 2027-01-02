@@ -1,7 +1,6 @@
 import json
 from collections.abc import AsyncIterable, AsyncIterator
 from datetime import UTC, datetime, timedelta
-from io import BytesIO
 from unittest.mock import AsyncMock
 from uuid import UUID
 
@@ -17,6 +16,7 @@ from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.conventions.types import ConventionCategory
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.clients.batch_jobs import (
     BatchJobComplete,
     BatchJobFailed,
@@ -28,7 +28,7 @@ from src.translations.clients.batch_jobs import (
 from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
 from src.translations.codecs.batch_lines import BatchItem, BatchItemResult
 from src.translations.codecs.registry import MODEL_CODECS
-from src.translations.jsonl import encode_translation_record, iter_translation_records
+from src.translations.jsonl import aiter_translation_records, encode_translation_record
 from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskAttempt
 from src.translations.records import (
     ChapterRecord,
@@ -230,7 +230,7 @@ async def make_job(
     if loaded:
         uploaded = await upload_file(
             store,
-            BytesIO(b"".join(encode_translation_record(record) for record in records)),
+            as_async_iter([b"".join(encode_translation_record(record) for record in records)]),
             storage_name="test",
             bucket="test",
             namespace="translations",
@@ -280,7 +280,9 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
     assert task.output_file_id is None and task.claim_token is None
     stored = await async_test_db.get(StoredFile, attempt.request_file_id)
     assert stored is not None
-    assert worker.objects[stored.object_key] == b'{"encoded_by_adapter":true}\n' * len(chapter_ids)
+    assert b"".join([chunk async for chunk in fetch_stored_file(worker, stored)]) == b'{"encoded_by_adapter":true}\n' * len(
+        chapter_ids
+    )
     assert {item.key for item in recording_codec.items} == {
         TranslationDataKey(chapter_id, "chapter") for chapter_id in chapter_ids
     }
@@ -342,6 +344,7 @@ def test_auto_output_tokens_and_presence_penalty_resolution() -> None:
     assert _resolve_max_output_tokens(None, "Title", "a" * 2000) == int(2005 * 2.5) + 512
     assert _resolve_max_output_tokens(None, "Huge", "a" * 20000) == 16384
 
+    assert _resolve_presence_penalty("qwen3.5-plus", None) == 0.2
     assert _resolve_presence_penalty("qwen-flash", None) == 0.2
     assert _resolve_presence_penalty("qwen-plus", None) == 0.2
     assert _resolve_presence_penalty("qwen-flash-sync", None) == 0.2
@@ -579,7 +582,7 @@ async def test_finalize_publishes_only_the_complete_state_after_translation(
     stored = await async_test_db.get(StoredFile, task.output_file_id)
     assert stored is not None
     # The output is the full state: untouched streams copied forward, then the translated chapters.
-    assert list(iter_translation_records([worker.objects[stored.object_key]])) == [
+    assert [record async for record in aiter_translation_records(fetch_stored_file(worker, stored))] == [
         *(record for record in records if isinstance(record, MemoriesRecord)),
         *(
             ChapterRecord(chapter_id=chapter_id, stream="chapter", payload="Texte traduit — français")
@@ -616,7 +619,7 @@ async def test_prepare_and_finalize_translate_chapter_titles(
     ).one()
     uploaded = await upload_file(
         worker,
-        BytesIO(b"".join(encode_translation_record(record) for record in titled_records)),
+        as_async_iter([b"".join(encode_translation_record(record) for record in titled_records)]),
         storage_name="test",
         bucket="test",
         namespace="translations",

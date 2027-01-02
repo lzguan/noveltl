@@ -18,6 +18,10 @@ from src.translations.clients.batch_jobs import (
 )
 from src.translations.jsonl import aiter_jsonl_lines
 
+_OPENAI_CHAT_CREATE_FIELDS = frozenset(
+    {"model", "messages", "temperature", "max_tokens", "max_completion_tokens", "presence_penalty"}
+)
+
 
 # Completes the whole batch inside create_batch_job, so a batch must finish within the
 # submitting task's lease: keep batches small. Results go to the object store in the
@@ -69,6 +73,9 @@ class SyncChatClient(BatchJobClient):
         custom_id = request["custom_id"]
         body: dict[str, Any] = dict(request["body"])
         body["model"] = self.provider_models.get(body["model"], body["model"])
+        extra_body = {key: body.pop(key) for key in list(body) if key not in _OPENAI_CHAT_CREATE_FIELDS}
+        if extra_body:
+            body["extra_body"] = extra_body
         result: dict[str, object]
         try:
             async with self._semaphore:

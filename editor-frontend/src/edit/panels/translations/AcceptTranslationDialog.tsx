@@ -409,6 +409,7 @@ function NewTranslatedNovelForm({
 					</label>
 					<Textarea
 						id="new-translated-novel-description"
+						className="field-sizing-fixed h-24 resize-none overflow-y-auto"
 						value={description}
 						onChange={(event) => setDescription(event.target.value)}
 						placeholder="Translated synopsis"
@@ -585,7 +586,7 @@ export function AcceptTranslationDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent className="sm:max-w-lg">
+			<DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Accept translation outputs</DialogTitle>
 					<DialogDescription>

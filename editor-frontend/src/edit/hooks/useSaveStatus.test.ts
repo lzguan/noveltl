@@ -155,4 +155,34 @@ describe("useSaveStatus", () => {
 		send({ eventType: "chapterClosed", chapterId: CHAPTER_A });
 		expect(result.current.statusByChapterId.has(CHAPTER_A)).toBe(false);
 	});
+
+	it("prevents beforeunload only while a chapter is saving or has a save error", () => {
+		const { result, unmount } = renderHook(() => useSaveStatus());
+
+		const dispatchBeforeUnload = () => {
+			const event = new Event("beforeunload", { cancelable: true });
+			window.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+
+		expect(dispatchBeforeUnload()).toBe(false);
+
+		act(() => result.current.setChapterStatus(CHAPTER_A, "saved"));
+		expect(dispatchBeforeUnload()).toBe(false);
+
+		act(() => result.current.setChapterStatus(CHAPTER_A, "saving"));
+		expect(dispatchBeforeUnload()).toBe(true);
+
+		act(() => result.current.setChapterStatus(CHAPTER_A, "error"));
+		expect(dispatchBeforeUnload()).toBe(true);
+
+		act(() => result.current.setChapterStatus(CHAPTER_A, "saved"));
+		expect(dispatchBeforeUnload()).toBe(false);
+
+		act(() => result.current.setChapterStatus(CHAPTER_A, "saving"));
+		expect(dispatchBeforeUnload()).toBe(true);
+
+		unmount();
+		expect(dispatchBeforeUnload()).toBe(false);
+	});
 });

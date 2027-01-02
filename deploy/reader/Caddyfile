@@ -10,6 +10,10 @@
 {$READER_DOMAIN} {
 	encode zstd gzip
 
+	request_body {
+		max_size 25MB
+	}
+
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
@@ -20,10 +24,14 @@
 	# External reader-backend API for Studio publishing (/api/ingest/*)
 	# and analytics feedback export (/api/admin/login, /api/admin/feedback/export).
 	handle_path /api/* {
-		reverse_proxy reader-backend:8001
+		reverse_proxy reader-backend:8001 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	handle {
-		reverse_proxy reader-frontend:3000
+		reverse_proxy reader-frontend:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 }

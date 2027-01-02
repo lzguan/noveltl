@@ -8,6 +8,7 @@ import {
 	readAdminToken,
 } from "../lib/admin.server";
 import { chapterHref, isUuid } from "../lib/chapters";
+import { getFeedbackIssueCategoryLabel } from "../lib/feedbackAnchor";
 import type { Route } from "./+types/admin.feedback";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
@@ -205,7 +206,7 @@ export default function AdminFeedbackPage({ loaderData }: Route.ComponentProps) 
 										</span>
 										{item.category ? (
 											<span className="rounded bg-hover px-1.5 py-0.5 text-muted">
-												{item.category}
+												{getFeedbackIssueCategoryLabel(item.category)}
 											</span>
 										) : null}
 										{item.emoji ? (

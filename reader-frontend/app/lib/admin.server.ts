@@ -277,11 +277,14 @@ async function extractErrorDetail(res: Response): Promise<string> {
 
 async function adminRequest(
 	path: string,
-	options: { method: string; token?: string; body?: unknown },
+	options: { method: string; token?: string; body?: unknown; forwardedFor?: string | null },
 ): Promise<unknown> {
 	const headers: Record<string, string> = { Accept: "application/json" };
 	if (options.token) {
 		headers.Authorization = `Bearer ${options.token}`;
+	}
+	if (options.forwardedFor) {
+		headers["X-Forwarded-For"] = options.forwardedFor;
 	}
 	let serializedBody: string | undefined;
 	if (options.body !== undefined) {
@@ -318,10 +321,15 @@ async function adminRequest(
 	}
 }
 
-export async function adminLogin(username: string, password: string): Promise<AdminLoginResult> {
+export async function adminLogin(
+	username: string,
+	password: string,
+	clientMeta?: { forwardedFor?: string | null },
+): Promise<AdminLoginResult> {
 	const raw = await adminRequest("/admin/login", {
 		method: "POST",
 		body: { username, password },
+		forwardedFor: clientMeta?.forwardedFor,
 	});
 	if (!isRecord(raw)) {
 		throw new AdminApiError(502, "Unexpected login response");

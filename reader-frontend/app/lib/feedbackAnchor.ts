@@ -18,6 +18,11 @@ export const FEEDBACK_ISSUE_CATEGORIES = [
 	"typo",
 	"mistranslation",
 	"name_consistency",
+	"pronoun_pov",
+	"awkward_phrasing",
+	"duplication",
+	"cutoff_missing",
+	"garbled_untranslated",
 	"formatting",
 	"other",
 ] as const;
@@ -30,9 +35,38 @@ export const FEEDBACK_ISSUE_CATEGORY_OPTIONS: ReadonlyArray<{
 	{ value: "typo", label: "Typo" },
 	{ value: "mistranslation", label: "Mistranslation" },
 	{ value: "name_consistency", label: "Name consistency" },
+	{ value: "pronoun_pov", label: "Pronoun / POV" },
+	{ value: "awkward_phrasing", label: "Awkward phrasing" },
+	{ value: "duplication", label: "Duplication" },
+	{ value: "cutoff_missing", label: "Cut-off / missing" },
+	{ value: "garbled_untranslated", label: "Garbled / untranslated" },
 	{ value: "formatting", label: "Formatting" },
 	{ value: "other", label: "Other" },
 ];
+
+export function getFeedbackIssueCategoryLabel(category: string): string {
+	const match = FEEDBACK_ISSUE_CATEGORY_OPTIONS.find((option) => option.value === category);
+	return match ? match.label : category;
+}
+
+export const DOUBLE_TAP_MAX_DELAY_MS = 320;
+export const DOUBLE_TAP_MAX_DISTANCE_PX = 24;
+export const TAP_MAX_MOVE_DISTANCE_PX = 16;
+
+export type TapPoint = {
+	time: number;
+	x: number;
+	y: number;
+};
+
+export function isDoubleTap(previous: TapPoint | null, current: TapPoint): boolean {
+	if (!previous) return false;
+	const elapsed = current.time - previous.time;
+	if (elapsed < 0 || elapsed >= DOUBLE_TAP_MAX_DELAY_MS) {
+		return false;
+	}
+	return Math.hypot(current.x - previous.x, current.y - previous.y) <= DOUBLE_TAP_MAX_DISTANCE_PX;
+}
 
 export type FeedbackAnchor = {
 	paragraphIndex: number;

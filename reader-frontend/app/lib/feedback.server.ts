@@ -16,7 +16,7 @@ export type FeedbackSubmission =
 	| {
 			kind: "issue";
 			category: FeedbackIssueCategory;
-			message: string;
+			message?: string | null;
 			anchor?: FeedbackAnchor | null;
 			contentHash?: string | null;
 	  }
@@ -121,9 +121,6 @@ export function parseFeedbackFormData(
 	}
 
 	const message = readFormString(formData, "message").trim();
-	if (!message) {
-		return { ok: false, error: "Please enter a short note before sending." };
-	}
 	if (message.length > 2000) {
 		return { ok: false, error: "Feedback message must be 2000 characters or fewer." };
 	}
@@ -131,6 +128,9 @@ export function parseFeedbackFormData(
 	const anchor = parseOptionalAnchor(formData);
 
 	if (kind === "comment") {
+		if (!message) {
+			return { ok: false, error: "Please enter a short note before sending." };
+		}
 		return { ok: true, submission: { kind: "comment", message, anchor, contentHash } };
 	}
 
@@ -141,19 +141,34 @@ export function parseFeedbackFormData(
 		}
 		return {
 			ok: true,
-			submission: { kind: "issue", category, message, anchor, contentHash },
+			submission: {
+				kind: "issue",
+				category,
+				message: message || null,
+				anchor,
+				contentHash,
+			},
 		};
 	}
 
 	if (kind === "detailed") {
 		const selection = readFormString(formData, "category").trim();
 		if (selection === "comment") {
+			if (!message) {
+				return { ok: false, error: "Please enter a short note before sending." };
+			}
 			return { ok: true, submission: { kind: "comment", message, anchor, contentHash } };
 		}
 		if (isFeedbackIssueCategory(selection)) {
 			return {
 				ok: true,
-				submission: { kind: "issue", category: selection, message, anchor, contentHash },
+				submission: {
+					kind: "issue",
+					category: selection,
+					message: message || null,
+					anchor,
+					contentHash,
+				},
 			};
 		}
 		return { ok: false, error: "Choose a valid feedback category." };
@@ -187,7 +202,10 @@ export async function submitChapterFeedback(
 		body.emoji = submission.emoji;
 	} else if (submission.kind === "issue") {
 		body.category = submission.category;
-		body.message = submission.message;
+		const trimmedMessage = submission.message?.trim() ?? "";
+		if (trimmedMessage) {
+			body.message = trimmedMessage;
+		}
 		if (submission.anchor) {
 			body.anchor = submission.anchor;
 		}

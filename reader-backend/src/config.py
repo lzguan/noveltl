@@ -14,6 +14,8 @@ class ReaderSettings(BaseSettings):
     READER_ADMIN_SECRET: str = Field(default="")
     READER_ADMIN_TOKEN_TTL_SECONDS: int = Field(default=86400, ge=60)
     READER_FEEDBACK_HASH_SALT: str = Field(default="")
+    READER_FEEDBACK_RATE_LIMIT_PER_MINUTE: int = Field(default=30, ge=0)
+    READER_LOGIN_RATE_LIMIT_PER_MINUTE: int = Field(default=10, ge=0)
     READER_ENABLE_DOCS: bool = Field(default=False)
 
     @property

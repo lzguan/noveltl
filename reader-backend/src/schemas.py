@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -151,7 +151,18 @@ class PublicChapterDetail(Model):
 
 
 FeedbackEmoji = Literal["love", "funny", "shocked", "sad", "confused", "slap"]
-FeedbackIssueCategory = Literal["typo", "mistranslation", "name_consistency", "formatting", "other"]
+FeedbackIssueCategory = Literal[
+    "typo",
+    "mistranslation",
+    "name_consistency",
+    "pronoun_pov",
+    "awkward_phrasing",
+    "duplication",
+    "cutoff_missing",
+    "garbled_untranslated",
+    "formatting",
+    "other",
+]
 FeedbackKind = Literal["reaction", "issue", "comment"]
 
 
@@ -180,9 +191,17 @@ class FeedbackReactionCreateRequest(Model):
 class FeedbackIssueCreateRequest(Model):
     kind: Literal["issue"]
     category: FeedbackIssueCategory
-    message: FeedbackMessage
+    message: str | None = Field(default=None, max_length=2000)
     anchor: FeedbackAnchor | None = None
     content_hash: str | None = Field(default=None, max_length=128)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def normalize_optional_message(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
 
 
 class FeedbackCommentCreateRequest(Model):

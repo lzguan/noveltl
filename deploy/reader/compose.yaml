@@ -1,7 +1,14 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   reader-db:
     image: postgres:18
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: "${READER_DB_USER:?READER_DB_USER is required}"
       POSTGRES_PASSWORD: "${READER_DB_PASSWORD:?READER_DB_PASSWORD is required}"
@@ -20,6 +27,7 @@ services:
   reader-migrate:
     image: ghcr.io/lzguan/noveltl-reader-backend:${READER_IMAGE_TAG:-latest}
     restart: "no"
+    logging: *default-logging
     depends_on:
       reader-db:
         condition: service_healthy
@@ -30,6 +38,7 @@ services:
   reader-backend:
     image: ghcr.io/lzguan/noveltl-reader-backend:${READER_IMAGE_TAG:-latest}
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       reader-db:
         condition: service_healthy
@@ -42,6 +51,8 @@ services:
       READER_ADMIN_SECRET: "${READER_ADMIN_SECRET:-}"
       READER_ADMIN_TOKEN_TTL_SECONDS: "${READER_ADMIN_TOKEN_TTL_SECONDS:-86400}"
       READER_FEEDBACK_HASH_SALT: "${READER_FEEDBACK_HASH_SALT:-}"
+      READER_FEEDBACK_RATE_LIMIT_PER_MINUTE: "${READER_FEEDBACK_RATE_LIMIT_PER_MINUTE:-30}"
+      READER_LOGIN_RATE_LIMIT_PER_MINUTE: "${READER_LOGIN_RATE_LIMIT_PER_MINUTE:-10}"
       READER_ENABLE_DOCS: "false"
     healthcheck:
       test:
@@ -62,6 +73,7 @@ services:
   reader-frontend:
     image: ghcr.io/lzguan/noveltl-reader-frontend:${READER_IMAGE_TAG:-latest}
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       reader-backend:
         condition: service_healthy
@@ -89,6 +101,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       reader-backend:
         condition: service_healthy

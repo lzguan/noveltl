@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { extractWordAnchor } from "./feedbackAnchor";
+import {
+	DOUBLE_TAP_MAX_DELAY_MS,
+	DOUBLE_TAP_MAX_DISTANCE_PX,
+	extractWordAnchor,
+	FEEDBACK_ISSUE_CATEGORIES,
+	getFeedbackIssueCategoryLabel,
+	isDoubleTap,
+	isFeedbackIssueCategory,
+} from "./feedbackAnchor";
 
 describe("extractWordAnchor", () => {
 	it("extracts a Latin word at start, middle, and trailing edge", () => {
@@ -95,5 +103,62 @@ describe("extractWordAnchor", () => {
 			endOffset: 300,
 			quote: "a".repeat(300),
 		});
+	});
+});
+
+describe("isDoubleTap", () => {
+	it("accepts two taps within delay and distance thresholds", () => {
+		expect(isDoubleTap({ time: 1000, x: 100, y: 200 }, { time: 1200, x: 112, y: 210 })).toBe(
+			true,
+		);
+		expect(
+			isDoubleTap(
+				{ time: 1000, x: 100, y: 200 },
+				{
+					time: 1000 + DOUBLE_TAP_MAX_DELAY_MS - 1,
+					x: 100 + DOUBLE_TAP_MAX_DISTANCE_PX,
+					y: 200,
+				},
+			),
+		).toBe(true);
+	});
+
+	it("rejects missing previous tap, slow taps, and distant taps", () => {
+		expect(isDoubleTap(null, { time: 1000, x: 100, y: 200 })).toBe(false);
+		expect(
+			isDoubleTap(
+				{ time: 1000, x: 100, y: 200 },
+				{ time: 1000 + DOUBLE_TAP_MAX_DELAY_MS, x: 100, y: 200 },
+			),
+		).toBe(false);
+		expect(
+			isDoubleTap(
+				{ time: 1000, x: 100, y: 200 },
+				{ time: 1150, x: 100 + DOUBLE_TAP_MAX_DISTANCE_PX + 1, y: 200 },
+			),
+		).toBe(false);
+	});
+});
+
+describe("feedback issue categories", () => {
+	it("includes all expanded categories with human labels", () => {
+		expect(FEEDBACK_ISSUE_CATEGORIES).toEqual([
+			"typo",
+			"mistranslation",
+			"name_consistency",
+			"pronoun_pov",
+			"awkward_phrasing",
+			"duplication",
+			"cutoff_missing",
+			"garbled_untranslated",
+			"formatting",
+			"other",
+		]);
+		for (const category of FEEDBACK_ISSUE_CATEGORIES) {
+			expect(isFeedbackIssueCategory(category)).toBe(true);
+			expect(getFeedbackIssueCategoryLabel(category).length).toBeGreaterThan(0);
+		}
+		expect(isFeedbackIssueCategory("unknown")).toBe(false);
+		expect(getFeedbackIssueCategoryLabel("unknown")).toBe("unknown");
 	});
 });

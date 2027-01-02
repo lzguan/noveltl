@@ -10,6 +10,7 @@ from src.caching import apply_cache_headers, etag_matches, make_etag, not_modifi
 from src.config import reader_settings
 from src.database import get_async_db
 from src.models import ReaderChapter, ReaderFeedback, ReaderNovel
+from src.ratelimit import SlidingWindowRateLimiter, extract_client_ip, get_feedback_rate_limiter
 from src.schemas import (
     FeedbackCommentCreateRequest,
     FeedbackCreateRequest,
@@ -194,13 +195,7 @@ async def get_novel_chapter(
 
 
 def _compute_client_hash(request: Request) -> str:
-    forwarded_for = request.headers.get("x-forwarded-for", "")
-    if forwarded_for:
-        client_ip = forwarded_for.split(",", 1)[0].strip()
-    elif request.client is not None:
-        client_ip = request.client.host
-    else:
-        client_ip = ""
+    client_ip = extract_client_ip(request)
     user_agent = request.headers.get("user-agent", "")
     raw = f"{reader_settings.feedback_hash_salt}|{client_ip}|{user_agent}"
     return hashlib.sha256(raw.encode()).hexdigest()
@@ -210,10 +205,9 @@ def _build_feedback_payload(payload: FeedbackCreateRequest) -> dict[str, Any]:
     if isinstance(payload, FeedbackReactionCreateRequest):
         return {"emoji": payload.emoji}
     if isinstance(payload, FeedbackIssueCreateRequest):
-        result: dict[str, Any] = {
-            "category": payload.category,
-            "message": payload.message,
-        }
+        result: dict[str, Any] = {"category": payload.category}
+        if payload.message is not None:
+            result["message"] = payload.message
         if payload.anchor is not None:
             result["anchor"] = payload.anchor.model_dump(by_alias=True)
         return result
@@ -237,8 +231,18 @@ async def create_chapter_feedback(
     request: Request,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_async_db)],
+    limiter: Annotated[SlidingWindowRateLimiter, Depends(get_feedback_rate_limiter)],
 ) -> FeedbackCreateResponse:
     response.headers["Cache-Control"] = "no-store"
+
+    client_hash = _compute_client_hash(request)
+    retry_after = limiter.check_and_record(client_hash, reader_settings.READER_FEEDBACK_RATE_LIMIT_PER_MINUTE)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many feedback submissions. Please try again later.",
+            headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
+        )
 
     chapter = (
         await db.execute(
@@ -262,7 +266,7 @@ async def create_chapter_feedback(
         external_version=chapter.external_version,
         kind=payload.kind,
         payload=_build_feedback_payload(payload),
-        client_hash=_compute_client_hash(request),
+        client_hash=client_hash,
     )
     db.add(feedback)
     await db.commit()

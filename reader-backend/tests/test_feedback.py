@@ -109,6 +109,34 @@ def test_submit_feedback_kinds_and_validation(
     assert issue_resp.status_code == 201
     assert issue_resp.headers.get("cache-control") == "no-store"
 
+    # 2b. Issue with expanded category and omitted/blank message (optional note)
+    issue_no_msg_resp = client.post(
+        f"/novels/{novel_id}/chapters/1/feedback",
+        json={
+            "kind": "issue",
+            "category": "pronoun_pov",
+            "message": "   ",
+            "anchor": {
+                "paragraphIndex": 0,
+                "startOffset": 4,
+                "endOffset": 8,
+                "quote": "moon",
+            },
+        },
+        headers={"User-Agent": "TestReader/1.0", "X-Forwarded-For": "203.0.113.10"},
+    )
+    assert issue_no_msg_resp.status_code == 201
+
+    issue_omitted_msg_resp = client.post(
+        f"/novels/{novel_id}/chapters/1/feedback",
+        json={
+            "kind": "issue",
+            "category": "garbled_untranslated",
+        },
+        headers={"User-Agent": "TestReader/1.0", "X-Forwarded-For": "203.0.113.10"},
+    )
+    assert issue_omitted_msg_resp.status_code == 201
+
     # 3. Comment without anchor
     comment_resp = client.post(
         f"/novels/{novel_id}/chapters/1/feedback",
@@ -128,7 +156,7 @@ def test_submit_feedback_kinds_and_validation(
     assert (
         client.post(
             f"/novels/{novel_id}/chapters/1/feedback",
-            json={"kind": "issue", "category": "typo", "message": "   "},
+            json={"kind": "issue", "category": "typo", "message": "x" * 2001},
         ).status_code
         == 422
     )
@@ -199,7 +227,7 @@ def test_submit_feedback_kinds_and_validation(
     assert listed.status_code == 200
     assert listed.headers.get("cache-control") == "no-store"
     items = listed.json()["items"]
-    assert len(items) == 4
+    assert len(items) == 6
 
     reactions = [item for item in items if item["kind"] == "reaction"]
     assert len(reactions) == 2
@@ -209,9 +237,12 @@ def test_submit_feedback_kinds_and_validation(
     assert love_reaction["externalVersion"] == "v1"
     assert love_reaction["novelTitle"] == "Moonlit Blade"
 
-    by_kind = {item["kind"]: item for item in items if item["kind"] != "reaction"}
-    assert by_kind["issue"]["contentHash"] == "custom-viewed-hash"
-    assert by_kind["issue"]["payload"] == {
+    issues = [item for item in items if item["kind"] == "issue"]
+    assert len(issues) == 3
+    issues_by_category = {item["payload"]["category"]: item for item in issues}
+    typo_issue = issues_by_category["typo"]
+    assert typo_issue["contentHash"] == "custom-viewed-hash"
+    assert typo_issue["payload"] == {
         "category": "typo",
         "message": "Should be valley's edge",
         "anchor": {
@@ -221,9 +252,23 @@ def test_submit_feedback_kinds_and_validation(
             "quote": "valley",
         },
     }
+    assert issues_by_category["pronoun_pov"]["payload"] == {
+        "category": "pronoun_pov",
+        "anchor": {
+            "paragraphIndex": 0,
+            "startOffset": 4,
+            "endOffset": 8,
+            "quote": "moon",
+        },
+    }
+    assert issues_by_category["garbled_untranslated"]["payload"] == {
+        "category": "garbled_untranslated",
+    }
+
+    comment_item = next(item for item in items if item["kind"] == "comment")
     # Same IP+UA -> same clientHash; different IP+UA -> different clientHash; never raw IP/UA
-    assert love_reaction["clientHash"] == by_kind["issue"]["clientHash"]
-    assert by_kind["comment"]["clientHash"] != love_reaction["clientHash"]
+    assert love_reaction["clientHash"] == typo_issue["clientHash"]
+    assert comment_item["clientHash"] != love_reaction["clientHash"]
     assert "203.0.113.10" not in love_reaction["clientHash"]
     assert "TestReader" not in love_reaction["clientHash"]
 
@@ -306,6 +351,7 @@ def test_admin_feedback_list_filtering_pagination_and_export(
     assert set(lines[0].keys()) == {
         "feedbackId",
         "novelId",
+        "externalId",
         "chapterId",
         "chapterNum",
         "contentHash",
@@ -315,6 +361,9 @@ def test_admin_feedback_list_filtering_pagination_and_export(
         "clientHash",
         "createdAt",
     }
+    assert lines[0]["externalId"] == "fb-a"
+    assert lines[1]["externalId"] == "fb-a"
+    assert lines[2]["externalId"] == "fb-b"
     assert lines[0]["externalVersion"] == "a1"
     assert lines[2]["externalVersion"] is None
 

@@ -101,6 +101,9 @@ export function SettingsBar() {
 					settings.lineHeight >= Math.max(...LINE_HEIGHTS),
 				)}
 			</span>
+			{settings.fontFamily === "sans"
+				? button("font-serif", "Serif", "Switch to serif font")
+				: button("font-sans", "Sans", "Switch to sans-serif font")}
 			{settings.theme === "dark"
 				? button("theme-light", "Light", "Switch to light theme")
 				: button("theme-dark", "Dark", "Switch to dark theme")}

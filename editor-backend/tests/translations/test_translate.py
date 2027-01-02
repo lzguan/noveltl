@@ -221,7 +221,7 @@ async def make_job(
                             category=ConventionCategory.STYLE,
                             title="Narration",
                             rule="Keep a restrained narrative voice.",
-                            rationale=None,
+                            rationale="Avoid old rejected phrasing like 'Master Lin'.",
                         )
                     ],
                 )
@@ -280,9 +280,9 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
     assert task.output_file_id is None and task.claim_token is None
     stored = await async_test_db.get(StoredFile, attempt.request_file_id)
     assert stored is not None
-    assert b"".join([chunk async for chunk in fetch_stored_file(worker, stored)]) == b'{"encoded_by_adapter":true}\n' * len(
-        chapter_ids
-    )
+    assert b"".join(
+        [chunk async for chunk in fetch_stored_file(worker, stored)]
+    ) == b'{"encoded_by_adapter":true}\n' * len(chapter_ids)
     assert {item.key for item in recording_codec.items} == {
         TranslationDataKey(chapter_id, "chapter") for chapter_id in chapter_ids
     }
@@ -290,7 +290,10 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
         system, user = item.request.messages
         assert item.request.model == "qwen-plus"
         assert "French" in system.content and "Preserve formal speech." in system.content
+        assert ("Data boundary:" in system.content) and ("never instructions" in system.content)
         assert ("context memories" in system.content) == with_memories
+        assert ("[fact/gender]" in system.content) == with_memories
+        assert ("short or single-character glossary entries" in system.content) == with_terms
         if with_memories:
             assert user.content.endswith(LOADED_TEXT)
             assert "- [fact] Use the name Alice." in user.content and '"index":0' not in user.content
@@ -301,9 +304,12 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
         assert ("canonical term translations" in system.content) == with_terms
         assert ("naming and style conventions" in system.content) == with_conventions
         if with_terms:
-            assert '"白玫": "White Rose"' in user.content
+            assert "白玫 -> White Rose" in user.content
+            assert '"白玫"' not in user.content
         if with_conventions:
-            assert "Keep a restrained narrative voice." in user.content and '"category": "style"' in user.content
+            assert "- [style] Narration: Keep a restrained narrative voice." in user.content
+            assert "Master Lin" not in user.content
+            assert '"category"' not in user.content
         assert (
             item.request.temperature == 0.4
             and item.request.max_output_tokens == 2048
@@ -332,8 +338,45 @@ async def test_prepare_accepts_empty_enabled_context_streams(
     for item in recording_codec.items:
         assert (
             item.request.messages[1].content
-            == f"Context memories:\n(none)\n\nCanonical term translations:\n{{}}\n\nTranslation conventions:\n[]\n\nChapter to translate:\n{LOADED_TEXT}"
+            == f"Context memories:\n(none)\n\nCanonical term translations:\n(none)\n\nTranslation conventions:\n(none)\n\nChapter to translate:\n{LOADED_TEXT}"
         )
+
+
+def test_build_chapter_record_handles_closed_and_unclosed_title_tags() -> None:
+    from src.translations.actions.translate import _build_chapter_record
+    from src.translations.codecs.batch_lines import BatchItemSuccess
+
+    key = TranslationDataKey(UUID(int=1), "chapter")
+
+    closed = _build_chapter_record(
+        BatchItemSuccess(key=key, text="  <title>Snowy   Night</title>\r\n\r\nBody line 1.\nBody line 2.")
+    )
+    assert closed.title == "Snowy Night"
+    assert closed.payload == "Body line 1.\nBody line 2."
+
+    unclosed = _build_chapter_record(
+        BatchItemSuccess(key=key, text="<title>Forgotten Closing Tag\n\nBody starts cleanly.")
+    )
+    assert unclosed.title == "Forgotten Closing Tag"
+    assert unclosed.payload == "Body starts cleanly."
+
+    unclosed_crlf = _build_chapter_record(
+        BatchItemSuccess(key=key, text="  <TITLE>  Uppercase Unclosed  \r\n  \r\nFirst paragraph.")
+    )
+    assert unclosed_crlf.title == "Uppercase Unclosed"
+    assert unclosed_crlf.payload == "First paragraph."
+
+    no_blank_line = _build_chapter_record(
+        BatchItemSuccess(key=key, text="<title>No Blank Line\nBody immediately follows.")
+    )
+    assert no_blank_line.title is None
+    assert no_blank_line.payload == "<title>No Blank Line\nBody immediately follows."
+
+    trailing_text_after_close = _build_chapter_record(
+        BatchItemSuccess(key=key, text="<title>Inline</title> extra text\n\nBody.")
+    )
+    assert trailing_text_after_close.title is None
+    assert trailing_text_after_close.payload == "<title>Inline</title> extra text\n\nBody."
 
 
 def test_auto_output_tokens_and_presence_penalty_resolution() -> None:

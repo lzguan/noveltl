@@ -124,12 +124,25 @@ legacy uncompressed (`content_encoding=None`) artifacts through unchanged.
   holds category/title/rule/rationale entries. `TermsInput` and
   `ConventionsInput` each select a memory group independently (checked for novel
   ownership). The loader snapshots pending/approved term mappings (excluding
-  rejected source terms, filtered by exact substring match per pinned chapter)
+  rejected source terms, filtered by exact substring match per pinned chapter
+  plus bounded transitive expansion across active pairwise `ALIAS_MARKS`
+  relations in [term_inputs.py](../../editor-backend/src/translations/actions/common/term_inputs.py))
   and pending/approved conventions repeated per chapter; empty results still
-  produce records.
-- Translation consumes `terms` and `conventions` in dedicated prompt sections;
-  both pass through `filter_memories`, `prune_memories`, and `translate`
-  unchanged. Tests verify delivery and preservation, not live model adherence.
+  produce records. `filter_memories._load_glossary_term_links` queries
+  `GlossaryAssociation` scoped strictly to the batch's candidate glossary
+  `memory_id`s (skipping the query when empty).
+- Translation consumes `terms` (`format_terms_for_translation`, `source -> target`
+  lines) and `conventions` (`format_conventions_for_translation`,
+  `- [category] title: rule` bullets omitting `rationale`) in dedicated prompt
+  sections alongside structured system-prompt guardrails (data boundary,
+  pronoun/POV consistency, and short/substring glossary rules); both streams pass
+  through `filter_memories`, `prune_memories`, and `translate` unchanged.
+  `translate._build_chapter_record` falls back to matching an unclosed
+  single-line `<title>...\n\n` header when `</title>` is omitted.
+  [text_patterns.py](../../editor-backend/src/translations/text_patterns.py)
+  provides standalone literal/regex occurrence matching and preset patterns
+  (`cjk_leakage`, `unparsed_tag`, `replacement_char`). Tests verify delivery and
+  preservation, not live model adherence.
 
 ## Output staging and accept workflow
 
@@ -268,7 +281,7 @@ session factory and contain no dispatch.
 
 ### Source typo resilience in term and memory matching
 
-- **Current behavior:** Both `TermsInput` loading ([inputs.py](../../editor-backend/src/translations/actions/common/inputs.py)) and `filter_memories` mention filtering (`_term_mentioned` in [filter_memories.py](../../editor-backend/src/translations/actions/filter_memories.py)) run in Python once per batch and use exact substring matching (`term in chapter_text`, plus bracket-mark stripping in `_term_mentioned`). [translate.py](../../editor-backend/src/translations/actions/translate.py) also instructs the model to use supplied term translations *"for exact source forms"*.
+- **Current behavior:** Both `TermsInput` loading ([inputs.py](../../editor-backend/src/translations/actions/common/inputs.py), expanding active pairwise `ALIAS_MARKS` links via [term_inputs.py](../../editor-backend/src/translations/actions/common/term_inputs.py)) and `filter_memories` mention filtering (`_term_mentioned` in [filter_memories.py](../../editor-backend/src/translations/actions/filter_memories.py)) run in Python once per batch and use exact substring matching (`term in chapter_text`, plus bracket-mark stripping in `_term_mentioned`) to seed matched terms.
 - **Observed failure mode:** Chapters with author/IME homophone variants or OCR glyph errors miss exact matching when the canonical form does not appear elsewhere in the chapter (observed on local `hermit` / `关于隐者的无尽传说` ch 537: `柯赛特` appeared 4× with zero canonical `珂赛特`, dropping the canonical translation and glossary memories so the translator invented `Kosei`; OCR variants `舌妮薇尔`/`直妮薇尔` for `古妮薇尔` only survived because `古妮薇尔` also appeared correctly, while OCR `照狱` leaked into a mentorship memory).
 - **Proposed follow-up directions (unimplemented):**
   1. **Shared Chinese-aware fuzzy matcher in Python:** Exact match first; for unmatched terms ($L \ge 2$), build a per-chapter character-position inverted index and use pigeonhole candidate filtering (skip terms with $\ge 2$ missing characters; check only windows anchored on the 2 rarest term characters) scored by weighted Hamming distance with `cost(a, b) = min(phonetic_dist(a, b), visual_dist(a, b))` (using `min` so pure IME homophones and pure OCR lookalikes both score low without penalizing each other; e.g. `pypinyin` + a static `形近字` confusion table). Pure Python is sufficient at ~1k terms × ~3k chars per chapter.

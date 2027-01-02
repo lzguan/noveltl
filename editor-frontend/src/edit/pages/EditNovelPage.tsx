@@ -106,15 +106,41 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		controllerGetters: NovelGetters;
 	} | null>(null);
 
-	const previewTarget = useMemo(
-		() =>
-			deriveAutoLabelPreviewTarget(
-				editorState.data,
-				managers?.controllerGetters ?? null,
-				openChapterContents.openChapterContentIds,
-			),
-		[managers, editorState.data, openChapterContents.openChapterContentIds],
-	);
+	const editorChapterId =
+		editorState.data.empty || editorState.data.loading ? null : editorState.data.chapterId;
+	const editorChapterContentId =
+		editorState.data.empty || editorState.data.loading
+			? null
+			: editorState.data.chapterContentId;
+	const editorSegmentManager =
+		editorState.data.empty || editorState.data.loading ? null : editorState.data.segmentManager;
+
+	const previewTarget = useMemo(() => {
+		if (
+			editorChapterId === null ||
+			editorChapterContentId === null ||
+			editorSegmentManager === null
+		) {
+			return null;
+		}
+		return deriveAutoLabelPreviewTarget(
+			{
+				empty: false,
+				loading: false,
+				chapterId: editorChapterId,
+				chapterContentId: editorChapterContentId,
+				segmentManager: editorSegmentManager,
+			},
+			managers?.controllerGetters ?? null,
+			openChapterContents.openChapterContentIds,
+		);
+	}, [
+		managers,
+		editorChapterId,
+		editorChapterContentId,
+		editorSegmentManager,
+		openChapterContents.openChapterContentIds,
+	]);
 
 	const chapterNumByServerId = useMemo(() => {
 		if (!managers) return new Map<string, number>();
@@ -484,6 +510,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const displayNovel = editedNovel ?? novel?.novel ?? null;
 	const canEdit = novel !== null && novel.role !== Role.viewer;
 	const openEditNovel = useCallback(() => setShowEditNovel(true), []);
+	const setChapter = chapterState.setChapter;
 	const handleRenameChapter = useCallback(
 		async (chapterId: CProvId, nextTitle: string): Promise<string | null> => {
 			if (!managers) return "Editor is not ready.";
@@ -498,13 +525,13 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 				if (response.status !== 200) {
 					return apiErrorMessage(response.data, "Could not rename chapter.");
 				}
-				chapterState.setChapter(chapterId, makeProvChapter(response.data, chapterId));
+				setChapter(chapterId, makeProvChapter(response.data, chapterId));
 				return null;
 			} catch (err: unknown) {
 				return requestErrorMessage(err);
 			}
 		},
-		[managers, chapterState],
+		[managers, setChapter],
 	);
 
 	if (error) {
@@ -586,7 +613,6 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 					<EditorPanel
 						data={editorState.data}
 						mode={editorState.mode}
-						onSetCaret={editorState.setCaret}
 						onTextOp={managers.editorMgr.textOp}
 						labeling={labeling}
 						preview={autoLabelPreview.preview}

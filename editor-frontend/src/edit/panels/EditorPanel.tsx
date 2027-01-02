@@ -1,6 +1,5 @@
 import { LoadingState } from "@/components/ui/loading-state";
 import { CodeMirrorEditor } from "./editor/CodeMirrorEditor";
-import type { Caret } from "../hooks/useEditorState";
 import type { EditorMode } from "../managers/editorManager";
 import type { EditorData } from "../hooks/useEditorState";
 import type { TextOp } from "@/api/models";
@@ -10,7 +9,6 @@ import type { AutoLabelPreview } from "@/autolabels/preview/useAutoLabelPreview"
 export function EditorPanel({
 	data,
 	mode,
-	onSetCaret,
 	onTextOp,
 	labeling,
 	preview,
@@ -18,7 +16,6 @@ export function EditorPanel({
 }: {
 	data: EditorData;
 	mode: EditorMode;
-	onSetCaret: (c: Caret | null) => void;
 	onTextOp: (op: TextOp) => void;
 	labeling: LabelEditing;
 	preview: AutoLabelPreview | null;
@@ -40,7 +37,6 @@ export function EditorPanel({
 				key={data.chapterId}
 				sm={data.segmentManager}
 				mode={mode}
-				onSetCaret={onSetCaret}
 				onTextOp={onTextOp}
 				labeling={labeling}
 				preview={preview}

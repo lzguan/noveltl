@@ -43,6 +43,7 @@ export function CreateAutoLabelPanel({
 	modelsState,
 	onReloadModels,
 	onCreateRun,
+	onCancel,
 	submitting = false,
 	disabled,
 }: {
@@ -53,6 +54,7 @@ export function CreateAutoLabelPanel({
 		params: AutoLabelParams,
 		filter: ChapterFilter,
 	) => Promise<string | null> | string | null;
+	onCancel?: () => void;
 	submitting?: boolean;
 	disabled?: boolean;
 }) {
@@ -285,7 +287,10 @@ export function CreateAutoLabelPanel({
 					type="button"
 					size="sm"
 					variant="outline"
-					onClick={reset}
+					onClick={() => {
+						reset();
+						onCancel?.();
+					}}
 					disabled={controlsDisabled}
 				>
 					Cancel

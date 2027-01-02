@@ -20,8 +20,13 @@ rendering and text-model documentation remains in the existing human docs.
 
 Text edits call `modify_chapter_content` with both a chapter ID and the content
 revision the client edited. The service requires that content ID to be current;
-stale revisions are rejected rather than applied to whichever text is latest.
-Successful edits insert a new `ChapterContent` revision, not an in-place update.
+stale revisions (including concurrent `IntegrityError` / `UniqueViolation` on
+`version + 1`) are rejected with `ChapterContentOutdatedException` (409) rather
+than applied to whichever text is latest. Successful edits insert a new
+`ChapterContent` revision, not an in-place update. On the frontend,
+[useSaveStatus.ts](../../editor-frontend/src/edit/hooks/useSaveStatus.ts)
+attaches a `window` `beforeunload` listener while any open chapter is in
+`"saving"` or `"error"` state.
 
 Text operations also transform labels. The service ports **all** label-data
 groups on the old revision, including groups the caller cannot view and groups
@@ -34,7 +39,10 @@ apply their operations in one transaction and roll back on failure. Keep range,
 overlap, permission, and concurrent-update errors distinct from transport errors.
 The SQL permission modifiers in [novels](../../editor-backend/src/novels/permissions.py)
 and [labels](../../editor-backend/src/labels/permissions.py) are authoritative; hiding a
-control in the UI does not implement access control.
+control in the UI does not implement access control. `label_data_mod_access_insert`
+requires the target `chapter_content_id` to belong to the same novel as the
+target `label_group_id`, and `editing/service.py` scopes `LabelGroup` queries to
+the requested chapter's `novel_id`.
 
 ## A timeout is an unknown result
 

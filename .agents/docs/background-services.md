@@ -64,8 +64,8 @@ persistence and worker logs for progress and failures.
 ## Object storage and transaction ownership
 
 The [files service](../../editor-backend/src/files/) stores immutable object metadata
-in Postgres and bytes through `AsyncObjectStore`
-([async_storage.py](../../editor-backend/src/files/async_storage.py), `AioS3ObjectStore`
+in Postgres and bytes through `AsyncObjectStore` (`create`, `fetch`, `delete` in
+[async_storage.py](../../editor-backend/src/files/async_storage.py), `AioS3ObjectStore`
 using aiobotocore). Development Compose uses Garage as an S3-compatible store.
 `get_async_object_store()` in
 [dependencies.py](../../editor-backend/src/files/dependencies.py) constructs the
@@ -78,9 +78,13 @@ namespaced UUID key without holding a DB session and returns an `UploadedFile`
 descriptor (byte size, SHA-256, ETag). Callers then pass that descriptor to
 [insert_file](../../editor-backend/src/files/access.py) to execute a Core SQL `INSERT`
 into `stored_files` inside their transaction without committing or triggering
-ORM autoflush. The writer completes on context exit and attempts multipart abort
-on failure. Object upload and database commit are separate operations; rolling
-back SQL does not undo a completed object upload.
+ORM autoflush. [fetch_file](../../editor-backend/src/files/access.py) passes raw
+bytes through when `content_encoding is None`, streams bounded `chunk_size`
+decompression via `zlib.decompressobj` (supporting multi-member streams and
+rejecting truncated streams) when `content_encoding == "gzip"`, and raises
+`ValueError` for unsupported encodings. The writer completes on context exit and
+attempts multipart abort on failure. Object upload and database commit are
+separate operations; rolling back SQL does not undo a completed object upload.
 
 Translation tasks distinguish initial inputs, provider request/output handles,
 and normalized stage-output artifacts. See

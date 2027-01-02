@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pencil, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { CProvId, ProvChapter } from "../../controller/types/idTypes";
 
-function ChapterListItem({
+const ChapterListItem = memo(function ChapterListItem({
 	chapter,
 	isCurrent,
 	canEdit,
@@ -173,7 +173,7 @@ function ChapterListItem({
 			)}
 		</div>
 	);
-}
+});
 
 export function ChapterPanel({
 	chapters,

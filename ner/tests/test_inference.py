@@ -6,7 +6,7 @@ from ner.exceptions import ChunkTooLargeException, TokenDoesNotExistException
 from ner.inference.interfaces import InferenceInput, Tokenizer
 from ner.inference.registry import CluenerModel, DoNothingModel
 from ner.inference.utils import _chunk_blocks, chunk_text
-from ner.params import CluenerParams, DoNothingParams, SepPriority
+from ner.params import CluenerParams, DoNothingParams, SepPriority, validate_model_params
 
 
 class _CharTokenizer(Tokenizer):
@@ -214,6 +214,7 @@ def test_do_nothing_model() -> None:
 def test_cluener_params_clamps_chunk_size_to_510() -> None:
     from pydantic import ValidationError
 
-    assert CluenerParams.model_validate({"chunk_size": 510}).chunk_size == 510
+    params = validate_model_params("cluener", {"chunk_size": 510})
+    assert isinstance(params, CluenerParams) and params.chunk_size == 510
     with pytest.raises(ValidationError):
-        CluenerParams.model_validate({"chunk_size": 511})
+        validate_model_params("cluener", {"chunk_size": 511})

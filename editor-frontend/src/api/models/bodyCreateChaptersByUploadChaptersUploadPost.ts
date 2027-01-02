@@ -4,9 +4,11 @@
  * FastAPI
  * OpenAPI spec version: 0.1.0
  */
+import type { BodyCreateChaptersByUploadChaptersUploadPostOnConflict } from './bodyCreateChaptersByUploadChaptersUploadPostOnConflict';
 
 export interface BodyCreateChaptersByUploadChaptersUploadPost {
   file: Blob | File;
   novelId: string;
+  onConflict?: BodyCreateChaptersByUploadChaptersUploadPostOnConflict;
   version: 'v1';
 }

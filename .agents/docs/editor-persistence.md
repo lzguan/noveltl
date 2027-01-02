@@ -1,6 +1,6 @@
 # Editor persistence and request recovery
 
-Code checked 2026-12-03. This note covers the persistence boundary; detailed
+Code checked 2027-01-02. This note covers the persistence boundary; detailed
 rendering and text-model documentation remains in the existing human docs.
 
 ## Entry points
@@ -13,6 +13,7 @@ rendering and text-model documentation remains in the existing human docs.
 | Sending, polling, retry scheduling | [requestmanager.ts](../../editor-frontend/src/edit/controller/requestmanager.ts) |
 | Request contracts and recovery helpers | [requestTypes.ts](../../editor-frontend/src/edit/controller/types/requestTypes.ts) |
 | Version creation and label porting | [novels/service.py](../../editor-backend/src/novels/service.py) |
+| Bulk chapter upload & `.txt` splitting | [novels/imports.py](../../editor-backend/src/novels/imports.py), [chapterUploadFile.ts](../../editor-frontend/src/projects/components/chapterUploadFile.ts), [ChapterUploadFileField.tsx](../../editor-frontend/src/projects/components/ChapterUploadFileField.tsx) |
 | Label operation streams | [labels/service.py](../../editor-backend/src/labels/service.py) |
 | Request result caching | [decorators.py](../../editor-backend/src/requests/decorators.py), [cache.py](../../editor-backend/src/requests/cache.py) |
 
@@ -33,6 +34,14 @@ groups on the old revision, including groups the caller cannot view and groups
 with zero labels. Its response returns the new content ID/version and a map of
 old to new label-data IDs. New label rows get new IDs. Treat this response as a
 change of identities when updating client reservations and subsequent requests.
+By contrast, bulk chapter upload (`POST /chapters/upload`, `upload_v1` with
+`onConflict: "error" | "skip" | "replace"`) rejects intra-payload duplicate
+`chapter_num`s, skips existing numbers in `"skip"` mode, and in `"replace"` mode
+keeps `chapter_id` stable while appending a new `ChapterContent` revision
+(`max_version + 1`) via binary `COPY` **without** porting character-offset
+labels from the replaced revision. Raw `.txt` uploads (`UTF-8` / `UTF-16` BOM /
+`GB18030` fallback) are split and previewed client-side before converting to V1
+JSON upload payloads.
 
 Label-only streams operate against a label-data ID's content revision. They
 apply their operations in one transaction and roll back on failure. Keep range,

@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { createChaptersByUploadChaptersUploadPost } from "@/api/endpoints/default/default";
-import type { Novel } from "@/api/models";
+import { BodyCreateChaptersByUploadChaptersUploadPostOnConflict, type Novel } from "@/api/models";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -13,8 +13,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -23,12 +22,9 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { AlertCircleIcon, CheckCircleIcon } from "lucide-react";
-import {
-	getChapterUploadErrorMessage,
-	parseChapterUploadV1,
-	type ChapterUploadSummary,
-} from "./chapterUploadFile";
+import { AlertCircleIcon, AlertTriangleIcon, CheckCircleIcon } from "lucide-react";
+import { ChapterUploadFileField, useChapterUploadFile } from "./ChapterUploadFileField";
+import { getChapterUploadErrorMessage } from "./chapterUploadFile";
 
 type UploadChaptersDialogProps = {
 	novels: Novel[];
@@ -36,163 +32,82 @@ type UploadChaptersDialogProps = {
 	open: boolean;
 };
 
-type ChapterUploadFileFieldProps = {
-	allowClear?: boolean;
-	description?: string;
-	disabled: boolean;
-	file: File | null;
-	fileError: string | null;
-	fileInputKey: number;
-	id: string;
-	label?: string;
-	onClear?: () => void;
-	onFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-	summary: ChapterUploadSummary | null;
+type UploadSuccessResult = {
+	count: number;
+	mode: BodyCreateChaptersByUploadChaptersUploadPostOnConflict;
 };
 
-function useChapterUploadFile() {
-	const [file, setFile] = useState<File | null>(null);
-	const [fileError, setFileError] = useState<string | null>(null);
-	const [fileInputKey, setFileInputKey] = useState(0);
-	const [isParsing, setIsParsing] = useState(false);
-	const [summary, setSummary] = useState<ChapterUploadSummary | null>(null);
-	const parsingFileRef = useRef<File | null>(null);
+function isConflictMode(
+	value: string,
+): value is BodyCreateChaptersByUploadChaptersUploadPostOnConflict {
+	return (
+		value === BodyCreateChaptersByUploadChaptersUploadPostOnConflict.error ||
+		value === BodyCreateChaptersByUploadChaptersUploadPostOnConflict.skip ||
+		value === BodyCreateChaptersByUploadChaptersUploadPostOnConflict.replace
+	);
+}
 
-	function clearFile() {
-		parsingFileRef.current = null;
-		setFile(null);
-		setFileError(null);
-		setFileInputKey((current) => current + 1);
-		setIsParsing(false);
-		setSummary(null);
+function formatSuccessBanner(result: UploadSuccessResult): {
+	description: string;
+	title: string;
+} {
+	if (result.mode === "skip") {
+		if (result.count === 0) {
+			return {
+				description: "No new chapters to add (all chapters already existed).",
+				title: "No new chapters added",
+			};
+		}
+		return {
+			description: `${result.count} new ${result.count === 1 ? "chapter was" : "chapters were"} created (existing chapters were skipped).`,
+			title: "Chapters uploaded",
+		};
 	}
 
-	async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-		const selectedFile = event.currentTarget.files?.[0] ?? null;
-		parsingFileRef.current = selectedFile;
-		setFile(selectedFile);
-		setFileError(null);
-		setSummary(null);
-
-		if (selectedFile === null) {
-			setIsParsing(false);
-			return;
-		}
-
-		setIsParsing(true);
-		try {
-			const result = parseChapterUploadV1(await selectedFile.text());
-			if (parsingFileRef.current !== selectedFile) return;
-			if (!result.ok) {
-				setFileError(result.error);
-				return;
-			}
-			setSummary(result.summary);
-		} catch {
-			if (parsingFileRef.current === selectedFile) {
-				setFileError("The selected file could not be read.");
-			}
-		} finally {
-			if (parsingFileRef.current === selectedFile) setIsParsing(false);
-		}
+	if (result.mode === "replace") {
+		return {
+			description: `${result.count} ${result.count === 1 ? "chapter was" : "chapters were"} uploaded/updated successfully.`,
+			title: "Chapters uploaded",
+		};
 	}
 
 	return {
-		clearFile,
-		file,
-		fileError,
-		fileInputKey,
-		handleFileChange,
-		isParsing,
-		summary,
+		description: `${result.count} ${result.count === 1 ? "chapter was" : "chapters were"} created successfully.`,
+		title: "Chapters uploaded",
 	};
 }
 
-function UploadSummary({ file, summary }: { file: File; summary: ChapterUploadSummary }) {
-	return (
-		<Card>
-			<CardHeader>
-				<CardTitle className="truncate">{file.name}</CardTitle>
-				<CardDescription>V1 JSON chapter upload</CardDescription>
-			</CardHeader>
-			<CardContent>
-				<dl className="grid grid-cols-2 gap-4 text-sm">
-					<div className="flex flex-col gap-1">
-						<dt className="text-muted-foreground">Chapters</dt>
-						<dd className="font-medium">{summary.chapterCount}</dd>
-					</div>
-					<div className="flex flex-col gap-1">
-						<dt className="text-muted-foreground">Range</dt>
-						<dd className="font-medium">
-							{summary.minChapterNum}–{summary.maxChapterNum}
-						</dd>
-					</div>
-				</dl>
-			</CardContent>
-		</Card>
-	);
-}
-
-function ChapterUploadFileField({
-	allowClear = false,
-	description = "Choose a V1 JSON document containing between 1 and 10,000 chapters.",
-	disabled,
-	file,
-	fileError,
-	fileInputKey,
-	id,
-	label = "Chapter file",
-	onClear,
-	onFileChange,
-	summary,
-}: ChapterUploadFileFieldProps) {
-	return (
-		<>
-			<Field data-disabled={disabled} data-invalid={fileError !== null}>
-				<FieldLabel htmlFor={id}>{label}</FieldLabel>
-				<div className="flex items-center gap-2">
-					<Input
-						key={fileInputKey}
-						accept=".json,application/json"
-						aria-invalid={fileError !== null}
-						disabled={disabled}
-						id={id}
-						type="file"
-						onChange={onFileChange}
-					/>
-					{allowClear && file !== null && onClear !== undefined && (
-						<Button
-							type="button"
-							variant="outline"
-							disabled={disabled}
-							onClick={onClear}
-						>
-							Clear
-						</Button>
-					)}
-				</div>
-				<FieldDescription>{description}</FieldDescription>
-				{fileError !== null && <FieldError>{fileError}</FieldError>}
-			</Field>
-
-			{file !== null && summary !== null && <UploadSummary file={file} summary={summary} />}
-		</>
-	);
-}
-
 function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDialogProps) {
-	const { clearFile, file, fileError, fileInputKey, handleFileChange, isParsing, summary } =
-		useChapterUploadFile();
+	const {
+		clearFile,
+		customHeadingPattern,
+		file,
+		fileError,
+		fileInputKey,
+		getUploadPayloadFile,
+		handleFileChange,
+		isParsing,
+		setCustomHeadingPattern,
+		summary,
+		txtPreview,
+	} = useChapterUploadFile();
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [onConflict, setOnConflict] =
+		useState<BodyCreateChaptersByUploadChaptersUploadPostOnConflict>(
+			BodyCreateChaptersByUploadChaptersUploadPostOnConflict.error,
+		);
+	const [replaceConfirmed, setReplaceConfirmed] = useState(false);
 	const [selectedNovelId, setSelectedNovelId] = useState("");
 	const [submitError, setSubmitError] = useState<string | null>(null);
-	const [successCount, setSuccessCount] = useState<number | null>(null);
+	const [uploadResult, setUploadResult] = useState<UploadSuccessResult | null>(null);
 
 	function resetDialog() {
 		clearFile();
+		setOnConflict(BodyCreateChaptersByUploadChaptersUploadPostOnConflict.error);
+		setReplaceConfirmed(false);
 		setSelectedNovelId("");
 		setSubmitError(null);
-		setSuccessCount(null);
+		setUploadResult(null);
 	}
 
 	function handleOpenChange(nextOpen: boolean) {
@@ -206,20 +121,30 @@ function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDial
 		void handleFileChange(event);
 	}
 
+	function handleConflictModeChange(value: string) {
+		if (!isConflictMode(value)) return;
+		setOnConflict(value);
+		setReplaceConfirmed(false);
+		setSubmitError(null);
+	}
+
 	async function submit(event: React.SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (file === null || summary === null || selectedNovelId === "") return;
+		const payloadFile = getUploadPayloadFile();
+		if (payloadFile === null || summary === null || selectedNovelId === "") return;
+		if (onConflict === "replace" && !replaceConfirmed) return;
 
 		setIsSubmitting(true);
 		setSubmitError(null);
 		try {
 			const response = await createChaptersByUploadChaptersUploadPost({
-				file,
+				file: payloadFile,
 				novelId: selectedNovelId,
+				onConflict,
 				version: "v1",
 			});
 			if (response.status === 200) {
-				setSuccessCount(response.data.length);
+				setUploadResult({ count: response.data.length, mode: onConflict });
 				return;
 			}
 
@@ -236,26 +161,28 @@ function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDial
 		}
 	}
 
+	const successBanner = uploadResult !== null ? formatSuccessBanner(uploadResult) : null;
+	const requiresReplaceConfirm = onConflict === "replace" && !replaceConfirmed;
+
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent showCloseButton={!isSubmitting} className="sm:max-w-2xl">
+			<DialogContent
+				showCloseButton={!isSubmitting}
+				className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl"
+			>
 				<DialogHeader>
 					<DialogTitle>Upload chapters</DialogTitle>
 					<DialogDescription>
-						Select a novel and a V1 JSON file. All chapters will be created together.
+						Select a novel and a V1 JSON or raw .txt chapter file.
 					</DialogDescription>
 				</DialogHeader>
 
-				{successCount !== null ? (
+				{successBanner !== null ? (
 					<>
 						<Alert>
 							<CheckCircleIcon />
-							<AlertTitle>Chapters uploaded</AlertTitle>
-							<AlertDescription>
-								{successCount}{" "}
-								{successCount === 1 ? "chapter was" : "chapters were"} created
-								successfully.
-							</AlertDescription>
+							<AlertTitle>{successBanner.title}</AlertTitle>
+							<AlertDescription>{successBanner.description}</AlertDescription>
 						</Alert>
 						<DialogFooter>
 							<Button type="button" onClick={() => handleOpenChange(false)}>
@@ -299,14 +226,88 @@ function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDial
 								</Select>
 							</Field>
 
+							<Field data-disabled={isSubmitting}>
+								<FieldLabel htmlFor="chapter-upload-conflict-mode">
+									Existing chapters
+								</FieldLabel>
+								<Select
+									disabled={isSubmitting}
+									value={onConflict}
+									onValueChange={handleConflictModeChange}
+								>
+									<SelectTrigger
+										id="chapter-upload-conflict-mode"
+										className="w-full"
+									>
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent position="popper">
+										<SelectGroup>
+											<SelectItem value="error">
+												Fail if any chapter exists
+											</SelectItem>
+											<SelectItem value="skip">
+												Skip existing chapters
+											</SelectItem>
+											<SelectItem value="replace">
+												Replace existing chapters (new revision)
+											</SelectItem>
+										</SelectGroup>
+									</SelectContent>
+								</Select>
+								<FieldDescription>
+									Choose how to handle chapter numbers that already exist in this
+									novel.
+								</FieldDescription>
+							</Field>
+
+							{onConflict === "replace" && (
+								<Alert>
+									<AlertTriangleIcon />
+									<AlertTitle>Replacing existing chapters</AlertTitle>
+									<AlertDescription className="flex flex-col gap-3">
+										<p>
+											Matching chapter numbers will receive a new content
+											revision while keeping earlier revisions intact.
+											Existing character-offset labels will not carry over to
+											the replaced revision, and memory chapter ranges assume
+											matching chapter numbering.
+										</p>
+										<Field
+											orientation="horizontal"
+											data-disabled={isSubmitting}
+										>
+											<Checkbox
+												id="chapter-upload-replace-confirm"
+												checked={replaceConfirmed}
+												disabled={isSubmitting}
+												onCheckedChange={(checked) =>
+													setReplaceConfirmed(checked === true)
+												}
+											/>
+											<FieldLabel
+												htmlFor="chapter-upload-replace-confirm"
+												className="font-normal text-foreground"
+											>
+												I understand matching chapters will receive a new
+												revision without carrying over existing labels.
+											</FieldLabel>
+										</Field>
+									</AlertDescription>
+								</Alert>
+							)}
+
 							<ChapterUploadFileField
+								customHeadingPattern={customHeadingPattern}
 								disabled={isSubmitting}
 								file={file}
 								fileError={fileError}
 								fileInputKey={fileInputKey}
 								id="chapter-upload-file"
+								onCustomHeadingPatternChange={setCustomHeadingPattern}
 								onFileChange={onFileChange}
 								summary={summary}
+								txtPreview={txtPreview}
 							/>
 						</FieldGroup>
 
@@ -326,7 +327,8 @@ function UploadChaptersDialog({ novels, open, onOpenChange }: UploadChaptersDial
 									isSubmitting ||
 									file === null ||
 									summary === null ||
-									selectedNovelId === ""
+									selectedNovelId === "" ||
+									requiresReplaceConfirm
 								}
 							>
 								{isParsing

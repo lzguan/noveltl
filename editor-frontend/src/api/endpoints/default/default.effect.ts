@@ -541,7 +541,7 @@ export const ReadChaptersByNovelChaptersGet422Response = S.Struct({
 })
 
 /**
- * Create one or more chapters and their initial content versions atomically.
+ * Create or update chapters and their content versions atomically.
  *
  * Raises:
  *     400: The upload request cannot be processed.
@@ -550,9 +550,12 @@ export const ReadChaptersByNovelChaptersGet422Response = S.Struct({
  *     409: One or more chapter numbers already exist in this novel.
  * @summary Create Chapters By Upload
  */
+export const createChaptersByUploadChaptersUploadPostBodyOnConflictDefault = 'error';
+
 export const CreateChaptersByUploadChaptersUploadPostBody = S.Struct({
   "file": S.instanceOf(File),
   "novelId": S.String.check(S.isPattern(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)),
+  "onConflict": S.Literals(['error', 'skip', 'replace']).pipe(S.withDecodingDefaultType(Effect.succeed(createChaptersByUploadChaptersUploadPostBodyOnConflictDefault))),
   "version": S.Literal("v1")
 })
 

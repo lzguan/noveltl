@@ -49,6 +49,16 @@ function fileWithText(contents: string, name = "chapters.json") {
 	return file;
 }
 
+function txtFileWithText(contents: string, name = "novel.txt") {
+	const bytes = new TextEncoder().encode(contents);
+	const file = new File([bytes], name, { type: "text/plain" });
+	Object.defineProperty(file, "arrayBuffer", {
+		configurable: true,
+		value: () => Promise.resolve(bytes.buffer),
+	});
+	return file;
+}
+
 function renderDialog(onCreated = vi.fn(), onOpenChange = vi.fn()) {
 	return render(
 		<MemoryRouter>
@@ -308,5 +318,42 @@ describe("CreateNovelDialog", () => {
 			novelId: createdNovel.novelId,
 			version: "v1",
 		});
+	});
+
+	it("previews and uploads a raw .txt chapter file as V1 JSON after creating the novel", async () => {
+		const onCreated = vi.fn();
+		const onOpenChange = vi.fn();
+		renderDialog(onCreated, onOpenChange);
+
+		const file = txtFileWithText(
+			"第1章 启程\n踏上旅途。\n\n第2章 相遇\n新的伙伴。",
+			"story.txt",
+		);
+
+		fireEvent.change(await screen.findByLabelText("Title"), {
+			target: { value: "Test Novel" },
+		});
+		await openSelect("Language");
+		fireEvent.click(await screen.findByRole("option", { name: "Japanese" }));
+		fireEvent.change(screen.getByLabelText("Chapter file (optional)"), {
+			target: { files: [file] },
+		});
+
+		expect(await screen.findByText("第1章 启程")).toBeVisible();
+		expect(screen.getByText("第2章 相遇")).toBeVisible();
+		fireEvent.click(screen.getByRole("button", { name: "Create novel" }));
+
+		await waitFor(() => expect(createChaptersByUploadChaptersUploadPost).toHaveBeenCalled());
+		const submitted = vi.mocked(createChaptersByUploadChaptersUploadPost).mock.calls[0][0];
+		expect(submitted.novelId).toBe(createdNovel.novelId);
+		expect(submitted.version).toBe("v1");
+		expect(submitted.file).toBeInstanceOf(File);
+		if (!(submitted.file instanceof File)) {
+			throw new Error("Expected uploaded payload to be a File");
+		}
+		expect(submitted.file.name).toBe("story.json");
+		expect(submitted.file.type).toBe("application/json");
+		expect(onCreated).toHaveBeenCalledWith(createdNovel);
+		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 });

@@ -188,14 +188,10 @@ async def collect(context: ActionTaskContext) -> None:
 
 
 async def finalize(context: ActionTaskContext) -> StepSoftFail | None:
-    stage, config = await _stage(context)
+    stage, _ = await _stage(context)
     store = get_async_object_store()
     types = await stage_types(context.db, stage)
-    return (
-        await finalize_batch_attempt(
-            context, stage=stage, store=store, types=types, client=get_batch_client(config.model)
-        )
-    ).soft_fail
+    return (await finalize_batch_attempt(context, stage=stage, store=store, types=types)).soft_fail
 
 
 async def recover(context: ActionTaskContext) -> None:

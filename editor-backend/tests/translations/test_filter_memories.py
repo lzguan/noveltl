@@ -5,13 +5,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from src.files.access import fetch_file
 from src.files.models import StoredFile
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType, PluginName, ReviewStatus
 from src.novels.models import Chapter, ChapterContent
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.actions.configs import FilterMemoriesConfig, MemoryFilterCategory
 from src.translations.actions.filter_memories import classify_memory_category, filter_chapter_memories
 from src.translations.jsonl import aiter_translation_records
@@ -420,7 +420,7 @@ async def test_filter_memories_stage_reads_db_associations_caps_summaries_and_pr
         assert translate_task is not None
         assert translate_task.status == State.READY
 
-    records = [record async for record in aiter_translation_records(fetch_file(store, stored))]
+    records = [record async for record in aiter_translation_records(fetch_stored_file(store, stored))]
     chapter_records = [record for record in records if isinstance(record, ChapterRecord)]
     memory_records = [record for record in records if isinstance(record, MemoriesRecord)]
     assert len(chapter_records) == 1
@@ -431,85 +431,3 @@ async def test_filter_memories_stage_reads_db_associations_caps_summaries_and_pr
     # hero appearance dropped by default categories; other_gender unmentioned;
     # rejected_term_mem dropped because its only linked term is REJECTED.
     assert kept_ids == {summary_ch2.memory_id, hero_gender.memory_id, alias_mem.memory_id}
-
-
-async def test_filter_memories_skips_glossary_association_query_when_batch_has_no_glossary_memories(
-    async_test_db: AsyncSession,
-    sample_scenario: DatabaseScenario,
-    testing_async_session_local: async_sessionmaker[AsyncSession],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from sqlalchemy import event
-
-    novel = sample_scenario.novels["novel_1"]
-    group = MemoryGroup(novel_id=novel.novel_id, memory_group_name="No glossary", memory_language=novel.language_code)
-    async_test_db.add(group)
-    await async_test_db.flush()
-
-    ch3 = Chapter(novel_id=novel.novel_id, chapter_num=3, chapter_title="Chapter 3")
-    async_test_db.add(ch3)
-    await async_test_db.flush()
-    async_test_db.add(ChapterContent(chapter_id=ch3.chapter_id, chapter_content_text="Body", chapter_content_version=1))
-    async_test_db.add(
-        Memory(
-            memory_group_id=group.memory_group_id,
-            memory_type=MemoryType.SUMMARY,
-            memory_content="Only continuity",
-            memory_start_num=2,
-            creator_type=Creator.AGENT,
-            plugin_name="continuity",
-        )
-    )
-    await async_test_db.flush()
-
-    job_id = await create_job(
-        async_test_db,
-        TranslationJobCreate.model_validate(
-            {
-                "novel_id": novel.novel_id,
-                "config": {"batch_size": 10, "start_chapter_num": 3, "end_chapter_num": 4},
-                "inputs": {"memories": {"type": "memories", "memory_group_id": str(group.memory_group_id)}},
-                "stages": [
-                    {"action": "filter_memories", "config": {"only_mentioned_terms": True}},
-                    {"action": "translate", "config": {"model": "qwen-plus"}},
-                ],
-            }
-        ),
-    )
-    tasks = list(
-        await async_test_db.scalars(
-            select(TranslationTask)
-            .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
-            .where(TranslationStage.job_id == job_id)
-            .order_by(TranslationStage.stage_num)
-        )
-    )
-    load_task_id, filter_task_id, _ = (task.task_id for task in tasks)
-    await async_test_db.commit()
-
-    store = MemoryObjectStore()
-    monkeypatch.setattr(
-        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
-        lambda: testing_async_session_local,
-    )
-    monkeypatch.setattr("src.translations.actions.load_inputs.get_async_object_store", lambda: store)
-    monkeypatch.setattr("src.translations.actions.filter_memories.get_async_object_store", lambda: store)
-    monkeypatch.setattr(step_task(FILTER_MEMORIES_FILTER), "kiq", AsyncMock())
-    monkeypatch.setattr(step_task(TRANSLATE_PREPARE), "kiq", AsyncMock())
-
-    await load_inputs_step(load_task_id)
-
-    glossary_queries: list[str] = []
-
-    def record_query(conn, cursor, statement, parameters, context, executemany):
-        if "glossary_associations" in statement:
-            glossary_queries.append(statement)
-
-    engine = testing_async_session_local.kw["bind"]
-    event.listen(engine.sync_engine, "before_cursor_execute", record_query)
-    try:
-        await filter_memories_step(filter_task_id)
-    finally:
-        event.remove(engine.sync_engine, "before_cursor_execute", record_query)
-
-    assert glossary_queries == []

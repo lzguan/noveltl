@@ -58,6 +58,3 @@ class BatchJobClient(Protocol):
     def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
         """Stream provider-side batch error file bytes when the provider separates them from output."""
         ...
-
-    async def cleanup_batch_job(self, job_id: BatchJobId) -> None:
-        return None

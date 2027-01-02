@@ -65,7 +65,6 @@ _COLLECT_LEASE_SECONDS = 300
 _FINALIZE_LEASE_SECONDS = 300
 _RECOVER_LEASE_SECONDS = 300
 _TITLE_LINE_RE = re.compile(r"^\s*<title>(.*?)</title>\s*(?:\r?\n|$)", re.IGNORECASE)
-_UNCLOSED_TITLE_LINE_RE = re.compile(r"^\s*<title>([^\r\n<]+?)\s*\r?\n\s*\r?\n", re.IGNORECASE)
 _MIN_AUTO_OUTPUT_TOKENS = 2048
 _MAX_AUTO_OUTPUT_TOKENS = 16384
 _AUTO_OUTPUT_TOKENS_PER_CHAR = 2.5
@@ -94,8 +93,6 @@ def _resolve_presence_penalty(model: ModelName, configured: float | None) -> flo
 
 def _build_chapter_record(result: BatchItemSuccess[TranslationDataKey]) -> ChapterRecord:
     match = _TITLE_LINE_RE.match(result.text)
-    if match is None:
-        match = _UNCLOSED_TITLE_LINE_RE.match(result.text)
     if match is None:
         translated_title, translated_body = None, result.text
     else:
@@ -237,12 +234,10 @@ async def collect(context: ActionTaskContext) -> None:
 
 
 async def finalize(context: ActionTaskContext) -> StepSoftFail | None:
-    stage, config = await _stage(context)
+    stage, _ = await _stage(context)
     store = get_async_object_store()
     types = await stage_types(context.db, stage)
-    result = await finalize_batch_attempt(
-        context, stage=stage, store=store, types=types, client=get_batch_client(config.model)
-    )
+    result = await finalize_batch_attempt(context, stage=stage, store=store, types=types)
     await stage_chapter_records(context.db, stage.job_id, stage.stage_id, result.records)
     return result.soft_fail
 

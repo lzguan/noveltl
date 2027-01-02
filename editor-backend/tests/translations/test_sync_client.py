@@ -185,21 +185,3 @@ async def test_extra_provider_fields_are_forwarded_in_request_body() -> None:
             "enable_thinking": False,
         }
     ]
-
-
-async def test_cleanup_batch_job_deletes_only_sync_batch_objects() -> None:
-    from src.translations.clients.batch_jobs import BatchJobId
-
-    store = MemoryObjectStore()
-    client = _client(lambda request: httpx2.Response(200, json=_completion("ok")), store)
-    job_id = await client.create_batch_job(as_async_iter([_line(1, "hello")]))
-    store.objects["translations/keep-me"] = b"keep"
-
-    assert job_id in store.objects
-    await client.cleanup_batch_job(job_id)
-    assert job_id not in store.objects
-
-    # Idempotent when already deleted and ignores non-sync-batch keys.
-    await client.cleanup_batch_job(job_id)
-    await client.cleanup_batch_job(BatchJobId("translations/keep-me"))
-    assert store.objects["translations/keep-me"] == b"keep"

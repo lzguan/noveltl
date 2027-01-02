@@ -278,7 +278,7 @@ async def insert_label_data(
     cols = [k for k, _ in data]
 
     vals = select(*[literal(v) for _, v in data])
-    vals = label_data_mod_access_insert(vals, current_user, label_group_id, request.chapter_content_id)
+    vals = label_data_mod_access_insert(vals, current_user, label_group_id)
     stmt = insert(models.LabelData).from_select(cols, vals).returning(models.LabelData)
     try:
         result = await db.execute(stmt)

@@ -24,14 +24,12 @@ export type EditorData =
 			empty: false;
 	  };
 
-export type LoadingPayload = EditorData;
-
 export function useEditorState() {
 	const [data, dataRef, commitData] = useSyncState<EditorData>({ empty: true });
 	const [modeState, modeRef, commitModeState] = useSyncState<EditorMode>("view");
 
 	const setLoading = useCallback(
-		(val: LoadingPayload) => {
+		(val: EditorData) => {
 			dataRef.current = val;
 			commitData();
 		},

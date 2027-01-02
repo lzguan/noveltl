@@ -33,7 +33,6 @@ class RecordingAsyncS3Client:
         self.uploaded_parts: list[dict[str, Any]] = []
         self.completed_uploads: list[dict[str, Any]] = []
         self.aborted_uploads: list[dict[str, Any]] = []
-        self.deleted_objects: list[dict[str, Any]] = []
         self.objects: dict[tuple[str, str], bytes] = {}
         self.response_body: AsyncBody | None = None
         self.open_clients = 0
@@ -61,10 +60,6 @@ class RecordingAsyncS3Client:
     async def get_object(self, **kwargs: Any) -> dict[str, AsyncBody]:
         self.response_body = AsyncBody(self.objects[(kwargs["Bucket"], kwargs["Key"])])
         return {"Body": self.response_body}
-
-    async def delete_object(self, **kwargs: Any) -> None:
-        self.deleted_objects.append(kwargs)
-        self.objects.pop((kwargs["Bucket"], kwargs["Key"]), None)
 
 
 @pytest.fixture
@@ -187,17 +182,4 @@ def test_fetch_closes_response_when_consumer_stops_early(
 
     assert asyncio.run(run()) == b"ab"
     assert client.response_body is not None and client.response_body.closed
-    assert client.open_clients == 0
-
-
-def test_delete_calls_delete_object_and_closes_client(
-    object_store: tuple[AioS3ObjectStore, RecordingAsyncS3Client],
-) -> None:
-    store, client = object_store
-    client.objects[("noveltl", "translations/sync-batches/abc.jsonl")] = b"data"
-
-    asyncio.run(store.delete("translations/sync-batches/abc.jsonl"))
-
-    assert client.deleted_objects == [{"Bucket": "noveltl", "Key": "translations/sync-batches/abc.jsonl"}]
-    assert ("noveltl", "translations/sync-batches/abc.jsonl") not in client.objects
     assert client.open_clients == 0

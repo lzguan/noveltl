@@ -1,10 +1,8 @@
 import hashlib
 import re
 import uuid
-import zlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
-from typing import BinaryIO
 
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,7 +30,7 @@ class UploadedFile:
 
 async def upload_file(
     store: AsyncObjectStore,
-    content: BinaryIO,
+    content: AsyncIterable[bytes],
     *,
     storage_name: str,
     bucket: str,
@@ -53,7 +51,9 @@ async def upload_file(
         content_type=content_type,
         content_encoding=content_encoding,
     ) as writer:
-        while chunk := content.read(_COPY_CHUNK_SIZE):
+        async for chunk in content:
+            if not chunk:
+                continue
             digest.update(chunk)
             byte_size += len(chunk)
             await writer.write(chunk)
@@ -101,47 +101,7 @@ async def get_file(db: AsyncSession, file_id: uuid.UUID) -> StoredFile:
 async def fetch_file(
     store: AsyncObjectStore,
     stored_file: StoredFile,
-    *,
-    chunk_size: int = _COPY_CHUNK_SIZE,
 ) -> AsyncIterator[bytes]:
     """Fetch a recorded file's content from object storage."""
-    if chunk_size <= 0:
-        raise ValueError("chunk_size must be positive")
-    if stored_file.content_encoding is None:
-        async for chunk in store.fetch(stored_file.object_key, chunk_size=chunk_size):
-            yield chunk
-        return
-    if stored_file.content_encoding != "gzip":
-        raise ValueError(f"Unsupported content_encoding: {stored_file.content_encoding!r}")
-
-    seen_bytes = False
-    decomp = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
-    async for chunk in store.fetch(stored_file.object_key, chunk_size=chunk_size):
-        if not chunk:
-            continue
-        seen_bytes = True
-        pending = chunk
-        while pending:
-            if decomp.eof:
-                decomp = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
-            out = decomp.decompress(pending, chunk_size)
-            if out:
-                yield out
-            while decomp.unconsumed_tail:
-                out = decomp.decompress(decomp.unconsumed_tail, chunk_size)
-                if out:
-                    yield out
-            if decomp.eof:
-                tail = decomp.flush()
-                if tail:
-                    yield tail
-                pending = decomp.unused_data
-            else:
-                pending = b""
-
-    if seen_bytes:
-        tail = decomp.flush()
-        if tail:
-            yield tail
-        if not decomp.eof:
-            raise ValueError("Truncated gzip stream")
+    async for chunk in store.fetch(stored_file.object_key, chunk_size=_COPY_CHUNK_SIZE):
+        yield chunk

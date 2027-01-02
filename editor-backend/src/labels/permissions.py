@@ -106,32 +106,12 @@ def label_data_mod_access_select[T: Select[*tuple[Any, ...]]](
     return q.where(exists(q_exists_chapter_content)).where(exists(q_exists_label_group))
 
 
-def label_data_mod_access_insert[T: Select[*tuple[Any, ...]]](
-    q: T,
-    current_user: User,
-    label_group_id: uuid.UUID,
-    chapter_content_id: uuid.UUID,
-) -> T:
+def label_data_mod_access_insert[T: Select[*tuple[Any, ...]]](q: T, current_user: User, label_group_id: uuid.UUID) -> T:
     """
     Takes a select statement used for an insert from select statement for label datas and returns a select statement for a label data that restricts permissions on q.
     """
     lg_alias = aliased(LabelGroup)
-    cc_alias = aliased(novel_models.ChapterContent)
-    ch_alias = aliased(novel_models.Chapter)
-    q_exists_chapter_content = (
-        select(cc_alias.chapter_content_id)
-        .join(ch_alias, ch_alias.chapter_id == cc_alias.chapter_id)
-        .where(
-            cc_alias.chapter_content_id == chapter_content_id,
-            ch_alias.novel_id == lg_alias.novel_id,
-        )
-        .correlate(lg_alias)
-    )
-    q_exists_label_group = (
-        select(lg_alias.label_group_id)
-        .where(lg_alias.label_group_id == label_group_id)
-        .where(exists(q_exists_chapter_content))
-    )
+    q_exists_label_group = select(lg_alias.label_group_id).where(lg_alias.label_group_id == label_group_id)
     q_exists_label_group = label_group_mod_access_select(
         q_exists_label_group,
         current_user,

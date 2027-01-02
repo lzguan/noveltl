@@ -1,7 +1,6 @@
 import json
 from collections.abc import AsyncIterable, AsyncIterator
 from datetime import UTC, datetime, timedelta
-from io import BytesIO
 from unittest.mock import AsyncMock
 from uuid import UUID
 
@@ -10,15 +9,15 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
 
-from src.files.access import fetch_file, insert_file, upload_file
+from src.files.access import insert_file, upload_file
 from src.files.models import StoredFile
 from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.conventions.types import ConventionCategory
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.clients.batch_jobs import (
-    BatchJobClient,
     BatchJobComplete,
     BatchJobFailed,
     BatchJobId,
@@ -88,7 +87,7 @@ def queued_tasks(monkeypatch: pytest.MonkeyPatch) -> dict[str, AsyncMock]:
     return queued
 
 
-class FakeBatchClient(BatchJobClient):
+class FakeBatchClient:
     def __init__(self) -> None:
         self.uploads: list[bytes] = []
         self.polled: list[BatchJobId] = []
@@ -231,7 +230,7 @@ async def make_job(
     if loaded:
         uploaded = await upload_file(
             store,
-            BytesIO(b"".join(encode_translation_record(record) for record in records)),
+            as_async_iter([b"".join(encode_translation_record(record) for record in records)]),
             storage_name="test",
             bucket="test",
             namespace="translations",
@@ -281,7 +280,7 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
     assert task.output_file_id is None and task.claim_token is None
     stored = await async_test_db.get(StoredFile, attempt.request_file_id)
     assert stored is not None
-    assert b"".join([chunk async for chunk in fetch_file(worker, stored)]) == b'{"encoded_by_adapter":true}\n' * len(
+    assert b"".join([chunk async for chunk in fetch_stored_file(worker, stored)]) == b'{"encoded_by_adapter":true}\n' * len(
         chapter_ids
     )
     assert {item.key for item in recording_codec.items} == {
@@ -583,7 +582,7 @@ async def test_finalize_publishes_only_the_complete_state_after_translation(
     stored = await async_test_db.get(StoredFile, task.output_file_id)
     assert stored is not None
     # The output is the full state: untouched streams copied forward, then the translated chapters.
-    assert [record async for record in aiter_translation_records(fetch_file(worker, stored))] == [
+    assert [record async for record in aiter_translation_records(fetch_stored_file(worker, stored))] == [
         *(record for record in records if isinstance(record, MemoriesRecord)),
         *(
             ChapterRecord(chapter_id=chapter_id, stream="chapter", payload="Texte traduit — français")
@@ -620,7 +619,7 @@ async def test_prepare_and_finalize_translate_chapter_titles(
     ).one()
     uploaded = await upload_file(
         worker,
-        BytesIO(b"".join(encode_translation_record(record) for record in titled_records)),
+        as_async_iter([b"".join(encode_translation_record(record) for record in titled_records)]),
         storage_name="test",
         bucket="test",
         namespace="translations",
@@ -706,26 +705,3 @@ async def test_prepare_and_finalize_translate_chapter_titles(
     assert staged_rows[chapter_ids[0]] == ("First Meeting on a Snowy Night", "Translated body.")
     if len(chapter_ids) > 1:
         assert staged_rows[chapter_ids[1]] == (None, "Untitled body.")
-
-
-def test_build_chapter_record_parses_closed_and_unclosed_title_tags() -> None:
-    from src.translations.actions.translate import _build_chapter_record
-    from src.translations.codecs.batch_lines import BatchItemSuccess
-
-    key = TranslationDataKey(UUID(int=1), "chapter")
-
-    closed = _build_chapter_record(BatchItemSuccess(key=key, text="<title>Proper Title</title>\n\nBody text."))
-    assert closed.title == "Proper Title"
-    assert closed.payload == "Body text."
-
-    unclosed = _build_chapter_record(
-        BatchItemSuccess(key=key, text="<title>Mutated Lingzhi for Longevity?\n\nYu Ke looked up.")
-    )
-    assert unclosed.title == "Mutated Lingzhi for Longevity?"
-    assert unclosed.payload == "Yu Ke looked up."
-
-    no_blank_line = _build_chapter_record(
-        BatchItemSuccess(key=key, text="<title>No blank line\nImmediate next line.")
-    )
-    assert no_blank_line.title is None
-    assert no_blank_line.payload == "<title>No blank line\nImmediate next line."

@@ -8,11 +8,11 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.files.access import fetch_file
 from src.files.dependencies import get_async_object_store
 from src.files.models import StoredFile
 from src.novels.models import Novel
 from src.novels.permissions import novel_mod_access_select
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.jsonl import aiter_jsonl_lines, aiter_translation_records
 from src.translations.models import (
     TranslationBatch,
@@ -265,7 +265,7 @@ async def read_translation_task_failures(
 
         if partial_file_id is not None and (partial_file := files_by_id.get(partial_file_id)) is not None:
             try:
-                async for record in aiter_translation_records(fetch_file(store, partial_file)):
+                async for record in aiter_translation_records(fetch_stored_file(store, partial_file)):
                     chapter_num = chapter_nums_by_id.get(record.chapter_id)
                     if chapter_num is not None:
                         salvaged_nums.add(chapter_num)
@@ -280,7 +280,7 @@ async def read_translation_task_failures(
 
         if error_file_id is not None and (error_file := files_by_id.get(error_file_id)) is not None:
             try:
-                async for line in aiter_jsonl_lines(fetch_file(store, error_file)):
+                async for line in aiter_jsonl_lines(fetch_stored_file(store, error_file)):
                     errors.append(_parse_failure_error_entry(line, chapter_nums_by_id))
             except Exception as exc:
                 logger.warning(

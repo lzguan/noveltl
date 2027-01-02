@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from src.files.access import fetch_file
 from src.files.models import StoredFile
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.conventions.models import TranslationConvention
@@ -17,6 +16,7 @@ from src.memory.plugins.translations.models import TermTranslation
 from src.memory.types import Creator, MemoryType, ReviewStatus
 from src.novels.models import Chapter, ChapterContent
 from src.translations.actions.actions import ActionTaskContext, TaskSnapshot
+from src.translations.actions.common.files import _decompress_gzip, fetch_stored_file, store_lines
 from src.translations.actions.common.inputs import iter_initial_records
 from src.translations.actions.configs import LoadInputsConfig
 from src.translations.jsonl import aiter_translation_records
@@ -101,7 +101,7 @@ async def _run_loader(
     assert loader.status == State.COMPLETE and loader.output_file_id is not None
     stored = await db.get(StoredFile, loader.output_file_id)
     assert stored is not None
-    records = [record async for record in aiter_translation_records(fetch_file(store, stored))]
+    records = [record async for record in aiter_translation_records(fetch_stored_file(store, stored))]
     return records, chapter_ids, following, dispatch
 
 
@@ -371,12 +371,11 @@ async def test_iter_initial_records_releases_db_transaction_before_yielding(
     assert seen_streams == {"chapter", "memories", "terms", "conventions"}
 
 
-async def test_store_lines_gzips_and_round_trips_through_fetch_file(
+async def test_store_lines_gzips_and_round_trips_through_fetch_stored_file(
     async_test_db: AsyncSession,
     sample_scenario: DatabaseScenario,
 ) -> None:
     from src.lib.aiter import as_async_iter
-    from src.translations.actions.common.files import store_lines
 
     request = _request(sample_scenario, {"action": "translate", "config": {"model": "qwen-plus"}})
     job_id = await create_job(async_test_db, request)
@@ -399,4 +398,47 @@ async def test_store_lines_gzips_and_round_trips_through_fetch_file(
     assert stored is not None
     assert stored.content_encoding == "gzip"
     assert store.objects[stored.object_key].startswith(b"\x1f\x8b")
-    assert b"".join([chunk async for chunk in fetch_file(store, stored)]) == b"".join(payload_lines)
+    assert b"".join([chunk async for chunk in fetch_stored_file(store, stored)]) == b"".join(payload_lines)
+
+
+async def test_decompress_gzip_handles_bounded_chunks_multi_member_and_errors() -> None:
+    import gzip
+    import hashlib
+    from uuid import uuid4
+
+    from src.lib.aiter import as_async_iter
+    from test_support.aiter import alist
+
+    payload_a = (b'{"chapter":1,"text":"' + b"repeat-" * 1000 + b'"}\n') * 3
+    payload_b = b'{"chapter":2,"text":"second member"}\n'
+    gz_a = gzip.compress(payload_a, mtime=0)
+    gz_b = gzip.compress(payload_b, mtime=0)
+    compressed = gz_a + gz_b
+
+    # Small input and output chunks exercise unconsumed_tail draining and mid-chunk multi-member boundary.
+    small_input = as_async_iter(compressed[i : i + 64] for i in range(0, len(compressed), 64))
+    chunks = await alist(_decompress_gzip(small_input, max_chunk_size=64))
+    assert b"".join(chunks) == payload_a + payload_b
+    assert all(len(chunk) <= 64 for chunk in chunks)
+
+    # Member-aligned chunks exercise member 2 starting on a fresh chunk after EOF.
+    aligned_chunks = await alist(_decompress_gzip(as_async_iter([gz_a, gz_b]), max_chunk_size=64))
+    assert b"".join(aligned_chunks) == payload_a + payload_b
+
+    with pytest.raises(ValueError, match="Truncated gzip stream"):
+        await alist(_decompress_gzip(as_async_iter([gz_a[:-6]]), max_chunk_size=16))
+
+    store = MemoryObjectStore()
+    unknown_file = StoredFile(
+        file_id=uuid4(),
+        storage_name="default",
+        bucket="noveltl",
+        object_key="translations/brotli",
+        content_type="application/jsonl",
+        content_encoding="br",
+        byte_size=4,
+        sha256=hashlib.sha256(b"data").hexdigest(),
+    )
+    store.objects[unknown_file.object_key] = b"data"
+    with pytest.raises(ValueError, match="Unsupported content_encoding"):
+        await alist(fetch_stored_file(store, unknown_file))

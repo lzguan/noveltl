@@ -1,6 +1,5 @@
 import json
 from datetime import timedelta
-from io import BytesIO
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
@@ -12,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from src.auth.utils import create_user_access_token
 from src.files.access import insert_file, upload_file
+from src.lib.aiter import as_async_iter
 from src.novels.models import Chapter, ChapterContent
 from src.translations.jsonl import encode_translation_record
 from src.translations.models import (
@@ -235,7 +235,7 @@ async def test_read_translation_task_failures_maps_chapters_and_enforces_scope(
 
     partial_upload = await upload_file(
         store,
-        BytesIO(encode_translation_record(ChapterRecord(chapter_id=ch1.chapter_id, stream="chapter", payload="ok"))),
+        as_async_iter([encode_translation_record(ChapterRecord(chapter_id=ch1.chapter_id, stream="chapter", payload="ok"))]),
         storage_name="test",
         bucket="test",
         namespace="translations",
@@ -255,7 +255,7 @@ async def test_read_translation_task_failures_maps_chapters_and_enforces_scope(
     ]
     error_upload = await upload_file(
         store,
-        BytesIO(b"\n".join(error_lines) + b"\n"),
+        as_async_iter([b"\n".join(error_lines) + b"\n"]),
         storage_name="test",
         bucket="test",
         namespace="translations",

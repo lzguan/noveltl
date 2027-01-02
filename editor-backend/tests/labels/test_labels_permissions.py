@@ -170,25 +170,12 @@ def test_label_data_mod_access_insert(test_db: Session, label_access_scenario: D
         ("viewer", "with_editor", False),
         ("outsider", "with_editor", False),
     ):
-        group = s.label_groups[group_key]
-        chapter_content_id = _label_data(s, group).chapter_content_id
         q = label_data_mod_access_insert(
             select(literal(1)),
             s.users[user_key],
-            group.label_group_id,
-            chapter_content_id,
+            s.label_groups[group_key].label_group_id,
         )
         assert (test_db.execute(q).scalar_one_or_none() == 1) is expected, (user_key, group_key)
-
-    # Cross-novel chapter content must be rejected even for the owner of both novels.
-    other_content_id = _label_data(s, s.label_groups["with_editor"]).chapter_content_id
-    cross_novel_q = label_data_mod_access_insert(
-        select(literal(1)),
-        s.users["owner"],
-        s.label_groups["private"].label_group_id,
-        other_content_id,
-    )
-    assert test_db.execute(cross_novel_q).scalar_one_or_none() is None
 
 
 def test_label_mod_access_update(test_db: Session, label_access_scenario: DatabaseScenario) -> None:

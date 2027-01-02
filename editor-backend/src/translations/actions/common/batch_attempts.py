@@ -6,10 +6,11 @@ from uuid import UUID
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.files.access import fetch_file, get_file
+from src.files.access import get_file
 from src.files.async_storage import AsyncObjectStore
 from src.files.models import StoredFile
 from src.translations.actions.actions import ActionTaskContext
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.clients.batch_jobs import (
     BatchJobClient,
     BatchJobComplete,
@@ -116,7 +117,7 @@ async def iter_attempt_records(
 ) -> AsyncIterator[TranslationRecord]:
     for attempt in attempts:
         if attempt.attempt_output_file is not None:
-            async for record in aiter_translation_records(fetch_file(store, attempt.attempt_output_file)):
+            async for record in aiter_translation_records(fetch_stored_file(store, attempt.attempt_output_file)):
                 yield record
 
 
@@ -137,7 +138,7 @@ async def submit_batch_attempt(
     stored_file = await get_file(context.db, attempt.request_file_id)
     await context.db.commit()
 
-    job_id = await client.create_batch_job(fetch_file(store, stored_file))
+    job_id = await client.create_batch_job(fetch_stored_file(store, stored_file))
     if not job_id:
         raise ValueError("Batch client returned an empty job ID")
 

@@ -1,6 +1,5 @@
 import gzip
 from datetime import UTC, datetime
-from io import BytesIO
 from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from scripts.export_db import dump_translation_jobs
 from src.files.access import insert_file, upload_file
+from src.lib.aiter import as_async_iter
 from src.translations.jsonl import encode_translation_record
 from src.translations.models import (
     TranslationBatch,
@@ -44,7 +44,7 @@ async def test_export_db_handles_deleted_chapters_without_key_error(
     )
     uploaded = await upload_file(
         store,
-        BytesIO(raw),
+        as_async_iter([raw]),
         storage_name="default",
         bucket="noveltl",
         namespace="translations",

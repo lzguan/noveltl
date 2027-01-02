@@ -94,7 +94,7 @@ into its typed config. Untouched streams pass through unchanged.
 | Action | Inputs | Outputs | Notes |
 | --- | --- | --- | --- |
 | `load_inputs` | none | `chapter` + declared streams | Snapshots pinned chapters, memories, terms, conventions from Postgres |
-| `filter_memories` | `chapter`, `memories` | `memories` | Deterministic single-step filter (`READY → FINALIZING → COMPLETE`) using [marks.py](../../editor-backend/src/memory/plugins/glossary/marks.py); drops unlinked glossary memories and enforces `require_all_relation_terms` on non-alias relations when `only_mentioned_terms=True` (`definitions` excluded from default categories); queries `TranslationJobChapter` when `event_lookback_chapters` is set and scopes `GlossaryAssociation` / `GlossaryTerm` queries to distinct glossary `memory_id`s in the batch (skipping the query when none) |
+| `filter_memories` | `chapter`, `memories` | `memories` | Deterministic single-step filter (`READY → FINALIZING → COMPLETE`) using [marks.py](../../editor-backend/src/memory/plugins/glossary/marks.py); drops unlinked glossary memories and enforces `require_all_relation_terms` on non-alias relations when `only_mentioned_terms=True` (`definitions` excluded from default categories); queries `TranslationJobChapter` / `GlossaryAssociation` / `GlossaryTerm` when `event_lookback_chapters` or `only_mentioned_terms` is enabled |
 | `prune_memories` | `chapter`, `memories` | `memories` | LLM batch index-selection pruner (uses JSON + `index` via `format_memories`) |
 | `translate` | `chapter`; optional `memories`, `terms`, `conventions` | `chapter` | LLM batch translator (compact bullet memories via `format_memories_for_translation`, chapter-scaled auto `max_output_tokens` in `2048..16384`, auto `presence_penalty=0.2` for Qwen models when unset); `finalize` stages outputs into `TranslationChapterOutput` |
 
@@ -114,10 +114,11 @@ the previous stage's file (`resolve_inputs`), filters to declared inputs
 (`select_streams`, `group_by_chapter`), and writes untouched streams plus its
 own (`output_records`), validated by `validate_output_records` (logical key
 `(chapter_id, stream)`). **Exhaust the iterator before publishing**;
-completeness is checked at the end. `store_lines` is the single spool-and-upload
-path and streams JSONL through gzip (`content_encoding="gzip"`, `mtime=0`);
-`fetch_file` transparently decompresses gzip while remaining backward-compatible
-with legacy uncompressed (`content_encoding=None`) artifacts.
+completeness is checked at the end. [files.py](../../editor-backend/src/translations/actions/common/files.py)
+owns both sides of artifact compression: `store_lines` streams JSONL through
+gzip directly into `upload_file(..., content_encoding="gzip")` (no temp file),
+and `fetch_stored_file` transparently decompresses `"gzip"` while passing
+legacy uncompressed (`content_encoding=None`) artifacts through unchanged.
 
 - `TermsRecord` holds an exact source-form → translation map; `ConventionsRecord`
   holds category/title/rule/rationale entries. `TermsInput` and
@@ -136,10 +137,8 @@ with legacy uncompressed (`content_encoding=None`) artifacts.
   in `iter_initial_records` (and matched by `TermsInput` / `filter_memories`).
   When `title` is non-empty, `translate.prepare` instructs the model to emit
   `<title>...</title>` on the first line followed by a blank line and body;
-  `translate.collect` parses `<title>...</title>` (with a fallback for an
-  unclosed single-line `<title>...` followed by a blank line) into
-  `ChapterRecord.title` (clamped to `MAX_CHAPTER_TITLE_LEN`, falling back to
-  `None` if omitted).
+  `translate.collect` parses `<title>...</title>` into `ChapterRecord.title`
+  (clamped to `MAX_CHAPTER_TITLE_LEN`, falling back to `None` if omitted).
 - `translate.finalize` calls `finalize_batch_attempt`
   ([batch_finalize.py](../../editor-backend/src/translations/actions/common/batch_finalize.py))
   and passes `result.records` to `stage_chapter_records`
@@ -236,7 +235,7 @@ session factory and contain no dispatch.
       - If all expected chapters decode cleanly with zero errors: writes `attempt_output_file_id` and leaves `error_file_id=None`, `error=None`.
       - If any per-line error, missing chapter, or `BatchOutputNotFoundError` occurs: pulls `fetch_batch_errors`, skips redundant `"missing"` rows for chapters explained by `provider_error`, invalidates only the duplicated chapter on same-attempt duplicate lines (salvaging the other clean chapters), stores salvaged records (`attempt_output_file_id`, omitted if `remaining_ids` is empty so retries never collide) + combined JSONL `error_file_id` + summary `error`.
       - Transient transport/S3 errors propagate uncaught so retrying `COLLECTING` re-runs `collect` in place without re-billing.
-    - **`finalize` (`batch_finalize.py:finalize_batch_attempt`):** Runs after `COLLECTED` has committed `attempt_output_file_id` / `error_file_id`. Calls best-effort `client.cleanup_batch_job` (logging and swallowing cleanup errors) on both soft-fail and completion paths without holding a DB transaction. If `latest.error` or `latest.error_file_id` is set, loads `latest.attempt_output_file` (if any) and returns `FinalizeBatchResult(soft_fail=StepSoftFail(...), records=...)`; otherwise merges all attempts' `attempt_output_file` records through `output_records`, uploads `output_file_id`, writes `TranslationTask.output_file_id`, and returns `FinalizeBatchResult(soft_fail=None, records=produced_records)`.
+    - **`finalize` (`batch_finalize.py:finalize_batch_attempt`):** 100% local (zero provider calls). If `latest.error` or `latest.error_file_id` is set, loads `latest.attempt_output_file` (if any) and returns `FinalizeBatchResult(soft_fail=StepSoftFail(...), records=...)`; otherwise merges all attempts' `attempt_output_file` records through `output_records`, uploads `output_file_id`, writes `TranslationTask.output_file_id`, and returns `FinalizeBatchResult(soft_fail=None, records=produced_records)`.
   - **Failure inspector API:** `GET /translation-jobs/{jobId}/tasks/{taskId}/failures` ([viewer.py](../../editor-backend/src/translations/viewer.py), [router.py](../../editor-backend/src/translations/router.py)) queries `TranslationTaskAttempt` rows where `error IS NOT NULL OR error_file_id IS NOT NULL` (mapping `attempt_id → failure_id` for API compatibility), streams `error_file_id` / `attempt_output_file_id` after releasing the DB session (mapping `chapter_id → chapter_num` via `TranslationJobChapter`, returning no full prompt/output text), consumed lazily by [TaskFailureInspector.tsx](../../editor-frontend/src/edit/panels/translations/TaskFailureInspector.tsx) and [UnstagedChaptersDialog.tsx](../../editor-frontend/src/edit/panels/translations/UnstagedChaptersDialog.tsx).
 - [async_actions.py](../../editor-backend/src/translations/actions/execution/async_actions.py)
   (unaudited, for local eval use) runs a batch's stages in-process behind a
@@ -255,9 +254,7 @@ session factory and contain no dispatch.
   chat-completions calls inside `submit` (forwarding non-standard codec body
   fields via `extra_body`; lease renewed mid-step by `run_with_heartbeat`) and
   writes results to `translations/sync-batches/<uuid>.jsonl` (no `StoredFile`
-  row; deleted via `cleanup_batch_job` during `finalize_batch_attempt` once
-  `COLLECTED` has persisted attempt outputs) so the first poll completes
-  immediately.
+  row, not cleaned up) so the first poll completes immediately.
 - Wrappers own status, failure, claim fields, and the final commit. Failure sets
   `failed_at`/`error` while keeping the lifecycle status so restart dispatch
   resumes the right step. Cancellation revokes claims and marks all unfinished

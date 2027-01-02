@@ -5,7 +5,7 @@ import type {
 	TriggerEvent,
 } from "../controller/types/controllerTypes";
 import type { CCServId, CProvId, LGProvId } from "../controller/types/idTypes";
-import type { LoadingPayload } from "../hooks/useEditorState";
+import type { EditorData } from "../hooks/useEditorState";
 import type { useChapters } from "../hooks/useChapters";
 
 export function createChapterManager({
@@ -16,7 +16,7 @@ export function createChapterManager({
 }: {
 	controllerUserEvent: (event: NovelUserEvent) => void;
 	chapters: ReturnType<typeof useChapters>;
-	setLoading: (val: LoadingPayload) => void;
+	setLoading: (val: EditorData) => void;
 	labelGroupsRef: { current: Map<LGProvId, unknown> };
 }) {
 	function handleControllerEvent(

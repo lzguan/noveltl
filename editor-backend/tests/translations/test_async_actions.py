@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from src.files.access import fetch_file
 from src.files.models import StoredFile
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.actions.execution.async_actions import build_async_registry
 from src.translations.clients.batch_jobs import BatchJobId
 from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
@@ -90,7 +90,7 @@ async def test_entrypoint_runs_every_stage_of_each_batch_before_returning(
         assert task.output_file_id is not None
         stored = await async_test_db.get(StoredFile, task.output_file_id)
         assert stored is not None
-        records = [record async for record in aiter_translation_records(fetch_file(store, stored))]
+        records = [record async for record in aiter_translation_records(fetch_stored_file(store, stored))]
         assert [record.payload for record in records if isinstance(record, ChapterRecord)] == ["Translated chapter"]
     assert len(client.batches) == len(loaders)
 

@@ -1,7 +1,6 @@
 import json
 from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator
 from contextlib import asynccontextmanager
-from io import BytesIO
 from unittest.mock import AsyncMock
 from uuid import UUID
 
@@ -9,15 +8,16 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from src.files.access import fetch_file, insert_file, upload_file
+from src.files.access import insert_file, upload_file
 from src.files.async_storage import AsyncObjectWriter
 from src.files.models import StoredFile
+from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType
 from src.novels.models import Chapter, ChapterContent
+from src.translations.actions.common.files import fetch_stored_file
 from src.translations.clients.batch_jobs import (
-    BatchJobClient,
     BatchJobComplete,
     BatchJobFailed,
     BatchJobId,
@@ -109,7 +109,7 @@ def _err_line(custom_id: str, message: str, code: str = "content_filter") -> byt
     return json.dumps({"custom_id": custom_id, "error": {"message": message, "code": code}}).encode() + b"\n"
 
 
-class ScriptedBatchClient(BatchJobClient):
+class ScriptedBatchClient:
     """Deterministic test double for multi-attempt provider batch runs."""
 
     def __init__(self, attempts: list[dict[str, object]], *, start_attempt: int = 1) -> None:
@@ -236,7 +236,7 @@ async def _seed_translate_job(
     ]
     uploaded = await upload_file(
         store,
-        BytesIO(b"".join(encode_translation_record(record) for record in loaded)),
+        as_async_iter([b"".join(encode_translation_record(record) for record in loaded)]),
         storage_name="test",
         bucket="test",
         namespace="translations",
@@ -341,9 +341,9 @@ async def test_translate_partial_failure_recovers_only_failed_chapter_and_merges
     partial_file = await async_test_db.get(StoredFile, failures[0].attempt_output_file_id)
     error_file = await async_test_db.get(StoredFile, failures[0].error_file_id)
     assert partial_file is not None and error_file is not None
-    salvaged_records = [r async for r in aiter_translation_records(fetch_file(store, partial_file))]
+    salvaged_records = [r async for r in aiter_translation_records(fetch_stored_file(store, partial_file))]
     assert [r.chapter_id for r in salvaged_records] == [ch1]
-    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_file(store, error_file)]).splitlines()]
+    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()]
     assert any(entry.get("chapter_id") == str(ch2) and entry.get("source") == "output" for entry in error_lines)
     assert any(entry.get("source") == "provider_error" for entry in error_lines)
 
@@ -394,7 +394,7 @@ async def test_translate_partial_failure_recovers_only_failed_chapter_and_merges
     assert out_file is not None
     final_records = {
         r.chapter_id: r
-        async for r in aiter_translation_records(fetch_file(store, out_file))
+        async for r in aiter_translation_records(fetch_stored_file(store, out_file))
         if isinstance(r, ChapterRecord)
     }
     assert final_records[ch1].title == "Translated One" and final_records[ch1].payload == "Body one."
@@ -507,7 +507,7 @@ async def test_multi_attempt_recovery_handles_batch_job_failed_between_attempts(
     assert out_file is not None
     final_records = {
         r.chapter_id: r.payload
-        async for r in aiter_translation_records(fetch_file(store, out_file))
+        async for r in aiter_translation_records(fetch_stored_file(store, out_file))
         if isinstance(r, ChapterRecord)
     }
     assert final_records == {ch1: "One", ch2: "Two", ch3: "Three"}
@@ -570,7 +570,7 @@ async def test_prune_memories_partial_failure_recovers_only_failed_chapter(
     ] + [MemoriesRecord(chapter_id=cid, stream="memories", payload=[candidate]) for cid in chapter_ids]
     uploaded = await upload_file(
         store,
-        BytesIO(b"".join(encode_translation_record(r) for r in loaded)),
+        as_async_iter([b"".join(encode_translation_record(r) for r in loaded)]),
         storage_name="test",
         bucket="test",
         namespace="translations",
@@ -627,7 +627,7 @@ async def test_prune_memories_partial_failure_recovers_only_failed_chapter(
     assert done is not None and done.status == State.COMPLETE and done.output_file_id is not None
     out_file = await async_test_db.get(StoredFile, done.output_file_id)
     assert out_file is not None
-    records = [r async for r in aiter_translation_records(fetch_file(store, out_file))]
+    records = [r async for r in aiter_translation_records(fetch_stored_file(store, out_file))]
     pruned = {r.chapter_id: [m.memory_id for m in r.payload] for r in records if isinstance(r, MemoriesRecord)}
     chapters = {r.chapter_id: r.payload for r in records if isinstance(r, ChapterRecord)}
     assert pruned == {ch1: [candidate.memory_id], ch2: []}
@@ -792,7 +792,7 @@ async def test_duplicate_output_with_no_missing_chapters_retries_without_collidi
     out_file = await async_test_db.get(StoredFile, done.output_file_id)
     assert out_file is not None
     final_records = [
-        r async for r in aiter_translation_records(fetch_file(store, out_file)) if isinstance(r, ChapterRecord)
+        r async for r in aiter_translation_records(fetch_stored_file(store, out_file)) if isinstance(r, ChapterRecord)
     ]
     assert [(r.chapter_id, r.payload) for r in final_records] == [(ch1, "Clean Retry")]
 
@@ -931,7 +931,7 @@ async def test_collect_decodes_provider_error_file_and_avoids_redundant_missing(
     assert len(failures) == 1 and failures[0].error_file_id is not None
     error_file = await async_test_db.get(StoredFile, failures[0].error_file_id)
     assert error_file is not None
-    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_file(store, error_file)]).splitlines()]
+    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()]
 
     # ch2 was decoded from the provider error file and must not also be recorded as "missing".
     assert any(
@@ -989,7 +989,7 @@ async def test_poll_failed_batch_surfaces_decoded_provider_error_file_reason(
     assert len(failures) == 1 and failures[0].error_file_id is not None
     error_file = await async_test_db.get(StoredFile, failures[0].error_file_id)
     assert error_file is not None
-    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_file(store, error_file)]).splitlines()]
+    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()]
     assert any(
         e.get("source") == "provider_error"
         and e.get("chapter_id") == str(ch1)
@@ -1052,55 +1052,6 @@ async def test_recover_rolls_back_new_attempt_when_claim_is_lost(
     assert [a.attempt_num for a in attempts] == [1]
 
 
-async def test_finalize_invokes_batch_cleanup_and_ignores_cleanup_errors(
-    async_test_db: AsyncSession,
-    sample_scenario: DatabaseScenario,
-    patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    store, _ = patched_env
-    job_id, task, chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store, chapter_count=2)
-    ch1, ch2 = chapter_ids
-    cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
-    cid2 = json.dumps({"chapter_id": str(ch2), "stream": "chapter"})
-
-    cleaned: list[BatchJobId] = []
-
-    class CleanupClient(ScriptedBatchClient):
-        async def cleanup_batch_job(self, job_id: BatchJobId) -> None:
-            cleaned.append(job_id)
-            if len(cleaned) == 1:
-                raise RuntimeError("transient S3 delete error")
-
-    client = CleanupClient([{"output": _ok_line(cid1, "One")}, {"output": _ok_line(cid2, "Two")}])
-    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
-
-    # Attempt 1 soft-fails (ch2 missing); cleanup error must not abort finalization.
-    await translate_prepare(task.task_id)
-    await translate_submit(task.task_id)
-    await translate_poll(task.task_id)
-    await translate_collect(task.task_id)
-    await translate_finalize(task.task_id)
-
-    async_test_db.expunge_all()
-    failed = await async_test_db.get(TranslationTask, task.task_id)
-    assert failed is not None and failed.status == State.RECOVERING
-    assert cleaned == [BatchJobId("batch-1")]
-
-    # Attempt 2 succeeds; cleanup runs for batch-2.
-    await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
-    await translate_recover(task.task_id)
-    await translate_submit(task.task_id)
-    await translate_poll(task.task_id)
-    await translate_collect(task.task_id)
-    await translate_finalize(task.task_id)
-
-    async_test_db.expunge_all()
-    done = await async_test_db.get(TranslationTask, task.task_id)
-    assert done is not None and done.status == State.COMPLETE
-    assert cleaned == [BatchJobId("batch-1"), BatchJobId("batch-2")]
-
-
 async def test_duplicate_output_for_one_chapter_salvages_other_clean_chapters(
     async_test_db: AsyncSession,
     sample_scenario: DatabaseScenario,
@@ -1140,7 +1091,7 @@ async def test_duplicate_output_for_one_chapter_salvages_other_clean_chapters(
     assert attempts[0].attempt_output_file_id is not None
     salvaged_file = await async_test_db.get(StoredFile, attempts[0].attempt_output_file_id)
     assert salvaged_file is not None
-    salvaged = [r async for r in aiter_translation_records(fetch_file(store, salvaged_file))]
+    salvaged = [r async for r in aiter_translation_records(fetch_stored_file(store, salvaged_file))]
     assert [(r.chapter_id, r.payload) for r in salvaged if isinstance(r, ChapterRecord)] == [(ch1, "Clean One")]
 
     await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
@@ -1158,7 +1109,7 @@ async def test_duplicate_output_for_one_chapter_salvages_other_clean_chapters(
     assert out_file is not None
     final_records = {
         r.chapter_id: r.payload
-        async for r in aiter_translation_records(fetch_file(store, out_file))
+        async for r in aiter_translation_records(fetch_stored_file(store, out_file))
         if isinstance(r, ChapterRecord)
     }
     assert final_records == {ch1: "Clean One", ch2: "Clean Two"}

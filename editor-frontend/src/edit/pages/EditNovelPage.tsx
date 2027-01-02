@@ -106,41 +106,15 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 		controllerGetters: NovelGetters;
 	} | null>(null);
 
-	const editorChapterId =
-		editorState.data.empty || editorState.data.loading ? null : editorState.data.chapterId;
-	const editorChapterContentId =
-		editorState.data.empty || editorState.data.loading
-			? null
-			: editorState.data.chapterContentId;
-	const editorSegmentManager =
-		editorState.data.empty || editorState.data.loading ? null : editorState.data.segmentManager;
-
-	const previewTarget = useMemo(() => {
-		if (
-			editorChapterId === null ||
-			editorChapterContentId === null ||
-			editorSegmentManager === null
-		) {
-			return null;
-		}
-		return deriveAutoLabelPreviewTarget(
-			{
-				empty: false,
-				loading: false,
-				chapterId: editorChapterId,
-				chapterContentId: editorChapterContentId,
-				segmentManager: editorSegmentManager,
-			},
-			managers?.controllerGetters ?? null,
-			openChapterContents.openChapterContentIds,
-		);
-	}, [
-		managers,
-		editorChapterId,
-		editorChapterContentId,
-		editorSegmentManager,
-		openChapterContents.openChapterContentIds,
-	]);
+	const previewTarget = useMemo(
+		() =>
+			deriveAutoLabelPreviewTarget(
+				editorState.data,
+				managers?.controllerGetters ?? null,
+				openChapterContents.openChapterContentIds,
+			),
+		[managers, editorState.data, openChapterContents.openChapterContentIds],
+	);
 
 	const chapterNumByServerId = useMemo(() => {
 		if (!managers) return new Map<string, number>();
@@ -510,7 +484,7 @@ function EditNovelPageContent({ novelId }: { novelId: string }) {
 	const displayNovel = editedNovel ?? novel?.novel ?? null;
 	const canEdit = novel !== null && novel.role !== Role.viewer;
 	const openEditNovel = useCallback(() => setShowEditNovel(true), []);
-	const setChapter = chapterState.setChapter;
+	const { setChapter } = chapterState;
 	const handleRenameChapter = useCallback(
 		async (chapterId: CProvId, nextTitle: string): Promise<string | null> => {
 			if (!managers) return "Editor is not ready.";

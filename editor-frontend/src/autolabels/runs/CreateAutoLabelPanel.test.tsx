@@ -73,6 +73,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={{ status: "unavailable", reason: "unreachable" }}
 				onReloadModels={onReloadModels}
 				onCreateRun={vi.fn(() => null)}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -87,6 +88,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={{ status: "unavailable", reason: "not_configured" }}
 				onReloadModels={vi.fn()}
 				onCreateRun={vi.fn(() => null)}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -100,6 +102,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={vi.fn(() => null)}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -114,6 +117,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={onCreateRun}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -145,6 +149,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={vi.fn(() => null)}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -164,6 +169,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={onCreateRun}
+				onCancel={vi.fn()}
 			/>,
 		);
 
@@ -190,6 +196,7 @@ describe("CreateAutoLabelPanel", () => {
 				modelsState={READY_STATE}
 				onReloadModels={vi.fn()}
 				onCreateRun={onCreateRun}
+				onCancel={vi.fn()}
 			/>,
 		);
 

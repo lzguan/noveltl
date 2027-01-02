@@ -39,10 +39,9 @@ apply their operations in one transaction and roll back on failure. Keep range,
 overlap, permission, and concurrent-update errors distinct from transport errors.
 The SQL permission modifiers in [novels](../../editor-backend/src/novels/permissions.py)
 and [labels](../../editor-backend/src/labels/permissions.py) are authoritative; hiding a
-control in the UI does not implement access control. `label_data_mod_access_insert`
-requires the target `chapter_content_id` to belong to the same novel as the
-target `label_group_id`, and `editing/service.py` scopes `LabelGroup` queries to
-the requested chapter's `novel_id`.
+control in the UI does not implement access control. `editing/service.py` joins
+`Chapter` in its `LabelGroup` queries so editing a chapter only returns and
+auto-creates label data for groups belonging to that chapter's `novel_id`.
 
 ## A timeout is an unknown result
 

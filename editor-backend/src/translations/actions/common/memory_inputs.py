@@ -3,7 +3,7 @@
 from collections.abc import Iterator, Sequence
 from uuid import UUID
 
-from sqlalchemy import Select, or_, select, union_all
+from sqlalchemy import and_, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -30,7 +30,7 @@ async def fetch_batch_memory_rows(
 ) -> list[MemoryRow]:
     if plugin_names == [] or memory_types == []:
         return []
-    base_conditions = [
+    conditions = [
         MemoryRow.memory_group_id == memory_group_id,
         select(MemoryGroup.memory_group_id)
         .join(TranslationJob, TranslationJob.novel_id == MemoryGroup.novel_id)
@@ -46,49 +46,24 @@ async def fetch_batch_memory_rows(
         MemoryRow.memory_review_status != ReviewStatus.REJECTED,
     ]
     if plugin_names is not None:
-        base_conditions.append(MemoryRow.plugin_name.in_(plugin_names))
+        conditions.append(MemoryRow.plugin_name.in_(plugin_names))
+    if memory_types is not None:
+        conditions.append(MemoryRow.memory_type.in_(memory_types))
 
-    include_summaries = memory_types is None or MemoryType.SUMMARY in memory_types
-    non_summary_types = None if memory_types is None else [t for t in memory_types if t != MemoryType.SUMMARY]
-    include_non_summaries = non_summary_types is None or bool(non_summary_types)
-
-    branches: list[Select[MemoryRow]] = []
-    if include_non_summaries:
-        non_summary_condition = (
-            MemoryRow.memory_type != MemoryType.SUMMARY
-            if non_summary_types is None
-            else MemoryRow.memory_type.in_(non_summary_types)
-        )
-        branches.append(select(MemoryRow).where(*base_conditions, non_summary_condition))
-
-    if include_summaries:
-        summary_conditions = [*base_conditions, MemoryRow.memory_type == MemoryType.SUMMARY]
-        prior_bound = (
-            MemoryRow.memory_start_num < min_chapter_num
-            if exclude_current_chapter
-            else MemoryRow.memory_start_num <= min_chapter_num
-        )
-        in_batch_bound = (
-            MemoryRow.memory_start_num >= min_chapter_num
-            if exclude_current_chapter
-            else MemoryRow.memory_start_num > min_chapter_num
-        )
-        branches.append(
-            select(MemoryRow)
-            .where(*summary_conditions, prior_bound)
-            .order_by(MemoryRow.memory_start_num.desc(), MemoryRow.memory_id)
-            .limit(MAX_LOADED_SUMMARIES_PER_CHAPTER)
-        )
-        branches.append(select(MemoryRow).where(*summary_conditions, in_batch_bound))
-
-    if len(branches) == 1:
-        statement = branches[0].order_by(
-            MemoryRow.memory_start_num.desc(),
-            MemoryRow.memory_id,
-        )
-        return list((await db.scalars(statement)).all())
-
-    combined = union_all(*branches).subquery()
+    prior_summary = and_(
+        MemoryRow.memory_type == MemoryType.SUMMARY,
+        MemoryRow.memory_start_num < min_chapter_num
+        if exclude_current_chapter
+        else MemoryRow.memory_start_num <= min_chapter_num,
+    )
+    other_memories = select(MemoryRow).where(*conditions, ~prior_summary)
+    prior_summaries = (
+        select(MemoryRow)
+        .where(*conditions, prior_summary)
+        .order_by(MemoryRow.memory_start_num.desc(), MemoryRow.memory_id)
+        .limit(MAX_LOADED_SUMMARIES_PER_CHAPTER)
+    )
+    combined = union_all(other_memories, prior_summaries).subquery()
     memory_alias = aliased(MemoryRow, combined)
     statement = select(memory_alias).order_by(
         memory_alias.memory_start_num.desc(),

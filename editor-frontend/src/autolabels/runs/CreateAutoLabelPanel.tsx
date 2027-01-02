@@ -54,7 +54,7 @@ export function CreateAutoLabelPanel({
 		params: AutoLabelParams,
 		filter: ChapterFilter,
 	) => Promise<string | null> | string | null;
-	onCancel?: () => void;
+	onCancel: () => void;
 	submitting?: boolean;
 	disabled?: boolean;
 }) {
@@ -289,7 +289,7 @@ export function CreateAutoLabelPanel({
 					variant="outline"
 					onClick={() => {
 						reset();
-						onCancel?.();
+						onCancel();
 					}}
 					disabled={controlsDisabled}
 				>

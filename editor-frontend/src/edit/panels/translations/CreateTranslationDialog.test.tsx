@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { MemoryGroupsProvider } from "@/memory/context/MemoryGroupsContext";
 import { TranslationsPanel } from "./TranslationsPanel";
@@ -241,8 +241,11 @@ it.each([true, false])(
 		fireEvent.click(screen.getByRole("button", { name: "Next" }));
 		expect(screen.queryByRole("img")).not.toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: /Visualize pipeline/ }));
-		expect(screen.getByRole("img")).toHaveTextContent("terms");
-		expect(screen.getByRole("img")).toHaveTextContent("conventions");
+		const diagramDialog = screen.getByRole("dialog", { name: "Pipeline diagram" });
+		expect(within(diagramDialog).getByRole("img")).toHaveTextContent("terms");
+		expect(within(diagramDialog).getByRole("img")).toHaveTextContent("conventions");
+		fireEvent.click(within(diagramDialog).getByRole("button", { name: "Close" }));
+		expect(screen.queryByRole("dialog", { name: "Pipeline diagram" })).not.toBeInTheDocument();
 		if (!keepTerms) {
 			fireEvent.click(screen.getByRole("button", { name: "Back" }));
 			fireEvent.change(screen.getByLabelText("Term translations group"), {

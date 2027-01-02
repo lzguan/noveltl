@@ -342,6 +342,7 @@ def test_auto_output_tokens_and_presence_penalty_resolution() -> None:
     assert _resolve_max_output_tokens(None, "Title", "a" * 2000) == int(2005 * 2.5) + 512
     assert _resolve_max_output_tokens(None, "Huge", "a" * 20000) == 16384
 
+    assert _resolve_presence_penalty("qwen3.5-plus", None) == 0.2
     assert _resolve_presence_penalty("qwen-flash", None) == 0.2
     assert _resolve_presence_penalty("qwen-plus", None) == 0.2
     assert _resolve_presence_penalty("qwen-flash-sync", None) == 0.2

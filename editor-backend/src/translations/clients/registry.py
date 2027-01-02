@@ -48,6 +48,7 @@ def _openrouter_client_factory() -> BatchJobClient:
 
 # Factories resolve provider dependencies on first use in each process.
 BATCH_CLIENT_FACTORIES: dict[ModelName, Callable[[], BatchJobClient]] = {
+    "qwen3.5-plus": _qwen_sync_client_factory,
     "qwen-plus": _qwen_client_factory,
     "qwen-flash": _qwen_client_factory,
     "qwen-flash-sync": _qwen_sync_client_factory,

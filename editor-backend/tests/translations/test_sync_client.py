@@ -147,3 +147,41 @@ async def test_shared_semaphore_bounds_concurrency_across_concurrent_batches() -
             assert isinstance(result, BatchItemSuccess)
             all_texts.add(result.text)
     assert all_texts == {"B1-C1", "B1-C2", "B2-C1", "B2-C2", "B3-C1", "B3-C2"}
+
+
+async def test_extra_provider_fields_are_forwarded_in_request_body() -> None:
+    from src.translations.codecs.registry import get_codec
+
+    store = MemoryObjectStore()
+    sent: list[dict] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        sent.append(body)
+        return httpx2.Response(200, json=_completion("ok"))
+
+    codec = get_codec("qwen3.5-plus")
+    line = codec.encode_request(
+        BatchItem(
+            key=TranslationDataKey(UUID(int=1), "chapter"),
+            request=InferenceRequest(
+                model="qwen3.5-plus",
+                messages=(InferenceMessage(role="user", content="hello"),),
+                max_output_tokens=64,
+            ),
+        )
+    )
+    client = _client(handle, store)
+    job_id = await client.create_batch_job(as_async_iter([line]))
+
+    (raw_result,) = b"".join(await alist(client.fetch_batch_output(BatchOutputId(job_id)))).splitlines()
+    result = codec.decode_result(raw_result)
+    assert isinstance(result, BatchItemSuccess) and result.text == "ok"
+    assert sent == [
+        {
+            "model": "qwen3.5-plus",
+            "messages": [{"role": "user", "content": "hello"}],
+            "max_tokens": 64,
+            "enable_thinking": False,
+        }
+    ]

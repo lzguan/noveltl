@@ -30,6 +30,10 @@ def test_supported_models_have_compatible_codecs() -> None:
         body = json.loads(codec.encode_request(item))["body"]
         assert body["model"] == model and body["max_tokens"] == 10
         assert "max_completion_tokens" not in body
+        if model == "qwen3.5-plus":
+            assert body["enable_thinking"] is False
+        else:
+            assert "enable_thinking" not in body
 
 
 def test_unknown_model_is_rejected_by_config() -> None:

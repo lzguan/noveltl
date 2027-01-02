@@ -9,7 +9,6 @@ import {
 	DialogTitle,
 	DialogDescription,
 } from "@/components/ui/dialog";
-import { ConfigSection } from "@/components/config-form/ConfigSection";
 import {
 	deriveActivePresetId,
 	type ConfigFormValues,
@@ -209,6 +208,7 @@ function CreateTranslationForm({
 	const [pluginNames, setPluginNames] = useState<PluginName[] | null>(null);
 	const [memoryTypes, setMemoryTypes] = useState<MemoryType[] | null>(null);
 	const [advanced, setAdvanced] = useState(false);
+	const [diagramOpen, setDiagramOpen] = useState(false);
 	const [pending, setPending] = useState<{ index: number } | null>(null);
 	const [start, setStart] = useState(
 		chapterNumbers.length ? String(Math.min(...chapterNumbers)) : "",
@@ -630,12 +630,30 @@ function CreateTranslationForm({
 								</Button>
 							</div>
 							<div className="min-w-0 space-y-3">
-								<h3 className="font-medium">
-									Stages{" "}
-									<span className="text-muted-foreground">
-										{stages.length} / 5
-									</span>
-								</h3>
+								<div className="flex items-center justify-between gap-2">
+									<h3 className="font-medium">
+										Stages{" "}
+										<span className="text-muted-foreground">
+											{stages.length} / 5
+										</span>
+									</h3>
+									{check && (
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											onClick={() => setDiagramOpen(true)}
+										>
+											Visualize pipeline
+											{check.stages.some((stage) => stage.warning) && (
+												<span
+													className="ml-1.5 inline-block size-1.5 rounded-full bg-amber-500"
+													aria-hidden="true"
+												/>
+											)}
+										</Button>
+									)}
+								</div>
 								{stages.length === 0 && (
 									<p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
 										Add your first stage below.
@@ -777,22 +795,6 @@ function CreateTranslationForm({
 									</div>
 								)}
 							</div>
-							{check && (
-								<ConfigSection
-									title="Visualize pipeline"
-									collapsible
-									defaultOpen={false}
-									summary={
-										check.stages.some((stage) => stage.warning)
-											? "Has warnings"
-											: stages.length === 0
-												? "Inputs only"
-												: `${stages.length} ${stages.length === 1 ? "stage" : "stages"}`
-									}
-								>
-									<PipelineDiagram check={check} className="" />
-								</ConfigSection>
-							)}
 							<div className="flex justify-between gap-2">
 								<Button
 									variant="outline"
@@ -826,6 +828,19 @@ function CreateTranslationForm({
 					)}
 				</fieldset>
 			</DialogContent>
+			{step === "pipeline" && check && (
+				<Dialog open={diagramOpen} onOpenChange={setDiagramOpen}>
+					<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+						<DialogHeader>
+							<DialogTitle>Pipeline diagram</DialogTitle>
+							<DialogDescription>
+								Streams flowing between stages for the current draft configuration.
+							</DialogDescription>
+						</DialogHeader>
+						<PipelineDiagram check={check} className="" />
+					</DialogContent>
+				</Dialog>
+			)}
 		</Dialog>
 	);
 }

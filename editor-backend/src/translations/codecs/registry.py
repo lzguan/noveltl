@@ -33,6 +33,9 @@ type _CompactKey = Annotated[
 
 
 MODEL_CODECS: dict[ModelName, CodecFactory] = {
+    "qwen3.5-plus": lambda: OpenAIChatBatchCodec(
+        TypeAdapter(TranslationDataKey), max_tokens_field="max_tokens", extra_body={"enable_thinking": False}
+    ),
     "qwen-plus": lambda: OpenAIChatBatchCodec(TypeAdapter(TranslationDataKey), max_tokens_field="max_tokens"),
     "qwen-flash": lambda: OpenAIChatBatchCodec(TypeAdapter(TranslationDataKey), max_tokens_field="max_tokens"),
     "qwen-flash-sync": lambda: OpenAIChatBatchCodec(TypeAdapter(TranslationDataKey), max_tokens_field="max_tokens"),

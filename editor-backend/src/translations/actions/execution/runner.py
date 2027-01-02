@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
+from src.jobs.heartbeat import run_with_heartbeat
 from src.logging_config import set_span_attributes, span
 from src.translations.actions.actions import (
     ActionCallback,
@@ -16,7 +17,14 @@ from src.translations.actions.actions import (
     TaskSnapshot,
 )
 from src.translations.models import TranslationStage, TranslationTask
-from src.translations.tasks.claims import claim_task, fail_claim, finish_claim, soft_fail_claim
+from src.translations.tasks.claims import (
+    TranslationClaimLostError,
+    claim_task,
+    fail_claim,
+    finish_claim,
+    renew_claim,
+    soft_fail_claim,
+)
 from src.translations.types import TranslationTaskStatus
 
 type StepOutcome = Literal["unclaimed", "advanced", "pending", "soft_failed"]
@@ -70,6 +78,20 @@ async def run_claimed_step(
     job_id, stage_num, action, stage_config = row[4:]
     model = stage_config.get("model") if isinstance(stage_config, dict) else None
 
+    async def _renew() -> bool:
+        async with session_factory.begin() as heartbeat_session:
+            return await renew_claim(
+                heartbeat_session,
+                task_id,
+                token,
+                during=during,
+                duration=duration,
+            )
+
+    def _claim_lost_error() -> TranslationClaimLostError:
+        logger.warning("Lost translation task claim during heartbeat task_id=%s during=%s", task_id, during.value)
+        return TranslationClaimLostError(f"Lost translation task claim: {task_id}")
+
     with span(
         "translation.step",
         job_id=job_id,
@@ -82,7 +104,12 @@ async def run_claimed_step(
     ) as step_span:
         try:
             async with session_factory() as session:
-                decision = await f(ActionTaskContext(db=session, task=snapshot))
+                decision = await run_with_heartbeat(
+                    f(ActionTaskContext(db=session, task=snapshot)),
+                    renew=_renew,
+                    interval=duration / 3,
+                    on_lost=_claim_lost_error,
+                )
                 match decision:
                     case StepSoftFail(error=soft_error):
                         if soft_fail is None:

@@ -1,6 +1,6 @@
 # Chapter-translation pipeline
 
-Code checked 2026-12-27. This is the batch chapter-translation subsystem, distinct
+Code checked 2027-01-02. This is the batch chapter-translation subsystem, distinct
 from the memory recording and glossary [term-naming jobs](memory-jobs.md).
 Term translations and conventions can be loaded as artifact streams and consumed
 as optional context by translation prompts.
@@ -59,8 +59,10 @@ and attempt updates (`TranslationTaskAttempt`) as uncommitted Core `INSERT`/
 on `FinalizeBatchResult.records` in that same uncommitted transaction so staged
 output upserts and task/attempt updates land atomically behind `finish_claim`'s
 or `soft_fail_claim`'s ([claims.py](../../editor-backend/src/translations/tasks/claims.py))
-lease fence. There is no mid-step lease renewal: a step must finish within its
-300 s lease or it fails at the fence.
+lease fence. `runner.py:run_claimed_step` wraps each step callback in
+`run_with_heartbeat` ([heartbeat.py](../../editor-backend/src/jobs/heartbeat.py))
+to renew `claim_expires_at` every `duration / 3` (`renew_claim`), cancelling the
+in-flight step with `TranslationClaimLostError` if the claim is lost or revoked.
 
 Steps run on taskiq ([broker.py](../../editor-backend/src/translations/broker.py),
 [taskiq_actions.py](../../editor-backend/src/translations/actions/execution/taskiq_actions.py)):
@@ -238,13 +240,14 @@ session factory and contain no dispatch.
   `QWEN_SUBMIT_MAX_RETRIES`, default `4`, rewinding the temporary spool file
   before each `files.create` retry and honoring `Retry-After` / `Retry-After-Ms`
   capped at `30s`) while failing immediately on permanent `4xx` errors.
-- Model `qwen-flash-sync` uses
+- Models `qwen3.5-plus` (`enable_thinking=False`) and `qwen-flash-sync` use
   [sync_client.py](../../editor-backend/src/translations/clients/sync_client.py) behind
   `BatchJobClient`: shares an owned `asyncio.Semaphore` across worker tasks
   (`QWEN_SYNC_MAX_CONCURRENCY`, default `16`) for concurrent `AsyncOpenAI`
-  chat-completions calls inside `submit` (must fit the 300 s lease; use small
-  batches) and writes results to `translations/sync-batches/<uuid>.jsonl` (no
-  `StoredFile` row, not cleaned up) so the first poll completes immediately.
+  chat-completions calls inside `submit` (forwarding non-standard codec body
+  fields via `extra_body`; lease renewed mid-step by `run_with_heartbeat`) and
+  writes results to `translations/sync-batches/<uuid>.jsonl` (no `StoredFile`
+  row, not cleaned up) so the first poll completes immediately.
 - Wrappers own status, failure, claim fields, and the final commit. Failure sets
   `failed_at`/`error` while keeping the lifecycle status so restart dispatch
   resumes the right step. Cancellation revokes claims and marks all unfinished

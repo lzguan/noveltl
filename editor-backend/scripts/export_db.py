@@ -26,9 +26,15 @@ from src.files.async_storage import AsyncObjectStore
 from src.files.dependencies import _store_options, get_async_object_store
 from src.files.models import StoredFile
 from src.models import Base  # noqa: F401  registers every mapper
-from src.novels.models import Chapter
+from src.novels.models import Chapter, ChapterContent
 from src.translations.jsonl import iter_jsonl_lines
-from src.translations.models import TranslationJob, TranslationJobChapter, TranslationStage, TranslationTask
+from src.translations.models import (
+    TranslationChapterAccept,
+    TranslationJob,
+    TranslationJobChapter,
+    TranslationStage,
+    TranslationTask,
+)
 from src.translations.schemas import stage_config
 from src.translations.types import TranslationTaskStatus
 
@@ -225,6 +231,58 @@ async def dump_translation_jobs(
             ).where(TranslationJobChapter.job_id.in_(job_ids))
         )
     }
+    accepts_by_job: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
+    for (
+        accept_id,
+        accept_job_id,
+        stage_id,
+        stage_num,
+        source_chapter_id,
+        target_novel_id,
+        target_chapter_id,
+        target_chapter_num,
+        target_chapter_content_id,
+        created_at,
+    ) in session.execute(
+        select(
+            TranslationChapterAccept.accept_id,
+            TranslationStage.job_id,
+            TranslationChapterAccept.stage_id,
+            TranslationStage.stage_num,
+            TranslationChapterAccept.source_chapter_id,
+            Chapter.novel_id,
+            ChapterContent.chapter_id,
+            Chapter.chapter_num,
+            TranslationChapterAccept.target_chapter_content_id,
+            TranslationChapterAccept.created_at,
+        )
+        .join(TranslationStage, TranslationStage.stage_id == TranslationChapterAccept.stage_id)
+        .join(ChapterContent, ChapterContent.chapter_content_id == TranslationChapterAccept.target_chapter_content_id)
+        .join(Chapter, Chapter.chapter_id == ChapterContent.chapter_id)
+        .where(TranslationStage.job_id.in_(job_ids))
+        .order_by(
+            TranslationStage.job_id,
+            TranslationStage.stage_num,
+            TranslationChapterAccept.source_chapter_id,
+            TranslationChapterAccept.created_at,
+            TranslationChapterAccept.accept_id,
+        )
+    ):
+        accepts_by_job[accept_job_id].append(
+            {
+                "type": "accept",
+                "accept_id": str(accept_id),
+                "job_id": str(accept_job_id),
+                "stage_id": str(stage_id),
+                "stage_num": stage_num,
+                "source_chapter_id": str(source_chapter_id),
+                "target_novel_id": str(target_novel_id),
+                "target_chapter_id": str(target_chapter_id),
+                "target_chapter_num": target_chapter_num,
+                "target_chapter_content_id": str(target_chapter_content_id),
+                "created_at": created_at.isoformat() if created_at else None,
+            }
+        )
 
     seen_blobs: set[str] = set()
     for job_id in job_ids:
@@ -250,7 +308,9 @@ async def dump_translation_jobs(
                     chapter_id = UUID(record["chapter_id"])
                     if chapter_id not in seen_chapters:
                         seen_chapters.add(chapter_id)
-                        num, title = chapters_by_id.get(chapter_id, (job_chapter_nums.get((job_id, chapter_id), 0), None))
+                        num, title = chapters_by_id.get(
+                            chapter_id, (job_chapter_nums.get((job_id, chapter_id), 0), None)
+                        )
                         yield {
                             "type": "chapter",
                             "job_id": str(job_id),
@@ -274,6 +334,8 @@ async def dump_translation_jobs(
                         "task_id": str(task.task_id),
                         "output_file_id": str(task.output_file_id),
                     }
+        for accept in accepts_by_job[job_id]:
+            yield accept
 
 
 async def write_jsonl_gz(records: AsyncIterator[dict[str, Any]], handle: BinaryIO) -> int:

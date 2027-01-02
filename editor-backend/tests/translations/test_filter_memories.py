@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import event, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from src.files.models import StoredFile
 from src.memory.models import Memory, MemoryGroup
@@ -431,3 +431,100 @@ async def test_filter_memories_stage_reads_db_associations_caps_summaries_and_pr
     # hero appearance dropped by default categories; other_gender unmentioned;
     # rejected_term_mem dropped because its only linked term is REJECTED.
     assert kept_ids == {summary_ch2.memory_id, hero_gender.memory_id, alias_mem.memory_id}
+
+
+async def test_filter_memories_stage_scopes_glossary_link_query_to_batch_candidates(
+    async_test_db: AsyncSession,
+    test_async_engine: AsyncEngine,
+    sample_scenario: DatabaseScenario,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    novel = sample_scenario.novels["novel_1"]
+    group = MemoryGroup(novel_id=novel.novel_id, memory_group_name="Scoped links", memory_language=novel.language_code)
+    async_test_db.add(group)
+    await async_test_db.flush()
+
+    ch3 = Chapter(novel_id=novel.novel_id, chapter_num=3, chapter_title="Chapter 3")
+    async_test_db.add(ch3)
+    await async_test_db.flush()
+    async_test_db.add(
+        ChapterContent(chapter_id=ch3.chapter_id, chapter_content_text="林凡登场。", chapter_content_version=1)
+    )
+    term = GlossaryTerm(memory_group_id=group.memory_group_id, term="林凡")
+    async_test_db.add(term)
+    await async_test_db.flush()
+
+    continuity_only = Memory(
+        memory_group_id=group.memory_group_id,
+        memory_type=MemoryType.SUMMARY,
+        memory_content="Prior summary",
+        memory_start_num=1,
+        creator_type=Creator.AGENT,
+        plugin_name="continuity",
+    )
+    future_glossary = Memory(
+        memory_group_id=group.memory_group_id,
+        memory_type=MemoryType.FACT,
+        mark="gender",
+        memory_content="Future glossary fact outside batch",
+        memory_start_num=50,
+        creator_type=Creator.AGENT,
+        plugin_name="glossary",
+    )
+    async_test_db.add_all([continuity_only, future_glossary])
+    await async_test_db.flush()
+    async_test_db.add(GlossaryAssociation(term_id=term.term_id, memory_id=future_glossary.memory_id))
+    await async_test_db.flush()
+
+    job_id = await create_job(
+        async_test_db,
+        TranslationJobCreate.model_validate(
+            {
+                "novel_id": novel.novel_id,
+                "config": {"batch_size": 10, "start_chapter_num": 3, "end_chapter_num": 4},
+                "inputs": {"memories": {"type": "memories", "memory_group_id": str(group.memory_group_id)}},
+                "stages": [
+                    {"action": "filter_memories", "config": {"only_mentioned_terms": True}},
+                    {"action": "translate", "config": {"model": "qwen-plus"}},
+                ],
+            }
+        ),
+    )
+    tasks = list(
+        await async_test_db.scalars(
+            select(TranslationTask)
+            .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
+            .where(TranslationStage.job_id == job_id)
+            .order_by(TranslationStage.stage_num)
+        )
+    )
+    load_task_id, filter_task_id, _ = (task.task_id for task in tasks)
+    await async_test_db.commit()
+
+    store = MemoryObjectStore()
+    monkeypatch.setattr(
+        "src.translations.actions.execution.taskiq_actions.get_taskiq_session_local",
+        lambda: testing_async_session_local,
+    )
+    monkeypatch.setattr("src.translations.actions.load_inputs.get_async_object_store", lambda: store)
+    monkeypatch.setattr("src.translations.actions.filter_memories.get_async_object_store", lambda: store)
+    monkeypatch.setattr(step_task(FILTER_MEMORIES_FILTER), "kiq", AsyncMock())
+    monkeypatch.setattr(step_task(TRANSLATE_PREPARE), "kiq", AsyncMock())
+
+    await load_inputs_step(load_task_id)
+
+    glossary_queries: list[str] = []
+
+    def record_query(conn, cursor, statement, parameters, context, executemany):
+        if "glossary_associations" in statement:
+            glossary_queries.append(statement)
+
+    event.listen(test_async_engine.sync_engine, "before_cursor_execute", record_query)
+    try:
+        await filter_memories_step(filter_task_id)
+    finally:
+        event.remove(test_async_engine.sync_engine, "before_cursor_execute", record_query)
+
+    # No candidate glossary memories were loaded for chapter 3, so glossary_associations is never queried.
+    assert glossary_queries == []

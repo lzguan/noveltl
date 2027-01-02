@@ -343,7 +343,9 @@ async def test_translate_partial_failure_recovers_only_failed_chapter_and_merges
     assert partial_file is not None and error_file is not None
     salvaged_records = [r async for r in aiter_translation_records(fetch_stored_file(store, partial_file))]
     assert [r.chapter_id for r in salvaged_records] == [ch1]
-    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()]
+    error_lines = [
+        json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()
+    ]
     assert any(entry.get("chapter_id") == str(ch2) and entry.get("source") == "output" for entry in error_lines)
     assert any(entry.get("source") == "provider_error" for entry in error_lines)
 
@@ -931,7 +933,9 @@ async def test_collect_decodes_provider_error_file_and_avoids_redundant_missing(
     assert len(failures) == 1 and failures[0].error_file_id is not None
     error_file = await async_test_db.get(StoredFile, failures[0].error_file_id)
     assert error_file is not None
-    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()]
+    error_lines = [
+        json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()
+    ]
 
     # ch2 was decoded from the provider error file and must not also be recorded as "missing".
     assert any(
@@ -989,7 +993,9 @@ async def test_poll_failed_batch_surfaces_decoded_provider_error_file_reason(
     assert len(failures) == 1 and failures[0].error_file_id is not None
     error_file = await async_test_db.get(StoredFile, failures[0].error_file_id)
     assert error_file is not None
-    error_lines = [json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()]
+    error_lines = [
+        json.loads(line) for line in b"".join([c async for c in fetch_stored_file(store, error_file)]).splitlines()
+    ]
     assert any(
         e.get("source") == "provider_error"
         and e.get("chapter_id") == str(ch1)

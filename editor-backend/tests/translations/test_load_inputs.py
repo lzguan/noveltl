@@ -11,7 +11,7 @@ from src.files.models import StoredFile
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.conventions.models import TranslationConvention
 from src.memory.plugins.conventions.types import ConventionCategory
-from src.memory.plugins.glossary.models import GlossaryTerm
+from src.memory.plugins.glossary.models import GlossaryAssociation, GlossaryTerm
 from src.memory.plugins.translations.models import TermTranslation
 from src.memory.types import Creator, MemoryType, ReviewStatus
 from src.novels.models import Chapter, ChapterContent
@@ -442,3 +442,189 @@ async def test_decompress_gzip_handles_bounded_chunks_multi_member_and_errors() 
     store.objects[unknown_file.object_key] = b"data"
     with pytest.raises(ValueError, match="Unsupported content_encoding"):
         await alist(fetch_stored_file(store, unknown_file))
+
+
+def test_select_chapter_terms_expands_active_aliases_transitively_and_bounds_traversal() -> None:
+    from src.translations.actions.common.term_inputs import AliasPair, select_chapter_terms
+
+    translations = {
+        "『林凡』": "Lin Fan",
+        "剑尊": "Sword Sovereign",
+        "路人": "Passerby",
+    }
+    alias_pairs = [
+        AliasPair("『林凡』", "青云剑客", start_num=1, end_num=None),
+        AliasPair("青云剑客", "剑尊", start_num=3, end_num=10),
+        AliasPair("『林凡』", "未来称号", start_num=12, end_num=None),
+    ]
+
+    # Mentioning untranslated alias "青云剑客" at chapter 5 pulls both "『林凡』" and "剑尊".
+    assert select_chapter_terms(translations, alias_pairs, chapter_num=5, chapter_text="青云剑客现身。") == {
+        "『林凡』": "Lin Fan",
+        "剑尊": "Sword Sovereign",
+    }
+    # At chapter 2, the ch3..10 link is not active yet.
+    assert select_chapter_terms(translations, alias_pairs, chapter_num=2, chapter_text="剑尊现身。") == {
+        "剑尊": "Sword Sovereign",
+    }
+    # At chapter 10, the ch3..10 link has expired (exclusive end_num).
+    assert select_chapter_terms(translations, alias_pairs, chapter_num=10, chapter_text="剑尊现身。") == {
+        "剑尊": "Sword Sovereign",
+    }
+    # Future alias link at chapter 12 is inactive at chapter 11, active at chapter 12.
+    assert select_chapter_terms(translations, alias_pairs, chapter_num=11, chapter_text="未来称号") == {}
+    assert select_chapter_terms(translations, alias_pairs, chapter_num=12, chapter_text="未来称号") == {
+        "『林凡』": "Lin Fan",
+    }
+    # Bounding caps deep chains deterministically.
+    chain_pairs = [AliasPair(f"T{i}", f"T{i + 1}", start_num=1, end_num=None) for i in range(6)]
+    chain_translations = {f"T{i}": f"Term {i}" for i in range(7)}
+    bounded = select_chapter_terms(
+        chain_translations,
+        chain_pairs,
+        chapter_num=1,
+        chapter_text="T0",
+        max_alias_terms=3,
+        max_alias_edges=2,
+    )
+    assert bounded == {"T0": "Term 0", "T1": "Term 1", "T2": "Term 2"}
+
+
+async def test_loader_expands_active_pairwise_alias_terms_into_terms_stream(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    testing_async_session_local: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    novel = sample_scenario.novels["novel_1"]
+    group = MemoryGroup(novel_id=novel.novel_id, memory_group_name="Alias terms", memory_language=novel.language_code)
+    async_test_db.add(group)
+    await async_test_db.flush()
+
+    ch5 = Chapter(novel_id=novel.novel_id, chapter_num=5, chapter_title="剑尊降临")
+    async_test_db.add(ch5)
+    await async_test_db.flush()
+    async_test_db.add(
+        ChapterContent(
+            chapter_id=ch5.chapter_id,
+            chapter_content_version=1,
+            chapter_content_text="青云剑客与三人组和被拒别称同行。",
+        )
+    )
+
+    canonical = GlossaryTerm(memory_group_id=group.memory_group_id, term="林凡")
+    alias_mid = GlossaryTerm(memory_group_id=group.memory_group_id, term="青云剑客")
+    alias_title = GlossaryTerm(memory_group_id=group.memory_group_id, term="剑尊")
+    future_canonical = GlossaryTerm(memory_group_id=group.memory_group_id, term="未来人物")
+    triad_a = GlossaryTerm(memory_group_id=group.memory_group_id, term="三人组")
+    triad_b = GlossaryTerm(memory_group_id=group.memory_group_id, term="三人甲")
+    triad_c = GlossaryTerm(memory_group_id=group.memory_group_id, term="三人乙")
+    rejected_alias = GlossaryTerm(
+        memory_group_id=group.memory_group_id, term="被拒别称", review_status=ReviewStatus.REJECTED
+    )
+    rejected_target = GlossaryTerm(memory_group_id=group.memory_group_id, term="被拒目标")
+    async_test_db.add_all(
+        [
+            canonical,
+            alias_mid,
+            alias_title,
+            future_canonical,
+            triad_a,
+            triad_b,
+            triad_c,
+            rejected_alias,
+            rejected_target,
+        ]
+    )
+    await async_test_db.flush()
+
+    for term_row, english in [
+        (canonical, "Lin Fan"),
+        (future_canonical, "Future Person"),
+        (triad_b, "Triad B"),
+        (rejected_target, "Rejected Target"),
+    ]:
+        async_test_db.add(TermTranslation(term_id=term_row.term_id, translation=english, creator_type=Creator.USER))
+
+    active_alias_1 = Memory(
+        memory_group_id=group.memory_group_id,
+        memory_type=MemoryType.RELATION,
+        mark="alias.persona",
+        memory_content="青云剑客 is 林凡",
+        memory_start_num=1,
+        creator_type=Creator.AGENT,
+        plugin_name="glossary",
+    )
+    active_alias_2 = Memory(
+        memory_group_id=group.memory_group_id,
+        memory_type=MemoryType.RELATION,
+        mark="alias",
+        memory_content="剑尊 is 青云剑客",
+        memory_start_num=5,
+        creator_type=Creator.AGENT,
+        plugin_name="glossary",
+    )
+    future_alias = Memory(
+        memory_group_id=group.memory_group_id,
+        memory_type=MemoryType.RELATION,
+        mark="alias.persona",
+        memory_content="青云剑客 is 未来人物",
+        memory_start_num=6,
+        creator_type=Creator.AGENT,
+        plugin_name="glossary",
+    )
+    triad_relation = Memory(
+        memory_group_id=group.memory_group_id,
+        memory_type=MemoryType.RELATION,
+        mark="alias",
+        memory_content="Non-pairwise alias with 3 terms",
+        memory_start_num=1,
+        creator_type=Creator.AGENT,
+        plugin_name="glossary",
+    )
+    rejected_term_alias = Memory(
+        memory_group_id=group.memory_group_id,
+        memory_type=MemoryType.RELATION,
+        mark="alias",
+        memory_content="Links rejected alias term",
+        memory_start_num=1,
+        creator_type=Creator.AGENT,
+        plugin_name="glossary",
+    )
+    async_test_db.add_all([active_alias_1, active_alias_2, future_alias, triad_relation, rejected_term_alias])
+    await async_test_db.flush()
+
+    async_test_db.add_all(
+        [
+            GlossaryAssociation(term_id=canonical.term_id, memory_id=active_alias_1.memory_id),
+            GlossaryAssociation(term_id=alias_mid.term_id, memory_id=active_alias_1.memory_id),
+            GlossaryAssociation(term_id=alias_mid.term_id, memory_id=active_alias_2.memory_id),
+            GlossaryAssociation(term_id=alias_title.term_id, memory_id=active_alias_2.memory_id),
+            GlossaryAssociation(term_id=alias_mid.term_id, memory_id=future_alias.memory_id),
+            GlossaryAssociation(term_id=future_canonical.term_id, memory_id=future_alias.memory_id),
+            GlossaryAssociation(term_id=triad_a.term_id, memory_id=triad_relation.memory_id),
+            GlossaryAssociation(term_id=triad_b.term_id, memory_id=triad_relation.memory_id),
+            GlossaryAssociation(term_id=triad_c.term_id, memory_id=triad_relation.memory_id),
+            GlossaryAssociation(term_id=rejected_alias.term_id, memory_id=rejected_term_alias.memory_id),
+            GlossaryAssociation(term_id=rejected_target.term_id, memory_id=rejected_term_alias.memory_id),
+        ]
+    )
+    await async_test_db.flush()
+
+    request = TranslationJobCreate.model_validate(
+        {
+            "novel_id": novel.novel_id,
+            "config": {"batch_size": 10, "start_chapter_num": 5, "end_chapter_num": 6},
+            "inputs": {"terms": {"type": "terms", "memory_group_id": str(group.memory_group_id)}},
+            "stages": [{"action": "translate", "config": {"model": "qwen-plus"}}],
+        }
+    )
+    records, _, _, _ = await _run_loader(
+        async_test_db,
+        testing_async_session_local,
+        monkeypatch,
+        request,
+        "src.translations.actions.translate.prepare",
+    )
+    terms_by_chapter = {record.chapter_id: record.payload for record in records if isinstance(record, TermsRecord)}
+    assert terms_by_chapter[ch5.chapter_id] == {"林凡": "Lin Fan"}

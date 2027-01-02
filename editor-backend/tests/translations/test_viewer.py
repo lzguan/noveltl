@@ -235,7 +235,9 @@ async def test_read_translation_task_failures_maps_chapters_and_enforces_scope(
 
     partial_upload = await upload_file(
         store,
-        as_async_iter([encode_translation_record(ChapterRecord(chapter_id=ch1.chapter_id, stream="chapter", payload="ok"))]),
+        as_async_iter(
+            [encode_translation_record(ChapterRecord(chapter_id=ch1.chapter_id, stream="chapter", payload="ok"))]
+        ),
         storage_name="test",
         bucket="test",
         namespace="translations",

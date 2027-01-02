@@ -1,9 +1,11 @@
 """Shared prompt formatting for translation actions."""
 
 import json
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from src.memory.schemas import Memory
+from src.translations.records import ConventionContent
 
 type MemoryPromptField = Literal["content", "type", "mark", "plugin", "start_chapter", "end_chapter", "review_status"]
 
@@ -46,3 +48,17 @@ def format_memories_for_translation(memories: list[Memory]) -> str:
         tag = f"{memory.memory_type}/{memory.mark}" if memory.mark else str(memory.memory_type)
         lines.append(f"- [{tag}] {memory.memory_content}")
     return "\n".join(lines)
+
+
+def format_terms_for_translation(terms: Mapping[str, str]) -> str:
+    if not terms:
+        return "(none)"
+    return "\n".join(f"{source} -> {target}" for source, target in sorted(terms.items()))
+
+
+def format_conventions_for_translation(conventions: Sequence[ConventionContent]) -> str:
+    if not conventions:
+        return "(none)"
+    return "\n".join(
+        f"- [{convention.category.value}] {convention.title}: {convention.rule}" for convention in conventions
+    )

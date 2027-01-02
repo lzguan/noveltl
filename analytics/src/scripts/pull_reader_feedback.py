@@ -17,8 +17,20 @@ from botocore.config import Config
 KIND = "reader_feedback.v1"
 DEFAULT_BUCKET = "analytics"
 SLUG_TIMESTAMP_RE = re.compile(
-    r"(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.jsonl\.gz$"
+    r"(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:\.(\d{1,6}))?Z(?:\.jsonl\.gz)?$"
 )
+
+
+def _parse_until_slug(value: str) -> datetime | None:
+    match = SLUG_TIMESTAMP_RE.search(value)
+    if match is None:
+        return None
+    date_part, hour, minute, second, micros = match.groups()
+    frac = f".{micros.ljust(6, '0')}" if micros else ""
+    try:
+        return datetime.fromisoformat(f"{date_part}T{hour}:{minute}:{second}{frac}+00:00")
+    except ValueError:
+        return None
 
 
 def _s3_client():
@@ -39,11 +51,11 @@ def _latest_s3_export_until(bucket: str) -> str | None:
     for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
         for obj in page.get("Contents", []):
             key = obj.get("Key", "")
-            match = SLUG_TIMESTAMP_RE.search(key)
-            if match is None:
+            if not key.endswith(".jsonl.gz"):
                 continue
-            date_part, hour, minute, second = match.groups()
-            ts = datetime.fromisoformat(f"{date_part}T{hour}:{minute}:{second}+00:00")
+            ts = _parse_until_slug(key)
+            if ts is None:
+                continue
             if latest is None or ts > latest:
                 latest = ts
     return latest.isoformat() if latest is not None else None
@@ -99,7 +111,7 @@ def _format_until_slug(export_until: str) -> str:
         parsed = datetime.fromisoformat(export_until)
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=UTC)
-        return parsed.astimezone(UTC).strftime("%Y-%m-%dT%H-%M-%SZ")
+        return parsed.astimezone(UTC).strftime("%Y-%m-%dT%H-%M-%S.%fZ")
     except ValueError:
         return "".join(
             ch if ch.isalnum() or ch in ("-", "_") else "-" for ch in export_until
@@ -186,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         output_path = Path(args.output)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         if output_path.suffix == ".gz":
-            output_path.write_bytes(gzip.compress(ndjson_bytes))
+            output_path.write_bytes(gzip.compress(ndjson_bytes, mtime=0))
         else:
             output_path.write_bytes(ndjson_bytes)
         print(f"wrote {row_count} row(s) to {output_path} (until={export_until})")
@@ -198,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
 
     slug = _format_until_slug(export_until)
     key = f"exports/{KIND}/{slug}.jsonl.gz"
-    compressed = gzip.compress(ndjson_bytes)
+    compressed = gzip.compress(ndjson_bytes, mtime=0)
     _s3_client().put_object(
         Bucket=args.bucket,
         Key=key,

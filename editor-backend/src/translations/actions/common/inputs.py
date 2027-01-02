@@ -14,7 +14,11 @@ from src.novels.models import Chapter, ChapterContent
 from src.translations.actions.actions import ActionTaskContext
 from src.translations.actions.common.files import fetch_stored_file
 from src.translations.actions.common.memory_inputs import build_batch_memory_records, fetch_batch_memory_rows
-from src.translations.actions.common.term_inputs import read_term_translation_map
+from src.translations.actions.common.term_inputs import (
+    read_alias_pairs,
+    read_term_translation_map,
+    select_chapter_terms,
+)
 from src.translations.actions.configs import ConventionsInput, MemoriesInput, TermsInput, TranslationInput, stage_config
 from src.translations.jsonl import aiter_translation_records
 from src.translations.models import TranslationJob, TranslationJobChapter, TranslationStage, TranslationTask
@@ -109,16 +113,28 @@ async def iter_initial_records(
                     yield record
             case TermsInput():
                 translations = await read_term_translation_map(db, source.memory_group_id)
+                alias_pairs = (
+                    await read_alias_pairs(
+                        db,
+                        source.memory_group_id,
+                        min_chapter_num=chapter_nums[0][1],
+                        max_chapter_num=chapter_nums[-1][1],
+                    )
+                    if chapter_nums and translations
+                    else []
+                )
                 await db.commit()
-                for chapter_id, _, title, content in chapters:
+                for chapter_id, chapter_num, title, content in chapters:
+                    chapter_text = f"{title}\n{content}" if title else content
                     yield TermsRecord(
                         chapter_id=chapter_id,
                         stream=name,
-                        payload={
-                            term: translation
-                            for term, translation in translations.items()
-                            if term in content or (title and term in title)
-                        },
+                        payload=select_chapter_terms(
+                            translations,
+                            alias_pairs,
+                            chapter_num=chapter_num,
+                            chapter_text=chapter_text,
+                        ),
                     )
             case ConventionsInput():
                 raw_conventions = await read_conventions(

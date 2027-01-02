@@ -51,10 +51,24 @@ CREATE TABLE IF NOT EXISTS streams (
     PRIMARY KEY (job_id, chapter_id, stage, stream, data_name)
 );
 
+CREATE TABLE IF NOT EXISTS accepts (
+    accept_id UUID PRIMARY KEY,
+    job_id UUID NOT NULL REFERENCES jobs (job_id),
+    stage_id UUID NOT NULL,
+    stage_num INTEGER NOT NULL,
+    source_chapter_id UUID NOT NULL,
+    target_novel_id UUID NOT NULL,
+    target_chapter_id UUID NOT NULL,
+    target_chapter_num INTEGER NOT NULL,
+    target_chapter_content_id UUID NOT NULL,
+    created_at TIMESTAMPTZ
+);
+
 CREATE TABLE IF NOT EXISTS reader_feedback (
     feedback_id UUID PRIMARY KEY,
     ingest_id UUID NOT NULL REFERENCES ingests (ingest_id),
     novel_id UUID NOT NULL,
+    external_id TEXT,
     chapter_id UUID NOT NULL,
     chapter_num INTEGER NOT NULL,
     content_hash TEXT NOT NULL,

@@ -26,6 +26,7 @@ from src.translations.models import (
 from src.translations.types import TranslationTaskStatus
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
+TRANSLATION_TASK_ATTEMPTS_REVISION = "cf605f8418b5"
 CHECKED_TABLES = {TranslationTask.__tablename__, TranslationTaskAttempt.__tablename__}
 
 
@@ -68,10 +69,10 @@ def test_translation_task_attempts_migration_matches_models_and_round_trips(migr
 
     schema = migrated_schema.scalar(select(func.current_schema()))
     assert schema is not None
-    head = _script_directory().get_revision("head")
-    assert head is not None and head.module is not None
+    attempts_rev = _script_directory().get_revision(TRANSLATION_TASK_ATTEMPTS_REVISION)
+    assert attempts_rev is not None and attempts_rev.module is not None
     with Operations.context(MigrationContext.configure(migrated_schema)):
-        head.module.downgrade()
+        attempts_rev.module.downgrade()
     inspector = inspect(migrated_schema)
     assert not inspector.has_table(TranslationTaskAttempt.__tablename__, schema=schema)
     assert inspector.has_table("translation_task_failures", schema=schema)
@@ -79,7 +80,7 @@ def test_translation_task_attempts_migration_matches_models_and_round_trips(migr
     assert {"request_file_id", "provider_batch_id", "provider_output_id"} <= task_cols
 
     with Operations.context(MigrationContext.configure(migrated_schema)):
-        head.module.upgrade()
+        attempts_rev.module.upgrade()
     inspector = inspect(migrated_schema)
     assert inspector.has_table(TranslationTaskAttempt.__tablename__, schema=schema)
     assert not inspector.has_table("translation_task_failures", schema=schema)
@@ -98,9 +99,13 @@ def test_translation_task_attempts_migration_preserves_rows_and_backfills_attemp
         connection.execute(CreateSchema(schema))
         connection.execute(select(func.set_config("search_path", schema + ",public", True)))
         try:
-            head = _script_directory().get_revision("head")
-            assert head is not None and head.module is not None and isinstance(head.down_revision, str)
-            _upgrade_to(connection, head.down_revision)
+            attempts_rev = _script_directory().get_revision(TRANSLATION_TASK_ATTEMPTS_REVISION)
+            assert (
+                attempts_rev is not None
+                and attempts_rev.module is not None
+                and isinstance(attempts_rev.down_revision, str)
+            )
+            _upgrade_to(connection, attempts_rev.down_revision)
 
             connection.execute(
                 insert(SourceWork).values(
@@ -202,7 +207,7 @@ def test_translation_task_attempts_migration_preserves_rows_and_backfills_attemp
                 )
 
             with Operations.context(MigrationContext.configure(connection)):
-                head.module.upgrade()
+                attempts_rev.module.upgrade()
 
             statuses = dict(
                 connection.execute(
@@ -314,3 +319,37 @@ def test_translation_task_attempts_constraints_and_collect_statuses(migrated_sch
 
     migrated_schema.execute(delete(TranslationTask).where(TranslationTask.task_id == task_id))
     assert migrated_schema.scalar(select(func.count()).select_from(TranslationTaskAttempt)) == 0
+
+
+def test_head_index_migration_round_trips(migrated_schema: Connection) -> None:
+    expected_indexes = {
+        ("auto_labels", "ix_auto_labels_run_id_status"),
+        ("chapters", "ix_chapters_novel_id_chapter_num"),
+        ("label_datas", "ix_label_datas_chapter_content_id"),
+        ("memories", "ix_memories_group_plugin_type_mark"),
+        ("memory_chapter_tasks", "ix_memory_chapter_tasks_unfinished"),
+        ("translation_jobs", "ix_translation_jobs_novel_id_created_at"),
+    }
+    schema = migrated_schema.scalar(select(func.current_schema()))
+    assert schema is not None
+
+    def present_indexes() -> set[tuple[str, str]]:
+        inspector = inspect(migrated_schema)
+        return {
+            (table, idx["name"])
+            for table in {t for t, _ in expected_indexes}
+            for idx in inspector.get_indexes(table, schema=schema)
+            if idx["name"] is not None
+        }
+
+    assert expected_indexes <= present_indexes()
+
+    head = _script_directory().get_revision("head")
+    assert head is not None and head.module is not None
+    with Operations.context(MigrationContext.configure(migrated_schema)):
+        head.module.downgrade()
+    assert not (expected_indexes & present_indexes())
+
+    with Operations.context(MigrationContext.configure(migrated_schema)):
+        head.module.upgrade()
+    assert expected_indexes <= present_indexes()

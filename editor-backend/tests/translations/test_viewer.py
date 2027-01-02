@@ -81,10 +81,13 @@ async def test_viewer_counts_pagination_and_access(
     test_db.commit()
     other, _ = seed_job(test_db, novel_id)
     foreign, _ = seed_job(test_db, sample_scenario.novels["novel_2"].novel_id)
+    job.created_at = now - timedelta(hours=2)
+    other.created_at = now - timedelta(hours=1)
+    test_db.commit()
     page = await list_translation_jobs(async_test_db, user, novel_id, offset=0, limit=1)
     second = await list_translation_jobs(async_test_db, user, novel_id, offset=1, limit=1)
     assert page.total == second.total == 2
-    assert {page.items[0].job_id, second.items[0].job_id} == {job.job_id, other.job_id}
+    assert [page.items[0].job_id, second.items[0].job_id] == [other.job_id, job.job_id]
     assert foreign.job_id not in {page.items[0].job_id, second.items[0].job_id}
     detail = await read_translation_batches(async_test_db, user, job.job_id, offset=0, limit=5)
     assert detail.total == 6 and len(detail.items) == 5

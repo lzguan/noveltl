@@ -706,3 +706,26 @@ async def test_prepare_and_finalize_translate_chapter_titles(
     assert staged_rows[chapter_ids[0]] == ("First Meeting on a Snowy Night", "Translated body.")
     if len(chapter_ids) > 1:
         assert staged_rows[chapter_ids[1]] == (None, "Untitled body.")
+
+
+def test_build_chapter_record_parses_closed_and_unclosed_title_tags() -> None:
+    from src.translations.actions.translate import _build_chapter_record
+    from src.translations.codecs.batch_lines import BatchItemSuccess
+
+    key = TranslationDataKey(UUID(int=1), "chapter")
+
+    closed = _build_chapter_record(BatchItemSuccess(key=key, text="<title>Proper Title</title>\n\nBody text."))
+    assert closed.title == "Proper Title"
+    assert closed.payload == "Body text."
+
+    unclosed = _build_chapter_record(
+        BatchItemSuccess(key=key, text="<title>Mutated Lingzhi for Longevity?\n\nYu Ke looked up.")
+    )
+    assert unclosed.title == "Mutated Lingzhi for Longevity?"
+    assert unclosed.payload == "Yu Ke looked up."
+
+    no_blank_line = _build_chapter_record(
+        BatchItemSuccess(key=key, text="<title>No blank line\nImmediate next line.")
+    )
+    assert no_blank_line.title is None
+    assert no_blank_line.payload == "<title>No blank line\nImmediate next line."

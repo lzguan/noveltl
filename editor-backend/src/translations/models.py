@@ -31,6 +31,8 @@ class TranslationJob(Base):
     novel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("novels.novel_id"), nullable=False)
     config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
 
+    __table_args__ = (Index("ix_translation_jobs_novel_id_created_at", "novel_id", "created_at"),)
+
 
 class TranslationStage(Base):
     __tablename__ = "translation_stages"

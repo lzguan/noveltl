@@ -28,7 +28,7 @@ from src.files.models import StoredFile
 from src.models import Base  # noqa: F401  registers every mapper
 from src.novels.models import Chapter
 from src.translations.jsonl import iter_jsonl_lines
-from src.translations.models import TranslationJob, TranslationStage, TranslationTask
+from src.translations.models import TranslationJob, TranslationJobChapter, TranslationStage, TranslationTask
 from src.translations.schemas import stage_config
 from src.translations.types import TranslationTaskStatus
 
@@ -215,6 +215,16 @@ async def dump_translation_jobs(
             )
         )
     }
+    job_chapter_nums = {
+        (job_id, chapter_id): chapter_num
+        for job_id, chapter_id, chapter_num in session.execute(
+            select(
+                TranslationJobChapter.job_id,
+                TranslationJobChapter.chapter_id,
+                TranslationJobChapter.chapter_num,
+            ).where(TranslationJobChapter.job_id.in_(job_ids))
+        )
+    }
 
     seen_blobs: set[str] = set()
     for job_id in job_ids:
@@ -240,7 +250,7 @@ async def dump_translation_jobs(
                     chapter_id = UUID(record["chapter_id"])
                     if chapter_id not in seen_chapters:
                         seen_chapters.add(chapter_id)
-                        num, title = chapters_by_id[chapter_id]
+                        num, title = chapters_by_id.get(chapter_id, (job_chapter_nums.get((job_id, chapter_id), 0), None))
                         yield {
                             "type": "chapter",
                             "job_id": str(job_id),

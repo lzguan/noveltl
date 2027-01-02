@@ -1099,3 +1099,66 @@ async def test_finalize_invokes_batch_cleanup_and_ignores_cleanup_errors(
     done = await async_test_db.get(TranslationTask, task.task_id)
     assert done is not None and done.status == State.COMPLETE
     assert cleaned == [BatchJobId("batch-1"), BatchJobId("batch-2")]
+
+
+async def test_duplicate_output_for_one_chapter_salvages_other_clean_chapters(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+    patched_env: tuple[MemoryObjectStore, dict[str, AsyncMock]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, _ = patched_env
+    job_id, task, chapter_ids = await _seed_translate_job(async_test_db, sample_scenario, store, chapter_count=2)
+    ch1, ch2 = chapter_ids
+    cid1 = json.dumps({"chapter_id": str(ch1), "stream": "chapter"})
+    cid2 = json.dumps({"chapter_id": str(ch2), "stream": "chapter"})
+
+    client = ScriptedBatchClient(
+        [
+            {"output": _ok_line(cid1, "Clean One") + _ok_line(cid2, "Dup A") + _ok_line(cid2, "Dup B")},
+            {"output": _ok_line(cid2, "Clean Two")},
+        ]
+    )
+    monkeypatch.setitem(BATCH_CLIENT_FACTORIES, "qwen-plus", lambda: client)
+
+    await translate_prepare(task.task_id)
+    await translate_submit(task.task_id)
+    await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
+
+    async_test_db.expunge_all()
+    failed = await async_test_db.get(TranslationTask, task.task_id)
+    assert failed is not None and failed.status == State.RECOVERING
+    assert failed.error is not None and "Duplicate output stream" in failed.error
+    attempts = list(
+        await async_test_db.scalars(
+            select(TranslationTaskAttempt).where(TranslationTaskAttempt.task_id == task.task_id)
+        )
+    )
+    assert len(attempts) == 1
+    assert attempts[0].attempt_output_file_id is not None
+    salvaged_file = await async_test_db.get(StoredFile, attempts[0].attempt_output_file_id)
+    assert salvaged_file is not None
+    salvaged = [r async for r in aiter_translation_records(fetch_file(store, salvaged_file))]
+    assert [(r.chapter_id, r.payload) for r in salvaged if isinstance(r, ChapterRecord)] == [(ch1, "Clean One")]
+
+    await control_translation_job(async_test_db, sample_scenario.users["admin"], job_id, "retry")
+    await translate_recover(task.task_id)
+    await translate_submit(task.task_id)
+    assert [_key_for(cid) for cid in client.submitted_custom_ids[1]] == [ch2]
+    await translate_poll(task.task_id)
+    await translate_collect(task.task_id)
+    await translate_finalize(task.task_id)
+
+    async_test_db.expunge_all()
+    done = await async_test_db.get(TranslationTask, task.task_id)
+    assert done is not None and done.status == State.COMPLETE and done.output_file_id is not None
+    out_file = await async_test_db.get(StoredFile, done.output_file_id)
+    assert out_file is not None
+    final_records = {
+        r.chapter_id: r.payload
+        async for r in aiter_translation_records(fetch_file(store, out_file))
+        if isinstance(r, ChapterRecord)
+    }
+    assert final_records == {ch1: "Clean One", ch2: "Clean Two"}

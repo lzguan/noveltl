@@ -139,7 +139,10 @@ class AutoLabel(Base):
         nullable=False,
     )
 
-    __table_args__ = (UniqueConstraint(chapter_content_id, run_id),)
+    __table_args__ = (
+        UniqueConstraint(chapter_content_id, run_id),
+        Index("ix_auto_labels_run_id_status", "run_id", "auto_label_status"),
+    )
 
 
 class LabelPromotionJob(Base):

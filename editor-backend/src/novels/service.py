@@ -771,6 +771,9 @@ async def modify_chapter_content(
     try:
         result = await db.execute(stmt)
         new_chapter_content_id, new_chapter_content_version = result.one()
+    except IntegrityError as e:
+        await db.rollback()
+        raise ChapterContentOutdatedException("Chapter content is outdated. Please refresh and try again.") from e
     except NoResultFound as e:
         await db.rollback()
         # Distinguish between outdated text and insufficient write permissions.

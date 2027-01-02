@@ -209,3 +209,11 @@ def test_do_nothing_model() -> None:
     )
     assert len(batch) == 2
     assert all(out.labels == [] and out.error is None for out in batch)
+
+
+def test_cluener_params_clamps_chunk_size_to_510() -> None:
+    from pydantic import ValidationError
+
+    assert CluenerParams.model_validate({"chunk_size": 510}).chunk_size == 510
+    with pytest.raises(ValidationError):
+        CluenerParams.model_validate({"chunk_size": 511})

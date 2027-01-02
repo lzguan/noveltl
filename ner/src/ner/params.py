@@ -42,7 +42,7 @@ def _default_cluener_separators() -> dict[str, SepPriority]:
 
 
 class CluenerParams(NERModelParamsBase):
-    chunk_size: int = Field(default=500, gt=0, le=512)
+    chunk_size: int = Field(default=500, gt=0, le=510)
     separators: dict[SingleChar, SepPriority] = Field(
         default_factory=_default_cluener_separators,
         json_schema_extra={"default": {k: int(v) for k, v in _default_cluener_separators().items()}},

@@ -128,10 +128,13 @@ async def list_translation_jobs(
         raise TranslationNotFoundError("Novel not found")
     scope = TranslationJob.novel_id == novel_id
     total = await db.scalar(select(func.count()).select_from(TranslationJob).where(scope)) or 0
-    # Jobs currently have no creation timestamp. UUID order is stable, not chronological.
     jobs = list(
         await db.scalars(
-            select(TranslationJob).where(scope).order_by(TranslationJob.job_id).offset(offset).limit(limit)
+            select(TranslationJob)
+            .where(scope)
+            .order_by(TranslationJob.created_at.desc(), TranslationJob.job_id.desc())
+            .offset(offset)
+            .limit(limit)
         )
     )
     return TranslationJobPage(items=await _summaries(db, jobs), total=total)

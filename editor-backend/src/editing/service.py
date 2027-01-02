@@ -12,6 +12,7 @@ from src.labels.permissions import (
     label_data_mod_access_select,
     label_group_mod_access_select,
 )
+from src.novels import models as nm
 from src.novels.exceptions import ChapterContentNotFoundException
 from src.novels.service import query_chapter_content_by_most_recent, query_chapter_content_ids_by_chapter_id
 
@@ -33,10 +34,14 @@ async def query_edit_chapter_data(
         ChapterContentNotFoundException: If chapter with chapter_id does not exist or does not belong to novel with novel_id or user does not have access to the chapter.
     """
     chapter_content = await query_chapter_content_by_most_recent(db, current_user, chapter_id)
+    chapter_novel_id = await db.scalar(select(nm.Chapter.novel_id).where(nm.Chapter.chapter_id == chapter_id))
+    if chapter_novel_id is None:
+        raise ChapterContentNotFoundException("Chapter not found or insufficient permissions.")
 
     q = (
         select(lm.LabelGroup, lm.LabelData)
         .select_from(lm.LabelGroup)
+        .where(lm.LabelGroup.novel_id == chapter_novel_id)
         .join(
             lm.LabelData,
             and_(
@@ -131,13 +136,19 @@ async def query_edit_chapter_data_only_label_data(
         if cc.chapter_content_version > chapter_content.chapter_content_version:
             chapter_content = cc
 
+    chapter_novel_id = await db.scalar(select(nm.Chapter.novel_id).where(nm.Chapter.chapter_id == chapter_id))
+    if chapter_novel_id is None:
+        raise ChapterContentNotFoundException("Chapter not found or insufficient permissions.")
+
     parts = []
     for label_group_id in label_group_ids:
         sub = select(
             literal(label_group_id),
             literal(chapter_content.chapter_content_id),
         )
-        sub = label_data_mod_access_insert(sub, current_user, label_group_id)
+        sub = label_data_mod_access_insert(
+            sub, current_user, label_group_id, chapter_content.chapter_content_id
+        )
         sub = sub.where(
             ~exists().where(
                 lm.LabelData.label_group_id == label_group_id,
@@ -156,7 +167,10 @@ async def query_edit_chapter_data_only_label_data(
     q = (
         select(lm.LabelGroup, lm.LabelData, lm.Label)
         .select_from(lm.LabelGroup)
-        .where(lm.LabelGroup.label_group_id.in_(label_group_ids))
+        .where(
+            lm.LabelGroup.label_group_id.in_(label_group_ids),
+            lm.LabelGroup.novel_id == chapter_novel_id,
+        )
         .join(
             lm.LabelData,
             and_(

@@ -81,6 +81,7 @@ async def store_lines(context: ActionTaskContext, store: AsyncObjectStore, lines
 
 async def fetch_stored_file(store: AsyncObjectStore, stored_file: StoredFile) -> AsyncIterator[bytes]:
     raw_chunks = fetch_file(store, stored_file)
+    # Kept for backward compatibility with pre-gzip artifacts (content_encoding=None).
     if stored_file.content_encoding is None:
         async for chunk in raw_chunks:
             yield chunk

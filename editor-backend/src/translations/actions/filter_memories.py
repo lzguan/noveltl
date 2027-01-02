@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -182,8 +182,13 @@ async def _load_chapter_nums(context: ActionTaskContext, stage: TranslationStage
 
 
 async def _load_glossary_term_links(
-    context: ActionTaskContext, stage: TranslationStage
+    context: ActionTaskContext,
+    stage: TranslationStage,
+    memory_ids: Collection[UUID],
 ) -> tuple[dict[UUID, str], dict[UUID, frozenset[UUID]]]:
+    if not memory_ids:
+        await context.db.commit()
+        return {}, {}
     rows = (
         await context.db.execute(
             select(
@@ -195,7 +200,10 @@ async def _load_glossary_term_links(
             .join(GlossaryTerm, GlossaryTerm.term_id == GlossaryAssociation.term_id)
             .join(MemoryGroup, MemoryGroup.memory_group_id == GlossaryTerm.memory_group_id)
             .join(TranslationJob, TranslationJob.novel_id == MemoryGroup.novel_id)
-            .where(TranslationJob.job_id == stage.job_id)
+            .where(
+                TranslationJob.job_id == stage.job_id,
+                GlossaryAssociation.memory_id.in_(memory_ids),
+            )
         )
     ).all()
     await context.db.commit()
@@ -216,19 +224,29 @@ async def filter_stage(context: ActionTaskContext) -> TaskUpdate:
     config = FilterMemoriesConfig.model_validate(stage.config)
 
     chapter_nums = await _load_chapter_nums(context, stage) if config.event_lookback_chapters is not None else {}
-    if config.only_mentioned_terms:
-        term_names_by_id, term_ids_by_memory_id = await _load_glossary_term_links(context, stage)
-    else:
-        term_names_by_id, term_ids_by_memory_id = {}, {}
     types = await stage_types(context.db, stage)
     store = get_async_object_store()
 
+    records = select_streams(resolve_inputs(context, store, stage, types.before), types.signature.inputs)
+    chapter_inputs: list[tuple[ChapterRecord, MemoriesRecord]] = []
+    candidate_memory_ids: set[UUID] = set()
+    async for inputs in group_by_chapter(records, types.signature.inputs):
+        chapter, memories = inputs["chapter"], inputs["memories"]
+        if not isinstance(chapter, ChapterRecord) or not isinstance(memories, MemoriesRecord):
+            raise ValueError("Memory filtering requires chapter and memories records in their respective streams")
+        chapter_inputs.append((chapter, memories))
+        if config.only_mentioned_terms:
+            for memory in memories.payload:
+                if memory.plugin_name == GLOSSARY_PLUGIN_NAME:
+                    candidate_memory_ids.add(memory.memory_id)
+
+    if config.only_mentioned_terms:
+        term_names_by_id, term_ids_by_memory_id = await _load_glossary_term_links(context, stage, candidate_memory_ids)
+    else:
+        term_names_by_id, term_ids_by_memory_id = {}, {}
+
     async def filtered() -> AsyncIterator[MemoriesRecord]:
-        records = select_streams(resolve_inputs(context, store, stage, types.before), types.signature.inputs)
-        async for inputs in group_by_chapter(records, types.signature.inputs):
-            chapter, memories = inputs["chapter"], inputs["memories"]
-            if not isinstance(chapter, ChapterRecord) or not isinstance(memories, MemoriesRecord):
-                raise ValueError("Memory filtering requires chapter and memories records in their respective streams")
+        for chapter, memories in chapter_inputs:
             chapter_text = f"{chapter.title}\n{chapter.payload}" if chapter.title else chapter.payload
             yield MemoriesRecord(
                 chapter_id=memories.chapter_id,

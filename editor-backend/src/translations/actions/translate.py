@@ -234,10 +234,12 @@ async def collect(context: ActionTaskContext) -> None:
 
 
 async def finalize(context: ActionTaskContext) -> StepSoftFail | None:
-    stage, _ = await _stage(context)
+    stage, config = await _stage(context)
     store = get_async_object_store()
     types = await stage_types(context.db, stage)
-    result = await finalize_batch_attempt(context, stage=stage, store=store, types=types)
+    result = await finalize_batch_attempt(
+        context, stage=stage, store=store, types=types, client=get_batch_client(config.model)
+    )
     await stage_chapter_records(context.db, stage.job_id, stage.stage_id, result.records)
     return result.soft_fail
 

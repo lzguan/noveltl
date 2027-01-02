@@ -1,3 +1,4 @@
+import gzip
 import hashlib
 import uuid
 from collections.abc import AsyncGenerator, AsyncIterator
@@ -59,6 +60,9 @@ class MemoryObjectStore:
         content = self.objects[key]
         for offset in range(0, len(content), chunk_size):
             yield content[offset : offset + chunk_size]
+
+    async def delete(self, key: str) -> None:
+        self.objects.pop(key, None)
 
 
 async def test_failed_upload_raises_without_recording_an_object() -> None:
@@ -124,3 +128,67 @@ async def test_upload_file_and_insert_file_separates_storage_from_db_insert(asyn
     assert recorded.sha256 == hashlib.sha256(content).hexdigest()
     assert recorded.byte_size == len(content)
     assert recorded.etag == "test-etag"
+
+
+async def test_fetch_file_streams_gzip_with_bounded_chunks_and_multi_member_streams() -> None:
+    store = MemoryObjectStore()
+    payload_a = (b'{"chapter":1,"text":"' + b"repeat-" * 1000 + b'"}\n') * 3
+    payload_b = b'{"chapter":2,"text":"second member"}\n'
+    gz_a = gzip.compress(payload_a, mtime=0)
+    gz_b = gzip.compress(payload_b, mtime=0)
+    compressed = gz_a + gz_b
+
+    stored_file = StoredFile(
+        file_id=uuid.uuid4(),
+        storage_name="default",
+        bucket="noveltl",
+        object_key="translations/gzipped",
+        content_type="application/jsonl",
+        content_encoding="gzip",
+        byte_size=len(compressed),
+        sha256=hashlib.sha256(compressed).hexdigest(),
+    )
+    store.objects[stored_file.object_key] = compressed
+
+    # Small chunk_size exercises unconsumed_tail draining and mid-chunk multi-member boundary.
+    chunks = await alist(fetch_file(store, stored_file, chunk_size=64))
+    assert b"".join(chunks) == payload_a + payload_b
+    assert all(len(chunk) <= 64 for chunk in chunks)
+
+    # Exact member-aligned chunk_size exercises member 2 starting on a fresh chunk after EOF.
+    aligned_chunks = await alist(fetch_file(store, stored_file, chunk_size=len(gz_a)))
+    assert b"".join(aligned_chunks) == payload_a + payload_b
+
+
+async def test_fetch_file_rejects_truncated_gzip_and_unsupported_encoding() -> None:
+    store = MemoryObjectStore()
+    compressed = gzip.compress(b"hello world" * 20, mtime=0)
+    truncated = compressed[:-6]
+
+    truncated_file = StoredFile(
+        file_id=uuid.uuid4(),
+        storage_name="default",
+        bucket="noveltl",
+        object_key="translations/truncated",
+        content_type="application/jsonl",
+        content_encoding="gzip",
+        byte_size=len(truncated),
+        sha256=hashlib.sha256(truncated).hexdigest(),
+    )
+    store.objects[truncated_file.object_key] = truncated
+    with pytest.raises(ValueError, match="Truncated gzip stream"):
+        await alist(fetch_file(store, truncated_file, chunk_size=16))
+
+    unknown_file = StoredFile(
+        file_id=uuid.uuid4(),
+        storage_name="default",
+        bucket="noveltl",
+        object_key="translations/brotli",
+        content_type="application/jsonl",
+        content_encoding="br",
+        byte_size=4,
+        sha256=hashlib.sha256(b"data").hexdigest(),
+    )
+    store.objects[unknown_file.object_key] = b"data"
+    with pytest.raises(ValueError, match="Unsupported content_encoding"):
+        await alist(fetch_file(store, unknown_file))

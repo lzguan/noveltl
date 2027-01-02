@@ -68,6 +68,10 @@ class SyncChatClient(BatchJobClient):
     def fetch_batch_errors(self, job_id: BatchJobId) -> AsyncIterator[bytes]:
         return as_async_iter(())
 
+    async def cleanup_batch_job(self, job_id: BatchJobId) -> None:
+        if job_id.startswith("translations/sync-batches/"):
+            await self.store.delete(job_id)
+
     async def _complete(self, client: AsyncOpenAI, line: bytes) -> bytes:
         request = json.loads(line)
         custom_id = request["custom_id"]

@@ -5,7 +5,11 @@ from sqlalchemy.orm import Session
 from src.memory.models import Memory, MemoryGroup
 from src.memory.types import Creator, MemoryType, ReviewStatus
 from src.novels.models import Chapter, ChapterContent
-from src.translations.actions.common.memory_inputs import build_batch_memory_records, fetch_batch_memory_rows
+from src.translations.actions.common.memory_inputs import (
+    MAX_LOADED_SUMMARIES_PER_CHAPTER,
+    build_batch_memory_records,
+    fetch_batch_memory_rows,
+)
 from src.translations.schemas import TranslationJobCreate
 from src.translations.tasks.jobs import create_job
 from test_support.test_data.scenarios import DatabaseScenario
@@ -148,3 +152,122 @@ async def test_batch_candidates_respect_boundaries_filters_and_use_one_query(
     )
     foreign = list(build_batch_memory_records(chapters, foreign_rows))
     assert len(foreign) == 3 and all(not r.payload for r in foreign)
+
+
+async def test_batch_memory_loader_caps_prior_and_per_chapter_summaries_without_capping_other_types(
+    test_db: Session,
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+) -> None:
+    novel = sample_scenario.novels["novel_1"]
+    ch_start = sample_scenario.chapters["chapter_1"]
+    ch_start.chapter_num = 20
+    ch_mid = Chapter(novel_id=novel.novel_id, chapter_num=21, chapter_title="Ch 21")
+    ch_end = Chapter(novel_id=novel.novel_id, chapter_num=22, chapter_title="Ch 22")
+    test_db.add_all([ch_mid, ch_end])
+    test_db.flush()
+    test_db.add_all(
+        [
+            ChapterContent(chapter_id=ch_mid.chapter_id, chapter_content_version=1, chapter_content_text="Mid"),
+            ChapterContent(chapter_id=ch_end.chapter_id, chapter_content_version=1, chapter_content_text="End"),
+        ]
+    )
+    group = MemoryGroup(novel_id=novel.novel_id, memory_group_name="Summary cap", memory_language=novel.language_code)
+    test_db.add(group)
+    test_db.flush()
+
+    # 15 historical summaries prior to ch 20 plus 2 in-batch summaries (ch 20, 21),
+    # plus 12 non-summary facts prior to ch 20 (which must NOT be capped).
+    for num in range(1, 16):
+        test_db.add(
+            Memory(
+                memory_group_id=group.memory_group_id,
+                memory_type=MemoryType.SUMMARY,
+                memory_content=f"summary-{num}",
+                memory_start_num=num,
+                memory_review_status=ReviewStatus.APPROVED,
+                creator_type=Creator.AGENT,
+                plugin_name="continuity",
+            )
+        )
+    for num in (20, 21):
+        test_db.add(
+            Memory(
+                memory_group_id=group.memory_group_id,
+                memory_type=MemoryType.SUMMARY,
+                memory_content=f"summary-{num}",
+                memory_start_num=num,
+                memory_review_status=ReviewStatus.APPROVED,
+                creator_type=Creator.AGENT,
+                plugin_name="continuity",
+            )
+        )
+    for num in range(1, 13):
+        test_db.add(
+            Memory(
+                memory_group_id=group.memory_group_id,
+                memory_type=MemoryType.FACT,
+                memory_content=f"fact-{num}",
+                memory_start_num=num,
+                memory_review_status=ReviewStatus.APPROVED,
+                creator_type=Creator.AGENT,
+                plugin_name="glossary",
+            )
+        )
+    test_db.commit()
+
+    group_id = group.memory_group_id
+    job_id = await create_job(
+        async_test_db,
+        TranslationJobCreate.model_validate(
+            {
+                "novel_id": novel.novel_id,
+                "config": {"batch_size": 10},
+                "inputs": {"memories": {"type": "memories", "memory_group_id": group_id}},
+                "stages": [{"action": "translate", "config": {"model": "qwen-plus"}}],
+            }
+        ),
+    )
+
+    rows = await fetch_batch_memory_rows(
+        async_test_db,
+        job_id=job_id,
+        min_chapter_num=20,
+        max_chapter_num=22,
+        memory_group_id=group_id,
+    )
+    fetched_summaries = [r.memory_start_num for r in rows if r.memory_type == MemoryType.SUMMARY]
+    fetched_facts = [r.memory_start_num for r in rows if r.memory_type == MemoryType.FACT]
+    # SQL pulls at most MAX_LOADED_SUMMARIES_PER_CHAPTER prior summaries (15..6) plus in-batch (21, 20).
+    assert fetched_summaries == [21, 20, *range(15, 15 - MAX_LOADED_SUMMARIES_PER_CHAPTER, -1)]
+    assert len(fetched_facts) == 12
+
+    chapters = [(ch_start.chapter_id, 20), (ch_mid.chapter_id, 21), (ch_end.chapter_id, 22)]
+    records = list(build_batch_memory_records(chapters, rows))
+    for record, expected_summaries in zip(
+        records,
+        [
+            list(range(15, 15 - MAX_LOADED_SUMMARIES_PER_CHAPTER, -1)),
+            [20, *range(15, 15 - MAX_LOADED_SUMMARIES_PER_CHAPTER + 1, -1)],
+            [21, 20, *range(15, 15 - MAX_LOADED_SUMMARIES_PER_CHAPTER + 2, -1)],
+        ],
+        strict=True,
+    ):
+        summary_nums = [m.memory_start_num for m in record.payload if m.memory_type == MemoryType.SUMMARY]
+        fact_nums = [m.memory_start_num for m in record.payload if m.memory_type == MemoryType.FACT]
+        assert summary_nums == expected_summaries
+        assert len(summary_nums) == MAX_LOADED_SUMMARIES_PER_CHAPTER
+        assert len(fact_nums) == 12
+
+    # exclude_current_chapter=False includes ch 20 in the prior-summary limit for ch 20.
+    rows_inclusive = await fetch_batch_memory_rows(
+        async_test_db,
+        job_id=job_id,
+        min_chapter_num=20,
+        max_chapter_num=22,
+        memory_group_id=group_id,
+        exclude_current_chapter=False,
+    )
+    records_inclusive = list(build_batch_memory_records(chapters, rows_inclusive, exclude_current_chapter=False))
+    ch20_summaries = [m.memory_start_num for m in records_inclusive[0].payload if m.memory_type == MemoryType.SUMMARY]
+    assert ch20_summaries == [20, *range(15, 15 - MAX_LOADED_SUMMARIES_PER_CHAPTER + 1, -1)]

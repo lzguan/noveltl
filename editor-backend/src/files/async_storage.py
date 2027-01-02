@@ -34,6 +34,8 @@ class AsyncObjectStore(Protocol):
 
     def fetch(self, key: str, *, chunk_size: int = _DEFAULT_CHUNK_SIZE) -> AsyncIterator[bytes]: ...
 
+    async def delete(self, key: str) -> None: ...
+
 
 class _AsyncMultipartObjectWriter:
     def __init__(
@@ -211,6 +213,10 @@ class AioS3ObjectStore:
             async with response["Body"] as body:
                 while chunk := await body.read(chunk_size):
                     yield chunk
+
+    async def delete(self, key: str) -> None:
+        async with self._client() as client:
+            await client.delete_object(Bucket=self._bucket, Key=key)
 
 
 def _read_etag(response: dict[str, Any]) -> str | None:

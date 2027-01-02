@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
+from src.files.access import fetch_file
 from src.files.models import StoredFile
 from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
@@ -17,9 +18,15 @@ from src.memory.plugins.translations.models import TermTranslation
 from src.memory.types import Creator, MemoryType
 from src.novels.models import ChapterContent
 from src.translations.broker import broker
-from src.translations.clients.batch_jobs import BatchJobComplete, BatchJobId, BatchJobPoll, BatchOutputId
+from src.translations.clients.batch_jobs import (
+    BatchJobClient,
+    BatchJobComplete,
+    BatchJobId,
+    BatchJobPoll,
+    BatchOutputId,
+)
 from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
-from src.translations.jsonl import iter_translation_records
+from src.translations.jsonl import aiter_translation_records
 from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask
 from src.translations.records import ChapterRecord, MemoriesRecord, TranslationRecord
 from src.translations.schemas import TranslationJobCreate
@@ -45,7 +52,7 @@ from tests.files.test_access import MemoryObjectStore
 CANDIDATES = ("First candidate", "Second candidate")
 
 
-class EchoClient:
+class EchoClient(BatchJobClient):
     def __init__(self) -> None:
         self.batches: list[list[dict]] = []
 
@@ -121,7 +128,7 @@ async def _output(db: AsyncSession, store: MemoryObjectStore, task: TranslationT
     assert task.status == State.COMPLETE and task.output_file_id is not None
     stored = await db.get(StoredFile, task.output_file_id)
     assert stored is not None
-    return list(iter_translation_records([store.objects[stored.object_key]]))
+    return [record async for record in aiter_translation_records(fetch_file(store, stored))]
 
 
 async def test_job_loads_prunes_and_translates_with_each_stage_carrying_the_full_state(

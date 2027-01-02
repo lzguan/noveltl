@@ -10,7 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
 
-from src.files.access import insert_file, upload_file
+from src.files.access import fetch_file, insert_file, upload_file
 from src.files.models import StoredFile
 from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
@@ -18,6 +18,7 @@ from src.memory.plugins.conventions.types import ConventionCategory
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType
 from src.translations.clients.batch_jobs import (
+    BatchJobClient,
     BatchJobComplete,
     BatchJobFailed,
     BatchJobId,
@@ -28,7 +29,7 @@ from src.translations.clients.batch_jobs import (
 from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
 from src.translations.codecs.batch_lines import BatchItem, BatchItemResult
 from src.translations.codecs.registry import MODEL_CODECS
-from src.translations.jsonl import encode_translation_record, iter_translation_records
+from src.translations.jsonl import aiter_translation_records, encode_translation_record
 from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskAttempt
 from src.translations.records import (
     ChapterRecord,
@@ -87,7 +88,7 @@ def queued_tasks(monkeypatch: pytest.MonkeyPatch) -> dict[str, AsyncMock]:
     return queued
 
 
-class FakeBatchClient:
+class FakeBatchClient(BatchJobClient):
     def __init__(self) -> None:
         self.uploads: list[bytes] = []
         self.polled: list[BatchJobId] = []
@@ -280,7 +281,9 @@ async def test_prepare_builds_requests_from_the_previous_stage_and_persists_adap
     assert task.output_file_id is None and task.claim_token is None
     stored = await async_test_db.get(StoredFile, attempt.request_file_id)
     assert stored is not None
-    assert worker.objects[stored.object_key] == b'{"encoded_by_adapter":true}\n' * len(chapter_ids)
+    assert b"".join([chunk async for chunk in fetch_file(worker, stored)]) == b'{"encoded_by_adapter":true}\n' * len(
+        chapter_ids
+    )
     assert {item.key for item in recording_codec.items} == {
         TranslationDataKey(chapter_id, "chapter") for chapter_id in chapter_ids
     }
@@ -580,7 +583,7 @@ async def test_finalize_publishes_only_the_complete_state_after_translation(
     stored = await async_test_db.get(StoredFile, task.output_file_id)
     assert stored is not None
     # The output is the full state: untouched streams copied forward, then the translated chapters.
-    assert list(iter_translation_records([worker.objects[stored.object_key]])) == [
+    assert [record async for record in aiter_translation_records(fetch_file(worker, stored))] == [
         *(record for record in records if isinstance(record, MemoriesRecord)),
         *(
             ChapterRecord(chapter_id=chapter_id, stream="chapter", payload="Texte traduit — français")

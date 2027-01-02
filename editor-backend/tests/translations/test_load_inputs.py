@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from src.files.access import fetch_file
 from src.files.models import StoredFile
 from src.memory.models import Memory, MemoryGroup
 from src.memory.plugins.conventions.models import TranslationConvention
@@ -18,7 +19,7 @@ from src.novels.models import Chapter, ChapterContent
 from src.translations.actions.actions import ActionTaskContext, TaskSnapshot
 from src.translations.actions.common.inputs import iter_initial_records
 from src.translations.actions.configs import LoadInputsConfig
-from src.translations.jsonl import iter_translation_records
+from src.translations.jsonl import aiter_translation_records
 from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask
 from src.translations.records import ChapterRecord, ConventionsRecord, MemoriesRecord, TermsRecord, TranslationRecord
 from src.translations.schemas import TranslationJobCreate
@@ -100,7 +101,8 @@ async def _run_loader(
     assert loader.status == State.COMPLETE and loader.output_file_id is not None
     stored = await db.get(StoredFile, loader.output_file_id)
     assert stored is not None
-    return list(iter_translation_records([store.objects[stored.object_key]])), chapter_ids, following, dispatch
+    records = [record async for record in aiter_translation_records(fetch_file(store, stored))]
+    return records, chapter_ids, following, dispatch
 
 
 async def test_loader_captures_every_enabled_stream_and_readies_the_next_stage(
@@ -367,3 +369,34 @@ async def test_iter_initial_records_releases_db_transaction_before_yielding(
             seen_streams.add(record.stream)
 
     assert seen_streams == {"chapter", "memories", "terms", "conventions"}
+
+
+async def test_store_lines_gzips_and_round_trips_through_fetch_file(
+    async_test_db: AsyncSession,
+    sample_scenario: DatabaseScenario,
+) -> None:
+    from src.lib.aiter import as_async_iter
+    from src.translations.actions.common.files import store_lines
+
+    request = _request(sample_scenario, {"action": "translate", "config": {"model": "qwen-plus"}})
+    job_id = await create_job(async_test_db, request)
+    task = (
+        await async_test_db.scalars(
+            select(TranslationTask)
+            .join(TranslationStage, TranslationStage.stage_id == TranslationTask.stage_id)
+            .where(TranslationStage.job_id == job_id, TranslationStage.stage_num == 0)
+        )
+    ).one()
+    context = ActionTaskContext(
+        db=async_test_db,
+        task=TaskSnapshot(task.task_id, task.stage_id, task.batch_id, task.output_file_id),
+    )
+    store = MemoryObjectStore()
+    payload_lines = [b'{"chapter":1,"text":"hello"}\n', b'{"chapter":2,"text":"world"}\n']
+
+    file_id = await store_lines(context, store, as_async_iter(payload_lines))
+    stored = await async_test_db.get(StoredFile, file_id)
+    assert stored is not None
+    assert stored.content_encoding == "gzip"
+    assert store.objects[stored.object_key].startswith(b"\x1f\x8b")
+    assert b"".join([chunk async for chunk in fetch_file(store, stored)]) == b"".join(payload_lines)

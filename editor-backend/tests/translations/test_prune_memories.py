@@ -8,15 +8,21 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
 
-from src.files.access import insert_file, upload_file
+from src.files.access import fetch_file, insert_file, upload_file
 from src.files.models import StoredFile
 from src.lib.aiter import as_async_iter
 from src.memory.models import Memory, MemoryGroup
 from src.memory.schemas import Memory as MemorySchema
 from src.memory.types import Creator, MemoryType
-from src.translations.clients.batch_jobs import BatchJobComplete, BatchJobId, BatchJobPoll, BatchOutputId
+from src.translations.clients.batch_jobs import (
+    BatchJobClient,
+    BatchJobComplete,
+    BatchJobId,
+    BatchJobPoll,
+    BatchOutputId,
+)
 from src.translations.clients.registry import BATCH_CLIENT_FACTORIES
-from src.translations.jsonl import encode_translation_record, iter_translation_records
+from src.translations.jsonl import aiter_translation_records, encode_translation_record
 from src.translations.models import TranslationJobChapter, TranslationStage, TranslationTask, TranslationTaskAttempt
 from src.translations.records import ChapterRecord, MemoriesRecord, TranslationRecord
 from src.translations.schemas import TranslationJobCreate
@@ -46,7 +52,7 @@ prepare, submit, poll, collect, finalize = (
 )
 
 
-class PruningClient:
+class PruningClient(BatchJobClient):
     def __init__(self, response: str) -> None:
         self.requests: list[dict] = []
         self.response = response
@@ -246,6 +252,6 @@ async def test_pruning_resolves_loaded_candidates_and_advances_only_valid_output
         if response == "[0]"
         else [MemoriesRecord(chapter_id=chapter_id, stream="memories", payload=[]) for chapter_id in chapter_ids]
     )
-    records = list(iter_translation_records([store.objects[output.object_key]]))
+    records = [record async for record in aiter_translation_records(fetch_file(store, output))]
     assert _by_key(records) == _by_key(chapters + selected)
     dispatch.assert_called_once_with(str(following_id))
